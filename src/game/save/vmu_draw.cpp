@@ -54,10 +54,8 @@ void draw_block_meter(uint32_t blocks, uint32_t column, uint32_t row, int16_t ne
     constexpr int32_t kSpriteFrame = 20612, kSpriteBar = 17865, kSpriteLabel = 20610, kSpriteTail = 20613;
     constexpr uint32_t kNumberColumn = 7, kTailColumn = 10;
     // The frame is 48 bytes of saved registers, pr and MACL plus 32 bytes of locals.
-    constexpr uint32_t kFrameBytes = 80;
 
     const SavedMacl saved_macl;  // pushed on entry, popped on exit
-    const GuestFrame frame(kFrameBytes);
 
     const uint32_t count = blocks & 0xFF;
     const int8_t countSigned = static_cast<int8_t>(blocks);  // the byte local reloaded sign-extended
@@ -450,13 +448,11 @@ constexpr uint32_t kPortLetters = 0x0C17FC92;  // halfword sprite ids of the por
 // faded by the timer. `slot` is port * 2 + unit. Returns 0, 4 or the answered state.
 int32_t draw_message_panel(uint32_t message, uint32_t slot) {
     // 48 bytes of saved registers, pr and MACL plus 76 bytes of locals.
-    constexpr uint32_t kFrameBytes = 124;
     constexpr uint8_t kStateIdle = 0, kStateClosing = 5, kTimerDone = 1, kTimerClosed = 9;
     constexpr int32_t kResultBusy = 4;
     constexpr float kTimerSteps = 10.0f;
 
     const SavedMacl saved_macl;  // pushed on entry, popped on exit
-    const GuestFrame frame(kFrameBytes);
 
     const int8_t side = load<int8_t>(kPanelSide);
     const int32_t slotIndex = static_cast<int32_t>(slot & 0xFF);

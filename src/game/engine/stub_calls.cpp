@@ -38,7 +38,6 @@ uint32_t call_wide_core_mode_1(uint32_t a, uint32_t b, uint32_t c) {
 
 // engine_gd_sys_call_thunk_22eb2: calls vmu_begin_operation_7_with_name and returns its result.
 int32_t vmu_begin_operation_7_thunk(uint32_t slot, uint32_t name) {
-    GuestFrame frame(4);   // saved pr
     return call::vmu_begin_operation_7_with_name(slot, name);
 }
 

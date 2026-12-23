@@ -105,10 +105,8 @@ int32_t angle_magnitude(int32_t angle) { return (angle >= 0 ? angle : -angle) & 
 // code 159 it then updates the speed and, when the ball latch is -2 and the world word +14504 / 11 equals the player's
 // side, sets +116. Then the three kick sub-updates run and the spin term is updated.
 void kick_record_update(uint32_t record, uint32_t player, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 16;  // r12, r13, fr12 and pr
     const MatchContext ctx(context);
     {
-        const GuestFrame frame(kFrameBytes);
         const uint32_t object = player_object(ctx, player);
         const uint32_t team = ctx.team(load<int8_t>(player + kPlayerSide));
 

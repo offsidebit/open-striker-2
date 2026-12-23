@@ -508,10 +508,7 @@ void reset_player_side_blocks(ContextPointer context) {
     constexpr uint32_t kRecord28 = 28, kRecordByte = 204;
     constexpr int32_t kUnsetA = -1, kUnsetB = -2;
     constexpr uint32_t kPlayers = 22;
-    {
-        GuestFrame frame(4);    // pr
-        call::player_init_lane_entries_alias();
-    }
+    call::player_init_lane_entries_alias();
     store<int32_t>(kWord6764, kUnsetB);
     store<uint8_t>(load<uint32_t>(context.address + kRecord28) + kRecordByte, 0);
     store<uint8_t>(kByte6760, 0);

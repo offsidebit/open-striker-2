@@ -67,8 +67,6 @@ float layer_depth() { return call::sprite_layer_get_scale(0u) * kDepthScale; }
 // (skipping level 1 outside match states 0 and 5..8). Each change plays a
 // sound. Returns 0 while both held buttons are down, else 1.
 int32_t setting_panel_input(ContextPointer context, uint32_t player) {
-    // Saved r10..r13 and pr.
-    GuestFrame frame(20);
     const uint32_t shift = player << 4;
     const auto pressed = [&](uint32_t button) {
         return (load<uint32_t>(context.address + kPressedButtons) & logical_shift(button, shift)) != 0;
@@ -117,8 +115,6 @@ void setting_panel_draw(ContextPointer context) {
     uint32_t switchFrame;
     float y = kTop, switchDepth;
     {
-        // Saved r10..r13, fr12..fr15, pr and a local.
-        GuestFrame frame(40);
         const uint32_t title = load<int8_t>(kLevel) == 0 ? kFrameTitleLevel0 : kFrameTitle;
         call::hud_draw_sprite_alpha(title, kTitleX, y, 1.0f, 1.0f, layer_depth(), 1.0f);
         const float titleHeight =
@@ -196,8 +192,6 @@ void draw_setting_panel_rows(float y) {
     constexpr float kPanelX = 224.0f, kPanelYOffset = 8.0f, kPanelWidth = 192.0f, kPanelHeight = 48.0f;
     constexpr float kAlpha = 0.9f, kEntriesYOffset = 16.0f, kColumn0X = 240.0f, kColumn1X = 344.0f;
 
-    // Saved r12, r13, fr12..fr15, pr and a local.
-    GuestFrame frame(28);
     const float panelDepth = call::sprite_layer_get_scale(0u) * kPanelDepth;
     call::hud_draw_bordered_panel(kFramePanel, kFramePanelEdge, kBorder, kPanelX, y + kPanelYOffset, kPanelWidth,
               kPanelHeight, kAlpha, panelDepth);
@@ -240,7 +234,6 @@ void draw_setting_panel_frame(ContextPointer context) {
         // Saved r10..r13, fr12..fr15, pr, MACL and 8 bytes of locals; MACL is
         // popped before the tail call.
         const SavedMacl savedMacl;
-        GuestFrame frame(48);
         const uint32_t counter = load<uint8_t>(kCounter);
         const float counterSquared = static_cast<float>(static_cast<int32_t>(multiply_32(counter, counter)));
         float alpha = counterSquared / kFadeDivisor * kMaxAlpha;

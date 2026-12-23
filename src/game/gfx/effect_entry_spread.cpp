@@ -16,7 +16,6 @@ constexpr uint8_t kModeMask = 3;
 constexpr uint8_t kModeLeft = 1;                    // every entry offset to the negative side
 constexpr uint8_t kModeSplit = 3;                   // the first half of the table to the negative side
 constexpr int32_t kSplitIndex = 24;
-constexpr uint32_t kSavedBytes = 16;                // the original's saved registers and return address
 constexpr float kOffsetRange = 52.5f;
 // The scale is 0.04 + random * 0.04: one constant serves as base and as range.
 constexpr float kScaleStep = 0x1.47ae14p-5f;        // the game's 0.04, bits 0x3D23D70A
@@ -27,7 +26,6 @@ constexpr float kScaleStep = 0x1.47ae14p-5f;        // the game's 0.04, bits 0x3
 // offset is random * 52.5, negated for the negative side: mode 1 always, mode 3 for entries below 24 of the table
 // (`index` is the entry's position), every other mode (0 and 2 included) the positive side.
 void effect_entry_spread(uint32_t entry, int32_t index) {
-    GuestFrame frame(kSavedBytes);
     uint8_t side = static_cast<uint8_t>(load<int8_t>(kEffectModeByte) & kModeMask);
     if (side == kModeSplit) side = index < kSplitIndex ? kModeLeft : 2;
     const float offset = call::rand_float_abs() * kOffsetRange;

@@ -49,8 +49,6 @@ void list_push_front(uint32_t list, const BlockRecord& block) {
 // sizes, tells the PVR, and builds the free-list records for the banks. In memory mode 1 a single block record is
 // claimed; otherwise two. Returns 0, or 3 when a record could not be claimed.
 int32_t gfx_init_hardware_config() {
-    constexpr uint32_t kFrameBytes = 32;   // pr and r8-r14
-    GuestFrame frame(kFrameBytes);
 
     const bool single_bank = load<uint32_t>(kMemoryMode) == 1;
     const uint32_t option = call::kamui_config_lookup(kOptionName, kOptionFallback, 0u);

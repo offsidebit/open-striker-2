@@ -114,13 +114,9 @@ uint32_t draw_marker_pair(uint32_t side, uint32_t first, uint32_t firstColumn, u
     const uint32_t x = kPanelWidth * side + kPanelX;
     uint32_t y;
     int32_t firstFrame;
-    {
-        // Saved r11..r13, pr and three locals.
-        GuestFrame frame(28);
-        y = static_cast<uint32_t>(origin_y()) + kMarkerY;
-        firstFrame = load<int16_t>(kMarkerFrames + 4 * first + kColumnBytes * firstColumn);
-        call::sprite_layer_alloc(kLayer, x, y, firstFrame);
-    }
+    y = static_cast<uint32_t>(origin_y()) + kMarkerY;
+    firstFrame = load<int16_t>(kMarkerFrames + 4 * first + kColumnBytes * firstColumn);
+    call::sprite_layer_alloc(kLayer, x, y, firstFrame);
     const uint32_t frameIndex = static_cast<uint16_t>(firstFrame) & kFrameIndexMask;
     const uint32_t width = load<uint8_t>(kSpriteLayouts + kLayoutEntry * frameIndex + kLayoutWidth);
     const int32_t secondFrame = load<int16_t>(kMarkerFrames + 4 * second + kColumnBytes * secondColumn);

@@ -56,8 +56,6 @@ void play_cursor_sound() { call::snd_play_se_command_2(kCursorSound); }
 // cursor's row in the window (the original leaves it in r0).
 uint32_t draw_goal_list(ContextPointer context) {
     SavedMacl macl;
-    // r8..r13, fr12..fr15, pr, macl and 12 bytes of locals.
-    GuestFrame frame(60);
 
     // The arrows' blink: the clock mod 20 as an unsigned float, folded to a triangle 0..9; -1 while busy.
     float blink;

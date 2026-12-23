@@ -67,7 +67,6 @@ void copy_player_bytes(ContextPointer context, uint32_t recordPointer, uint32_t 
 int32_t enter_phase_27_if_mode(ContextPointer context) {
     constexpr uint32_t kPhase = 27;
     constexpr uint32_t kTimer = 32;
-    GuestFrame frame(4);  // saved pr
     if (load<int16_t>(load<uint32_t>(context.address + match::controller_fields::kMatchState) + kStateMode) == 0)
         return 0;
     call::match_set_play_phase(kPhase);
@@ -82,7 +81,6 @@ void release_match_assets() {
     constexpr uint32_t kGroupIndex = 0x0C2DCEB8;  // u32
     constexpr uint32_t kGroupTable = 0x0C165254;  // u32 asset group per index
     {
-        GuestFrame frame(4);  // saved pr
         call::sprite_layer_clear_flags_all();
         call::asset_group_release_all(kMatchAssetGroup);
         call::asset_group_release_all(load<uint32_t>(kGroupTable + 4 * load<uint32_t>(kGroupIndex)));
@@ -155,15 +153,12 @@ void start_competition_match(uint32_t record, ContextPointer context) {
     constexpr uint32_t kRecordByte11 = 0x0B;  // match record: u8
     constexpr uint32_t kFirstWord = 6064, kSecondWord = 6066, kCells = 12;
     int32_t slot;
-    {
-        GuestFrame frame(16);  // saved pr and 12 bytes of locals
-        slot =
-            load<int8_t>(load<uint32_t>(context.address + match::controller_fields::kMatchRecord) + kRecordCurrentSlot);
-        call::match_init_slot_record(0u);
-        call::match_init_slot_record(1u);
-        store<uint8_t>(load<uint32_t>(context.address + match::controller_fields::kMatchRecord) + kRecordByte11, 0);
-        call::player_clear_listed_flags();
-    }
+    slot =
+        load<int8_t>(load<uint32_t>(context.address + match::controller_fields::kMatchRecord) + kRecordCurrentSlot);
+    call::match_init_slot_record(0u);
+    call::match_init_slot_record(1u);
+    store<uint8_t>(load<uint32_t>(context.address + match::controller_fields::kMatchRecord) + kRecordByte11, 0);
+    call::player_clear_listed_flags();
     call::match_set_up_sides.tail(record + kFirstWord, record + kSecondWord, record + kCells, slot);
 }
 

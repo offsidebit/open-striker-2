@@ -31,7 +31,6 @@ void reload_team_voice_records(ContextPointer context) {
     constexpr uint32_t kContextPlayers = 196;
     constexpr int32_t kNoTeam = -2, kVoiceSetA = 38, kVoiceSetB = 39;
     constexpr uint32_t kNoEntry = 0xFFFFFFFF;
-    GuestFrame frame(92);   // saved r8..r13, pr and 64 bytes of locals
 
     const uint32_t record = load<uint32_t>(context.address + 0x0C);
     const uint32_t firstMarkA = load<int8_t>(record + 36 + 7) == 1 ? 1 : 0;     // the side bytes +7 and +12

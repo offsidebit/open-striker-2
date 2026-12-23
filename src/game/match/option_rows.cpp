@@ -59,7 +59,6 @@ constexpr uint32_t kSecondPadPick = 0x00040000, kSecondPadBlocking = 0x07030000;
 // test, as the original does; values handled through the setting helpers keep their full register width and are
 // compared as signed bytes.
 int32_t option_row_change(uint32_t pad, uint32_t row, ContextPointer context) {
-    GuestFrame frame(40);    // r8..r13, pr and three local words (pad, fixed value, result)
     const uint32_t controller = context.address;
     const auto mode = [controller] { return load<int16_t>(load<uint32_t>(controller + kMatchState) + kStateMode); };
     const auto pressed = [controller](uint32_t mask) {

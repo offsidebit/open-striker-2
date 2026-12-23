@@ -99,7 +99,6 @@ uint32_t recover_image() {
 // save_commit_block @0C076B42: counts the commit (by kind, and in two totals), stamps the image, refreshes the
 // backup and encodes the image; returns what the encoder leaves in the result register.
 uint32_t commit_image(uint8_t kind) {
-    GuestFrame frame(8);   // r13 and pr
     const uint32_t counter = kStatsBlock + (kind != 0 ? kCommitCountOther : kCommitCountNormal);
     store<uint32_t>(counter, load<uint32_t>(counter) + 1);
     store<uint32_t>(kStatsBlock + kCommitCountAll, load<uint32_t>(kStatsBlock + kCommitCountAll) + 1);

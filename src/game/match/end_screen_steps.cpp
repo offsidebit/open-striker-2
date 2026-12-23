@@ -100,7 +100,6 @@ void end_screen_step(ContextPointer context) {
 
 // match_anim_frame_wrapper: runs player_anim_frame for each of the 22 players whose record word +0 is set.
 void anim_frame_players(ContextPointer context) {
-    GuestFrame frame(16);  // r11-r13 and pr
     for (uint32_t offset = 0;;) {
         const uint32_t player = load<uint32_t>(context.address + kCtxPlayers + offset);
         if (load<uint32_t>(player) != 0) call::player_anim_frame(player);
@@ -416,7 +415,6 @@ void wait_screen_step(ContextPointer context) {
 // plays sounds 282 and 283 and places frame 19131 centred, at 116 plays sound 114. When the timer runs out, calls the
 // panel slots hook (0, 41, 63, 45, 1) and steps on with timer 30.
 void sprite_slot_step(ContextPointer context) {
-    GuestFrame frame(4);  // pr
     call::match_anim_frame_wrapper();
     const uint32_t t = timer(context);
     if (t == 120) {

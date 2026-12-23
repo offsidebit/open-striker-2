@@ -80,8 +80,6 @@ void draw_match_info(ContextPointer context) {
     constexpr uint32_t kSides = 2;
 
     SavedMacl savedMacl;
-    // Saved r8..r13, fr14, fr15, pr, macl and 28 bytes of locals.
-    GuestFrame frame(68);
     call::hud_draw_team_panels();
     const match::MatchRecord record(context);
     const int32_t firstState = record.slot(0).state();
@@ -214,8 +212,6 @@ void draw_goal_points_panel(int32_t points, int32_t marks, ContextPointer contex
         call::hud_draw_team_panels.tail();
         return;
     }
-    // Saved r8..r13, fr15, pr and the mark position pointer.
-    GuestFrame frame(36);
     if (marks > kMostMarks) marks = kMostMarks;
     if (points > kMostPoints) points = kMostPoints;
     if (static_cast<uint32_t>(call::goal_is_clear_to_score()) != 0 &&

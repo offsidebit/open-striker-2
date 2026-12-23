@@ -52,23 +52,19 @@ void apply(uint32_t record, const FieldStore (&stores)[N]) {
 // The shared body: clears the record's fields, re-initialises its AI slot and step record and finishes with
 // 0C07BE18 (a tail call, so its result is the function's result).
 void reset_fields(uint32_t record) {
-    constexpr uint32_t kFrameBytes = 8;  // saved register and return address
     constexpr uint32_t kWord8 = 8, kByte16 = 16, kByte17 = 17, kByte23 = 23;
     constexpr uint32_t kInitSlotOffset = 628, kClearOffset = 964, kStepOffset = 1004, kStepPointer = 1052;
     constexpr uint32_t kFinishOffset = 1056, kFinishPointer = 1064;
-    {
-        const GuestFrame frame(kFrameBytes);
-        apply(record, kFirstStores);
-        store<uint8_t>(record + kByte23, load<uint32_t>(record + kWord8) == 0 ? 3 : 0);
-        apply(record, kSecondStores);
-        store<uint8_t>(record + kByte17, load<uint8_t>(record + kByte16));
-        apply(record, kThirdStores);
-        call::ai_record_init(record + kInitSlotOffset);
-        call::util_clear_struct(record + kClearOffset);
-        store<uint32_t>(record + kStepPointer, record + kStepOffset);
-        call::player_init_step_record(load<uint32_t>(record + kStepPointer));
-        store<uint32_t>(record + kFinishPointer, record + kFinishOffset);
-    }
+    apply(record, kFirstStores);
+    store<uint8_t>(record + kByte23, load<uint32_t>(record + kWord8) == 0 ? 3 : 0);
+    apply(record, kSecondStores);
+    store<uint8_t>(record + kByte17, load<uint8_t>(record + kByte16));
+    apply(record, kThirdStores);
+    call::ai_record_init(record + kInitSlotOffset);
+    call::util_clear_struct(record + kClearOffset);
+    store<uint32_t>(record + kStepPointer, record + kStepOffset);
+    call::player_init_step_record(load<uint32_t>(record + kStepPointer));
+    store<uint32_t>(record + kFinishPointer, record + kFinishOffset);
     call::ai_copy_byte_13_and_clear.tail(load<uint32_t>(record + kFinishPointer));
 }
 
@@ -97,12 +93,10 @@ void player_bind_slot_record(uint32_t record, uint32_t side, uint32_t index, Con
     constexpr uint32_t kPlayerPointer = 0, kIndex = 4, kDerived = 8, kSide = 12, kNotSide = 13, kClearA = 14;
     constexpr uint32_t kClearB = 15, kKind = 16, kRates = 600, kRateCount = 6, kFlag = 624, kHalf = 256;
     constexpr uint32_t kPlayerSide = 14, kPlayerNotSide = 15, kPlayerDerived = 13;
-    constexpr uint32_t kFrameBytes = 4;
     constexpr uint8_t kKindValue = 23;
     constexpr int32_t kSecondSideShift = 11;
     uint32_t player;
     {
-        const GuestFrame frame(kFrameBytes);
         const MatchContext ctx(context);
         player = ctx.player(static_cast<int32_t>(index));
         store<uint32_t>(record + kPlayerPointer, player);

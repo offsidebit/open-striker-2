@@ -59,8 +59,6 @@ void draw_side_row(ContextPointer context, uint32_t x, uint32_t y, uint32_t side
     const match::MatchContext controller(context);
     const auto record = [&] { return load<uint32_t>(context.address + 0x0C); };
     const uint32_t lowY = y + kLowRow;
-    // Saved r8..r13, pr and 32 bytes of locals.
-    GuestFrame frame(60);
 
     int8_t code;
     const uint8_t recordSide = load<uint8_t>(record() + kRecordSide);
@@ -128,11 +126,7 @@ void draw_side_row(ContextPointer context, uint32_t x, uint32_t y, uint32_t side
 // `secondY` (the second as a jump into hud_draw_side_row).
 void draw_side_rows(uint32_t x, uint32_t firstY, uint32_t secondY) {
     constexpr uint32_t kFirstSide = 0, kSecondSide = 1, kStyle = 0;
-    {
-        // Saved pr and two locals.
-        GuestFrame frame(12);
-        call::hud_draw_side_row(x, firstY, kFirstSide, kStyle);
-    }
+    call::hud_draw_side_row(x, firstY, kFirstSide, kStyle);
     call::hud_draw_side_row.tail(x, secondY & 0xFF, kSecondSide, kStyle);
 }
 
@@ -141,11 +135,7 @@ void draw_side_rows(uint32_t x, uint32_t firstY, uint32_t secondY) {
 void draw_side_rows_styled(uint32_t x, uint32_t firstY, uint32_t secondY, uint32_t style) {
     constexpr uint32_t kFirstSide = 0, kSecondSide = 1;
     const int32_t rowStyle = static_cast<int8_t>(style);
-    {
-        // Saved pr and three locals.
-        GuestFrame frame(16);
-        call::hud_draw_side_row(x, firstY, kFirstSide, rowStyle);
-    }
+    call::hud_draw_side_row(x, firstY, kFirstSide, rowStyle);
     call::hud_draw_side_row.tail(x, secondY & 0xFF, kSecondSide, rowStyle);
 }
 

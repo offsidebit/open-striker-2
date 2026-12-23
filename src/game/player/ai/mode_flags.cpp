@@ -33,7 +33,6 @@ void set_mode_flag(uint32_t player, uint32_t flag, ContextPointer context) {
 // is 0. The state argument is chosen by the byte at +0xCD (1: record +0x28 with code 125; 4: table lookup with code
 // 90; otherwise the same lookup with code 85). Marks +0xCC and returns 1 when it started.
 uint32_t start_state_once(uint32_t player, uint32_t record, ContextPointer context) {
-    GuestFrame frame(20);  // saved r10..r13 and pr
     if (load<uint8_t>(player + 204) == 1) return 0;
     if (load<uint8_t>(player + 205) == 0) return 0;
     uint32_t code = 85;

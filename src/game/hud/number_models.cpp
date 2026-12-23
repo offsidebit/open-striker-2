@@ -18,16 +18,13 @@ void show_number_2d(int32_t value, int32_t layout, int32_t axis, uint32_t digitM
     };
 
     if (value > kMaxValue) value = kMaxValue;
-    {
-        GuestFrame frame(32);    // saved r12, r13, fr14, fr15, pr and 12 bytes of locals
-        if (value >= kBase) call::model_draw_index_unit(digit_model(game_div(value, kBase)));
-        if (layout == kLayoutAlwaysMove || (layout == kLayoutMoveAfterTens && value >= kBase)) {
-            math::require_single_moves("hud show_number_2d with FPSCR.SZ=1");
-            float* m = math::current_matrix();
-            const math::Vec4 step =
-                axis == 0 ? math::Vec4{spacing, 0.0f, 0.0f, 1.0f} : math::Vec4{0.0f, 0.0f, spacing, 1.0f};
-            math::store_column(m, 3, math::transform(m, step));
-        }
+    if (value >= kBase) call::model_draw_index_unit(digit_model(game_div(value, kBase)));
+    if (layout == kLayoutAlwaysMove || (layout == kLayoutMoveAfterTens && value >= kBase)) {
+        math::require_single_moves("hud show_number_2d with FPSCR.SZ=1");
+        float* m = math::current_matrix();
+        const math::Vec4 step =
+            axis == 0 ? math::Vec4{spacing, 0.0f, 0.0f, 1.0f} : math::Vec4{0.0f, 0.0f, spacing, 1.0f};
+        math::store_column(m, 3, math::transform(m, step));
     }
     call::model_draw_index_unit.tail(digit_model(game_mod(value, kBase)));
 }

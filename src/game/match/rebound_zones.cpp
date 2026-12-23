@@ -28,7 +28,6 @@ constexpr int32_t kReboundFlag = 1;
 // mode.
 void rebound_zone_scan(uint32_t object) {
     gfx::vector_unit::require_single_moves("ball_rebound_zone_scan");
-    GuestFrame frame(28);   // two registers, four floats and pr
     if (!(std::fabs(load<float>(object + kObjectZ)) > kSideLine)) return;
     float zoneEnd = kFirstZoneEnd;
     for (int32_t zone = 0; zone < kZoneCount; ++zone, zoneEnd = zoneEnd - kZoneStep) {

@@ -16,7 +16,6 @@ void kmi_set_opaque_dummy() {
     constexpr uint32_t kQueueAreaShift = 24;
     constexpr uint32_t kStoreQueueBase = 0xE0000000, kStoreQueueOffsetMask = 0x03FFFFFF;
     constexpr uint32_t kBlockBytes = 32, kBlockCount = 4;
-    GuestFrame frame(20);   // r11-r14 and pr
 
     const uint32_t target = load<uint32_t>(load<uint32_t>(kListAddresses));
     store<uint32_t>(kQueueAreaControl0, target >> kQueueAreaShift);

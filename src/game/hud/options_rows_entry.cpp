@@ -487,7 +487,6 @@ RowsLoop loop_from_frame(uint32_t frame, int32_t row) {
 // hud_options_rows_draw (context in r14; the r4 argument is stored in the frame and never read): the page is the
 // menu record's mode (s16 +8 of context +52) when it is 6, else that mode mod 7; the rows start at y 80.
 void options_rows_draw(ContextPointer context) {
-    const GuestFrame frame(kFrameBytes);   // pr and the 76 bytes of locals the rows run in
     const int32_t page = menu_mode(context) == 6 ? 6 : game_mod(menu_mode(context), 7);
     RowsLoop loop{context, static_cast<int8_t>(page), 0, kFirstRowY};
     RC_CHECK(&g_cpu, kLoopTest);

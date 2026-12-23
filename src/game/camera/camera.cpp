@@ -111,13 +111,10 @@ void basis_update() {
     constexpr uint32_t kOutputA = 0x0C18A8D0, kOutputB = 0x0C18A8E0;
     constexpr uint32_t kSecondVector = 16;
     constexpr float kBasisLength = 436.5f;
-    {
-        GuestFrame frame(8);    // saved r14 and pr
-        call::gfx_mtx_transpose();
-        call::gfx_mtx_transform_dir(kOutputA, kBasis + kSecondVector);
-        call::gfx_mtx_transform_dir(kOutputB, kBasis);
-        call::vec_scale_to_len(kBasis, kBasis, kBasisLength);
-    }
+    call::gfx_mtx_transpose();
+    call::gfx_mtx_transform_dir(kOutputA, kBasis + kSecondVector);
+    call::gfx_mtx_transform_dir(kOutputB, kBasis);
+    call::vec_scale_to_len(kBasis, kBasis, kBasisLength);
     call::gfx_mtx_transpose.tail();
 }
 
@@ -172,7 +169,6 @@ void set_fov(int32_t fov) {
     constexpr int32_t kHalfTurn = 32768;
     constexpr uint32_t kFovChanged = 0x40;
     constexpr float kScreenHalfWidth = 320.0f;
-    GuestFrame frame(12);   // saved r12, r13 and pr
     if (load<int32_t>(kCamera + kStoredFov) == fov) return;
     store<int32_t>(kCamera + kStoredFov, fov);
     if (fov > 0 && fov < kHalfTurn) {

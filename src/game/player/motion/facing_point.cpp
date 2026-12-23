@@ -72,23 +72,19 @@ void motion_record_update_facing(uint32_t record, ContextPointer context) {
 // has 2 at its u8 +0x09 and the action byte is 24..27, which hands the record to the routine at 0C0B9DEA - picks its
 // stance and facing and sets state 10. Both endings are tail jumps.
 void motion_record_update_state(uint32_t record, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 8;  // r13 and pr
     constexpr uint32_t kCtxOptions = 0x0C, kOptionsMode = 0x09;
     constexpr uint32_t kRecordAction = 0xCC;
     constexpr int32_t kState = 10;
 
     bool special = false;
-    {
-        const GuestFrame frame(kFrameBytes);
-        call::player_clear_flags(record);
-        if (load<uint8_t>(load<uint32_t>(context.address + kCtxOptions) + kOptionsMode) == 2) {
-            const int32_t action = load<uint8_t>(record + kRecordAction);
-            special = !(action > 27) && action >= 24;
-        }
-        if (!special) {
-            call::player_choose_stance(record);
-            call::motion_record_update_facing(record);
-        }
+    call::player_clear_flags(record);
+    if (load<uint8_t>(load<uint32_t>(context.address + kCtxOptions) + kOptionsMode) == 2) {
+        const int32_t action = load<uint8_t>(record + kRecordAction);
+        special = !(action > 27) && action >= 24;
+    }
+    if (!special) {
+        call::player_choose_stance(record);
+        call::motion_record_update_facing(record);
     }
     if (special) {
         call::player_reset_state_step.tail(record);

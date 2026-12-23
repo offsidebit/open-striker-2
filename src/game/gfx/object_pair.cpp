@@ -12,7 +12,6 @@ namespace vs2::game::gfx {
 // caches both entry pointers, clears the two words at +40 and the blocks at +1040, +320, +48 and +496.
 void object_pair_init(ContextPointer object, uint32_t pair, uint32_t first, uint32_t second) {
     constexpr uint32_t kEntryTable = 196;
-    constexpr uint32_t kFrameBytes = 12;          // saved r12, r13 and pr
     const uint32_t table = object.address + kEntryTable;
 
     const ObjectPair record(pair);
@@ -24,7 +23,6 @@ void object_pair_init(ContextPointer object, uint32_t pair, uint32_t first, uint
     record.set_word_0x28(0);
 
     constexpr uint32_t kCounterBlockBytes = 88, kWideBlockBytes = 136;
-    GuestFrame frame(kFrameBytes);
     call::mem_fill_u32(record.block_0x410(), 0u, kCounterBlockBytes);
     call::mem_fill_u32(record.block_0x140(), 0u, kCounterBlockBytes);
     call::mem_fill_u32(record.block_0x30(), 0u, kWideBlockBytes);
@@ -35,11 +33,8 @@ void object_pair_init(ContextPointer object, uint32_t pair, uint32_t first, uint
 // and +760 (280 bytes).
 void object_pair_reset(uint32_t pair) {
     constexpr uint32_t kFirstBlockBytes = 22, kSecondBlockBytes = 280;
-    {
-        GuestFrame frame(8);   // saved r13 and pr
-        call::object_pair_init(pair, 0u, 1u);
-        call::mem_fill_u32(ObjectPair(pair).block_0x10(), 0u, kFirstBlockBytes);
-    }
+    call::object_pair_init(pair, 0u, 1u);
+    call::mem_fill_u32(ObjectPair(pair).block_0x10(), 0u, kFirstBlockBytes);
     call::mem_fill_u32.tail(ObjectPair(pair).block_0x2f8(), 0u, kSecondBlockBytes);  // a tail call in the original
 }
 

@@ -28,7 +28,6 @@ constexpr uint32_t kSeedOffset = 44;               // match state: s32 used to s
 // (kSlotTableBase + i, for the block's slot count), frees the block's asset entry and marks the table
 // as empty. The block pointer is re-read on every pass as the original does.
 void slot_table_release() {
-    GuestFrame frame(20);    // four saved registers and pr
     if (load<uint32_t>(kSlotTableBlock) == 0) return;
     for (int32_t slot = 0;
          slot < static_cast<int32_t>(load<uint16_t>(load<uint32_t>(kSlotTableBlock) + kBlockSlotCount)); ++slot) {
@@ -43,7 +42,6 @@ void slot_table_release() {
 // signed bytes at `record + 6142`: every position swaps with a random one (a Fisher-Yates variant
 // that picks from the whole table each time).
 void match_draw_setup(uint32_t record, ContextPointer context) {
-    GuestFrame frame(24);    // six words: r13..r9 and pr
     call::rand_seed(load<uint32_t>(load<uint32_t>(context.address + kContextShared) + kSeedOffset));
     const uint32_t table = record + kTableOffset;
     for (int32_t position = 0; position < kTableSize; ++position) {

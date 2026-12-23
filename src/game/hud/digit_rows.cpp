@@ -85,20 +85,14 @@ void draw_state_row(ContextPointer context, uint32_t owner, int32_t timer) {
     const int32_t phase = game_mod(timer, kPeriod);
     const uint32_t frameX = x + static_cast<uint32_t>(style == 0 ? kFrameNear : kFrameFar);
     if (phase == 0) {
-        {
-            GuestFrame frame(24);    // five saved registers and pr
-            call::hud_draw_glyph_cluster(frameX, y + kFrameYOffset, style);
-            call::hud_place_glyph(x, y, code, 0u);
-            call::hud_place_glyph(x, y, code, 1u);
-        }
+        call::hud_draw_glyph_cluster(frameX, y + kFrameYOffset, style);
+        call::hud_place_glyph(x, y, code, 0u);
+        call::hud_place_glyph(x, y, code, 1u);
         call::match_alloc_sprite_layer.tail(x, y, code, 2u);
     } else if (phase == kSecondPhase) {
-        {
-            GuestFrame frame(24);
-            call::hud_draw_glyph_cluster(frameX, y + kFrameYOffset, kSecondStyle);
-            call::hud_place_glyph(x, y, code, 2u);
-            call::hud_place_glyph(x, y, code, 1u);
-        }
+        call::hud_draw_glyph_cluster(frameX, y + kFrameYOffset, kSecondStyle);
+        call::hud_place_glyph(x, y, code, 2u);
+        call::hud_place_glyph(x, y, code, 1u);
         call::match_alloc_sprite_layer.tail(x, y, code, 0u);
     }
 }
@@ -129,7 +123,6 @@ void draw_owner_row(ContextPointer context, uint32_t owner, uint32_t rowArgument
         return;
     }
     {
-        GuestFrame frame(20);    // four saved registers and pr
         const uint32_t frameX = x + static_cast<uint32_t>(style == kNearStyle ? kFrameNear : kFrameFar);
         call::hud_draw_glyph_cluster(frameX, y + kFrameYOffset, style);
     }

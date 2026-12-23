@@ -20,12 +20,8 @@ constexpr uint32_t kModeHandlers[] = {
 // Resets the team selection `selection` (clears the first event queue, rolls the player flags, sets the picks to -2),
 // then hands `side` to the handler of the current match mode; other modes do nothing more.
 void player_dispatch_by_mode(uint32_t selection, uint32_t side, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 8;  // r13 and pr
     const MatchContext ctx(context);
-    {
-        const GuestFrame frame(kFrameBytes);
-        call::match_reset_team_selection_first_queue(selection);
-    }
+    call::match_reset_team_selection_first_queue(selection);
     const uint32_t mode = load<uint32_t>(ctx.state());
     if (mode < sizeof kModeHandlers / sizeof kModeHandlers[0]) tail_call_game<void>(kModeHandlers[mode], side);
 }

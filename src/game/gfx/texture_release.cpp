@@ -24,9 +24,7 @@ int32_t gfx_tex_release_slot(uint32_t table, uint32_t /*unused*/, uint32_t index
     constexpr uint32_t kLastError = 0x0C1B16D8, kFreeFailed = 2;
     constexpr uint32_t kKeepPalettes = 0x0C18A60C, kPalettesEnabled = 0x0C1BEFC0, kPaletteLimit = 0x0C20E184;
     constexpr uint32_t kPalette4 = 5, kPalette8 = 6;
-    constexpr uint32_t kFrameBytes = 68;              // pr, MACL and the locals
     const SavedMacl saved_macl;
-    GuestFrame frame(kFrameBytes);
 
     uint32_t reference = index;
     if (mode == 1) reference = load<uint32_t>(table + index * kTableEntryBytes + kEntryReference);

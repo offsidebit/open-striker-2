@@ -25,7 +25,6 @@ constexpr uint32_t kBoneMatrixBytes = 64;
 // the model.
 void draw_bone_models(uint32_t player, uint32_t view, uint32_t count) {
     constexpr uint32_t kBoneTable = 0x0C17BD20, kModelTable = 0x0C17BD34;
-    GuestFrame frame(36);   // r8-r13, pr and two saved arguments
     for (uint32_t offset = 0; offset < 2 * count; offset += 2) {
         vector_unit::load_matrix(view);
         const int32_t bone = load<int16_t>(kBoneTable + offset);
@@ -100,7 +99,6 @@ void model_draw_players_full_set(uint32_t player, ContextPointer context) {
     int32_t tailKind = 0, tailSlot = 0;
     {
         SavedMacl savedMacl;  // the original saves MACL; the setters it calls change it
-        GuestFrame frame(64);  // r8-r13, fr15, pr, macl and 28 bytes of locals
         if ((load<uint32_t>(player + kFlags) & kDrawnThisPass) == 0) return;
         const int32_t modelSet = load<int8_t>(player + kModelSet);
         const uint32_t models = player + kPartModels + static_cast<uint32_t>(kModelsPerSet * modelSet);
@@ -211,7 +209,6 @@ void model_draw_players_deferred_refresh(uint32_t player, ContextPointer context
     int32_t tailKind = 0, tailSlot = 0;
     {
         SavedMacl savedMacl;  // the original saves MACL; it multiplies, and so do the setters it calls
-        GuestFrame frame(56);  // r8-r13, fr15, pr, macl and 20 bytes of locals
         if ((load<uint32_t>(player + kFlags) & kDrawnThisPass) == 0) return;
         const uint32_t models = player + kPartModels;
 
@@ -323,7 +320,6 @@ void model_draw_ground_shadow(uint32_t player, int32_t layer, uint32_t orientati
     constexpr float kStretchLimit = 0x1.1eb85p-2f;  // 0.28 as the game stores it
     constexpr float kStretch = 1.15f, kMaxStretch = 4.0f;
     constexpr uint32_t kShadowModel = 28858;
-    GuestFrame frame(40);  // fr14, fr15, pr and 28 bytes of locals
 
     vector_unit::load_identity();
     const float height = kLift - static_cast<float>(layer) * kLayerStep;

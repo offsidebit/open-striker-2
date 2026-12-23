@@ -13,7 +13,6 @@ namespace vs2::game::sdk {
 int32_t sy_cfg_get_default_language(uint32_t out) {
     constexpr uint32_t kLanguage = 11;            // s8 in the block
     if (out == 0) return -1;
-    GuestFrame frame(8);   // r14, pr
     store<uint32_t>(out, 0);
     const uint32_t block = call::sys_cfg_get_block_info_if_ready();
     if (block == 0) return -1;

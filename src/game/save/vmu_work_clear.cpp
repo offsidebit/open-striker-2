@@ -18,7 +18,6 @@ constexpr uint32_t kWorkTablesBytes = 2624;
 
 // save_clear_1024_block @0C032898: zeroes the 1024-byte block at 0C1B2550; returns 0.
 uint32_t clear_work_block() {
-    GuestFrame frame(4);   // pr
     call::mem_set_bytes(kWorkBlock, 0u, kWorkBlockBytes);
     return 0;
 }
@@ -26,7 +25,6 @@ uint32_t clear_work_block() {
 // save_init_work_tables_helper @0C0331A8: zeroes the 2624 bytes at 0C1B4968, then calls the empty hook 0C03ED28;
 // returns 0.
 uint32_t clear_work_tables() {
-    GuestFrame frame(4);   // pr
     call::mem_set_bytes(kWorkTables, 0u, kWorkTablesBytes);
     call::engine_empty_return();
     return 0;

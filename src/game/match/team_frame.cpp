@@ -49,7 +49,6 @@ void pick_nearest_players(ContextPointer context, uint32_t teamAddress) {
     constexpr float kFarAway = 500.0f;
     const TeamRecord team(teamAddress);
     const MatchContext match(context);
-    GuestFrame frame(52);  // six saved registers, pr and 24 bytes of locals
 
     // The original also keeps the second distance in a local; it is never read.
     int32_t nearest = team.last_player(), second = team.last_player();
@@ -119,10 +118,7 @@ void team_frame_update(ContextPointer context, uint32_t team) {
         0x0C0FFE22,  // player_calc_motion_speed
         0x0C0FF2D2,  // player_update_ball_distance
     };
-    {
-        GuestFrame frame(8);  // one saved register and pr
-        for (const uint32_t step : kSteps) call_game(step, context, team);
-    }
+    for (const uint32_t step : kSteps) call_game(step, context, team);
     // The original branches into the pick after popping its frame.
     pick_nearest_players(context, team);
 }
@@ -166,10 +162,7 @@ void reset_team_selection_a(ContextPointer context, uint32_t selection) {
     const uint32_t teamAddress =
         MatchContext(context).team(load<uint32_t>(load<uint32_t>(context.address + kSideRecord) + kTeamIndex));
     const TeamRecord team(teamAddress);
-    {
-        GuestFrame frame(12);  // two saved registers and pr
-        call::player_event_queue_clear();
-    }
+    call::player_event_queue_clear();
     roll_player_flags(context, team);
     store<int32_t>(selection, kNone);
     store<int32_t>(selection + 4, kNone);
@@ -186,10 +179,7 @@ void reset_team_selection_b(ContextPointer context, uint32_t selection) {
     const uint32_t teamAddress =
         MatchContext(context).team(load<uint32_t>(load<uint32_t>(context.address + kSideRecord) + kTeamIndex));
     const TeamRecord team(teamAddress);
-    {
-        GuestFrame frame(12);  // two saved registers and pr
-        call::player_event_queue2_clear();
-    }
+    call::player_event_queue2_clear();
     roll_player_flags(context, team);
     store<int32_t>(selection, kNone);
     fill_none(selection + 12, selection + 24);
@@ -213,7 +203,6 @@ void set_team_speeds(ContextPointer context, uint32_t record) {
         const uint32_t index = load<uint32_t>(team + 4 + 4 * i);
         return load<uint32_t>(match.player(index) + kPlayerLink);
     };
-    GuestFrame frame(28);  // six saved registers and pr
     for (uint32_t i = 0; i < kPlayers; ++i) {
         call::player_set_speed(link(first, i), 0u, value);
         call::player_set_speed(link(second, i), 1u, value);

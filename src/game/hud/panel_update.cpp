@@ -50,8 +50,6 @@ uint32_t panel_sprite(uint32_t panel, uint32_t slot, uint32_t index) {
 // picks from the panel's +0x04 counter.
 void panel_redraw_slots(uint32_t panel_address) {
     const PanelRecord panel(panel_address);
-    // Saved r10..r13 and pr.
-    GuestFrame frame(20);
     panel.set_redraw_a(1);
     panel.set_redraw_b(1);
     const int32_t layer = call::player_state_two_flag(panel.kind_counter_word());
@@ -66,8 +64,6 @@ void panel_redraw_slots(uint32_t panel_address) {
 // and 3 and clears it and the two floats.
 void panel_update_meter(uint32_t panel_address) {
     const PanelRecord panel(panel_address);
-    // Saved r13 and pr.
-    GuestFrame frame(8);
     {
         GuestFrame push(4);
         store<uint32_t>(push[0], 1);
@@ -89,7 +85,6 @@ void panel_update_meter(uint32_t panel_address) {
 void panel_place_sprites(ContextPointer context, uint32_t panel_address) {
     const PanelRecord panel(panel_address);
     constexpr int16_t kSubstateHidden = 9, kSubstate11 = 11, kSubstate2 = 2;
-    GuestFrame frame(32);    // saved r8..r13, pr and the panel
     for (uint32_t slot = 0; slot < kSlotCount; ++slot) {
         for (uint32_t index = 0; index < kSpritesPerSlot; ++index) {
             const uint32_t sprite = panel_sprite(panel_address, slot, index);
@@ -111,12 +106,9 @@ void panel_place_sprites(ContextPointer context, uint32_t panel_address) {
 // hud_update_panel: the panel's per-frame update: the meter, the power gauge
 // reset, the slots' redraw and (as a tail call) the sprites' placement.
 void panel_update(uint32_t panel) {
-    {
-        GuestFrame frame(8);    // saved r13 and pr
-        call::hud_panel_update_meter(panel);
-        call::hud_reset_power_gauge();
-        call::hud_panel_redraw_slots(panel);
-    }
+    call::hud_panel_update_meter(panel);
+    call::hud_reset_power_gauge();
+    call::hud_panel_redraw_slots(panel);
     call::hud_panel_place_sprites.tail(panel);
 }
 
@@ -124,7 +116,6 @@ void panel_update(uint32_t panel) {
 // layers 0 and 2, then puts every panel sprite on row 53 below the screen
 // origin and places it.
 void panel_clear_slots(uint32_t panel) {
-    GuestFrame frame(28);    // saved r8..r13 and pr
     call::hud_reset_power_gauge();
     for (uint32_t slot = 0; slot < kSlotCount; ++slot) {
         call::hud_hide_slot_rect(panel, slot, 0u);
@@ -147,8 +138,6 @@ void panel_reset_meters(ContextPointer context, uint32_t panel_address) {
     constexpr int8_t kSlotStateFinished = 37;     // the state code tested (meaning not identified)
     constexpr uint32_t kSlotWord14 = 0x14, kSlotWordSet = 1;
     constexpr uint32_t kMeterCounters = 0x08, kMeterFloats = 0x20, kMeterWords = 0x108;
-    // Saved r8..r13, fr15, pr and two locals.
-    GuestFrame frame(40);
     for (uint32_t side = 0; side < kSlotCount; ++side) {
         const match::SlotRecord slot = match::MatchRecord(context).slot(side);
         if (slot.state() == kSlotStateFinished || load<uint32_t>(slot.address() + kSlotWord14) == kSlotWordSet) {
@@ -187,8 +176,6 @@ void panel_start(ContextPointer context, uint32_t panel_address) {
     const auto rank = [](uint32_t index) {
         return static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(kRanks + index)));
     };
-    // Saved r8..r13, pr and three locals.
-    GuestFrame frame(40);
     call::hud_panel_reset_meters(panel_address);
     if (HudMatchState(match::MatchContext(context).match_state()).phase() != kPhaseShown) return;
     PanelRecord(panel_address).set_kind_counter(kStartKind);

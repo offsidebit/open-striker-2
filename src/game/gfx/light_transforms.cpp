@@ -21,19 +21,16 @@ constexpr uint32_t kAmbientDirection = 0x0C18A844, kViewAmbientDirection = 0x0C0
 // rigid inverse, transforms the direction and the position of every light in use; the matrix is popped by tail
 // call. The original keeps five registers and pr on the stack.
 void gfx_light_table_transform_entries_to_view_space() {
-    {
-        GuestFrame frame(24);
-        call::gfx_mtx_push(0u);
-        call::gfx_mtx_invert_rigid_from_registers();
-        for (uint32_t i = 0;;) {
-            const uint32_t light = kLights + kLightBytes * i;
-            if (load<int16_t>(light) != 0) {
-                call::gfx_mtx_transform_dir(light + kDirection, light + kViewDirection);
-                call::gfx_mtx_transform_point_xyz(light + kPosition, light + kViewPosition);
-            }
-            if (++i >= kLightCount) break;
-            loop_back_edge(0x0C028442);
+    call::gfx_mtx_push(0u);
+    call::gfx_mtx_invert_rigid_from_registers();
+    for (uint32_t i = 0;;) {
+        const uint32_t light = kLights + kLightBytes * i;
+        if (load<int16_t>(light) != 0) {
+            call::gfx_mtx_transform_dir(light + kDirection, light + kViewDirection);
+            call::gfx_mtx_transform_point_xyz(light + kPosition, light + kViewPosition);
         }
+        if (++i >= kLightCount) break;
+        loop_back_edge(0x0C028442);
     }
     call::gfx_mtx_pop.tail(1u);
 }

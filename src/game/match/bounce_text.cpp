@@ -81,7 +81,6 @@ void bounce_text_step() {
 void grow_text_step() {
     constexpr int32_t kDoubleUntil = 6, kGrowUntil = 20, kSettleFrame = 14;
     constexpr int32_t kShownLead = 6, kOffsetDivisor = 3, kRowOffset = 6;
-    GuestFrame frame(16);    // r13, r12, r11 and pr
     const int32_t now = load<int32_t>(kFrame);
     if (now < kDoubleUntil) {
         store<uint32_t>(kShownFrame, static_cast<uint32_t>(now) * 2);
@@ -190,12 +189,10 @@ void put_scrolling_rows() {
 //   * other screens: half a row per frame for 6 frames, then row + 2.
 // Every frame counts in 0C35D8AC.
 void vmu_text_effect_frame() {
-    constexpr uint32_t kFrameBytes = 36;   // six saved registers, pr and two words of locals
     constexpr uint8_t kBlockScreen = 15;
     constexpr int32_t kStepFrames = 7;     // frame 7 is step 0 of the opening
 
     {
-        GuestFrame frame(kFrameBytes);
         const uint32_t screen = load<uint8_t>(kScreen);
         const auto frames = [] { return load<int32_t>(kFrame); };
         const auto advance_frame = [] { store<int32_t>(kFrame, load<int32_t>(kFrame) + 1); };
@@ -282,7 +279,6 @@ void vmu_text_effect_frame() {
 //     from frame 346;
 //   * frame 360 restarts the timeline.
 void vmu_timeline_frame() {
-    constexpr uint32_t kFrameBytes = 36;              // six saved registers, pr and two words of locals
     constexpr uint32_t kTimelineEntry = 0x0C35DEBA;   // u8: the current timeline entry
     constexpr uint32_t kTimeline = 0x0C17B5F8;        // two bytes per entry: start frame, first row
     constexpr int32_t kRestart = 360, kClosingStart = 278, kGrowStart = 283, kOpenStart = 307;
@@ -296,7 +292,6 @@ void vmu_timeline_frame() {
     const auto counter = [] { return load<int32_t>(kFrame); };
     const auto advance_counter = [] { store<int32_t>(kFrame, load<int32_t>(kFrame) + 1); };
     {
-        GuestFrame frame(kFrameBytes);
         const int32_t frames = now();
         if (frames >= kRestart) {
             store<int32_t>(kFrame, 0);

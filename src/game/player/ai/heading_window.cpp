@@ -34,7 +34,6 @@ int32_t heading_in_target_window(uint32_t player, float x, float z, ContextPoint
     constexpr float kSideScale = 52.375f;  // 0x42518000
     constexpr float kOtherScale = 0x1.747ae0p+5f;  // game value 46.5599976 (0x423A3D70)
 
-    GuestFrame frame(36);  // two saved registers, four float registers, the return address and two local words
     const uint32_t slot =
         load<uint32_t>(context.address + kContextSlots + 4 * static_cast<int32_t>(load<int8_t>(player + kPlayerSlot)));
     const uint32_t sub = load<uint32_t>(player + kPlayerSub);

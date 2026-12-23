@@ -35,7 +35,6 @@ int32_t side_can_score(ContextPointer context) {
     constexpr uint32_t kMask = 68, kTeams = 92;
     constexpr int32_t kNoSide = -2;
     const SavedMacl savedMacl;    // the original saves and restores MACL around its multiplies
-    GuestFrame frame(32);         // r13, r12, r11, pr, macl and 12 bytes of locals
 
     const MatchRecord record(context);
     const uint32_t recordIndex = load<uint8_t>(kRecordIndex);

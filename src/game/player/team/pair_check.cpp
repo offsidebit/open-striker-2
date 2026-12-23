@@ -27,7 +27,6 @@ int32_t player_check_no_blocking_holder(ContextPointer context) {
     constexpr uint32_t kTeamSlot = 628, kSlotActive = 19, kSlotKind = 24, kSlotType = 16, kTeamFlag = 741;
     constexpr uint8_t kKindHolder = 1, kTypeHolder = 14;
     constexpr int32_t kPlayers = 22;
-    const GuestFrame frame(4);
     const MatchContext ctx(context);
     if (call::player_check_match_owner() != 0) {
         if (load<uint32_t>(ctx.world() + kWorldPending) != 0) return 0;
@@ -51,11 +50,9 @@ void player_request_random_action(uint32_t owner, ContextPointer context) {
     constexpr uint32_t kTableA = 0x0C139720, kTableB = 0x0C139DE0, kTableC = 0x0C1396E0, kTableD = 0x0C139DC0;
     constexpr uint32_t kTableE = 0x0C139700, kTableF = 0x0C1396C0;
     constexpr uint8_t kModeSix = 2;
-    constexpr uint32_t kFrameBytes = 16;
     constexpr uint32_t kSixCases = 0x40C00000, kFiveCases = 0x40A00000;  // 6.0f, 5.0f
     uint32_t table;
     {
-        const GuestFrame frame(kFrameBytes);
         const uint32_t options = load<uint32_t>(context.address + kCtxOptionsWord);
         if (load<uint8_t>(options + kOptionsMode) == kModeSix) {
             const float roll = call::rand_float_abs() * float_from_bits(kSixCases);

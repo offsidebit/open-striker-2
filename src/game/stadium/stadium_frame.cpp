@@ -54,7 +54,6 @@ bool in_view(int32_t section) { return section_flags("stadium_frame_dispatch").i
 // marker pair. Kind 12 neither steps the effect table nor draws the effects
 // or ticks the AI slots.
 void frame_dispatch(ContextPointer context, uint32_t stadium, uint32_t full) {
-    constexpr uint32_t kFrameBytes = 36;               // six saved registers, pr and two words of locals
     constexpr uint8_t kKindTableFirst = 4;              // kinds from here use the model tables
     constexpr uint8_t kKindNoEffects = 12;
     constexpr uint32_t kKindSectionCounts = 0x0C17AA7E;  // s8 per kind from 4
@@ -65,7 +64,6 @@ void frame_dispatch(ContextPointer context, uint32_t stadium, uint32_t full) {
     constexpr uint32_t kKind5ExtraModels = 0x0C173F64, kKind6ExtraModels = 0x0C174966;
     constexpr uint32_t kKind5 = 1, kKind6 = 2;           // counted from kind 4
 
-    GuestFrame frame(kFrameBytes);
     const auto match_state = [&] { return load<uint32_t>(context.address + kMatchState); };
     const auto kind = [&] { return load<uint8_t>(stadium); };
     const bool fullFrame = full == 1;

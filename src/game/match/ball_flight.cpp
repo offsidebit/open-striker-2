@@ -241,8 +241,6 @@ void bounce(uint32_t ring, ContextPointer context) {
 }  // namespace
 
 void ring_update_object_velocity(uint32_t ring, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 80;  // r10..r13, fr12..fr15, pr and 44 bytes of locals
-    const GuestFrame frame(kFrameBytes);
 
     // Drag (stronger low and slow) and gravity; no gravity on the ground.
     const float speed = guarded_root(load_field(ring, kVerticalVelocity) * load_field(ring, kVerticalVelocity) +

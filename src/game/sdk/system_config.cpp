@@ -20,7 +20,6 @@ constexpr int32_t kFailed = -1;
 // configuration handle, for any other mode, or when the flash write fails. The byte is stored before the flash
 // write is attempted, so it stays set even when that fails.
 int32_t sy_cfg_set_sound_mode(uint32_t mode) {
-    GuestFrame frame(4);   // the return address
     if (load<uint32_t>(kConfigHandle) == 0) return kFailed;
     if (mode != 0 && mode != 1) return kFailed;
     store<uint8_t>(kSoundMode, static_cast<uint8_t>(mode));

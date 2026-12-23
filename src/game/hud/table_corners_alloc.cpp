@@ -16,7 +16,6 @@ void table_corners_alloc() {
     constexpr uint32_t kLayer = 2, kColumn = 5, kRowOffset = 52;
     constexpr uint32_t kUpperFrame = 21015, kLowerFrame = 21014;
     {
-        GuestFrame frame(4);   // saved pr
         const uint32_t upper = call::gd_status_second_word_get() - load<uint8_t>(kCornerHeight) + kRowOffset;
         call::sprite_layer_alloc(kLayer, kColumn, upper, kUpperFrame);
         const uint32_t lower = call::gd_status_second_word_get() + kRowOffset;

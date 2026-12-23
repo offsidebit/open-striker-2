@@ -70,7 +70,6 @@ void apply_slot(ContextPointer context, uint32_t time, uint32_t index) {
     constexpr float kContactTolerance = 0.5f;
     constexpr int32_t kMargin = 16;
     constexpr int32_t kLookAhead = 4;
-    GuestFrame frame(44);  // r8..r13, fr15, pr and 12 bytes of locals
 
     const uint32_t player = MatchContext(context).player(index);
     const uint32_t actionIndex = load<uint32_t>(per_player(kActionIndex, index));
@@ -125,7 +124,6 @@ void apply_players(ContextPointer context, int32_t mode, uint32_t time) {
     constexpr uint32_t kRing = 0x04;
     constexpr uint32_t kTimeField = 44;
     constexpr uint32_t kModeFlags = 80, kModeClear = 4;
-    GuestFrame frame(32);  // r8..r13, pr and the clear mask
     call::match_event_set_words(load<uint32_t>(context.address + kRing), load<uint32_t>(kEventWords),
               load<uint32_t>(kEventWords + 4), load<uint32_t>(kEventWords + 8));
     for (uint32_t index = 0; index < kPlayers; ++index) {
@@ -179,8 +177,6 @@ void read_player_frame(ContextPointer context, int32_t frame, uint32_t fraction)
     };
     const auto time_byte = [&](uint32_t record, uint32_t index) { return times_256(record + kTimeBytes + index); };
 
-    // Saved r8..r10, r12, r13, pr and three locals.
-    GuestFrame guestFrame(36);
     const uint32_t previous = call::replay_record_address(kPlayerKind, frame - kRecordPeriod);
     const uint32_t current = call::replay_record_address(kPlayerKind, frame);
     const uint32_t next = call::replay_record_address(kPlayerKind, frame + kRecordPeriod);

@@ -48,8 +48,6 @@ constexpr int16_t kClockExchange = 7;
 constexpr int32_t kDrawSpan = 36, kTeamCount = 37;  // drawn team = (other cell's code + rand % 36) % 37
 constexpr float kRandomWordScale = 2.0f;
 
-// Six registers, fr15, pr and 8 bytes (the swap flag pointer and the mode byte).
-constexpr uint32_t kFrameBytes = 40;
 
 int32_t team_code(uint32_t cell) { return load<int8_t>(cell + kCellTeam); }
 bool marked(uint32_t cell) { return load<int8_t>(cell + kCellMark) == kMarkPlayer; }
@@ -108,7 +106,6 @@ void draw_random_word(uint32_t address) {
 // the flag byte for side 0 and 0 for side 1, and the side's unmarked byte), and the random words drawn.
 void match_set_up_sides(uint32_t firstCell, uint32_t secondCell, uint32_t swapFlag, uint32_t mode,
                         ContextPointer context) {
-    const GuestFrame frame(kFrameBytes);
     const uint32_t matchRecord = context.address + kContextMatchRecord;
     const int8_t modeByte = static_cast<int8_t>(mode);
     store<uint8_t>(swapFlag, 0);

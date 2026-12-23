@@ -53,9 +53,6 @@ constexpr float kMaxBarRise = 10.0f;
 constexpr float kSpinScale = 14.0f, kSpinDivisor = 40.0f;
 constexpr float kNegativeZero = -0.0f;             // added to the velocity before taking its heading
 
-// Frame: r8..r13, fr12..fr15 and pr (44 bytes) and 176 bytes of locals.
-constexpr uint32_t kFrameBytes = 44 + 176;
-
 // A bar of the goal frame: its cross-section axes `u`, `v` (the step is turned in this plane), its own axis `w`,
 // the centre (cu, cv) of the cross-section, and `side`, the cross-section axis that is not x (centre `sideCentre`).
 // `postZ` is the post's z, which also bounds the crossbar.
@@ -229,7 +226,6 @@ bool BallStep::collide(const Bar& bar) const {
 // ball_collide_goal_frame(ball, goal-line x, post z): the post at (x, z) and then the crossbar; non-zero when the
 // ball touched either (its position, velocity and spin then changed).
 int32_t collide_goal_frame(uint32_t ball, float goalX, float postZ, ContextPointer context) {
-    GuestFrame frame(kFrameBytes);
     const BallStep step(ball, context);
     const Bar post{kX, kZ, kY, kZ, goalX, postZ, goalX, postZ, postZ, true};
     const Bar crossbar{kY, kX, kZ, kY, kBarY, goalX, goalX, kBarY, postZ, false};

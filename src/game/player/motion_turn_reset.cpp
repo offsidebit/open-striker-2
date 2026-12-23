@@ -13,11 +13,8 @@ namespace vs2::game::player {
 void reset_motion_turn_small(uint32_t player) {
     constexpr float kTurnRate = 0x1.ccccccp+0f;   // 1.8 (0x3FE66666)
     constexpr float kReach = 10.0f, kStep = 5.0f;
-    {
-        GuestFrame frame(8);   // saved r13 and pr
-        call::player_reset_motion(player);
-        call::player_reset_turn_state(player);
-    }
+    call::player_reset_motion(player);
+    call::player_reset_turn_state(player);
     store<float>(player + 108, 0.0f);
     store<float>(player + 36, 0.0f);
     store<float>(player + 112, kTurnRate);

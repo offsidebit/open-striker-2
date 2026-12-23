@@ -21,8 +21,6 @@ constexpr int8_t kPlainCell = 112;                  // cells of this kind are dr
 constexpr uint32_t kClockHolder = 52, kClockObject = 44;   // context +52 -> object, whose word +44 is the clock
 constexpr int32_t kPulsePeriod = 60, kPulseCentre = 30;
 
-constexpr uint32_t kFrameBytes = 52;   // six saved registers, four saved floats, pr and 8 bytes of locals
-
 constexpr float kColumnBase = 16.0f, kColumnStep = 152.0f, kColumnShift = 8.0f;
 constexpr float kLowPageY = 100.0f, kHighPageY = 260.0f, kRowStep = 24.0f, kRowShift = 56.0f;
 constexpr float kFadeSpan = 20.0f;
@@ -37,7 +35,6 @@ constexpr float kDepth = 0x1.0385c4p-9f;   // 0.00198 as the game stores it (0x3
 // Draws the four rows of page `index % 4` (the column) of the grid at `cells`; `index` above 3 selects a lower
 // band of the screen. Row i is drawn only once `limit` passes its slot at 40 * i + 20, fading in over 20 units.
 void hud_draw_menu_page(ContextPointer context, uint32_t cells, int32_t index, int32_t limit) {
-    GuestFrame frame(kFrameBytes);
 
     const int32_t column = index % kPageColumns;
     const float page_y = index > kLastLowColumn ? kHighPageY : kLowPageY;

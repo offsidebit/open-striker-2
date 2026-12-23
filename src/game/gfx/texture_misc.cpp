@@ -73,7 +73,6 @@ uint32_t gfx_tex_query_all(uint32_t table) {
 void tex_refresh_all() {
     constexpr uint32_t kSlotTablePointer = 0x0C1BE578, kSlotCount = 0x0C1BE57C;
     constexpr uint32_t kSlotBytes = 60, kDataPointer = 40;
-    GuestFrame frame(16);  // saved r12..r14 and pr
     call::tex_flush_sort_queues();
     uint32_t slot = load<uint32_t>(kSlotTablePointer);
     for (int32_t index = 0; index < load<int32_t>(kSlotCount); ++index, slot += kSlotBytes) {
@@ -85,7 +84,6 @@ void tex_refresh_all() {
 // at +20 and returns it.
 uint32_t tex_compute_data_size(uint32_t descriptor) {
     constexpr uint32_t kFlagCompressed = 0x08, kFlagPlanar = 0x20;
-    GuestFrame frame(8);  // saved r14 and pr
     uint32_t size;
     if ((load<uint32_t>(descriptor) & kKindMask) == kBlockKind) {
         size = call::gfx_tex_size_from_header(descriptor);
@@ -105,7 +103,6 @@ uint32_t tex_compute_data_size(uint32_t descriptor) {
 // Frees the memory behind a descriptor: the special kind through its own routine, the others by block handle.
 // Returns 0, or 7 when it is not found.
 int32_t tex_free_slot(uint32_t descriptor) {
-    GuestFrame frame(8);  // saved r14 and pr
     if ((load<uint32_t>(descriptor) & kKindMask) == kBlockKind)
         return call::tex_bank_release_slot_block(descriptor);
     return call::tex_free_block(load<uint32_t>(descriptor + kBlockHandle));
@@ -116,7 +113,6 @@ int32_t tex_free_slot(uint32_t descriptor) {
 // memory) additionally reports the failure through the error handler. Returns the allocation result.
 uint32_t tex_alloc_by_format(uint32_t descriptor, uint32_t width, uint32_t height, uint32_t type) {
     constexpr uint32_t kOutOfMemory = 3;
-    GuestFrame frame(12);  // saved r13, r14 and pr
     const int32_t unsupported = call::tex_compute_format_descriptor(descriptor, width, height, type);
     if (unsupported != 0) return static_cast<uint32_t>(unsupported);
     uint32_t result;

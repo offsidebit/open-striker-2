@@ -58,8 +58,6 @@ void draw_card_frame(ContextPointer context, uint32_t sideArgument) {
     const auto column_width = [] { return LayoutEntry(kColumnEntry).width(); };
     const auto bottom_y = [](uint32_t top) { return top + LayoutEntry(kRowEntry).height(); };
 
-    // Saved r8..r13, pr and 52 bytes of locals.
-    GuestFrame frame(80);
     const uint32_t innerDrop = LayoutEntry(kInnerEntry).width() + 1;
     const uint32_t side = sideArgument & 0xFF;
     // The second side's card ends at kSecondRight (kept to a byte, as the original stores it).

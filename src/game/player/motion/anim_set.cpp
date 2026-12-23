@@ -38,7 +38,6 @@ int32_t start_animation(uint32_t record, int32_t anim, uint32_t flags, float fra
     constexpr uint32_t kKeptFlags = 0x60A0, kStartedFlag = 0x1000;
     constexpr uint32_t kFlagClear74 = 0x10, kFlagClear34 = 0x40, kFlagMirror = 2;
     constexpr uint32_t kWord74 = 0x74, kWord78 = 0x78, kWord34 = 0x34, kWord38 = 0x38;
-    constexpr uint32_t kSavedBytes = 20;  // four saved registers and the return address
 
     if (anim > kMaxAnim) {
         rate = 1.0f;
@@ -49,21 +48,18 @@ int32_t start_animation(uint32_t record, int32_t anim, uint32_t flags, float fra
     store<uint16_t>(record + kAnimId, static_cast<uint16_t>(anim));
     store<uint32_t>(record + kAnimFlags, flags | (load<uint32_t>(record + kAnimFlags) & kKeptFlags) | kStartedFlag);
     store<float>(record + kAnimRate, rate);
-    {
-        const GuestFrame guestFrame(kSavedBytes);
-        call::player_anim_set_frame(record, frame);
-        if ((load<uint32_t>(record + kAnimFlags) & kFlagClear74) == kFlagClear74) {
-            store<uint32_t>(record + kWord78, 0);
-            store<uint32_t>(record + kWord74, 0);
-        }
-        if ((load<uint32_t>(record + kAnimFlags) & kFlagClear34) == kFlagClear34) {
-            store<uint32_t>(record + kWord38, 0);
-            store<uint32_t>(record + kWord34, 0);
-        }
-        call::model_load_mesh_header(record);
-        call::player_reset_slot_timer(record);
-        call::player_update_slot_flag_5e(record);
+    call::player_anim_set_frame(record, frame);
+    if ((load<uint32_t>(record + kAnimFlags) & kFlagClear74) == kFlagClear74) {
+        store<uint32_t>(record + kWord78, 0);
+        store<uint32_t>(record + kWord74, 0);
     }
+    if ((load<uint32_t>(record + kAnimFlags) & kFlagClear34) == kFlagClear34) {
+        store<uint32_t>(record + kWord38, 0);
+        store<uint32_t>(record + kWord34, 0);
+    }
+    call::model_load_mesh_header(record);
+    call::player_reset_slot_timer(record);
+    call::player_update_slot_flag_5e(record);
 
     const float length = static_cast<float>(static_cast<int32_t>(load<uint16_t>(record + kAnimLength)));
     store<float>(record + kAnimLengthA, length);

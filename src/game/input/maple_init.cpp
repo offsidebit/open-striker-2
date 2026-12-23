@@ -30,7 +30,6 @@ void align_word(uint32_t address) {
 // Points the driver at its context, installs the two DMA buffers (aligned and made uncached), sets up the bus,
 // sends the first command to each port that is marked active, and fills the configuration block. Returns 0.
 uint32_t maple_init_context(uint32_t send_buffer, uint32_t /*unused*/, uint32_t receive_buffer) {
-    GuestFrame frame(32);  // seven saved registers and the return address
     store<uint32_t>(kMapleContextPointer, kContext);
     store<uint32_t>(MapleContext(kContext).send_buffer_address(), send_buffer);
     store<uint32_t>(MapleContext::current().receive_buffer_address(), receive_buffer);

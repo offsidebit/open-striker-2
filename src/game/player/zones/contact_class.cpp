@@ -31,11 +31,9 @@ int32_t player_classify_contact(uint32_t player, ContextPointer context) {
     constexpr uint32_t kSlotRange = 752, kSlotScale = 76, kSlotModeA = 60, kSlotModeB = 61;
     constexpr uint32_t kRecordType = 16;
     constexpr int32_t kTurnLimit = 8191;
-    constexpr uint32_t kFrameBytes = 12;
     const float kSidewaysLimit = float_from_bits(0x41119999);  // 9.1
     const float kRangeA = float_from_bits(0x40400000), kRangeB = float_from_bits(0x40A00000);
     const float kSpeedBoundary = float_from_bits(0x40723D70);  // 3.785
-    const GuestFrame frame(kFrameBytes);
     const uint32_t team = load<uint32_t>(player + kPlayerTeamRecord);
     const uint32_t slot =
         load<uint32_t>(context.address + kCtxSlotRecords +
@@ -79,11 +77,9 @@ void player_choose_stance(uint32_t player, ContextPointer context) {
     constexpr uint32_t kCtxSlots = 12, kSlotsFirst = 36, kSlotSize = 36, kSlotBusy = 24;
     constexpr uint32_t kQueueFirst = 8, kQueueSecond = 9, kQueueNext = 125;
     constexpr uint32_t kPlayerAction = 204, kPlayerStance = 205, kLinkedKind = 14;
-    constexpr uint32_t kFrameBytes = 12;
     constexpr int16_t kPhaseNine = 9;
     const float kLikely = float_from_bits(0x3EB33333), kHalf = float_from_bits(0x3F000000);
     const MatchContext ctx(context);
-    const GuestFrame frame(kFrameBytes);
     const uint32_t state = load<uint32_t>(context.address + kCtxState);
     const uint32_t linked = ctx.player(static_cast<int32_t>(load<uint32_t>(state + kStateSlot)));
     const uint32_t action = load<uint8_t>(player + kPlayerAction);

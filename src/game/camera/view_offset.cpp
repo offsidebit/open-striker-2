@@ -29,7 +29,6 @@ constexpr float kOffsetLength = 436.5f;               // 0x43DA4000
 // FPSCR.SZ = 0.
 void compute_view_offset() {
     gfx::vector_unit::require_single_moves("camera_compute_view_offset_436_5");
-    GuestFrame frame(16);   // saved r14, r13, r12 and pr
     call::camera_select_matrix_stack(kStackTwo);
     call::gfx_mtx_transpose();
     call::gfx_mtx_transform_dir(kDirectionA, kViewOffset);

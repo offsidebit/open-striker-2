@@ -22,7 +22,6 @@ constexpr uint32_t kBlockFlag = 221;           // team block: byte, 0 or 1
 constexpr uint32_t kRecordBytes = 16;
 constexpr uint32_t kDefaultRecord = 0x0C12BE80;    // copied when the entry is not the team's selected player
 constexpr uint32_t kSelectedRecord = 0x0C12BEE0;   // copied when it is
-constexpr uint32_t kFrameBytes = 4;                // the saved return address
 
 }  // namespace
 
@@ -31,7 +30,6 @@ constexpr uint32_t kFrameBytes = 4;                // the saved return address
 // the second default record and its flag becomes 1 when the team record's byte at +58 (+59 when the sides float
 // at +32 is not above zero) is non-zero. Otherwise it receives the first default record and the flag stays as it is.
 void team_state_block_init(uint32_t block, uint32_t entry, ContextPointer context) {
-    const GuestFrame frame(kFrameBytes);
     const uint32_t sides = load<uint32_t>(context.address + kContextSides);
     const int32_t teamIndex = load<int8_t>(entry + kEntryTeamIndex);
     // The original loads the team record before it knows the entry matches.

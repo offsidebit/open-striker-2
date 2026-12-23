@@ -26,7 +26,6 @@ void show_banner_text(uint32_t text) {
     constexpr uint32_t kTop = 5;
     uint32_t y;
     {
-        GuestFrame frame(4);   // saved pr
         call::hud_draw_banner_frame();
         PushedWords savedText{text};
         y = call::gd_status_first_word_get() + kTop;

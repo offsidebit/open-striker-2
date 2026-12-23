@@ -42,7 +42,6 @@ constexpr int8_t kEntryReady = 2;
 
 // save_slot_entry_step(port, cursor, other port's cursor) -> cursor. The context (r14) holds the pad words.
 uint32_t slot_entry_step(uint32_t port, uint32_t cursor, uint32_t otherCursor, ContextPointer context) {
-    GuestFrame frame(36);   // r13, r12, r11, r10, r9, r8, pr and two words of locals
     const uint32_t ownState = kPortState + port;
     const uint32_t otherPort = port ^ 1;
     const int8_t editing = load<int8_t>(kEditing + port);

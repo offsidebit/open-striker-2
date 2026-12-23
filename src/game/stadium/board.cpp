@@ -27,7 +27,6 @@ constexpr uint32_t kTargetRecord = 32;             // controller: the record rec
 void show_board(uint32_t /*unused*/, uint32_t board, uint32_t choice, ContextPointer context) {
     uint32_t value;
     {
-        GuestFrame frame(20);    // two saved registers, pr and two locals
         const int32_t board_index = static_cast<int8_t>(board);
         const int32_t choice_index = static_cast<int8_t>(choice);
         call::rand_seed(load<uint32_t>(load<uint32_t>(context.address + kMatchState) + kSeedOffset));

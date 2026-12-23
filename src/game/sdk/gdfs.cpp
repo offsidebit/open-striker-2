@@ -31,8 +31,6 @@ uint32_t gd_fs_get_le4(uint32_t bytes) {
 // closed handle is left alone.
 void gd_fs_close(uint32_t handle) {
     constexpr int16_t kFirstBusyStatus = 2, kLastBusyStatus = 4;
-    constexpr uint32_t kFrameBytes = 8;             // r14 and pr
-    GuestFrame frame(kFrameBytes);
     if (handle == 0) return;
     const GdFsHandle file(handle);
     if (file.in_use() == 0) return;

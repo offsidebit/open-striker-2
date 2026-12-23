@@ -696,7 +696,6 @@ void finish_step(const Step& s) {
 // ai_state_code_step @0C06B4BC (see the file comment).
 void state_code_step(uint32_t record, uint32_t player, ContextPointer context) {
     constexpr uint8_t kFirstCode = 2, kCodeCount = 82;
-    GuestFrame frame(40);  // r8-r13, fr14, fr15, pr and the player's object index kept at +0
     const Step s{record, player, load<uint32_t>(player + kPlayerAi), context.address};
     const int32_t object = load<int16_t>(player + kPlayerObjectIndex);
     store<int16_t>(record + kRecordFrames, static_cast<int16_t>(load<int16_t>(record + kRecordFrames) + 1));

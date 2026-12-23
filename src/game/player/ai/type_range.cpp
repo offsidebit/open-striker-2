@@ -78,8 +78,6 @@ constexpr float kTargetNear = 1.0f;  // 0x3F800000 (fldi1)
 constexpr uint32_t kRangeFrameBytes = 24;
 constexpr uint32_t kLocalSpeedOut = 0, kLocalZoneOut = 4, kLocalSecondObject = 8;
 
-// ai_other_player_lower_profile's frame: r13..r9, fr15 and pr.
-constexpr uint32_t kLowerProfileFrameBytes = 28;
 
 uint32_t object_record(ContextPointer context, uint32_t objectIndex) {
     return load<uint32_t>(load<uint32_t>(context.address + kContextObjects) + 4 * objectIndex);
@@ -151,7 +149,6 @@ int32_t type_range_flag(uint32_t player, ContextPointer context) {
 // other player must have a lower rating, an AI state of 2 or more other than 9, a target distance below 1 and be in
 // range for its object (ai_type_range_flag).
 int32_t other_player_lower_profile(uint32_t player, ContextPointer context) {
-    GuestFrame frame(kLowerProfileFrameBytes);
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     const float rating = load<float>(ai + kAiRating);
     const uint32_t world = load<uint32_t>(context.address + kContextWorld);

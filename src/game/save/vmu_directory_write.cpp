@@ -97,7 +97,6 @@ int32_t vmu_write_dir_blocks(uint32_t drive_index) {
 // taken, and the write is retried; after a move the root block is written as well. Other errors are not
 // reported. Returns 0, -255 (no card) or -192 (no room for the FAT).
 int32_t vmu_write_fat_with_retry(uint32_t drive_index) {
-    GuestFrame frame(32);  // seven saved registers and the return address
     const DriveRecord drive = drive_record(drive_index);
     bool moved = false;
     for (;;) {

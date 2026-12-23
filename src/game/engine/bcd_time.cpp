@@ -30,7 +30,6 @@ uint32_t bcd_time_add_hours(uint32_t time, int32_t hours) {
     uint32_t value;
     {
         SavedMacl macl;
-        GuestFrame frame(12);  // pr, MACL and one local
         value = static_cast<uint32_t>(call::math_bcd_to_int(time)) + static_cast<uint32_t>(hours) * kHourWeight;
         if (static_cast<int32_t>(value) >= kOneDay) value -= kOneDay;
     }
@@ -43,7 +42,6 @@ uint32_t bcd_time_scale(uint32_t time, int32_t factor) {
     uint32_t value;
     {
         SavedMacl macl;
-        GuestFrame frame(16);  // two saved registers, pr and MACL
         const int32_t decimal = call::math_bcd_to_int(time);
         int32_t hours = wrapping_mul(game_div(decimal, kHourWeight), factor);
         int32_t minutes = wrapping_mul(game_mod(game_div(decimal, kMinuteWeight), kMinuteWeight), factor);

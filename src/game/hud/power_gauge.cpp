@@ -41,8 +41,6 @@ uint32_t row_bottom(uint32_t first, uint32_t second) {
 // counts a frame off. Otherwise it puts the six sprites of both resting
 // gauges back and ends the last showing frame.
 void draw_power_gauge(float level) {
-    // Six saved registers, pr and two locals.
-    GuestFrame frame(36);
     if (load<int16_t>(kShowFrames) > 1 && !(level == 0.0f)) {
         if (load<int8_t>(kAlternate) == 0) {
             store<int8_t>(kGaugeX, static_cast<int8_t>(2 * LayoutEntry(kRowGauge).width_signed() + 1));
@@ -87,7 +85,6 @@ void set_gauge_value(int32_t owner, int32_t kind, uint32_t value, uint32_t frame
     constexpr uint32_t kOwner = kAlternate;          // s8: the gauge's owner (its byte doubles as the flag)
     constexpr uint32_t kKind = 0x0C2E46B4;           // s8
     constexpr uint32_t kFramesCopy = 0x0C2E46BA;     // s16
-    GuestFrame frame(24);   // one saved register, pr and four locals
     if (load<int16_t>(kShowFrames) != 0) {
         if (owner == load<int8_t>(kOwner) && kind == load<int8_t>(kKind)) {
             store<int16_t>(kShowFrames, static_cast<int16_t>(frames - 1));
@@ -112,8 +109,6 @@ void set_gauge_value(int32_t owner, int32_t kind, uint32_t value, uint32_t frame
 void reset_power_gauge(ContextPointer context) {
     constexpr uint32_t kMatchState = 0x34, kStatePhase = 4, kStateWord6 = 6, kStateSubstate = 0x10;
     constexpr uint32_t kKind = 0x0C2E46B4;
-    // Six saved registers, pr and a local.
-    GuestFrame frame(32);
     const auto state = [&] { return load<uint32_t>(context.address + kMatchState); };
     if (load<int16_t>(state() + kStatePhase) != 3) return;
     if (load<int16_t>(state() + kStateWord6) == 0) return;

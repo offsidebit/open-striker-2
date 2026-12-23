@@ -98,7 +98,6 @@ void raise_settings_flags(uint32_t bits) { store<uint32_t>(kSettingsFlags, load<
 // The two marker sprites (the first one's asset by the screen), the bracket's marker panel; once the panel is done,
 // releases the end screen's asset group, moves the sub-state on and raises the memory-card request.
 void end_marker_panel(ContextPointer context, uint32_t firstSprite) {
-    const GuestFrame frame(4);   // pr
     call::sprite_layer_clear_flags_all();
     call::hud_place_panel_cells(4u);
     call::hud_draw_unit_sprite(firstSprite, 32.0f, 48.0f, kFirstDepth);
@@ -141,11 +140,8 @@ void leave_to_title() {
 // State 8, sub-state 4 (scene_match_intro_phase_7 @0C099868): releases the scene's asset handles, updates asset group
 // 25 and enters phase 7 (match_set_phase, a tail call).
 void session_round_leave(ContextPointer) {
-    {
-        const GuestFrame frame(4);   // pr
-        call::asset_release_scene_handles();
-        call::asset_slot_update(kTitleSlot);
-    }
+    call::asset_release_scene_handles();
+    call::asset_slot_update(kTitleSlot);
     call::match_set_phase.tail(kTitlePhase);
 }
 
@@ -216,7 +212,6 @@ void session_end_dispatch(ContextPointer context) {
 // bytes +4, +13 and +0 (its screen state), sets bit 10 of the settings field unless nobody plays the session's
 // winner and moves on.
 void session_end_fade(ContextPointer context) {
-    const GuestFrame frame(8);   // r13 and pr
     call::screen_fade_reset();
     call::team_select_clear_flag_4(session_record());
     store<uint8_t>(session_record() + kSessionFrames, 0);
@@ -289,15 +284,12 @@ void session_end_next(ContextPointer context) {
 // calls).
 void group_stage_table_end(ContextPointer context) {
     bool through;
-    {
-        const GuestFrame frame(4);   // pr
-        if (call::hud_draw_bordered_stat_panel(group_record()) == 0) return;
-        call::sprite_layer_clear_flags_all();
-        call::asset_group_release_all(kGroupTableAssets);
-        call::snd_channel_release(kChannelA);
-        through = call::hud_stat_panel_offset_check(group_record()) != 0;
-        if (through) advance_substate(context, 1);
-    }
+    if (call::hud_draw_bordered_stat_panel(group_record()) == 0) return;
+    call::sprite_layer_clear_flags_all();
+    call::asset_group_release_all(kGroupTableAssets);
+    call::snd_channel_release(kChannelA);
+    through = call::hud_stat_panel_offset_check(group_record()) != 0;
+    if (through) advance_substate(context, 1);
     if (through)
         call::match_reset_vars.tail(0u);
     else
@@ -312,7 +304,6 @@ void group_stage_table_end(ContextPointer context) {
 void group_stage_to_knockout(ContextPointer context) {
     bool resumed;
     {
-        const GuestFrame frame(4);   // pr
         resumed = load<uint8_t>(group_record() + kGroupResume) == 1;
         if (resumed) {
             const uint32_t result = call::vmu_screen_frame(0u);

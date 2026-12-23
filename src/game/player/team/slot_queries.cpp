@@ -83,7 +83,6 @@ int32_t slot_role_byte(uint32_t index, ContextPointer context) {
 
 // Stores the value of the slot-state helper (0 or 2) into the word at +28 of `record`.
 void set_slot_state_word(uint32_t record, int32_t value, ContextPointer /*context*/) {
-    GuestFrame frame(16);   // r8, pr and two locals
     const uint32_t result = static_cast<uint32_t>(call::player_state_two_flag(value));
     store<uint32_t>(record + 28, result & 0xFF);
 }
@@ -204,7 +203,6 @@ void update_airborne_flags(uint32_t record) {
 // Records the pair index of a player pair (+88 and its complement bit at +104), the word at +4 and a selection at +80
 // taken from the pair's own slot (+8 + 4*index) or, when the pair test fails, from the context's slot table.
 void set_pair_index(uint32_t pair, uint32_t value, uint32_t index, uint32_t argument, ContextPointer context) {
-    GuestFrame frame(20);   // r11-r13, pr and one local
     store<uint32_t>(pair + 4, value);
     store<uint32_t>(pair + 88, index);
     store<uint32_t>(pair + 104, (index + 1) & 1);

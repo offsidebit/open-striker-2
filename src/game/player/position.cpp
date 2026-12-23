@@ -111,13 +111,11 @@ void player_store_pos_xy(uint32_t record, float x, float z, ContextPointer conte
     constexpr uint32_t kRecordX = 28, kRecordZ = 32;
     constexpr uint32_t kWorldX = 14692, kWorldZ = 14696;
     constexpr uint32_t kTeamCount = 2;
-    constexpr uint32_t kSavedBytes = 16;  // three saved registers and the return address
     const MatchContext ctx(context);
     store<float>(record + kRecordX, x);
     store<float>(record + kRecordZ, z);
     store<float>(ctx.world() + kWorldX, load<float>(record + kRecordX));
     store<float>(ctx.world() + kWorldZ, load<float>(record + kRecordZ));
-    const GuestFrame frame(kSavedBytes);
     for (uint32_t team = 0; team < kTeamCount; ++team) {
         call::player_calc_motion_speed(ctx.team(static_cast<int32_t>(team)));
     }

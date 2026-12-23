@@ -61,7 +61,6 @@ void write_rank(uint32_t rank, uint32_t score, uint32_t net, uint8_t team, uint8
 // rank 0 gets it when none was. The flags are 0C2E6750's +8 byte, with 240 added when both its words are 0.
 void slot_table_fill(uint32_t table, uint8_t slot, ContextPointer context) {
     constexpr uint32_t kNewFlags = 0x0C2E6750;
-    GuestFrame frame(40);   // saved r8..r13 and pr, 12 bytes of locals
     for (uint32_t at = table + kEntered;;) {
         store<uint8_t>(at, 0);
         if (++at > table + 123) break;
@@ -106,7 +105,6 @@ void slot_table_fill(uint32_t table, uint8_t slot, ContextPointer context) {
 void draw_slot_counter_rows(uint32_t table) {
     constexpr uint32_t kTeamLayouts = 0x0C13533C;
     constexpr uint32_t kNumberStyle = 19928;
-    GuestFrame frame(32);   // saved r8..r13 and pr, 4 bytes of locals
     const uint32_t rank = table + kRankSize * load<uint8_t>(table + kNewRank);
     {
         int32_t x = 80 - static_cast<int32_t>(layout_byte(20548));
@@ -144,7 +142,6 @@ void draw_slot_counter_rows(uint32_t table) {
 // character is taken (hud_slot_sprite_update), redraws the entered characters, plays effect 284 and redraws the
 // cursor. Returns whether the entry is complete (+132 >= 4).
 uint32_t slot_draw_step(uint32_t table, uint8_t slot) {
-    GuestFrame frame(12);   // saved r13 and pr, 4 bytes of locals
     call::match_slot_marker_draw(table, sign_extended(slot));
     if (call::hud_slot_sprite_update(table, sign_extended(slot)) != 0) {
         call::hud_slot_sprite_draw_by_flags(table);
@@ -158,7 +155,6 @@ uint32_t slot_draw_step(uint32_t table, uint8_t slot) {
 // modulo 60 with two digits.
 void draw_time_counter(int32_t time) {
     constexpr uint32_t kCounterLayout = 0x0C1A7B92;
-    GuestFrame frame(8);   // saved pr, 4 bytes of locals
     {
         const uint32_t width = load<uint8_t>(kCounterLayout + 4);
         PushedWords bottom{static_cast<uint32_t>(load<uint8_t>(kCounterLayout + 5)) + 3};
@@ -175,19 +171,16 @@ void draw_time_counter(int32_t time) {
 // default initials are copied. Then redraws the characters, copies them into the new rank, copies the table back to
 // the saved ranks and goes on with save_copy_block_crc_tail (a tail jump).
 void slot_copy_dispatch(uint32_t table, uint8_t slot, ContextPointer context) {
-    {
-        GuestFrame frame(12);   // saved r13 and pr, 4 bytes of locals
-        if (load<int8_t>(table + kEntered) == 0) {
-            const uint32_t record = load<uint32_t>(context.address + 12);
-            const int8_t code = load<int8_t>(record + 36 + 36 * static_cast<uint32_t>(slot) + 8);
-            call::match_slot_copy_by_index(table, static_cast<uint32_t>(static_cast<int32_t>(code)));
-        } else if (call::match_slot_record_fill(table) != 0) {
-            call::mem_copy_words_then_low_bytes_thunk(table);
-        }
-        call::hud_slot_sprite_draw_by_flags(table);
-        call::mem_copy_words_then_low_bytes(table + kRankSize * load<uint8_t>(table + kNewRank), table + kEntered, 4u);
-        call::mem_copy_words_then_low_bytes(kSavedRanks, table, kRankCount * kRankSize);
+    if (load<int8_t>(table + kEntered) == 0) {
+        const uint32_t record = load<uint32_t>(context.address + 12);
+        const int8_t code = load<int8_t>(record + 36 + 36 * static_cast<uint32_t>(slot) + 8);
+        call::match_slot_copy_by_index(table, static_cast<uint32_t>(static_cast<int32_t>(code)));
+    } else if (call::match_slot_record_fill(table) != 0) {
+        call::mem_copy_words_then_low_bytes_thunk(table);
     }
+    call::hud_slot_sprite_draw_by_flags(table);
+    call::mem_copy_words_then_low_bytes(table + kRankSize * load<uint8_t>(table + kNewRank), table + kEntered, 4u);
+    call::mem_copy_words_then_low_bytes(kSavedRanks, table, kRankCount * kRankSize);
     call::save_copy_block_crc_tail.tail();
 }
 
@@ -199,7 +192,6 @@ void slot_copy_dispatch(uint32_t table, uint8_t slot, ContextPointer context) {
 void slot_marker_draw(uint32_t table, uint8_t slot, ContextPointer context) {
     constexpr uint32_t kMoveEffect = 287;
     {
-        GuestFrame frame(24);   // saved r10..r13, pr and macl
         SavedMacl macl;
         const uint32_t cell = character_cell(context, slot);
         int32_t rowStep = 0, columnStep = 0;
@@ -241,7 +233,6 @@ void slot_sprite_rebuild(uint32_t table, uint8_t visible) {
     constexpr uint32_t kCursorLayout = 20550, kMarkerLayout = 20790, kMarkerStep = 20794;
     uint32_t markerX, markerIndex;
     {
-        GuestFrame frame(28);   // saved r10..r13, pr and macl, 4 bytes of locals
         SavedMacl macl;
         const uint32_t width = layout_byte(kCursorLayout + 4), height = layout_byte(kCursorLayout + 5);
         const uint32_t x = multiply_32(load<uint32_t>(table + kColumn), width - 1) + 14;
@@ -268,7 +259,6 @@ void slot_sprite_rebuild(uint32_t table, uint8_t visible) {
 // back takes the last character away, end marks the entry complete (+132 = 4). Returns whether a button was pressed.
 uint32_t slot_sprite_update(uint32_t table, uint8_t slot, ContextPointer context) {
     constexpr int32_t kLetterA = 65, kPeriod = 46, kExclamation = 33;
-    GuestFrame frame(16);   // saved r12, r13, pr and macl
     SavedMacl macl;
     const uint32_t cell = character_cell(context, slot);
     const uint32_t mask = input_mask(context);
@@ -310,7 +300,6 @@ void slot_sprite_alloc_rows(uint32_t x, uint32_t y, uint32_t characters) {
     constexpr int32_t kLetterSprites = 19784, kDotSprite = 19875, kExclamationSprite = 19876;
     constexpr uint32_t kSpriteBank = 0x4000, kGlyphBytes = 6;
     constexpr uint32_t kMaximumCharacters = 4;
-    GuestFrame frame(36);   // saved r8 to r13 and pr, 8 bytes of locals
     for (uint32_t index = 0; index < kMaximumCharacters; ++index) {
         const int32_t character = load<int8_t>(characters + index);
         int32_t sprite;
@@ -342,7 +331,6 @@ void slot_copy_default(uint32_t table) {
 void slot_sprite_draw_by_flags(uint32_t table) {
     constexpr uint32_t kCharactersLayout = 0x0C1A7BCE;
     {
-        GuestFrame frame(12);   // saved pr, 8 bytes of locals
         PushedWords bottom{static_cast<uint32_t>(load<uint8_t>(kCharactersLayout + 5)) + 32};
         call::sprite_layer_free_in_rect(0u, 39u, 32u,
                   static_cast<uint32_t>(load<uint8_t>(kCharactersLayout + 4)) * 4 + 39);

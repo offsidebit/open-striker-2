@@ -23,7 +23,6 @@ void obj_reset_keep_header(uint32_t record) {
     constexpr uint32_t kTriples = 1248, kTriplesEnd = kTriples + 264, kSingles = 1512;
     constexpr float kOne = 1.0f;
     {
-        GuestFrame frame(24);   // r13, fr15, pr and 12 bytes of locals
         const uint32_t first = load<uint32_t>(record + 0), second = load<uint32_t>(record + 4);
         const int8_t index = load<int8_t>(record + kIndex);
         call::mem_fill_u32(record, 0u, kRecordBytes);

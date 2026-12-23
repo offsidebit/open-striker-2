@@ -19,7 +19,6 @@ namespace vs2::game::match {
 // hud_clear_layer_flags: clears flag 4 of sprite layers 0..5.
 void clear_layer_flags() {
     constexpr uint32_t kLayerCount = 6;
-    GuestFrame frame(16);   // saved r11..r13 and pr
     for (uint32_t layer = 0; layer < kLayerCount; ++layer) call::sprite_layer_clear_flag4(layer);
 }
 
@@ -50,7 +49,6 @@ void countdown_sound(uint32_t record) {
 void mode_jump_in_play(ContextPointer context) {
     constexpr uint32_t kHandlerTable = 0x0C13A0B0, kPhaseOffset = 0x14;
     {
-        GuestFrame frame(4);    // saved pr
         const int32_t phase = load<int16_t>(MatchContext(context).match_state() + kPhaseOffset);
         call_game(load<uint32_t>(kHandlerTable + 4 * static_cast<uint32_t>(phase)), context);
     }
@@ -127,36 +125,24 @@ void mode_jump_next_game(ContextPointer context) { run_phase_handler(context, kN
 void mode_jump_session_end(ContextPointer context) { run_phase_handler(context, kSessionEndSteps); }
 
 void mode_jump_intro(ContextPointer context) {
-    {
-        GuestFrame frame(4);    // saved pr
-        run_phase_handler(context, kIntroSteps);
-    }
+    run_phase_handler(context, kIntroSteps);
     call::snd_queue_push_record_fields.tail();
 }
 
 void mode_jump_kickoff(ContextPointer context) {
-    {
-        GuestFrame frame(4);    // saved pr
-        run_phase_handler(context, kKickoffSteps);
-    }
+    run_phase_handler(context, kKickoffSteps);
     call::snd_queue_push_record_fields.tail();
 }
 
 void mode_jump_goal(ContextPointer context) {
-    {
-        GuestFrame frame(4);    // saved pr
-        run_phase_handler(context, kGoalSteps);
-    }
+    run_phase_handler(context, kGoalSteps);
     call::snd_queue_push_record_fields.tail();
 }
 
 // The same with the golden-goal check between the handler and the common routine.
 void mode_jump_checked(ContextPointer context, uint32_t table) {
-    {
-        GuestFrame frame(4);   // saved pr
-        run_phase_handler(context, table);
-        call::match_check_golden_goal();
-    }
+    run_phase_handler(context, table);
+    call::match_check_golden_goal();
     call::snd_queue_push_record_fields.tail();
 }
 
@@ -182,14 +168,12 @@ void team_stat_clear_all() {
 // comes out as exactly 1.
 int32_t slot_timing_ready(uint32_t index) {
     constexpr uint32_t kSelector = 9;
-    GuestFrame frame(4);    // saved pr
     return call::match_slot_timing_check(index, kSelector) == 1;
 }
 
 // match_init_both_slot_records: initialises both side records (init_slot_record 0 and 1).
 void init_both_slot_records() {
     constexpr uint32_t kSideCount = 2;
-    GuestFrame frame(12);   // saved r12, r13 and pr
     for (uint32_t side = 0; side < kSideCount; ++side) call::match_init_slot_record(side);
 }
 
@@ -197,13 +181,11 @@ void init_both_slot_records() {
 // the match record) has bit 8 (0x100) / bit 6 (0x40) of its flags set, through
 // player_get_flag_bit8 / player_get_flag_bit6.
 int32_t current_slot_flag_bit8(ContextPointer context) {
-    GuestFrame frame(4);    // saved pr
     const uint32_t slot = static_cast<uint32_t>(static_cast<int32_t>(MatchRecord(context).current_slot()));
     return call::player_get_flag_bit8(slot) != 0;
 }
 
 int32_t current_slot_flag_bit6(ContextPointer context) {
-    GuestFrame frame(4);    // saved pr
     const uint32_t slot = static_cast<uint32_t>(static_cast<int32_t>(MatchRecord(context).current_slot()));
     return call::player_get_flag_bit6(slot) != 0;
 }
@@ -216,9 +198,6 @@ void dispatch_state(ContextPointer context) {
     constexpr int16_t kKickoffField = 3;
     const MatchContext controller(context);
     {
-        // The saved return address: handlers keep addresses of their own stack locals in game records, so they
-        // must run at the original's stack depth.
-        GuestFrame frame(4);
         const int32_t state = load<int16_t>(controller.match_state() + kStateOffset);
         call_game(load<uint32_t>(kHandlers + 4 * static_cast<uint32_t>(state)), context);
         if (load<int16_t>(controller.match_state() + kFieldOffset) == kKickoffField) call::match_check_kickoff_press();
@@ -231,7 +210,6 @@ void dispatch_state(ContextPointer context) {
 void reset_message_record(uint32_t record) {
     constexpr uint32_t kMessageSource = 0x0C2E2060;
     constexpr uint32_t kInitial = 90;
-    GuestFrame frame(8);    // saved r13 and pr
     call::match_send_event_message(load<uint32_t>(kMessageSource));
     store<uint32_t>(record + 12, kInitial);
     store<uint32_t>(record + 16, kInitial);
@@ -247,7 +225,6 @@ void substate_call_timer(ContextPointer context) {
     constexpr uint32_t kHandlers = 0x0C1351DC, kFieldOffset = 6, kTimer = 24;
     constexpr int32_t kTimerLimit = 255;
     const MatchContext controller(context);
-    GuestFrame frame(4);    // saved pr
     const int32_t field = load<int16_t>(controller.match_state() + kFieldOffset);
     call_game(load<uint32_t>(kHandlers + 4 * static_cast<uint32_t>(field)), context);
     const uint32_t state = controller.match_state();
@@ -277,7 +254,6 @@ void set_play_phase(ContextPointer context, uint32_t phase) {
 void goal_net_reset() {
     constexpr uint32_t kSlotWords = 0x0C2DDFD0, kSlotCount = 4;
     constexpr uint32_t kCleared = 0x0C2DDF48, kFlag = 0x0C2DDF50;
-    GuestFrame frame(12);   // saved r12, r13 and pr
     for (uint32_t i = 0; i < kSlotCount; ++i) call::anim_slot_reset_points(load<uint32_t>(kSlotWords + 4 * i));
     store<uint32_t>(kFlag, 0);
     store<uint32_t>(kCleared, 0);
@@ -298,7 +274,6 @@ void send_event_message(uint32_t record) {
 void mode_jump_timed_restart(ContextPointer context) {
     constexpr uint32_t kHandlerTable = 0x0C13A0E0, kPhaseOffset = 0x14;
     {
-        GuestFrame frame(4);    // saved pr
         const int32_t phase = load<int16_t>(MatchContext(context).match_state() + kPhaseOffset);
         call_game(load<uint32_t>(kHandlerTable + 4 * static_cast<uint32_t>(phase)));
         call::match_check_golden_goal();
@@ -326,19 +301,13 @@ void mode_jump_competition_end(ContextPointer context) { tail_call_game(phase_ha
 // match_mode_jump_penalty_shootout (phase 9, entry 5 of the mode table at 0C13A040): runs the handler of the current
 // phase in the window at 0C13A26C, then the common routine 0C0767FA as a tail call.
 void mode_jump_penalty_shootout(ContextPointer context) {
-    {
-        GuestFrame frame(4);    // saved pr
-        call_game(phase_handler(context, kShootoutSteps));
-    }
+    call_game(phase_handler(context, kShootoutSteps));
     call::snd_queue_push_record_fields.tail();
 }
 
 // match_mode_jump_result (phase 15, entry 11 of the mode table at 0C13A040): the same with the window at 0C13A294.
 void mode_jump_result(ContextPointer context) {
-    {
-        GuestFrame frame(4);    // saved pr
-        call_game(phase_handler(context, kResultSteps));
-    }
+    call_game(phase_handler(context, kResultSteps));
     call::snd_queue_push_record_fields.tail();
 }
 

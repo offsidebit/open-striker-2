@@ -91,7 +91,6 @@ uint32_t rtc_read_stable(uint32_t fallback) {
 // Periodic clock update: bit 0 of the flags refreshes the last value with a
 // stable read, bit 1 replaces it with a consensus read.
 void rtc_tick() {
-    GuestFrame frame(4);  // pr
     if ((load<uint32_t>(kRtcFlags) & 1) == 0) {
         const uint32_t value = call::rtc_read_stable(load<uint32_t>(kRtcLastSeconds));
         store<uint32_t>(kRtcLastSeconds, value);
@@ -123,7 +122,6 @@ uint32_t rtc_weekday_formula(uint32_t year, uint32_t month, uint32_t day) {
 // then the weekday byte (+7) and the moon's age in days (+8) are computed from it.
 // Returns the flags word.
 uint32_t rtc_get_datetime(uint32_t date) {
-    GuestFrame frame(12);  // saved r13, r14 and pr
     if ((load<uint32_t>(kRtcFlags) & 1) == 1) {
         const uint32_t seconds = call::rtc_read_consensus();
         call::rtc_seconds_to_date(seconds, date);
@@ -194,7 +192,6 @@ int32_t rtc_init() {
     constexpr uint32_t kRtcTick = 0x0C0237DC;
     constexpr int16_t kTickEvent = 0x900;
     constexpr uint32_t kTickPriority = 92;
-    GuestFrame frame(4);  // return address
     store<uint32_t>(kRtcLastSeconds, call::rtc_read_consensus());
     store<uint32_t>(kRtcFlags, 0);
     call::rtc_tick_isr();

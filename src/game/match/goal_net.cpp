@@ -62,11 +62,7 @@ void push_net(uint32_t net, const NetStep& s) {
 void goal_net_tick(uint32_t net, float depth, float height, float lateral, float depth_step, float height_step,
                    float lateral_step) {
     if (load<uint32_t>(kNetsActive) == 0) return;
-    {
-        // Saved r13 and pr.
-        GuestFrame frame(8);
-        call::goal_net_update_slots(net, depth, height, lateral, depth_step, height_step, lateral_step);
-    }
+    call::goal_net_update_slots(net, depth, height, lateral, depth_step, height_step, lateral_step);
     call::goal_net_mark_vertices.tail(net, load<uint32_t>(net + 12), load<int32_t>(net + 4));
 }
 
@@ -76,8 +72,6 @@ void goal_net_tick(uint32_t net, float depth, float height, float lateral, float
 // current end's if it was not among them and the ball is in the net), record
 // the goal's kind bits in 0C2DDFE0, and run the per-net and entry checks.
 void goal_net_update(ContextPointer context) {
-    // Saved r10..r13, fr12..fr15, pr and 12 bytes of locals.
-    GuestFrame frame(48);
     if (load<uint32_t>(kNetsInitialised) == 0) {
         for (uint32_t i = 0; i < kNetCount; ++i) push_net(net_at(i), NetStep{});
         store<uint32_t>(kNetsInitialised, load<uint32_t>(kNetsInitialised) + 1);
@@ -283,8 +277,6 @@ void goal_net_check_entry(ContextPointer context) {
         return record + kRecordEvents + kEventSize * static_cast<uint32_t>(index);
     };
 
-    // Saved r8, r10..r13, pr, macl and one local.
-    GuestFrame frame(32);
     store<uint8_t>(effect() + kEffectInNet, 0);
     if (load<int8_t>(kCaptureMode) != kPlayback) return;
     if (load<int16_t>(state() + kStateWord10) != kWord10Replay) return;

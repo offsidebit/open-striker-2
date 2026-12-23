@@ -65,7 +65,6 @@ int32_t vmu_read_next_chain_block(uint32_t handle_address, uint32_t destination)
 // -252 when no free block remains. Note the retry counts any nonzero result as a failure, the first write only a
 // negative one, as in the original.
 int32_t vmu_write_next_chain_block(uint32_t handle_address, uint32_t source) {
-    GuestFrame frame(32);  // seven saved registers and the return address
     const FileHandle handle(handle_address);
     if (call::io_port_is_ready(handle.drive()) == 0) {
         call::vmu_slot_entry_flag_check(handle.drive());

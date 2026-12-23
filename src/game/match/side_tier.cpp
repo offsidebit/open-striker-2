@@ -44,10 +44,7 @@ int32_t side_tier_changed(ContextPointer context, uint32_t sideArgument) {
         return 0;
     }
 
-    {
-        GuestFrame frame(12);   // one saved register, pr and a local
-        call::match_update_side_rating(static_cast<int32_t>(load<int8_t>(team + kTeamIndex)));
-    }
+    call::match_update_side_rating(static_cast<int32_t>(load<int8_t>(team + kTeamIndex)));
     const auto value = [&] {
         const uint32_t index = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(team + kTeamIndex)));
         return load<int32_t>(MatchRecord(context).address() + kRecordValues + 4 * index);
@@ -78,7 +75,6 @@ void pick_active_slot(ContextPointer context) {
     constexpr uint8_t kNone = 0xFF;
     constexpr int8_t kCodeKeepsFirst = 38;
     const MatchContext match(context);
-    GuestFrame frame(12);   // two saved registers and pr
 
     const auto record = [&] { return MatchRecord(context); };
     const auto qualifies = [&](int32_t slot) {

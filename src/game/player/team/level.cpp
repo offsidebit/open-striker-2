@@ -45,8 +45,6 @@ int8_t mode_for(uint32_t team, float referenceX, float worldX) {
 // for both teams' distance bands, plus a rotation-dependent step) and stores
 // ((x + 52.5 * goal line) * scale + adjustment) / 10, truncated and limited to 0..10, as the new level.
 void team_update_level(uint32_t team, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 20;  // r8, r13, fr14, fr15 and pr
-    const GuestFrame frame(kFrameBytes);
     const MatchContext ctx(context);
 
     store<int8_t>(team + kLevelPrevious, load<int8_t>(team + kLevel));

@@ -49,50 +49,46 @@ void time_up_step(ContextPointer context) {
         return static_cast<uint32_t>(
             static_cast<int32_t>(load<int8_t>(MatchRecord(context).slot_at(side) + SlotRecord::kCounter)));
     };
-    {
-        // Saved r13, pr and two locals.
-        GuestFrame frame(16);
-        call::match_set_state_bytes(1, 1, 1, 1);
-        if (mode() != kQuietMode) {
-            call::snd_cue_cmd_8();
-            call::snd_play_se_command_2(kSound);
-            if (mode() != kQuietMode) call::hud_draw_team_header();
-        }
-        call::team_init_match_stats(load<uint8_t>(MatchRecord(context).address() + kRecordRow));
-        if (score(0) == score(1)) {
-            if ((static_cast<uint32_t>(call::match_mode_setting_column3()) & 0xFF) == 0) {
-                set_timer(kModeTimer, kLevelTimer);
-                if (load<int16_t>(state() + kStateSubPhase) == kCopyTimerSubPhase) {
-                    store<int32_t>(kLevelTimerCopy, load<int32_t>(state() + kStateTimer));
-                }
-            } else {
-                set_timer(kModeTimer, kShortTimer);
+    call::match_set_state_bytes(1, 1, 1, 1);
+    if (mode() != kQuietMode) {
+        call::snd_cue_cmd_8();
+        call::snd_play_se_command_2(kSound);
+        if (mode() != kQuietMode) call::hud_draw_team_header();
+    }
+    call::team_init_match_stats(load<uint8_t>(MatchRecord(context).address() + kRecordRow));
+    if (score(0) == score(1)) {
+        if ((static_cast<uint32_t>(call::match_mode_setting_column3()) & 0xFF) == 0) {
+            set_timer(kModeTimer, kLevelTimer);
+            if (load<int16_t>(state() + kStateSubPhase) == kCopyTimerSubPhase) {
+                store<int32_t>(kLevelTimerCopy, load<int32_t>(state() + kStateTimer));
             }
-            if (mode() != kQuietMode) call::hud_show_time_up();
-            call::player_enter_state_12(load<uint32_t>(context.address + kContextMotionRecord));
         } else {
             set_timer(kModeTimer, kShortTimer);
-            if (load<uint8_t>(MatchRecord(context).address() + kRecordMode) == kRecordModeTwo) {
-                call::player_reset_state_step(load<uint32_t>(context.address + kContextMotionRecord));
-                call::hud_draw_match_info();
-                call::hud_draw_side_count();
-                call::hud_draw_team_scores();
-                call::match_player_reset_and_event_setup();
-                call::match_clear_ball_state();
-            } else {
-                call::hud_show_time_up();
-            }
-            call::snd_queues_reset();
-            // The winner by the unsigned comparison of the sign-extended scores, as the original does.
-            const uint32_t winner = score(0) > score(1) ? 0 : 1;
-            if (load<int8_t>(MatchRecord(context).slot_at(winner) + kSlotInUse) != 0) {
-                const uint32_t flag = ~(static_cast<uint32_t>(kQueueBase) | (winner << 4));
-                call::snd_queue_push_bytes(winner, 1, flag);
-            }
         }
-        store<uint32_t>(kReplayRate, kReplayRateNormal);
-        call::ai_pair_select_step(load<uint32_t>(context.address + kContextPairRecord));
+        if (mode() != kQuietMode) call::hud_show_time_up();
+        call::player_enter_state_12(load<uint32_t>(context.address + kContextMotionRecord));
+    } else {
+        set_timer(kModeTimer, kShortTimer);
+        if (load<uint8_t>(MatchRecord(context).address() + kRecordMode) == kRecordModeTwo) {
+            call::player_reset_state_step(load<uint32_t>(context.address + kContextMotionRecord));
+            call::hud_draw_match_info();
+            call::hud_draw_side_count();
+            call::hud_draw_team_scores();
+            call::match_player_reset_and_event_setup();
+            call::match_clear_ball_state();
+        } else {
+            call::hud_show_time_up();
+        }
+        call::snd_queues_reset();
+        // The winner by the unsigned comparison of the sign-extended scores, as the original does.
+        const uint32_t winner = score(0) > score(1) ? 0 : 1;
+        if (load<int8_t>(MatchRecord(context).slot_at(winner) + kSlotInUse) != 0) {
+            const uint32_t flag = ~(static_cast<uint32_t>(kQueueBase) | (winner << 4));
+            call::snd_queue_push_bytes(winner, 1, flag);
+        }
     }
+    store<uint32_t>(kReplayRate, kReplayRateNormal);
+    call::ai_pair_select_step(load<uint32_t>(context.address + kContextPairRecord));
     const uint32_t step = state() + kStateStep;
     store<int16_t>(step, static_cast<int16_t>(load<int16_t>(step) + 1));
 }

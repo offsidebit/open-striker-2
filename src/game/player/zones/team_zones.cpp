@@ -106,10 +106,8 @@ void team_update_player_zones(uint32_t team, ContextPointer context) {
     constexpr uint32_t kAiPointClass = 0xB4;  // word
     constexpr uint32_t kAiDistanceBand = 0xB0, kAiExtentBand = 0xB1, kAiZone = 0xB2;
     constexpr uint32_t kRowSize = 4;
-    constexpr uint32_t kFrameBytes = 28;      // r8-r13 and pr
     const MatchContext ctx(context);
     const uint32_t opponents = ctx.team(load<int8_t>(team + kTeamOtherIndex));
-    const GuestFrame frame(kFrameBytes);
     call::player_clear_flags_0x2d0(team);
 
     for (int32_t number = static_cast<int32_t>(load<uint32_t>(team + kTeamFirstPlayer));
@@ -149,9 +147,7 @@ void team_update_player_zones(uint32_t team, ContextPointer context) {
 void team_classify_ball_and_target(uint32_t team, ContextPointer context) {
     constexpr uint32_t kBallBands = 0x2D8, kTargetBands = 0x2DB;  // distance band, extent band, zone
     constexpr uint32_t kBallClass = 0x2E0, kTargetClass = 0x2E4;
-    constexpr uint32_t kFrameBytes = 20;                         // r13, pr and 12 bytes of locals
     const MatchContext ctx(context);
-    const GuestFrame frame(kFrameBytes);
     const auto ball = [&]() { return load<uint32_t>(ctx.world() + kWorldBall); };
 
     store<uint8_t>(team + kBallBands + 0,
@@ -241,14 +237,12 @@ void team_update_target_slot(uint32_t team, ContextPointer context) {
     constexpr float kTwo = 2.0f;
     const float kBallScale = float_from_bits(0x41A0CCCC);         // 20.0999985
     const float kTargetScale = float_from_bits(0x41E99998);       // 29.1999969
-    constexpr uint32_t kFrameBytes = 12;                          // r12, r13 and pr
     const MatchContext ctx(context);
     store<uint32_t>(team + kPreviousTarget, load<uint32_t>(team + kTarget));
 
     const auto drop = [&]() { store<uint32_t>(team + kTarget, kNoneWord); };
     if (load<int8_t>(ctx.world() + kWorldState) == kStateIdle) return drop();
     if (load<uint32_t>(ctx.team(load<int8_t>(team + kTeamOtherIndex)) + kTeamGate) == 0) return drop();
-    const GuestFrame frame(kFrameBytes);
     if (load<uint32_t>(team + kTarget) == kNoneWord) {
         store<uint32_t>(team + kTarget, static_cast<uint32_t>(call::player_search_target_slot(team)));
         return;
@@ -273,12 +267,10 @@ void team_update_target_slot(uint32_t team, ContextPointer context) {
 // of the ball's x (+0x398) and marks the sample valid (+0x394).
 void team_record_band_sample(uint32_t team, ContextPointer context) {
     constexpr uint32_t kSamples = 0x3A4, kSampleBand = 0x398, kSampleValid = 0x394;
-    constexpr uint32_t kFrameBytes = 8;  // r13 and pr
     const MatchContext ctx(context);
     store<uint32_t>(team + kSamples, load<uint32_t>(team + kSamples) + 1);
     const float ballX = load<float>(load<uint32_t>(ctx.world() + kWorldBall) + kBallX);
     const uint32_t other = ctx.team(load<int8_t>(team + kTeamOtherIndex));
-    const GuestFrame frame(kFrameBytes);
     store<uint8_t>(team + kSampleBand, static_cast<uint8_t>(call::player_distance_band(other, ballX)));
     store<uint32_t>(team + kSampleValid, 1);
 }

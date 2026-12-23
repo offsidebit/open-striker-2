@@ -14,14 +14,12 @@ namespace vs2::game::player {
 // last touched by the record's team, adding the ball's distance band (0..3, taken from the ball's +8 float) in the
 // way that the record's expected band (+920) says; ends by clearing the touch timer +916.
 void player_accumulate_stats(uint32_t record, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 8;             // r13 and pr
     constexpr uint32_t kWorldBall = 14488, kWorldBallOwner = 14756, kWorldLastTouch = 14516;
     constexpr uint32_t kTeamIndex = 1, kLastTouchIndex = 0;
     constexpr uint32_t kBallDistance = 8;           // float in the ball record
     constexpr uint32_t kTouches = 936, kSamples = 940, kBandSum = 944, kExpected = 920, kTimer = 916;
     constexpr uint32_t kNone = 0xFFFFFFFE;
     const MatchContext ctx(context);
-    const GuestFrame frame(kFrameBytes);
     const uint32_t team = ctx.team(load<int8_t>(record + kTeamIndex));
     const uint32_t world = ctx.world();
     if (load<uint32_t>(world + kWorldBallOwner) == kNone &&

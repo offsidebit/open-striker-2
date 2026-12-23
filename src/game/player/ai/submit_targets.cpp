@@ -44,7 +44,6 @@ int32_t move_to_default_cycle(uint32_t player, uint32_t slot) {
 // player_set_target_pos_checked @0C0DC680: in clock phase 9, targets (kind 3, the player's word +44) its own
 // position once the clock (mode 5) is past 60 - 3 * slot (slot - 5 below 6), else the team's first player's.
 int32_t set_target_pos_checked(uint32_t player, ContextPointer context) {
-    const GuestFrame frame(8);  // r13 and pr
     const MatchContext ctx(context);
     const uint32_t team = ctx.team(load<int8_t>(player + kPlayerTeam));
     const uint32_t ai = load<uint32_t>(player + Player::kTeamPointer);

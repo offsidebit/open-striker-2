@@ -121,11 +121,9 @@ void tex_slots_setup(uint32_t table, int32_t count) {
 // kmLoadTexture - unless the optional source hook at 0C18A608 (nothing in the game installs one) supplies other
 // data for the header. Counts every call in kSlotCounterB. Returns 1 when the allocation failed, else 0.
 int32_t tex_load_slot(uint32_t header, uint32_t slot, uint32_t data) {
-    constexpr uint32_t kFrameBytes = 24;   // r14, r13, pr, macl and two locals
     constexpr uint32_t kSourceHook = 0x0C18A608;      // word: optional hook(header) -> replacement data or 0
     constexpr uint32_t kHeaderFormat = 0, kHeaderKind = 2, kHeaderSize = 4;
     SavedMacl savedMacl;   // the original pushes MACL around its multiplication
-    GuestFrame frame(kFrameBytes);
     const uint32_t slotOffset = multiply_32(slot, kSlotStride);
     const uint32_t entry = load<uint32_t>(kSlotTablePointer) + slotOffset;
     store<uint32_t>(kSlotCounterB, load<uint32_t>(kSlotCounterB) + 1);

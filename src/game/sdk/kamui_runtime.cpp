@@ -28,8 +28,6 @@ int32_t km_change_latency_model(uint32_t singleBuffer, uint32_t latency) {
     constexpr uint32_t kSlotStates = 0x0C23A9A8, kSlotCount = 4, kSlotFree = 0;
     constexpr int32_t kSlotUnused = -1;
     constexpr uint32_t kFillingSlot = 0x0C23A9B8, kRenderSlot = 0x0C23A9BC, kCurrentSlot = 0x0C23A9C0;
-    constexpr uint32_t kFrameBytes = 20;   // r13, r14, pr and the two arguments
-    GuestFrame frame(kFrameBytes);
     store<uint32_t>(kVblankCount, 0);
     if (load<uint32_t>(kListEndPending) != 0) {
         for (;;) {

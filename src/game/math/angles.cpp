@@ -100,7 +100,6 @@ float math_tan_half_angle(uint32_t angle) { return tan(static_cast<BinaryAngle>(
 int32_t math_read_angle_signed(ContextPointer object, float x, float y) {
     constexpr int32_t kQuarter = 0x4000, kThreeQuarters = 0xC000, kHalf = 0x8000, kThreeHalves = 0x18000;
     constexpr int32_t kTurn = 0x10000;
-    GuestFrame frame(4);  // pr
     int32_t angle = static_cast<int16_t>(call_game<int32_t>(load<uint32_t>(object.address), object, x, y));
     if (angle > kQuarter && !(angle >= kThreeQuarters)) angle = (angle > kHalf ? kThreeHalves : kHalf) - angle;
     if (angle > kThreeQuarters) angle -= kTurn;

@@ -334,8 +334,6 @@ int32_t check_play_situation(ContextPointer context) {
     constexpr int32_t kWorldCountMinimum = 10, kWord48Limit = 300, kGateOpen = 10;
     constexpr float kLinkedFloatLimit = 3.0f, kLeadLimit = 26.25f;
     constexpr float kSlowBall = 0x1.638e36p+1f;  // 2.7777774 (0x4031C71B)
-    // Saved fr15, pr and 24 bytes of locals.
-    GuestFrame frame(32);
     const MatchContext controller(context);
     const auto world = [&] { return load<uint32_t>(context.address + kWorldPointer); };
     const auto record08 = [&] { return load<uint32_t>(context.address + kRecord08); };

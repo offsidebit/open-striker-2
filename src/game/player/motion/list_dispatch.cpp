@@ -90,7 +90,6 @@ constexpr uint32_t kListAEntries = 0x0C2C0350, kListBEntries = 0x0C2C0430;   // 
 // original leaves in r0: the handler's result, or byte - 1 when there is no handler.
 template <size_t count>
 int32_t dispatch_entry(uint32_t player, int32_t index, uint32_t actionBytes, const uint32_t (&handlers)[count]) {
-    const GuestFrame frame(12);   // r13, r12 and pr
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     const uint32_t slot = load<uint8_t>(actionBytes + kEntryBytes * static_cast<uint32_t>(index)) - 1u;
     if (slot >= count) return static_cast<int32_t>(slot);
@@ -109,7 +108,6 @@ int32_t dispatch_listed(uint32_t player, int32_t index, ContextPointer context, 
     constexpr int32_t kNotListed = -1;
     bool placeAtOwn;
     {
-        const GuestFrame frame(12);   // r13, r12 and pr
         const uint32_t ai = load<uint32_t>(player + kPlayerAi);
         store<uint8_t>(ai + kAiInList, index == kNotListed ? 0 : 1);
         const uint32_t clock = load<uint32_t>(context.address + kCtxClock);
@@ -137,10 +135,7 @@ int32_t dispatch_listed(uint32_t player, int32_t index, ContextPointer context, 
 // List a (player_list_a_index_of_player).
 int32_t act_submit_vel_dispatch(uint32_t player, ContextPointer context) {
     int32_t index;
-    {
-        const GuestFrame frame(12);   // r13, r12 and pr
-        index = call::player_list_a_index_of_player(static_cast<int32_t>(load<int8_t>(player + kPlayerNumber)));
-    }
+    index = call::player_list_a_index_of_player(static_cast<int32_t>(load<int8_t>(player + kPlayerNumber)));
     return dispatch_listed(player, index, context, true, kListAEntries, kListAHandlers);
 }
 int32_t act_submit_vel_dispatch_entry(uint32_t player, int32_t index) {
@@ -152,10 +147,7 @@ int32_t act_submit_vel_dispatch_entry(uint32_t player, int32_t index) {
 int32_t action_submit_dispatch(uint32_t player, ContextPointer context) {
     constexpr uint32_t kStateNumber = 124;
     int32_t index;
-    {
-        const GuestFrame frame(12);   // r13, r12 and pr
-        index = call::player_list_b_index_of_player(static_cast<int32_t>(load<int8_t>(player + kPlayerNumber)));
-    }
+    index = call::player_list_b_index_of_player(static_cast<int32_t>(load<int8_t>(player + kPlayerNumber)));
     const int32_t number = load<int8_t>(player + kPlayerNumber);
     const bool otherPlayer =
         number != load<int32_t>(load<uint32_t>(context.address + kCtxState) + kStateNumber);

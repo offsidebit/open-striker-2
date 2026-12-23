@@ -106,8 +106,6 @@ void start_ball_action_with_turn(uint32_t record, uint32_t player, uint32_t mode
     store<uint8_t>(record + kRecordEntryIndex, kEntryActive);
     // The original saves MACL (its entry multiply must not leak) and restores it on exit.
     const SavedMacl savedMacl;
-    // Five saved registers, a saved float, the return address and MACL.
-    GuestFrame frame(32);
 
     const uint32_t entry =
         record + kRecordEntries + multiply_u16(kEntrySize, load<uint8_t>(record + kRecordEntryIndex));

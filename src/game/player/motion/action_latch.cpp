@@ -233,8 +233,6 @@ void decide_latch(uint32_t state, uint32_t player, uint32_t object, float phaseT
 // way, the latch is set exactly when +148 is under 2.5 and the player's x is beyond 52.5 either way. Finally the
 // one-frame request is consumed and +572 is cleared while the phase is younger than 2.2.
 void update_action_latch(uint32_t state, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 24;  // pr and five words of locals
-    GuestFrame frame(kFrameBytes);
     const MatchContext match(context);
 
     const uint32_t player = load<uint32_t>(state + kStatePlayer);

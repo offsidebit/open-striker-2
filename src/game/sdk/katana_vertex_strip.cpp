@@ -138,7 +138,6 @@ uint32_t km_get_free_texture_mem(uint32_t total, uint32_t second) {
 // bit of the display control image (written to the registers), resets the TA and the PVR core, rewrites both
 // registers, waits for the frame counter to change and sets the stop flag. Returns 0.
 uint32_t km_stop_display_frame_buffer() {
-    GuestFrame frame(8);   // r14 and pr
     const auto write_registers = [] {
         static_cast<uint32_t>(call::pvr_write_reg(kRegisterFramebuffer, load<uint32_t>(kFramebufferControl) & ~1u));
         static_cast<uint32_t>(call::pvr_write_reg(kRegisterDisplay, load<uint32_t>(kDisplayControl) | kDisplayBit));

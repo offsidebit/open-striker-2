@@ -59,7 +59,6 @@ bool is_resident(uint32_t entry) {
 uint32_t release_slot(uint32_t slot) {
     const uint32_t record = kSlotTable + slot * kSlotStride;
     {
-        GuestFrame frame(8);
         const uint32_t index = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(record)));
         if ((static_cast<uint32_t>(call::asset_lookup_index(index)) & 0xFFFF) == 0) return 0;
     }
@@ -71,7 +70,6 @@ uint32_t release_slot(uint32_t slot) {
 uint32_t release_group_entry(uint32_t group, uint32_t entry) {
     uint32_t record;
     {
-        GuestFrame frame(16);
         const uint32_t entries = load<uint32_t>(group_record(group) + kGroupEntriesPointer);
         record = entries + entry * kEntryStride;
         if (!is_resident(record)) return 0;
@@ -82,7 +80,6 @@ uint32_t release_group_entry(uint32_t group, uint32_t entry) {
 
 // Releases every resident entry of a group, up to the terminating entry.
 void release_group(uint32_t group) {
-    GuestFrame frame(28);
     const uint32_t entries = load<uint32_t>(group_record(group) + kGroupEntriesPointer);
     for (uint32_t i = 0; load<uint32_t>(entries + i * kEntryStride) != kEntryEndMarker; ++i) {
         const uint32_t record = entries + i * kEntryStride;
@@ -97,7 +94,6 @@ void release_group(uint32_t group) {
 // handles when the first attempt fails) and converts its extra data.
 // Returns the last bind result (negative on failure).
 int32_t load_group_entry(uint32_t group, uint32_t entry) {
-    GuestFrame frame(24);
     int32_t result = 0;
     const uint32_t record_pointer = group_record(group);
     call::gfx_set_mode(load<uint32_t>(record_pointer + kGroupModeWord));
@@ -129,12 +125,9 @@ int32_t load_group_entry(uint32_t group, uint32_t entry) {
 // group 46 matching the configured language is loaded as a tail call.
 int32_t load_language_pack() {
     int32_t loaded;
-    {
-        GuestFrame frame(4);
-        loaded = static_cast<int32_t>(call::asset_load(load<uint32_t>(kLangPackFile + kLangPackFileOffset),
-                                                       load<uint32_t>(kLoadBufferWord)));
-        if (loaded < 0) return loaded;
-    }
+    loaded = static_cast<int32_t>(call::asset_load(load<uint32_t>(kLangPackFile + kLangPackFileOffset),
+                                                   load<uint32_t>(kLoadBufferWord)));
+    if (loaded < 0) return loaded;
     uint32_t entry;
     switch (load<uint8_t>(kLanguageByte)) {
         case 0: entry = 4; break;
@@ -151,7 +144,6 @@ int32_t load_language_pack() {
 // at offsets 768 and 22272), relocates the first file, and records the
 // two file handles.
 void load_game_assets() {
-    GuestFrame frame(20);
     store<uint32_t>(kBaseWord, kBaseSource & kBaseAlignMask);
     call::asset_load(1u, load<uint32_t>(kAssetFileA));
     call::asset_load(2u, load<uint32_t>(kAssetFileB));

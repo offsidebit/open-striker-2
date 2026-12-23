@@ -79,7 +79,6 @@ int32_t clear_action(uint32_t step, uint32_t player, ContextPointer context) {
                                             : (negativeZ ? kHeadingOtherNeg : kHeadingOtherPos);
     if (load<int8_t>(load<uint32_t>(ctx + kContextWorld) + kWorldMatchFlag) == 1) return 0;
 
-    GuestFrame frame(28);  // six saved registers (two floats) and the return address
     if (static_cast<int32_t>(call::player_check_motion_flag(player)) == 0) return 0;
 
     const uint8_t mode = load<uint8_t>(step + kStepMode);

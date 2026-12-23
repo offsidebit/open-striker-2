@@ -123,12 +123,9 @@ void ball_check_state(uint32_t self, ContextPointer context) {
 // then hands over to the follow step with 15 (hold time 1 or clock phase 16) or 7, time 70 and bytes -2 and 3.
 void ball_reach_state(uint32_t self, ContextPointer context) {
     constexpr int16_t kPhaseWide = 16;
-    {
-        const GuestFrame frame(8);  // r13 and the return address
-        if (load<int32_t>(load<uint32_t>(context.address + kCtxWorld) + kWorldHolderB) == kNobody &&
-            call::player_ball_in_reach_or_wide(load<uint32_t>(context.address + kCtxControl)) != 0) {
-            store<int16_t>(self + kHoldTime, 1);
-        }
+    if (load<int32_t>(load<uint32_t>(context.address + kCtxWorld) + kWorldHolderB) == kNobody &&
+        call::player_ball_in_reach_or_wide(load<uint32_t>(context.address + kCtxControl)) != 0) {
+        store<int16_t>(self + kHoldTime, 1);
     }
     const bool wide = load<int16_t>(self + kHoldTime) == 1 ||
                       load<int16_t>(load<uint32_t>(context.address + kCtxClock) + kClockPhase) == kPhaseWide;

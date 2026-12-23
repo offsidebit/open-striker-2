@@ -52,7 +52,6 @@ void clear_selection(ContextPointer context) {
 // bracket is still open, otherwise to the winner's screen (13 cup, 15 league) or the competition-over one; mode 4
 // goes to screen 11 and every other mode to the title. Then clears the selection.
 void release_assets_and_switch(ContextPointer context) {
-    GuestFrame frame(12);   // saved r12, r13 and pr
     call::match_release_assets();
     call::match_reset_record_block(load<uint32_t>(kRecordBlock));
     if (load<uint32_t>(match_state(context) + kStateSwitchRequest) == 1) {
@@ -108,7 +107,6 @@ void release_assets_and_switch(ContextPointer context) {
 // round 4; any other mode goes on with match_set_phase(7) (a tail jump).
 void release_store_and_select(ContextPointer context) {
     {
-        GuestFrame frame(12);   // saved r12, r13 and pr
         const uint32_t timer = match_state(context) + kStateEndTimer;
         const uint32_t remaining = load<uint32_t>(timer) - 1;
         store<uint32_t>(timer, remaining);

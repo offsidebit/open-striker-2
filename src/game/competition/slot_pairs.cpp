@@ -262,9 +262,7 @@ void assign_match_sides(uint32_t firstCell, uint32_t secondCell, ContextPointer 
     constexpr uint32_t kModeByte = 2;
     constexpr int8_t kMark = 112;
     constexpr int16_t kClockModeSpecial = 7;
-    constexpr uint32_t kFrameBytes = 36;  // seven saved registers, the return address, 8 bytes
 
-    const GuestFrame frame(kFrameBytes);
     const uint32_t matchRecord = context.address + kContextMatchRecord;
     const int32_t side = load<int8_t>(load<uint32_t>(matchRecord) + kRecordSide);
     call::rand_seed(load<uint32_t>(load<uint32_t>(context.address + kContextClock) + kClockSeed));

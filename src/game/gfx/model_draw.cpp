@@ -66,12 +66,9 @@ void model_draw_index_lerp_fast(uint32_t index, float fraction) { draw_model(ind
 void model_draw_index(uint32_t index) {
     const uint32_t entry = model_entry(index);
     if (entry == 0) return;
-    {
-        GuestFrame frame(8);  // saved r13 and pr
-        call::gfx_mtx_push(0);
-        call::gfx_mtx_multiply(kModelMatrix);
-        if (ModelEntry(entry).flags() & kFlagWholeDraw) call::gfx_draw_submit(entry);
-    }
+    call::gfx_mtx_push(0);
+    call::gfx_mtx_multiply(kModelMatrix);
+    if (ModelEntry(entry).flags() & kFlagWholeDraw) call::gfx_draw_submit(entry);
     call::gfx_mtx_pop.tail(1);
 }
 
@@ -84,7 +81,6 @@ void model_draw_index_saved_mtx_lerp(uint32_t index, float fraction) {
     const uint32_t entry = model_entry(index);
     if (entry == 0) return;
     {
-        GuestFrame frame(12);   // r13, fr15 and pr
         call::gfx_mtx_push(0);
         vector_unit::load_matrix(kModelMatrix);
         const bool partial = 1.0f > fraction;
@@ -134,10 +130,7 @@ void model_begin_draw_fraction(uint32_t entry, float fraction) {
 
 // Pushes the matrix and runs the register-load pass over the camera basis matrix.
 void model_push_and_load_basis() {
-    {
-        GuestFrame frame(4);  // pr
-        call::gfx_mtx_push(0);
-    }
+    call::gfx_mtx_push(0);
     call::math_mtx_multiply_paired.tail(kCameraBasisMatrix);
 }
 

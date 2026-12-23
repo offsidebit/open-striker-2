@@ -93,7 +93,6 @@ void slot_random_offset(uint32_t slot, ContextPointer context) {
     constexpr uint32_t kMirrorZ = 0x0C2E6532;
     constexpr uint32_t kCtxWorld = 4, kCtxRowSelect = 32, kWorldBall = 14488, kBallX = 8;
     constexpr float kCells = 4.0f;
-    const GuestFrame frame(20);   // r12, r13, fr14, fr15 and pr
     const float first = call::rand_float_abs();
     const float second = call::rand_float_abs();
     const uint32_t cell = op_ftrc(call::rand_float_abs() * kCells);

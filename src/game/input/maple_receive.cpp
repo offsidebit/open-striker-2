@@ -34,8 +34,6 @@ constexpr uint32_t kPortInfoWords = 30;
 // passes changes on: a press marks the port changed and copies the frame's block, a release clears the
 // port's device information. The first argument is not used.
 int edge_flags(uint32_t /*unused*/, uint32_t port, uint32_t status, uint32_t frame) {
-    constexpr uint32_t kSavedBytes = 16;
-    GuestFrame stack(kSavedBytes);
     call::maple_read_status_word(status, frame);
     call::maple_decode_attached_status(status);
 
@@ -65,11 +63,7 @@ int edge_flags(uint32_t /*unused*/, uint32_t port, uint32_t status, uint32_t fra
 
 // Clears the port's device information (30 words) and sets its name to "(none)" padded with spaces.
 int clear_port_info(uint32_t port) {
-    constexpr uint32_t kSavedBytes = 8;
-    {
-        GuestFrame stack(kSavedBytes);
-        call::maple_fill_words(port, 0u, kPortInfoWords);
-    }
+    call::maple_fill_words(port, 0u, kPortInfoWords);
     constexpr char kNone[] = "(none)";
     for (uint32_t i = 0; i < sizeof kNone - 1; ++i) store<uint8_t>(port + kPortNameOffset + i, kNone[i]);
     for (uint32_t i = sizeof kNone - 1; i < kPortNameLength; ++i) store<uint8_t>(port + kPortNameOffset + i, ' ');

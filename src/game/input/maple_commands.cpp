@@ -84,7 +84,6 @@ uint32_t send_get_media_info(uint32_t port, uint32_t sub_port, uint32_t flags) {
 // Takes the busy lock around the media-info sender; -2 (after reporting) when
 // the lock was already taken. The lock is released afterwards.
 int32_t get_media_info_locked(uint32_t port, uint32_t sub_port, uint32_t flags) {
-    GuestFrame frame(4);
     if (!take_busy_lock()) {
         GuestFrame argument(4);
         store<uint32_t>(argument[0], kBusyMessage);
@@ -132,7 +131,6 @@ uint32_t send_get_last_error(uint32_t port, uint32_t function, uint32_t partitio
 // sender's result, the stack arguments passed on in place.
 int32_t block_read_locked(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase) {
     const uint32_t block = stack_argument(0);
-    GuestFrame frame(4);
     if (!take_busy_lock()) {
         report_busy();
         return kErrorBusy;
@@ -145,7 +143,6 @@ int32_t block_read_locked(uint32_t port, uint32_t function, uint32_t partition, 
 
 int32_t block_write_locked(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase) {
     const uint32_t block = stack_argument(0), data = stack_argument(1), dataWords = stack_argument(2);
-    GuestFrame frame(4);
     if (!take_busy_lock()) {
         report_busy();
         return kErrorBusy;
@@ -158,7 +155,6 @@ int32_t block_write_locked(uint32_t port, uint32_t function, uint32_t partition,
 
 int32_t get_last_error_locked(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase) {
     const uint32_t block = stack_argument(0);
-    GuestFrame frame(4);
     if (!take_busy_lock()) {
         report_busy();
         return kErrorBusy;

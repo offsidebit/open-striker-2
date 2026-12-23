@@ -29,12 +29,10 @@ constexpr uint32_t kPoseMask = 0x00840000;
 constexpr int32_t kSideMode = 8;
 constexpr float kPointDepth = 0x1.129888p-3f;     // 0.13408, the sign picks the side
 
-constexpr uint32_t kFrameBytes = 16 + 32;         // saved registers and the transformed point
 }  // namespace
 
 void ring_restart_at_side_point(uint32_t record, uint32_t player, int32_t mode, ContextPointer context) {
     vu::require_single_moves("ring_restart_at_side_point");
-    GuestFrame frame(kFrameBytes);
     const uint32_t probe = load<uint32_t>(context.address + kContextProbe);
     call::player_probe_pose(player, kPoseMask, load<float>(player + kPlayerAnimTime));
 

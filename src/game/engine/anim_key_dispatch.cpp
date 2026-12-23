@@ -34,7 +34,6 @@ KindEntry kind_entry(uint32_t kind) {
 // other arguments unchanged, and its result returned.
 uint32_t dispatch_anim_kind(uint32_t first, uint32_t second, uint32_t owner, uint32_t fourth) {
     const uint32_t state = stack_argument(0);
-    GuestFrame frame(16);   // three saved registers and pr
     if (load<uint8_t>(owner + kind_entry(load<uint8_t>(state)).selectorOffset) == 0) store<uint8_t>(state, 0);
     const KindEntry entry = kind_entry(load<uint8_t>(state));
     const uint32_t handler = load<uint32_t>(entry.handlers + 4 * load<uint8_t>(owner + entry.selectorOffset));

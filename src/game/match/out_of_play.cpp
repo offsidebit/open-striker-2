@@ -91,8 +91,6 @@ void check_ball_out_of_play(ContextPointer context, uint32_t worldAddress) {
         if (t > 1.0f) {
             t = 1.0f;
         } else {
-            // Saved r11..r13, fr12..fr15, pr and 32 bytes of locals.
-            GuestFrame frame(64);
             if (call::math_is_nan(t) != 0) {
                 t = 1.0f;
             } else if (0.0f > t) {

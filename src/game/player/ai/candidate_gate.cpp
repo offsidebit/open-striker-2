@@ -70,7 +70,6 @@ int32_t candidate_gate_by_kind(uint32_t slot, uint32_t player, uint32_t prepared
                                ContextPointer context) {
     const uint32_t row = stack_argument(0);
     const uint32_t ctx = context.address;
-    GuestFrame frame(48);   // fr12, pr and 40 bytes of locals
     const auto team_of = [&](uint32_t teamSlot) {
         return load<uint32_t>(ctx + kContextTeams + 4 * static_cast<uint32_t>(widen(load<int8_t>(player + teamSlot))));
     };

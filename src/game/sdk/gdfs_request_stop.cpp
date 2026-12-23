@@ -51,7 +51,6 @@ void restore_level(uint32_t level) {
 // the device's stop entry with the request's command (interrupts masked), sets +72 to 3 and returns what
 // gdFsWaitCompleteReq returns. The checks are repeated with interrupts masked before the stop.
 int32_t gdfs_request_stop(uint32_t request) {
-    GuestFrame frame(28);   // r9..r14 and pr
     if (request == 0 || load<int16_t>(request + kOpen) == 0) return kErrorClosed;
     if (!is_busy(request)) {
         store<uint16_t>(request + kStatus, 0);

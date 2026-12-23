@@ -33,7 +33,6 @@ constexpr uint32_t kStatePaired = 19;            // ... when the pair lookup fou
 int32_t check_action_chain(uint32_t player, uint32_t partner, ContextPointer context) {
     uint32_t code = kStateAlone;
     {
-        GuestFrame frame(12);  // two saved registers and the return address
         int32_t result = call::ai_roll_reaction(player, partner);
         if (result != 0) return result;
         // The zone-entry check takes only the partner (it reads no second argument).

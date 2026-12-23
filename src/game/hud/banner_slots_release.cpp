@@ -17,8 +17,6 @@
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kFrameBytes = 52;             // r8..r13, pr and 24 bytes of locals
-
 constexpr uint32_t kHudAssets = 0x0C2D8198;      // block of asset entry handles
 constexpr uint32_t kAssetData = kHudAssets + 208;    // word: where the code assets are loaded
 constexpr uint32_t kEntry9C = kHudAssets + 156, kCount9C = kHudAssets + 256;
@@ -50,7 +48,6 @@ void load_banner_codes(uint32_t banner, uint32_t codeA, uint32_t codeB, uint32_t
     const uint32_t codeTable = kCodeTables + 4 * banner;
     uint32_t tailEntry = 0, tailCount = 0;   // the range the original inserts as its tail call
     {
-        const GuestFrame frame(kFrameBytes);
         call::hud_release_banner_slots_0x9c_0xa0();
         if (banner != kSpecialBanner) {
             if (load<uint32_t>(row) != kUnused) {

@@ -46,10 +46,8 @@ void probe_advance_to_anim_limit(uint32_t probe, uint32_t player, uint32_t headi
     constexpr float kLongLimit = 120.0f;
     constexpr float kStillSpeed = 0x1.999998p-4f;   // 0.1 as the game stores it (0x3DCCCCCC)
     // Four saved registers, four saved floats, pr and 12 bytes of locals (x, z and the heading).
-    constexpr uint32_t kFrameBytes = 48;
     math::require_single_moves("player_probe_advance_to_anim_limit entered with FPSCR.SZ=1");
 
-    const GuestFrame frame(kFrameBytes);
     const auto settings = [probe] { return load<uint32_t>(probe); };
     const float startFrame = load<float>(player + kPlayerFrame);
     const float speed = load<float>(player + kPlayerSpeed);

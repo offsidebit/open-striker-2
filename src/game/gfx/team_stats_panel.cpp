@@ -57,8 +57,6 @@ constexpr int32_t kDecimal = 10;
 // Match modes (state +0x10) without the value list; 27 and 14 only while state +8 is set.
 constexpr int32_t kModeNoList = 20, kModeNoListA = 27, kModeNoListB = 14;
 
-constexpr uint32_t kFrameBytes = 96;                 // six saved registers, pr and 68 bytes of locals
-
 hud::LayoutEntry layout(uint32_t frame) {
     return hud::LayoutEntry(kSpriteLayouts + kLayoutBytes * (frame & kFrameNumberMask));
 }
@@ -99,7 +97,6 @@ void draw_team_stats_panel(ContextPointer context, uint32_t row, uint32_t firstC
                            int32_t mode) {
     uint32_t x = stack_argument(0);
     const uint32_t y = stack_argument(1);
-    GuestFrame frame(kFrameBytes);
     if (mode == kShiftedMode) x += kShiftedModeOffset;
 
     const uint32_t titleY = static_cast<uint32_t>(height(kTitleSpacerFrame)) + kTitleGap;

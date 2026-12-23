@@ -42,7 +42,6 @@ constexpr uint32_t kWorldPending = 15504;      // byte
 int32_t active_state_test(uint32_t slot, uint32_t player, ContextPointer context) {
     constexpr uint32_t kTableInactive = 0x0C17AE8C;
     constexpr uint32_t kTableActive = 0x0C17AE70;
-    GuestFrame frame(20);   // r10-r13 and pr
     const uint32_t profile = load<uint32_t>(player + kPlayerProfile);
     const uint32_t record =
         load<uint32_t>(context.address + kContextRecordArray + static_cast<uint32_t>(load<int8_t>(player + 14)) * 4);
@@ -115,7 +114,6 @@ int32_t eligibility_test(uint32_t slot, uint32_t player, uint32_t flag_in, Conte
     constexpr uint32_t kSlotKind = 137;
     constexpr uint32_t kSlotPhase = 197;
     constexpr uint32_t kWorldEntry = 15496;
-    GuestFrame frame(20);   // r10-r13 and pr
     const uint32_t profile = load<uint32_t>(player + kPlayerProfile);
     const uint32_t flag = flag_in & 0xFF;
     const uint32_t player_code = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + 12)));
@@ -200,7 +198,6 @@ uint32_t take_matching_entry(uint32_t slot, uint32_t player) {
     constexpr uint32_t kSlotMode = 221;
     constexpr uint32_t kPlayerValue = 1184;
     constexpr uint32_t kWindowCode = 414;
-    GuestFrame frame(24);   // r9-r13 and pr
     const uint32_t window = load<uint16_t>(slot + kSlotWindow);
     const uint8_t type = load<uint8_t>(load<uint32_t>(slot + 4) + 17);
     const uint32_t flag = (load<uint32_t>(player + 24) >> 1) & 1;

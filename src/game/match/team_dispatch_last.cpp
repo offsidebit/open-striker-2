@@ -43,7 +43,6 @@ void enqueue_pending_event(uint32_t record) {
 
 // team_dispatch_mode3_last @0C0B77E8: for the eleven players listed in the team of `side`.
 void dispatch_mode3_last(uint32_t side, ContextPointer context) {
-    GuestFrame frame(20);   // r10..r13 and pr
     const uint32_t team = load<uint32_t>(context.address + kTeams + ((side & 0xFF) << 2));
     for (uint32_t list = team + kTeamPlayers; list < team + kTeamPlayers + 4 * kTeamPlayerCount;) {
         const uint32_t record = slot_record(context, load<uint32_t>(list));
@@ -60,7 +59,6 @@ void dispatch_mode3_last(uint32_t side, ContextPointer context) {
 // team_dispatch_mode1_last @0C0B7E7E: for the player numbers from the team's word +4 up to and including its word
 // +44; players without flags are skipped.
 void dispatch_mode1_last(uint32_t side, ContextPointer context) {
-    GuestFrame frame(20);   // r10..r13 and pr
     const uint32_t team = load<uint32_t>(context.address + kTeams + ((side & 0xFF) << 2));
     // The loop is entered at its test, and the test's branch back to the body is the safe point: every pass has it.
     for (int32_t player = load<int32_t>(team + kTeamPlayers); !(player > load<int32_t>(team + kTeamLastPlayer));

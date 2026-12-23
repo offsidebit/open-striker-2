@@ -34,7 +34,6 @@ constexpr uint16_t kPathTableMode = 1;
 // directory. When the path table's record is for the loaded sector and the load went through (or the table
 // overflowed, -12) the table's word +16 is copied to +60.
 int32_t gdfs_change_directory_by_path(uint32_t path, uint32_t table) {
-    GuestFrame frame(32);   // r9..r14, pr and macl
     const SavedMacl macl;
     const uint32_t context = load<uint32_t>(kContextPointer);
     if (table == 0) table = load<uint32_t>(context + kContextDirectory);
@@ -80,7 +79,6 @@ int32_t gdfs_change_directory_by_path(uint32_t path, uint32_t table) {
 // word): the request is initialised with the entry number, its sector (+150) and its size. Returns the handle, or
 // 0 after recording the error -8 (no such entry) or -9 (no free handle) in the context.
 uint32_t gdfs_open_dir_entry_for_request(uint32_t name, uint32_t table) {
-    GuestFrame frame(20);   // r12..r14, pr and macl
     const SavedMacl macl;
     if (table == 0) table = load<uint32_t>(load<uint32_t>(kContextPointer) + kContextDirectory);
     const uint32_t number = call::file_find_dir_entry(name, table, 0u);

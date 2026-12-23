@@ -33,7 +33,6 @@ constexpr uint32_t kSlotRecordCount = 4;
 // match_scene_release_slot @0C097DAC: counts the scene slot's countdown down; when it was 0, frees the 18403 sprite,
 // clears the flag of sprite layers 0..3, releases asset group 27, selects slot 0 and restarts the countdown at 20.
 void release_scene_slot(ContextPointer context) {
-    GuestFrame frame(8);   // r13 and pr
     uint32_t record = load<uint32_t>(context.address + kSceneRecordPointer);
     const uint32_t countdown = load<uint32_t>(record + kSceneCountdown);
     store<uint32_t>(record + kSceneCountdown, countdown - 1);
@@ -49,7 +48,6 @@ void release_scene_slot(ContextPointer context) {
 
 // match_scene_select_slot_pair @0C0981D0: the same countdown, releasing nothing but selecting slot 0 at zero.
 void count_down_scene_slot(ContextPointer context) {
-    GuestFrame frame(4);   // pr
     uint32_t record = load<uint32_t>(context.address + kSceneRecordPointer);
     const uint32_t countdown = load<uint32_t>(record + kSceneCountdown);
     store<uint32_t>(record + kSceneCountdown, countdown - 1);
@@ -87,7 +85,6 @@ void free_sprite_18403() {
 // hud_slot_sprite_index_set @0C0AB87C(slot): the character code of the slot's sprite index (from the helper): the
 // index + 65 below 26 (a letter); 26 gives 46, 27 gives 33, 28 gives 60 and 29 and anything above give 38.
 uint32_t slot_sprite_code(uint32_t slot) {
-    GuestFrame frame(4);   // pr
     const uint32_t index = call::hud_slot_sprite_index_helper(slot);
     if (static_cast<int32_t>(index) < 26) return index + 65;
     switch (index) {

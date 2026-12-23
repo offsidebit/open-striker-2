@@ -27,7 +27,6 @@ void state_13_track_ball(uint32_t object, ContextPointer context) {
     constexpr float kRingHeight = 0x1.d3458cp-4f;  // 0.11408 (0x3DE9A2C6)
     constexpr float kDistance = 0.5f;
 
-    GuestFrame frame(24);   // r13, pr and 16 bytes of locals
     const auto world = [&] { return MatchContext(context).world(); };
     const auto ball = [&](uint32_t field) { return load<float>(load<uint32_t>(world() + kWorldBall) + field); };
     const auto field = [object](uint32_t offset) { return load<float>(object + offset); };

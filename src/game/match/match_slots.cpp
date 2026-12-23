@@ -327,8 +327,6 @@ void team_calc_possession_pct(ContextPointer context, uint32_t team) {
 // stores; the calls are kept.
 void cache_slot_states(ContextPointer context) {
     constexpr uint32_t kCachedState = 0x0B;
-    // Saved r8, pr and 12 bytes of locals.
-    GuestFrame frame(20);
     call::match_get_slot_state(0u);
     call::match_get_slot_state(1u);
     const MatchRecord record(context);
@@ -453,7 +451,6 @@ int32_t begin_side_turn(ContextPointer context, uint32_t side) {
     constexpr uint32_t kModeByte = 0x08, kCurrentSlot = 0x0A;
     constexpr uint32_t kSlotByte14 = 0x0E, kSlotByte15 = 0x0F, kSlotActive = 0x18;
     constexpr uint8_t kModeRestart = 2, kModeIdle = 0, kModeStarted = 1;
-    GuestFrame frame(20);    // r10..r13 and pr
     call::save_commit_block(side);
     const uint32_t index = side & 0xFF;
     const uint8_t mode = static_cast<uint8_t>(MatchRecord(context).mode());
@@ -595,8 +592,6 @@ void update_slot_roles(ContextPointer context, uint32_t pad) {
 int32_t finish_side_game(ContextPointer context, uint32_t side) {
     constexpr uint32_t kPlayTime = 0x00, kGames = 0x04, kLastScore = 0x0F, kGoalsFor = 0x10, kGoalsAgainst = 0x11;
     constexpr uint32_t kSlotBytes = 0x24;
-    // Saved r11..r13, pr and two locals.
-    GuestFrame frame(24);
     const uint32_t index = side & 0xFF;
     const MatchRecord record(context);
     const uint32_t slot = record.slot_at(index);
@@ -656,8 +651,6 @@ int32_t close_side_session(ContextPointer context, uint32_t side) {
     const MatchContext controller(context);
     const auto record = [&] { return load<uint32_t>(context.address + 0x0C); };
     const auto turn_count = [&] { return load<uint32_t>(context.address + kTurnRecord) + kTurnCount; };
-    // Saved r8..r13, pr and two locals.
-    GuestFrame frame(36);
 
     if (load<int16_t>(controller.match_state() + kStateHalf08) != 0) {
         const int32_t word = load<int32_t>(controller.match_state() + kStateWord84);
@@ -815,8 +808,6 @@ void close_current_side_game(uint32_t single, ContextPointer context) {
     const auto add_byte = [](uint32_t address, int8_t amount) {
         store<int8_t>(address, static_cast<int8_t>(load<int8_t>(address) + amount));
     };
-    // Saved r13 and pr.
-    GuestFrame frame(8);
     const MatchRecord entryRecord(record());
     const int32_t current = entryRecord.current_slot();
     const uint32_t other = static_cast<uint32_t>(current) ^ 1;
@@ -864,8 +855,6 @@ void apply_side_setting_bits(uint32_t settings, uint32_t side, ContextPointer co
 int32_t second_side_won(ContextPointer context) {
     constexpr uint32_t kFlaggedState = 0x18, kShootoutResult = 125;
     constexpr uint8_t kSecondSideResult = 2;
-    // Saved pr and two locals.
-    GuestFrame frame(12);
     const auto score = [&](uint32_t side) {
         return static_cast<uint32_t>(
             static_cast<int32_t>(load<int8_t>(MatchRecord(context).slot_at(side) + SlotRecord::kCounter)));

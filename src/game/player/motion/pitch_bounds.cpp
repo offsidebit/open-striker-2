@@ -82,8 +82,6 @@ void shot_side_by_angle(uint32_t self, uint32_t other, ContextPointer context) {
 void shift_players_within_limits(ContextPointer context) {
     constexpr float kGoalLine = 52.5f, kOuterLine = 54.0f;
     constexpr float kTinyLength = 0x1.ad7f28p-24f;  // 0x33D6BF94
-    // r8..r13, fr12..fr15 and pr.
-    const GuestFrame frame(44);
     for (uint32_t offset = 0; offset < 88; offset += 4) {
         loop_back_edge(0x0C07BBB4);
         const uint32_t player = load<uint32_t>(context.address + kCtxPlayers + offset);
@@ -125,8 +123,6 @@ void rebound_box_setup(uint32_t object) {
     constexpr uint32_t kBands = 0x0C12C1C0;  // two {low, high} float pairs
     constexpr float kHeight = 0x1.3d70a2p+0f;  // 1.24 (0x3F9EB851)
     if (52.5f > std::fabs(load<float>(object + 44)) && 34.0f > std::fabs(load<float>(object + 52))) return;
-    // r11..r13, fr13..fr15 and pr.
-    const GuestFrame frame(28);
     for (int32_t band = 0;;) {
         const uint32_t entry = kBands + 8 * static_cast<uint32_t>(band);
         if (!(load<float>(entry) > std::fabs(load<float>(object + 52))) &&

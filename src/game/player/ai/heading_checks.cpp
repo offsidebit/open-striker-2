@@ -34,7 +34,6 @@ constexpr int32_t kThreeQuartersMinusOne = 49151;
 // window selector. With neither flag set, asks the angle classifier about the uncorrected heading instead.
 // Returns 1 inside the window, else 0.
 int32_t heading_window_check(uint32_t first, uint32_t second, ContextPointer context) {
-    GuestFrame frame(16);  // two saved registers, return address and one local word
     const uint32_t owner = load<uint32_t>(second + kOwnerOffset);
     const int32_t slot = load<int8_t>(second + kSlotRecordIndex);
     const uint32_t slotRecord = load<uint32_t>(context.address + kContextSlotRecords + 4 * static_cast<uint32_t>(slot));

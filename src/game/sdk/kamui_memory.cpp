@@ -58,8 +58,6 @@ int32_t kmi_fb_alloc(int32_t size, uint32_t surface) {
     constexpr uint32_t kOtherHalf = 4;
     constexpr uint32_t kBankSizeWord = 16;           // in each bank's list record
     constexpr uint32_t kFrameBufferKind = 8;
-    constexpr uint32_t kFrameBytes = 24;               // r10-r14 and pr
-    GuestFrame frame(kFrameBytes);
 
     const int32_t remainder = size % kAlignment;       // C remainder: negative for a negative size
     uint32_t rounded = static_cast<uint32_t>(size);
@@ -126,8 +124,6 @@ int32_t kmi_fb_get_free_mem_ex(uint32_t largestFirst, uint32_t largestSecond) {
 // lists, then both free lists. Returns 0.
 int32_t kmi_fb_sort_queue() {
     constexpr uint32_t kTail = 4;                      // the tail word follows each head word
-    constexpr uint32_t kFrameBytes = 12;               // r13, r14 and pr
-    GuestFrame frame(kFrameBytes);
     for (const uint32_t list : {kAllocatedList, kFreeList}) {
         for (uint32_t bank = 0; bank < kBanks; ++bank) {
             const uint32_t head = kBankLists + kBankListsBytes * bank + list;
@@ -142,8 +138,6 @@ int32_t kmi_fb_sort_queue() {
 void kmi_purge_memory(uint32_t address, uint32_t size) {
     constexpr uint32_t kLineBytes = 32;
     constexpr uint32_t kLoopHead = 0x0C058AE2;
-    constexpr uint32_t kFrameBytes = 16;               // r12-r14 and pr
-    GuestFrame frame(kFrameBytes);
     const uint32_t end = address + size;
     uint32_t line = address;
     if (line > end) return;
@@ -159,8 +153,6 @@ void kmi_purge_memory(uint32_t address, uint32_t size) {
 // memory at `destination` (sq_copy_words) and writes the destination's cache lines back. Returns 1.
 int32_t kmi_copy_from_frame_buffer(uint32_t destination, uint32_t source, uint32_t bytes) {
     constexpr uint32_t kTextureMemory64 = 0xA4000000;
-    constexpr uint32_t kFrameBytes = 16;               // pr and the three spilled arguments
-    GuestFrame frame(kFrameBytes);
     call::sq_copy_words(destination, source + kTextureMemory64, bytes);
     call::kmiPurgeMemory(destination, bytes);
     return 1;
@@ -240,8 +232,6 @@ int32_t km_load_texture(uint32_t surface, uint32_t texels, uint32_t optionA, uin
     constexpr uint32_t kRefused = 4;
     constexpr uint16_t kSmallVq = 3;
     constexpr uint32_t kFlagMipmapped = 0x01, kFlagTwiddled = 0x04, kFlagVq = 0x08, kFlagPalettized = 0x20;
-    constexpr uint32_t kFrameBytes = 8;                // r14 and pr
-    GuestFrame frame(kFrameBytes);
     if (optionA == 1 || optionB == 1) return kRefused;
     const Surface target(surface);
     if (target.kind() == kSmallVq) {

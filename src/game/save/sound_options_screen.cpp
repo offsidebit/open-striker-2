@@ -268,7 +268,6 @@ void start_closing(uint32_t cue) {
 // save_menu_voice_step: one frame of the screen (see the top of the file). The context (r14) holds the pad words
 // and the scene record. Returns what the original leaves in r0.
 uint32_t sound_options_screen(ContextPointer context) {
-    GuestFrame frame(92);   // r13..r8, fr15..fr12, pr and 48 bytes of locals
     int32_t music = load<int8_t>(kMusicVolume);
     int32_t effects = load<int8_t>(kEffectVolume);
     int32_t voices = load<int8_t>(kVoiceVolume);

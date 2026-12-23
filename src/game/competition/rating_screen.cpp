@@ -101,7 +101,6 @@ constexpr uint32_t kRewardCodes = 0x0C12DEF4;         // s8 per grade
 constexpr int32_t kRewardGrades = 7;
 constexpr int32_t kCounterStep = 5;                   // every 5 counts of the saved counter improve the grade by one
 constexpr uint16_t kCounterLimit = 35;
-constexpr uint32_t kPickFrameBytes = 56;              // r8..r13, pr and 28 bytes of locals
 
 uint32_t sprite(uint32_t table, uint32_t index) {
     return static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(table + 2 * index)));
@@ -254,7 +253,6 @@ int32_t draw_rating_screen(uint32_t screen, ContextPointer context) {
 // 6 whose save-flag bit is not set yet: its bit goes to the screen's +12 word and its code to +6. A run that earns
 // nothing (the +12 word, which nothing here clears, is 0) adds one to the saved counter, up to 35.
 void pick_rating_reward(uint32_t screen, ContextPointer context) {
-    const GuestFrame frame(kPickFrameBytes);
     const int32_t side = load<int8_t>(load<uint32_t>(context.address + kControlRecord) + kControlSide);
     if (load<int8_t>(screen + kLastRow) < kRowsBeforeReward) return;
 

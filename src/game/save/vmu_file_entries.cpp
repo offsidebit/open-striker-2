@@ -209,7 +209,6 @@ int32_t vmu_get_file_info_unless_busy(uint32_t drive, uint32_t name, uint32_t in
 int32_t vmu_find_game_file_entry(uint32_t drive, uint32_t parsed) {
     const int32_t offset = static_cast<int16_t>(multiply_s16(kDriveRecordBytes, drive));
     const DriveRecord record(kDriveRecords + static_cast<uint32_t>(offset));
-    GuestFrame frame(12);  // two saved registers and pr
     uint32_t entry = record.directory();
     for (int32_t index = 0; index < static_cast<int32_t>(DriveHeader(record.header()).block_count());
          ++index, entry += kEntryStride) {

@@ -65,7 +65,6 @@ int32_t check_action_start(uint32_t record, uint32_t player, ContextPointer cont
     constexpr int32_t kBaseTight = 65, kBaseLoose = 80, kSkillScale = 5;
     constexpr uint8_t kAcceptedState = 5;
 
-    GuestFrame frame(32);  // six saved registers, the return address and one local word
     const uint32_t slot = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerSlot)));
     const uint32_t side = load<uint32_t>(context.address + kContextSides + 4 * slot);
     const uint32_t team = load<uint32_t>(player + Player::kTeamPointer);

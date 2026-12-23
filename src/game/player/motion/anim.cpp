@@ -42,9 +42,7 @@ uint32_t player_anim_key_for_action(uint32_t player, ContextPointer context) {
 uint32_t player_anim_pick_random(uint32_t /*unused*/, uint32_t player, uint32_t owner, ContextPointer context) {
     constexpr uint32_t kClockCounter = 32, kPauseFlag = 76, kAiCounter = 76;
     constexpr int32_t kEarlyLimit = 120, kCounterMin = 60;
-    constexpr uint32_t kFrameBytes = 8;  // r13 and pr
     const float kRollScale = 5.0f;
-    const GuestFrame frame(kFrameBytes);
     uint32_t key = load<uint32_t>(load<uint32_t>(owner + 4));
     const uint32_t ai = load<uint32_t>(player + Player::kTeamPointer);
     if (static_cast<int32_t>(load<uint32_t>(context_word(context, kCtxClock) + kClockCounter)) >= kEarlyLimit)

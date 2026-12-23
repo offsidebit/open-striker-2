@@ -213,7 +213,6 @@ void four_digits(uint32_t value, uint8_t digits[4]) {
 // at `highlight` (see the top of the file). Row -2 draws only the header bar and the blocks digit 0.
 void draw_goal_list_row(uint32_t index, uint32_t rowArg, uint32_t y, uint32_t highlight) {
     const SavedMacl savedMacl;
-    const GuestFrame frame(132);   // r8..r13, fr12..fr15, pr, macl and 84 bytes of locals
     Row r{index, static_cast<int8_t>(rowArg), y, highlight, 0};
 
     const uint8_t side =

@@ -31,7 +31,6 @@ uint32_t maple_send_condition(uint32_t port, uint32_t condition, uint32_t a, uin
 // maple_frame_wait_retry @0C03EC08: maple_send_condition under the driver's lock byte (test-and-set of bit 7,
 // cleared afterwards). When the lock is already taken, reports the fatal message and returns -2.
 uint32_t maple_send_condition_locked(uint32_t port, uint32_t condition, uint32_t a, uint32_t b) {
-    GuestFrame frame(4);   // pr
     const uint32_t lock = load<uint32_t>(kLockHolder);
     const uint8_t previous = load<uint8_t>(lock);
     store<uint8_t>(lock, previous | 0x80);

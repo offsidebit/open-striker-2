@@ -83,8 +83,6 @@ void roll_over(uint32_t team, ContextPointer context) {
 void player_tick_timer_600(uint32_t team, ContextPointer context) {
     const SavedMacl savedMacl;  // the original saves MACL around its call and its mul.l
     {
-        constexpr uint32_t kFrameBytes = 16;  // r12, r13, pr and macl
-        const GuestFrame frame(kFrameBytes);
         store<uint32_t>(team + kFrameCounter, load<uint32_t>(team + kFrameCounter) + 1);
         const int32_t period = static_cast<int32_t>(load<uint32_t>(team + kPeriodCounter) + 1);
         store<int32_t>(team + kPeriodCounter, period);

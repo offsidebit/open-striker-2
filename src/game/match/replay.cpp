@@ -158,7 +158,6 @@ void replay_record_frame(ContextPointer context) {
     const int16_t substate = load<int16_t>(MatchContext(context).match_state() + kStateSubstate);
     if (substate < 1 || substate > 10) return;
 
-    GuestFrame frame(16);   // three saved registers and pr
     store<uint32_t>(kBlockStart, load<uint32_t>(kFrame) & kBlockMask);
     if (load<int8_t>(kWrapped) != 0) {
         if (!(load<int32_t>(kBlockStart) > load<int32_t>(kStart))) store<uint32_t>(kBlockStart, load<uint32_t>(kEnd));
@@ -201,8 +200,6 @@ void replay_copy_goal_record(int32_t to, int32_t from) {
     };
     const auto event_count = [](uint32_t record) { return load<int8_t>(record + kEventCountByte) & 0x1F; };
     const SavedMacl savedMacl;
-    // Saved r8..r13, pr, MACL and 12 bytes of locals.
-    GuestFrame frame(44);
     const uint32_t target = kGoalRecords + multiply_32(kGoalRecordSize, static_cast<uint32_t>(to));
     const uint32_t source = kGoalRecords + multiply_32(kGoalRecordSize, static_cast<uint32_t>(from));
     copy_words_unrolled(target, source, kGoalRecordSize);

@@ -73,7 +73,6 @@ float clamped_radius(uint32_t entry, ContextPointer context) {
 // else 0.
 int32_t aim_entry_point(uint32_t record, ContextPointer context) {
     const SavedMacl savedMacl;
-    GuestFrame frame(20);  // three saved registers, the return address and MACL
     const uint32_t entry = record + kEntrySize * load<uint8_t>(record + kEntryIndex);
     const uint8_t code = static_cast<uint8_t>(load<int8_t>(entry + kEntryCode));
     const uint32_t curved = load<uint32_t>(record + kAction);

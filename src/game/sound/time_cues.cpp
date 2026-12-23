@@ -34,8 +34,6 @@ void clock_sprite_cues_update() {
     constexpr uint32_t kLayer = 2;
     constexpr uint32_t kPairSecondId = 0x4950, kPairFirstId = 0x4951, kSingleId = 0x494D;
     constexpr int32_t kAreaWidth = 80, kAreaHeight = 60, kRaise = 5;
-    constexpr uint32_t kFrameBytes = 7 * 4 + 4;     // six saved registers, return address and one local
-    GuestFrame frame(kFrameBytes);
 
     const auto counter = [&]() { return static_cast<uint32_t>(load<uint16_t>(kCounter)); };
     const auto in_window = [](uint32_t t, uint32_t low, uint32_t high) { return t >= low && t <= high; };

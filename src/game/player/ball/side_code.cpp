@@ -11,9 +11,6 @@
 namespace vs2::game::player {
 namespace {
 
-// Saved r11..r13 and pr, plus 16 bytes of locals.
-constexpr uint32_t kFrameBytes = 3 * 4 + 4 + 16;
-
 // The match context (r14).
 constexpr uint32_t kCtxDirection = 0;  // word: the direction routine (dx, dz) -> 16-bit angle
 constexpr uint32_t kCtxWorld = 4;
@@ -90,7 +87,6 @@ int32_t entry_side_code(uint32_t mode, uint32_t targetArgument, uint32_t actorAr
     // The original keeps the two indices as bytes on its stack and reads them back sign-extended.
     const int8_t target = static_cast<int8_t>(targetArgument);
     const int8_t actor = static_cast<int8_t>(actorArgument);
-    const GuestFrame frame(kFrameBytes);
 
     if (load<uint32_t>(state(context) + kStateSideCode) == static_cast<uint32_t>(kCodeKept)) return kCodeKept;
     if ((mode & 0xFF) != 0) return side_of_recorded_pair(context);

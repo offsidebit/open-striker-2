@@ -13,9 +13,6 @@
 namespace vs2::game::player {
 namespace {
 
-// Saved r10..r13, fr12..fr15 and pr, plus 12 bytes of locals.
-constexpr uint32_t kFrameBytes = 4 * 4 + 4 * 4 + 4 + 12;
-
 constexpr uint32_t kCtxModeRecord = 52, kModeKind = 16;  // s16 match mode
 constexpr int16_t kModeAway = 5, kModeTargets = 7;
 
@@ -97,7 +94,6 @@ int32_t player_set_step_target(uint32_t record, uint32_t ai, float x, float z, C
     const int32_t clamped = index < 0 ? 0 : index > kLastStep ? kLastStep : index;
     const uint32_t column = 4 * static_cast<uint32_t>(clamped);
 
-    const GuestFrame frame(kFrameBytes);
     float targetX, targetZ;
     if (load<int8_t>(player + kPlayerMode) == 0) {
         const bool own = side_is(kRecordTeam);

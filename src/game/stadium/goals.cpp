@@ -44,9 +44,6 @@ constexpr uint32_t kCameraX = 0, kCameraMode = 176;      // camera record: x; u8
 constexpr uint32_t kModeGoalSide = 8;                    // u8 in the context's +24 record: which goal mode 7 shows
 constexpr uint8_t kCameraModeFour = 4, kCameraModeSeven = 7;
 
-// prologue: r8..r13, fr12..fr15, pr and 16 bytes of locals
-constexpr uint32_t kFrameBytes = 6 * 4 + 4 * 4 + 4 + 16;
-
 // The current matrix becomes the identity rotation translated to the three floats at `position`; the bottom row
 // keeps the current matrix's.
 void place_at(uint32_t position) {
@@ -97,7 +94,6 @@ void draw_full_goal(uint32_t netLines) {
 // net. In camera mode 7 only one goal is drawn, chosen by the byte +8 of the context's +24 record (1: the -x goal).
 void draw_goals_if_visible(ContextPointer context) {
     math::require_single_moves("stadium_draw_goals_if_visible entered with FPSCR.SZ=1");
-    GuestFrame frame(kFrameBytes);
     const float focal = call::camera_get_focal();
     const uint32_t camera = load<uint32_t>(context.address + kCtxCamera);
     const uint8_t cameraMode = load<uint8_t>(camera + kCameraMode);

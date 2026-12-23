@@ -16,7 +16,6 @@ namespace {
 
 constexpr uint32_t kSprite = 17866;
 constexpr int32_t kSteps = 20;
-constexpr uint32_t kFrameBytes = 44 + 36;  // saved registers and the locals
 
 constexpr float kLineStateA = 1.0f, kLineStateB = 640.0f;
 constexpr float kXRange = 320.0f, kXOrigin = -160.0f;
@@ -44,7 +43,6 @@ void draw(float x, float y, float scaleX, float scaleY, float alpha) {
 }  // namespace
 
 void hud_draw_sprite_rows() {
-    GuestFrame frame(kFrameBytes);
     gfx::vector_unit::load_identity();
     call::gfx_set_line_segment_length(kLineStateA);
     call::gfx_set_line_width(kLineStateB);

@@ -34,7 +34,6 @@ constexpr uint32_t kEntryStatusByte = 2, kEntryCommandByte = 4, kEntryCommandSta
 // status word in the pad.
 void map_status_codes_full() {
     if (load<uint32_t>(kEnableFlag) == 0) return;
-    GuestFrame frame(32);   // r8..r14 and pr
     uint32_t counted = 0;
     for (uint32_t port = 0;;) {
         const uint32_t entry = call::maple_get_port_entry(port);

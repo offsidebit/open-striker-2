@@ -75,7 +75,6 @@ int gd_call_2_then_one(uint32_t a, uint32_t b) {
 
 // GD call 3 (made from a frame holding the return address), then always 1.
 int gd_call_3_then_one(uint32_t a, uint32_t b) {
-    GuestFrame frame(4);
     call::gd_bios_call_3(a, b);
     return 1;
 }
@@ -83,19 +82,16 @@ int gd_call_3_then_one(uint32_t a, uint32_t b) {
 // GD call 0 with arguments (24, 0); returns its result.
 uint32_t gd_call_0_command_24() {
     constexpr uint32_t kCommand = 24;
-    GuestFrame frame(4);
     return call::gd_bios_call_0(kCommand, 0u);
 }
 
 // Bits 8-9 of port D (the masked port D read shifted down).
 uint32_t port_d_bits_8_9() {
-    GuestFrame frame(4);
     return (call::engine_read_port_d_masked() >> 8) & 3;
 }
 
 // 1 unless the drive check, which writes the drive's two status words to `status`, reports exactly 1.
 int gd_drive_is_busy(uint32_t status) {
-    GuestFrame frame(4);  // pr
     return call::gd_check_drive(status) == 1 ? 0 : 1;
 }
 
@@ -128,7 +124,6 @@ void gd_error_to_status() {
 // flag is set; while it is set and the device state byte is not 4, the
 // fatal handler runs and the flag is cleared again.
 void fatal_check_drive_state() {
-    GuestFrame frame(8);  // saved r13 and pr
     if (call::gd_dev_call_54() == kDeviceCall54Trigger) store<uint32_t>(kDriveErrorFlag, 1);
     if (load<uint32_t>(kDriveErrorFlag) == 0) return;
     if (load<uint8_t>(kDeviceStateByte) == kDeviceStateOk) return;
@@ -138,7 +133,6 @@ void fatal_check_drive_state() {
 
 // Reads timer counter 0 and remembers it.
 uint32_t timer_sample() {
-    GuestFrame frame(4);  // pr
     const uint32_t value = call::timer_read_tcnt0();
     store<uint32_t>(kTimerSample, value);
     return value;
@@ -147,17 +141,13 @@ uint32_t timer_sample() {
 // Flushes the frame, then runs the frame finisher (whose argument registers
 // are whatever the flush left, i.e. none are passed).
 void frame_flush_and_finish() {
-    {
-        GuestFrame frame(4);  // pr
-        call::gfx_flush_frame();
-    }
+    call::gfx_flush_frame();
     call::maple_map_status_code_full.tail();
 }
 
 // Flushes and finishes the frame, resets the timer (the reset helper is a
 // jump into 0x0C04B44C with 0x0C1AC130 in the first argument); returns 0.
 int frame_flush_and_reset_timer() {
-    GuestFrame frame(4);  // pr
     frame_flush_and_finish();
     call::gfx_init_render_state_table(kTimerResetArgument);
     return 0;
@@ -169,12 +159,10 @@ uint32_t reset_timer_record() { return call::gfx_init_render_state_table.tail(kT
 
 // Calls the TA-guarded helper (0x0C022FA4) with the arguments as given.
 uint32_t ta_guarded_call(uint32_t a, uint32_t b) {
-    GuestFrame frame(4);  // pr
     return static_cast<uint32_t>(call::vmu_find_file_unless_busy(a, b));
 }
 
 int32_t compare_strings(uint32_t a, uint32_t b) {
-    GuestFrame frame(4);  // pr
     return call::strcmp(a, b);
 }
 
@@ -231,7 +219,6 @@ uint32_t sys_bios_read_info() {
 // anything else as 0, after refreshing the block with sys_bios_read_info.
 int32_t sys_info_digit_index() {
     constexpr uint32_t kDigit = 12;
-    GuestFrame frame(4);   // return address
     call::sys_bios_read_info();
     const int8_t digit = load<int8_t>(call::sys_bios_call_3() + kDigit);
     return digit >= '1' && digit <= '3' ? digit - '0' : 0;

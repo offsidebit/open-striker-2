@@ -33,7 +33,6 @@ void clear_bytes(uint32_t first, uint32_t last) {
 // ai_record_init @0C0690F6. The stores come in the original's four phases (before the two state-block clears, before
 // the block copy, after it); within a phase they touch distinct bytes, so they are grouped by field here.
 void ai_record_init(uint32_t record, ContextPointer context) {
-    GuestFrame frame(12);   // two saved registers and the return address
 
     const uint32_t object = load<uint32_t>(load<uint32_t>(context.address + kContextObjects));
     store<uint32_t>(record + kRecordObjectCopy, object);

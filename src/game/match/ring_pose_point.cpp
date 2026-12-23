@@ -31,12 +31,10 @@ constexpr uint32_t kPlayerUsesPose = 0x2000;
 constexpr uint32_t kPoseMask = 0x00800000;
 constexpr float kPointDepth = -0x1.129888p-3f;    // -0.13408
 
-constexpr uint32_t kFrameBytes = 12 + 28;         // saved registers and the point
 }  // namespace
 
 void player_apply_pose_xform(uint32_t player, ContextPointer context) {
     vu::require_single_moves("player_apply_pose_xform");
-    GuestFrame frame(kFrameBytes);
     float x;
     float y;
     float z;
@@ -84,11 +82,9 @@ void player_probe_toward_ball(uint32_t player, ContextPointer context) {
     constexpr uint32_t kMotionStep = 648;             // word
     constexpr uint32_t kMotionProbe = 628;            // embedded probe record
     constexpr float kFrames = 23.0f;
-    constexpr uint32_t kFrameBytes = 20 + 4;
 
     const float animationTime = load<float>(player + kPlayerAnimTime);
     {
-        GuestFrame frame(kFrameBytes);
         // The object record named by the player is read but not used.
         (void)load<uint32_t>(load<uint32_t>(context.address + kContextObjects) +
                              4 * static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(player + kPlayerObject))));

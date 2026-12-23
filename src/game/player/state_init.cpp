@@ -35,11 +35,8 @@ void clear_player_state(uint32_t record) {
 void init_player_state(uint32_t record) {
     constexpr int32_t kInitialSlot = 11;
     constexpr uint8_t kInitialPhase = 2, kInitialFlag = 1;
-    {
-        GuestFrame frame(8);  // one saved register and the return address
-        call::player_clear_state_record(record);
-        call::player_set_action_slot(record, kInitialSlot);
-    }
+    call::player_clear_state_record(record);
+    call::player_set_action_slot(record, kInitialSlot);
     store<uint8_t>(record + kPhase, kInitialPhase);
     store<uint8_t>(record + kFlag, kInitialFlag);
 }

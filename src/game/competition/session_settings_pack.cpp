@@ -67,8 +67,6 @@ uint32_t player_flag_address(int32_t index) {
 // but 0 and 3 minus one), the settings bytes of the clock's slot, and the player flags.
 void session_unpack(uint32_t packed, ContextPointer context) {
     SavedMacl macl;
-    constexpr uint32_t kFrameBytes = 40;   // r8..r13, pr, MACL and 8 bytes of locals
-    GuestFrame frame(kFrameBytes);
     constexpr int32_t kUnattended = 'p';
 
     store<uint8_t>(session() + kTeamCount, load<uint8_t>(packed + kPackedTeamCount));
@@ -135,8 +133,6 @@ void session_unpack(uint32_t packed, ContextPointer context) {
 // match_mode_setting_column2) and the player flags (two bits each).
 void session_pack(uint32_t packed, ContextPointer context) {
     SavedMacl macl;
-    constexpr uint32_t kFrameBytes = 28;   // r8, r10..r13, pr and MACL
-    GuestFrame frame(kFrameBytes);
 
     store<uint8_t>(packed + kPackedTeamCount, load<uint8_t>(session() + kTeamCount));
     store<uint16_t>(packed + kPackedPairCount, load<uint16_t>(session() + kPairCount));

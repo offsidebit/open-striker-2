@@ -85,7 +85,6 @@ int32_t fade_step(int32_t phase) {
 
 // save_menu_screen_step: returns 1 on the frame the closing fade ends, else 0.
 int32_t save_menu_screen_step(ContextPointer context) {
-    const GuestFrame frame(32);   // r8..r13, fr15 and pr
     const int32_t phase = load<int8_t>(kPhase);
     if (phase != 0) return fade_step(phase);
 

@@ -102,9 +102,6 @@ void hide_slot_rect(uint32_t /*unused*/, uint32_t slotArgument, uint32_t layerAr
         x0 + load<uint8_t>(kLayoutEntry + kEntryWidth) + load<uint8_t>(kExtraWidthA) + load<uint8_t>(kExtraWidthB);
     const uint32_t y1 = 2 * load<uint8_t>(kLayoutEntry + kEntryHalfHeight) + y0 + kRowExtraHeight;
 
-    // Five saved registers and two locals; each call pushes y1 as its fifth
-    // argument, and the first push stays on the stack during the second call.
-    GuestFrame frame(28);
     GuestFrame firstPush(4);
     store<uint32_t>(firstPush[0], y1);
     call::sprite_layer_free_in_rect(layer, x0, y0, x1);
@@ -143,7 +140,6 @@ void draw_slot_gauge(ContextPointer context) {
     const uint32_t settings = load<uint32_t>(context.address + kSettings);
     if (load<int8_t>(settings + kGaugeHidden) == 0) {
         const float amount = load<float>(load<uint32_t>(context.address + kGaugeRecord) + kGaugeAmount);
-        GuestFrame frame(20);   // five saved registers
         call::hud_set_gauge_value(static_cast<int32_t>(load<int8_t>(player + kPlayerNumber)), kGaugeKind,
                   op_ftrc(amount), kGaugeMax);
     }
@@ -169,52 +165,49 @@ void draw_player_info(ContextPointer context, uint32_t panel) {
     if (load<int16_t>(state + kStatePhase) != kPhaseInPlay) return;
     if (load<int16_t>(match::MatchContext(context).match_state() + kStateSubstate) == 18) return;
 
-    {
-        GuestFrame frame(8);   // one saved register and pr
-        call::hud_hide_slot_rect(panel, 0u, 0u);
-        call::hud_hide_slot_rect(panel, 0u, 2u);
-        call::hud_hide_slot_rect(panel, 1u, 0u);
-        call::hud_hide_slot_rect(panel, 1u, 2u);
-        call::hud_draw_power_gauge(0.0f);
+    call::hud_hide_slot_rect(panel, 0u, 0u);
+    call::hud_hide_slot_rect(panel, 0u, 2u);
+    call::hud_hide_slot_rect(panel, 1u, 0u);
+    call::hud_hide_slot_rect(panel, 1u, 2u);
+    call::hud_draw_power_gauge(0.0f);
 
-        if (load<int8_t>(kHudSwitch) != 0) {
-            switch (substate(context)) {
-                case 14:
-                case 16:
-                case 17:
-                case 1:
-                case 11:
-                case 0:
-                case 19:
-                case 6:
-                case 10: break;
-                default: call::hud_draw_slot_gauge(); break;
-            }
-            const int16_t sub = substate(context);
-            const bool skip = sub == 9 || sub == 16 || sub == 17 || sub == 14 || sub == 19;
-            if (!skip) {
-                if (sub == 2 && load<int32_t>(panel + kPanelValue) > 0) {
-                    call::hud_slide_panel_slots(panel);
-                } else {
-                    call::hud_draw_bar_layout(panel);
-                }
-            }
-        } else {
-            if (substate(context) == 11) call::hud_reset_power_gauge();
-            const int16_t sub = substate(context);
-            bool draw = false;
-            if (sub == 1) {
-                // Both teams' flag words must be set, then the panel limit applies.
-                draw = load<uint32_t>(team(context, 0) + kTeamFlag292) != 0 &&
-                       load<uint32_t>(team(context, 1) + kTeamFlag292) != 0 &&
-                       load<int32_t>(panel + kPanelValue) <= kPanelValueLimit;
-            } else if (sub == 2) {
-                draw = load<int32_t>(panel + kPanelValue) <= kPanelValueLimit;
-            } else if (sub == 11) {
-                draw = true;
-            }
-            if (draw) call::hud_draw_bar_layout(panel);
+    if (load<int8_t>(kHudSwitch) != 0) {
+        switch (substate(context)) {
+            case 14:
+            case 16:
+            case 17:
+            case 1:
+            case 11:
+            case 0:
+            case 19:
+            case 6:
+            case 10: break;
+            default: call::hud_draw_slot_gauge(); break;
         }
+        const int16_t sub = substate(context);
+        const bool skip = sub == 9 || sub == 16 || sub == 17 || sub == 14 || sub == 19;
+        if (!skip) {
+            if (sub == 2 && load<int32_t>(panel + kPanelValue) > 0) {
+                call::hud_slide_panel_slots(panel);
+            } else {
+                call::hud_draw_bar_layout(panel);
+            }
+        }
+    } else {
+        if (substate(context) == 11) call::hud_reset_power_gauge();
+        const int16_t sub = substate(context);
+        bool draw = false;
+        if (sub == 1) {
+            // Both teams' flag words must be set, then the panel limit applies.
+            draw = load<uint32_t>(team(context, 0) + kTeamFlag292) != 0 &&
+                   load<uint32_t>(team(context, 1) + kTeamFlag292) != 0 &&
+                   load<int32_t>(panel + kPanelValue) <= kPanelValueLimit;
+        } else if (sub == 2) {
+            draw = load<int32_t>(panel + kPanelValue) <= kPanelValueLimit;
+        } else if (sub == 11) {
+            draw = true;
+        }
+        if (draw) call::hud_draw_bar_layout(panel);
     }
     // The original branches into the side-panel routine after popping its frame.
     call::hud_draw_side_panels(panel);
@@ -225,7 +218,6 @@ void draw_player_info(ContextPointer context, uint32_t panel) {
 // 1 unless a team's flag word is 1), the marker drawer in 2 past the panel
 // limit, the slot drawer otherwise. Each gets the side and the panel kind.
 void draw_side_panels(ContextPointer context, uint32_t panel) {
-    GuestFrame frame(16);   // three saved registers and pr
     const uint32_t kind = call::player_state_two_flag(load<uint32_t>(panel + kPanelValue));
     for (int32_t side = 0; side < kSides; ++side) {
         uint32_t drawer;

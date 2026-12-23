@@ -26,11 +26,8 @@ constexpr uint32_t kCounterStart = 100;
 
 // Resets the motion fields (only when flagged) and the turn state, then stores the default parameters.
 void init_motion_state(uint32_t player) {
-    {
-        GuestFrame frame(8);  // saved register and return address
-        if (load<int8_t>(player + kMotionDirtyFlag) != 0) call::player_reset_motion(player);
-        call::player_reset_turn_state(player);
-    }
+    if (load<int8_t>(player + kMotionDirtyFlag) != 0) call::player_reset_motion(player);
+    call::player_reset_turn_state(player);
     constexpr float kZero = 0.0f;
     store<float>(player + kVectorB, kZero);
     store<float>(player + kVectorA, kZero);
@@ -57,7 +54,6 @@ void init_state_a(uint32_t player, ContextPointer context) {
     constexpr uint32_t kBigA = 116, kBigB = 32, kBigC = 44;        // floats set to 34.0
     constexpr uint32_t kKindByte = 176;                // byte: set to 17
     {
-        GuestFrame frame(8);  // saved register and return address
         call::player_reset_motion(player);
         call::player_reset_turn_state(player);
     }
@@ -107,11 +103,8 @@ void init_state_b(uint32_t player, ContextPointer context) {
     const uint32_t current = load<uint32_t>(context.address + kContextCurrent);
     const uint32_t slot = load<uint8_t>(current + kCurrentSlotByte);
     const uint32_t record = load<uint32_t>(context.address + kContextSlotRecords + 4 * slot);
-    {
-        GuestFrame frame(12);  // two saved registers and the return address
-        call::player_reset_motion(player);
-        call::player_reset_turn_state(player);
-    }
+    call::player_reset_motion(player);
+    call::player_reset_turn_state(player);
     store<uint8_t>(player + kFlagA, 0);
     store<uint8_t>(player + kFlagB, 0);
     store<uint8_t>(player + kFlagC, 0);

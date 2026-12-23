@@ -41,7 +41,6 @@ constexpr int kClearedWordCount = 4;
 // MACL is kept (SavedMacl).
 void replay_init_buffers() {
     SavedMacl macl;
-    GuestFrame frame(24);  // four saved registers, pr and MACL
     const uint32_t first = load<uint32_t>(kWorkBufferPointer) + kFirstDestination;
     const uint32_t second = load<uint32_t>(kWorkBufferPointer) + kSecondDestination;
     call::replay_block_regroup(kFirstSource);

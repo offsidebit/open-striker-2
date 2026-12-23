@@ -41,7 +41,6 @@ void set_view_angles(ContextPointer context, uint32_t heading, uint32_t elevatio
     const math::Vec4 forward = math::transform(m, {0.0f, 0.0f, -1.0f, 0.0f});
     aim.set_direction(forward.x, forward.y, forward.z);
 
-    GuestFrame frame(36);    // saved r9..r12, pr and 16 bytes of locals
     call::gfx_set_offset_vec3(aim.direction(0), aim.direction(1), forward.z);
     call::gfx_set_blend_clamped(load<float>(load<uint32_t>(context.address + kCtxDisplayBlock) + kDisplayBlend));
 }

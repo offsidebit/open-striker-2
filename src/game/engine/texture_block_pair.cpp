@@ -20,7 +20,6 @@ constexpr uint32_t kSecondBank = 4;              // the second bank's half start
 // block address in *first with the first bank's address, storing the second bank's in *second.
 // Returns the allocator's status (0 = success, nothing is stored otherwise).
 int32_t tex_alloc_bank_pair(int32_t size, uint32_t first, uint32_t second) {
-    GuestFrame frame(24);  // four saved registers, pr and one local
     const int32_t remainder = size % kAlignment;  // negative for a negative size, as in the original
     uint32_t rounded = static_cast<uint32_t>(size);
     if (remainder != 0) rounded += static_cast<uint32_t>(kAlignment - remainder);

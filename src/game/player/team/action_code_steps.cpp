@@ -66,7 +66,6 @@ float guarded_length(float dx, float dz) {
 // of the clock word +44.
 int32_t team_rand_pick_step(ContextPointer context) {
     constexpr float kRollScale = 6.0f;
-    const GuestFrame frame(4);   // pr
     const int32_t roll = static_cast<int32_t>(op_ftrc(call::rand_float_abs() * kRollScale));
     switch (roll) {
     case 1: return 11;
@@ -192,7 +191,6 @@ void team_action_collect_request(uint32_t player, uint32_t side, ContextPointer 
     constexpr int32_t kKindPairing = 37;
     constexpr float kMinDistance = 8.0f, kMaxDistance = 32.0f;
     constexpr uint32_t kLoopHead = 0x0C0BAC5A;
-    const GuestFrame frame(20);   // r10-r13 and pr
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     store<int32_t>(ai + kAiPartner, -2);
     const auto entryKind = [&] {
@@ -231,7 +229,6 @@ void team_action_request_23_step(uint32_t code, ContextPointer context) {
     constexpr float kRowScale = 53.5f, kCloserBy8 = 4.0f, kMinDistance = 10.0f;
     constexpr float kCloserOther = 8.0f, kAhead = 1.5f;
     constexpr uint32_t kLoop8 = 0x0C0BAD64, kLoopOther = 0x0C0BAE2C;
-    const GuestFrame frame(28);   // r10-r13, fr14, fr15 and pr
     const uint32_t player = focus_player(context);
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     const int32_t side = load<int8_t>(player + kPlayerSide);

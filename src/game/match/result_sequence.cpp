@@ -61,15 +61,12 @@ void load_result_sound(uint32_t sound) {
     constexpr uint32_t kChannel = 11, kBank = 4, kFirstFreed = 10, kSecondFreed = 9;
     constexpr int32_t kNoRoom = 3;
     uint32_t saved;
-    {
-        GuestFrame frame(12);  // saved pr and two locals
-        saved = call::asset_wait_mode_get();
-        call::asset_wait_mode_set(kHeldWord);
-        if (call::snd_channel_load_sound(sound, kChannel, kBank) == kNoRoom) {
-            call::snd_channel_release(kFirstFreed);
-            call::snd_channel_release(kSecondFreed);
-            call::snd_channel_load_sound(sound, kChannel, kBank);
-        }
+    saved = call::asset_wait_mode_get();
+    call::asset_wait_mode_set(kHeldWord);
+    if (call::snd_channel_load_sound(sound, kChannel, kBank) == kNoRoom) {
+        call::snd_channel_release(kFirstFreed);
+        call::snd_channel_release(kSecondFreed);
+        call::snd_channel_load_sound(sound, kChannel, kBank);
     }
     call::asset_wait_mode_set.tail(saved);
 }
@@ -93,46 +90,42 @@ void result_jingle_step(ContextPointer context) {
     };
     constexpr Jingle kReady{583, 58}, kNoLead{469, 17}, kLead{470, 18}, kRound2Lead{471, 19};
     constexpr Jingle kRound3{472, 20}, kRound4{473, 21}, kLater{474, 22};
-    {
-        // Saved r12, r13, pr and a local.
-        GuestFrame frame(16);
-        if (load<int32_t>(match_state(context) + kStateTimer) == kJingleFrame) {
-            Jingle jingle;
-            if ((static_cast<uint32_t>(call::match_active_side_ready()) & 0xFF) != 0 &&
-                load<int8_t>(match_record(context) + kRecordByte33) == 0) {
-                jingle = kReady;
+    if (load<int32_t>(match_state(context) + kStateTimer) == kJingleFrame) {
+        Jingle jingle;
+        if ((static_cast<uint32_t>(call::match_active_side_ready()) & 0xFF) != 0 &&
+            load<int8_t>(match_record(context) + kRecordByte33) == 0) {
+            jingle = kReady;
+        } else {
+            const uint32_t record = match_record(context);
+            int32_t row = static_cast<int32_t>(load<uint8_t>(record + kRecordRound)) - 1;
+            if (row < 0) {
+                row = 0;
+            } else if (row > kLastRow) {
+                row = kLastRow;
+            }
+            const int32_t current = load<int8_t>(record + kRecordCurrent);
+            const int8_t own = static_cast<int8_t>(call::hud_team_row_rating(row, current));
+            const int32_t other = 1 - load<int8_t>(match_record(context) + kRecordCurrent);
+            const int8_t otherPlus = static_cast<int8_t>(call::hud_team_row_rating(row, other) + kLeadMargin);
+            const bool lead = own > otherPlus;
+            if (load<uint8_t>(match_record(context) + kRecordByte33) == kByte33Set) {
+                jingle = lead ? kLead : kNoLead;
             } else {
-                const uint32_t record = match_record(context);
-                int32_t row = static_cast<int32_t>(load<uint8_t>(record + kRecordRound)) - 1;
-                if (row < 0) {
-                    row = 0;
-                } else if (row > kLastRow) {
-                    row = kLastRow;
-                }
-                const int32_t current = load<int8_t>(record + kRecordCurrent);
-                const int8_t own = static_cast<int8_t>(call::hud_team_row_rating(row, current));
-                const int32_t other = 1 - load<int8_t>(match_record(context) + kRecordCurrent);
-                const int8_t otherPlus = static_cast<int8_t>(call::hud_team_row_rating(row, other) + kLeadMargin);
-                const bool lead = own > otherPlus;
-                if (load<uint8_t>(match_record(context) + kRecordByte33) == kByte33Set) {
-                    jingle = lead ? kLead : kNoLead;
-                } else {
-                    switch (load<uint8_t>(match_record(context) + kRecordRound)) {
-                        case 0:
-                        case 1: jingle = lead ? kLead : kNoLead; break;
-                        case 2: jingle = lead ? kRound2Lead : kNoLead; break;
-                        case 3: jingle = kRound3; break;
-                        case 4: jingle = kRound4; break;
-                        default: jingle = kLater; break;
-                    }
+                switch (load<uint8_t>(match_record(context) + kRecordRound)) {
+                    case 0:
+                    case 1: jingle = lead ? kLead : kNoLead; break;
+                    case 2: jingle = lead ? kRound2Lead : kNoLead; break;
+                    case 3: jingle = kRound3; break;
+                    case 4: jingle = kRound4; break;
+                    default: jingle = kLater; break;
                 }
             }
-            call::snd_load_result_jingle(jingle.sound);
-            call::snd_play_track(jingle.track);
-            call::snd_cue_cmd_8();
-            call::snd_play_se_command_3(kEffect);
-            call::screen_fade_reset();
         }
+        call::snd_load_result_jingle(jingle.sound);
+        call::snd_play_track(jingle.track);
+        call::snd_cue_cmd_8();
+        call::snd_play_se_command_3(kEffect);
+        call::screen_fade_reset();
     }
     const uint32_t state = match_state(context);
     const int32_t timer = load<int32_t>(state + kStateTimer) - 1;
@@ -162,8 +155,6 @@ void result_table_step(ContextPointer context) {
     constexpr int32_t kTimer = 65;
     uint32_t next;
     {
-        // Saved r11..r13, pr and a local.
-        GuestFrame frame(20);
         if (load<int32_t>(match_state(context) + kStateWord84) == kAskOnce || load<int32_t>(kOnceRequest) == kAskOnce) {
             store<int32_t>(match_state(context) + kStateWord84, 0);
             call::match_switch_sides();
@@ -223,8 +214,6 @@ void result_replay_step(ContextPointer context) {
     enum class Exit { kNone, kSoundCue, kPhaseChange, kInitState };
     Exit exit = Exit::kNone;
     {
-        // Saved r13 and pr.
-        GuestFrame frame(8);
         const uint32_t state = match_state(context);
         store<int32_t>(state + kStateTimer, load<int32_t>(state + kStateTimer) - 1);
         if (call::replay_goals_step() == 0) {

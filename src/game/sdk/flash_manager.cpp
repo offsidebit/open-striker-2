@@ -82,8 +82,6 @@ int32_t fm_mng_read(int32_t block, uint32_t buffer) {
 // request code is cleared with status 0. Returns the status (0 before initialisation).
 uint32_t flash_manager_status_step() {
     constexpr uint32_t kStillRunning = 1;
-    constexpr uint32_t kFrameBytes = 12;               // r13, r14 and pr
-    GuestFrame frame(kFrameBytes);
     const FlashManager state = manager();
     if (!state) return kStatusIdle;
     const uint32_t request = state.request();
@@ -195,7 +193,6 @@ int32_t fm_mng_write(int32_t block, uint32_t buffer) {
 // argument is not used.
 uint32_t flash_record_drop_if_blank(uint32_t, uint32_t record) {
     constexpr uint8_t kErased = 0xFF;
-    GuestFrame frame(12);                     // r14, r13 and pr
     for (uint32_t i = 0; i < kRecordDataBytes; ++i)
         if (load<uint8_t>(record + kRecordData + i) != kErased) return 0;
     const uint32_t crc = call::util_crc16_table(kRecordCrc, record);
@@ -255,7 +252,6 @@ int32_t flash_partition_rewrite(uint32_t managerAddress) {
 int32_t flash_write_step(uint32_t managerAddress) {
     constexpr int32_t kErrorFull = -10, kErrorBios = -3, kErrorPhase = -2, kStillRunning = 1;
     constexpr int32_t kBiosFailed = -1;
-    GuestFrame frame(8);   // r14 and pr
     const FlashManager manager(managerAddress);
     switch (manager.write_phase()) {
     case 0: {

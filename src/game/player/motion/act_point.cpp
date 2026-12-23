@@ -53,9 +53,7 @@ uint32_t s16_at(uint32_t address) { return static_cast<uint32_t>(static_cast<int
 
 // Returns the state switch's byte when a switch happened, else the state that was asked for (7, 5 or 3).
 int32_t player_act_walk_to_ai_point(uint32_t player, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 36;  // six registers, fr14, fr15 and the return address
     constexpr int32_t kStateFarKind = 7, kStatePaired = 5, kStateDefault = 3;
-    const GuestFrame frame(kFrameBytes);
     const MatchContext ctx(context);
     const uint32_t ai = load<uint32_t>(player + kAiRecord);
     const uint32_t owner = ctx.player(static_cast<int32_t>(load<uint32_t>(ctx.state() + kStateOwner)));

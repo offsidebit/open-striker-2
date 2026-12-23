@@ -137,7 +137,6 @@ void model_ring_release_slots(ContextPointer context) {
     constexpr uint32_t kOverride = 0x0C2855CC;
     constexpr uint32_t kCtxOptions = 12, kCtxPlayer = 32, kCtxModeMask = 60, kOptionsShift = 10;
     constexpr uint32_t kEntries = 31, kStepWord = 28, kStepValue = 45;
-    GuestFrame frame(16);   // r13, r12, r11 and pr
     {
         call::hud_release_fixed_entry();
         call::asset_group_release_all(24u);
@@ -199,7 +198,6 @@ int32_t match_intro_screen_call(ContextPointer context) {
 // The original's r0 is an incidental value of match_select_slot's tail callee; the scene dispatcher ignores it.
 void match_intro_start_pairs(ContextPointer context) {
     constexpr uint32_t kCtxPlayer = 32, kStepWord = 28, kStepValue = 45;
-    GuestFrame frame(8);   // r13 and pr
     call::snd_cue_cmd_12(127u);
     call::asset_group_release_all(22u);
     call::competition_start_slot_pairs(load<uint32_t>(kIntroRecord));

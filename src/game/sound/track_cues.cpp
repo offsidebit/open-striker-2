@@ -41,14 +41,11 @@ void bank_request_cued(int32_t sound) {
 // snd_play_track_global @0C116066: resets the cues and, for a valid track, sends its table command first and then
 // starts it through snd_play_track (which resets the cues again).
 void play_track_global(int32_t track) {
-    {
-        GuestFrame frame(8);   // r13, pr
-        call::snd_cue_reset_7();
-        if (track >= kTrackCount) return;
-        call::snd_send_global(load<uint32_t>(kTrackEntries + 4 * static_cast<uint32_t>(track - kFirstTableTrack)));
-        call::snd_send_global_10a4(0, kSecondPairArgument);
-        call::sound_command(kCommand1, load<int8_t>(kCommand1Argument));
-    }
+    call::snd_cue_reset_7();
+    if (track >= kTrackCount) return;
+    call::snd_send_global(load<uint32_t>(kTrackEntries + 4 * static_cast<uint32_t>(track - kFirstTableTrack)));
+    call::snd_send_global_10a4(0, kSecondPairArgument);
+    call::sound_command(kCommand1, load<int8_t>(kCommand1Argument));
     call::snd_play_track.tail(track);
 }
 

@@ -46,8 +46,6 @@ int32_t draw_number_row(uint32_t options, int32_t value, uint32_t digits, uint32
     const auto width_of = [&](uint32_t frameIndex) {
         return LayoutEntry(kLayoutTable + kLayoutEntrySize * (frameIndex & kFrameIndexMask)).width_signed();
     };
-    // Saved r8..r13, pr and 24 bytes of locals.
-    GuestFrame saved(52);
 
     const bool negative = value < 0;
     int32_t remaining = negative ? static_cast<int32_t>(0u - static_cast<uint32_t>(value)) : value;
@@ -86,7 +84,6 @@ void draw_centred_number(int32_t value, uint32_t x, uint32_t y) {
     constexpr uint32_t kDigitEntry = 0x0C1A7118;
     constexpr uint32_t kFrame = 19392, kDigits = 2;
     constexpr int32_t kMaxShown = 99, kOneDigit = 10;
-    GuestFrame frame(16);    // saved r13, pr, x and y
     if (value < kOneDigit) {
         const int32_t width = LayoutEntry(kDigitEntry).width();
         x -= static_cast<uint32_t>((width + (0 > width ? 1 : 0)) >> 1);
@@ -108,7 +105,6 @@ void place_text_sprite(uint32_t x, uint32_t y, uint32_t code, uint32_t layer) {
 // at (x, y) (signed bytes), with `b` (a byte) as the drawer's fourth argument.
 void draw_capped_count(uint32_t x, uint32_t y, uint32_t value, uint32_t b) {
     constexpr uint32_t kFrame = 18576, kDigits = 2, kMaxShown = 99;
-    GuestFrame frame(20);    // saved pr and 16 bytes of locals
     const uint32_t shown = (value & 0xFF) > kMaxShown ? kMaxShown : (value & 0xFF);
     draw_number(0, shown, kDigits, b & 0xFF, signed_byte(x), signed_byte(y), kFrame);
 }
@@ -117,7 +113,6 @@ void draw_capped_count(uint32_t x, uint32_t y, uint32_t value, uint32_t b) {
 // (signed bytes), with `b` (a byte) as the drawer's fourth argument.
 void draw_short_value(uint32_t x, uint32_t y, uint32_t value, uint32_t b) {
     constexpr uint32_t kFrame = 18586, kDigits = 3;
-    GuestFrame frame(20);    // saved pr and 16 bytes of locals
     draw_number(0, value & 0xFFFF, kDigits, b & 0xFF, signed_byte(x), signed_byte(y), kFrame);
 }
 

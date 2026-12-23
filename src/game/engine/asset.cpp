@@ -90,7 +90,6 @@ void asset_fill_info(uint32_t source_address, uint32_t output_address) {
 // Clears an info record and sets its defaults.
 void asset_init_info(uint32_t info_address) {
     const AssetInfo info(info_address);
-    GuestFrame frame(8);  // saved r14 and pr
     call::mem_set_bytes(info_address, 0u, kInfoSize);
     info.set_scale(1.0f);
     info.set_word_a(kInfoDefaultA);
@@ -228,8 +227,6 @@ void asset_set_remap_table(uint32_t table, uint32_t count) {
 // Re-queries the textures of every bank in use: bank 0 first, then each index entry from 1 that is neither
 // empty nor 0xFFFF.
 void asset_requery_banks() {
-    constexpr uint32_t kSavedBytes = 28;
-    GuestFrame frame(kSavedBytes);
     call::tex_set_active_bank(0u);
     call::gfx_tex_query_all(kTextureDescriptor);
     for (int32_t index = 1; index < load<int32_t>(kIndexCountWord); ++index) {

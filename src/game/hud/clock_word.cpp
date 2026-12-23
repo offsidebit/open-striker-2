@@ -49,13 +49,9 @@ int32_t bcd_weekday(uint32_t yearDigits, uint32_t monthDigits, uint32_t dayDigit
     constexpr int32_t kFirstCenturyYear = 97;     // two-digit years from here on are 19xx
     constexpr int32_t kMarch = 3, kMonthsPerYear = 12, kDaysPerWeek = 7;
     int32_t year, month, day;
-    {
-        // Saved r11..r13, pr, MACL and three locals.
-        GuestFrame frame(32);
-        year = static_cast<int32_t>(call::util_bcd_to_int(yearDigits & 0xFF));
-        month = static_cast<int32_t>(call::util_bcd_to_int(monthDigits & 0xFF));
-        day = static_cast<int32_t>(call::util_bcd_to_int(dayDigits & 0xFF));
-    }
+    year = static_cast<int32_t>(call::util_bcd_to_int(yearDigits & 0xFF));
+    month = static_cast<int32_t>(call::util_bcd_to_int(monthDigits & 0xFF));
+    day = static_cast<int32_t>(call::util_bcd_to_int(dayDigits & 0xFF));
     year += year >= kFirstCenturyYear ? 1900 : 2000;
     if (month < kMarch) {
         month += kMonthsPerYear;

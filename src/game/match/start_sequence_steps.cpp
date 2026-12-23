@@ -46,7 +46,6 @@ uint32_t step_handler(ContextPointer context) {
 // 1, runs the panel hook (0, 8, 31, 20, 1) while 0C2DCF1C is clear and clears 0C2DCF20.
 void lineup_dispatch_step() {
     constexpr uint32_t kSceneDone = 0x0C2DCF1C, kPanelRequest = 0x0C2DCF20;
-    GuestFrame frame(4);   // saved pr
     call::match_dispatch_state();
     if (static_cast<uint32_t>(call::match_attract_interrupt_reset()) != 1) return;
     if (load<uint32_t>(kSceneDone) == 0) {
@@ -63,7 +62,6 @@ void scene_side_button_check(ContextPointer context) {
     constexpr uint32_t kStateCounter = 4;   // s16 of the match state
     constexpr int16_t kSkipStep = 3;
     {
-        GuestFrame frame(12);   // saved pr, 8 bytes of locals
         const int16_t counter = load<int16_t>(state_of(context) + kStateCounter);
         call_game(step_handler(context));
         if (load<int16_t>(state_of(context) + kStateCounter) != counter) return;
@@ -83,10 +81,7 @@ void scene_side_button_check(ContextPointer context) {
 // match_scene_dispatch_then_reset @0C0A6374: match_dispatch_state, then match_attract_interrupt_reset (a tail jump),
 // whose result it returns.
 uint32_t scene_dispatch_then_reset() {
-    {
-        GuestFrame frame(4);   // saved pr
-        call::match_dispatch_state();
-    }
+    call::match_dispatch_state();
     return static_cast<uint32_t>(call::match_attract_interrupt_reset.tail());
 }
 
@@ -96,7 +91,6 @@ uint32_t scene_dispatch_then_reset() {
 // the step and counts it up.
 void scene_slots_fade_vmu(ContextPointer context) {
     constexpr uint32_t kCardBusy = 0x0C345FA5;
-    GuestFrame frame(4);   // saved pr
     if (load<int8_t>(kCardBusy) != 0) {
         if (static_cast<uint32_t>(call::vmu_card_sync_step(9u)) == 0) return;
         store<uint8_t>(kCardBusy, 0);
@@ -121,17 +115,14 @@ void scene_slots_fade_vmu(ContextPointer context) {
 // records the step and counts it up, runs match_setup and goes on with the new step's handler (a tail jump).
 void start_sequence_dispatch(ContextPointer context) {
     constexpr uint32_t kEndRequest = 0x0C25B770, kFrameCounter = 0x0C29E19E;
-    {
-        GuestFrame frame(4);   // saved pr
-        call::save_recover_block();
-        store<uint32_t>(kEndRequest, 0);
-        call::snd_channel_load_sound(456u, 11u, 4u);
-        call::match_check_pos_cond();
-        call::snd_cue_cmd_8();
-        store<uint16_t>(kFrameCounter, 0);
-        record_and_advance_step(context);
-        call::match_setup();
-    }
+    call::save_recover_block();
+    store<uint32_t>(kEndRequest, 0);
+    call::snd_channel_load_sound(456u, 11u, 4u);
+    call::match_check_pos_cond();
+    call::snd_cue_cmd_8();
+    store<uint16_t>(kFrameCounter, 0);
+    record_and_advance_step(context);
+    call::match_setup();
     tail_call_game(step_handler(context));
 }
 
@@ -145,30 +136,27 @@ void frame30_checkpoint_step(ContextPointer context) {
     constexpr uint32_t kFrameCounter = 0x0C29E19E, kPanelSprite = 0x0C1A6290, kGoalPoints = 0x0C2E486E;
     constexpr uint32_t kGoalOfTheDayBest = 0x0C2E486C, kTrackEnd = 0x0C29E134, kTrackPosition = 0x0C29E124;
     constexpr uint32_t kEndRequest = 0x0C25B770, kUndoRequest = 0x0C2DCEBC;
-    {
-        GuestFrame frame(4);   // saved pr
-        if (load<uint16_t>(kFrameCounter) == 30) {
-            call::hud_table_draw_corners(1u);
-            call::sprite_layer_alloc(0u, static_cast<uint32_t>(load<uint8_t>(kPanelSprite + 4)) + 1, 7u, 18771u);
-            const int32_t points = game_div(load<int16_t>(kGoalPoints), 50);
-            call::hud_draw_goal_points_panel(static_cast<int32_t>(load<int16_t>(kGoalOfTheDayBest)), points);
-        }
-        call::match_dispatch_state();
-        if (load<uint16_t>(kFrameCounter) == 1) {
-            call::snd_play_track_global(4u);
-        } else if (load<uint32_t>(kTrackPosition) == load<uint32_t>(kTrackEnd) - 16) {
-            call::snd_cue_cmd_12(63u);
-        }
-        if (load<uint32_t>(kEndRequest) == 0 && load<uint32_t>(kUndoRequest) == 0) return;
-        if (load<uint32_t>(state_of(context) + 76) != 0) call::match_undo_setup();
-        call::sprite_layer_clear_flags_all_thunk();
-        call::gfx_set_slot_position(2u, 0u, 0u);
-        call::gfx_set_slot_position(3u, 0u, 0u);
-        record_and_advance_step(context);
-        call::match_init_both_slot_records();
-        call::match_set_phase(1u);
-        store<uint32_t>(state_of(context) + kStateCountdown, 120);
+    if (load<uint16_t>(kFrameCounter) == 30) {
+        call::hud_table_draw_corners(1u);
+        call::sprite_layer_alloc(0u, static_cast<uint32_t>(load<uint8_t>(kPanelSprite + 4)) + 1, 7u, 18771u);
+        const int32_t points = game_div(load<int16_t>(kGoalPoints), 50);
+        call::hud_draw_goal_points_panel(static_cast<int32_t>(load<int16_t>(kGoalOfTheDayBest)), points);
     }
+    call::match_dispatch_state();
+    if (load<uint16_t>(kFrameCounter) == 1) {
+        call::snd_play_track_global(4u);
+    } else if (load<uint32_t>(kTrackPosition) == load<uint32_t>(kTrackEnd) - 16) {
+        call::snd_cue_cmd_12(63u);
+    }
+    if (load<uint32_t>(kEndRequest) == 0 && load<uint32_t>(kUndoRequest) == 0) return;
+    if (load<uint32_t>(state_of(context) + 76) != 0) call::match_undo_setup();
+    call::sprite_layer_clear_flags_all_thunk();
+    call::gfx_set_slot_position(2u, 0u, 0u);
+    call::gfx_set_slot_position(3u, 0u, 0u);
+    record_and_advance_step(context);
+    call::match_init_both_slot_records();
+    call::match_set_phase(1u);
+    store<uint32_t>(state_of(context) + kStateCountdown, 120);
     call::asset_group_release_all.tail(1u);
 }
 

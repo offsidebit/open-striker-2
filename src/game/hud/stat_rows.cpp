@@ -68,19 +68,16 @@ void draw_digit_cell(uint32_t place, uint32_t putDigit, uint32_t x, uint32_t y, 
     constexpr uint32_t kTensX = 257, kUnitsX = 4, kSingleX = 3;
     const uint32_t value = TeamRow(team).byte_5();
     uint32_t lastX, lastDigit;
-    {
-        GuestFrame frame(28);    // five saved registers, pr and a local
-        call_game(place, kFrameLayer, x, y, kFrameDigits);
-        call_game(place, kShadowLayer, x, y, kShadowDigits);
-        if (static_cast<int32_t>(load<uint8_t>(value)) >= kBase) {
-            const int32_t tens = game_div(load<uint8_t>(value), kBase);
-            call_game(putDigit, x + kTensX, y + 1, static_cast<uint32_t>(tens));
-            lastX = x + kUnitsX;
-            lastDigit = static_cast<uint32_t>(game_mod(load<uint8_t>(value), kBase));
-        } else {
-            lastX = x + kSingleX;
-            lastDigit = sign_extended(load<int8_t>(value));
-        }
+    call_game(place, kFrameLayer, x, y, kFrameDigits);
+    call_game(place, kShadowLayer, x, y, kShadowDigits);
+    if (static_cast<int32_t>(load<uint8_t>(value)) >= kBase) {
+        const int32_t tens = game_div(load<uint8_t>(value), kBase);
+        call_game(putDigit, x + kTensX, y + 1, static_cast<uint32_t>(tens));
+        lastX = x + kUnitsX;
+        lastDigit = static_cast<uint32_t>(game_mod(load<uint8_t>(value), kBase));
+    } else {
+        lastX = x + kSingleX;
+        lastDigit = sign_extended(load<int8_t>(value));
     }
     tail_call_game(putDigit, lastX, y + 1, lastDigit);
 }
@@ -90,12 +87,9 @@ void draw_digit_cell(uint32_t place, uint32_t putDigit, uint32_t x, uint32_t y, 
 void draw_number_cell(uint32_t place, uint32_t putNumber, uint32_t x, uint32_t y, uint32_t team) {
     constexpr uint32_t kFirstX = 2, kSecondX = 7;
     const TeamRow row(team);
-    {
-        GuestFrame frame(16);    // three saved registers and pr
-        call_game(place, kFrameLayer, x, y, kFrameNumbers);
-        call_game(place, kShadowLayer, x, y, kShadowNumbers);
-        call_game(putNumber, x + kFirstX, y + 1, sign_extended(load<int8_t>(row.byte_4())), 1u);
-    }
+    call_game(place, kFrameLayer, x, y, kFrameNumbers);
+    call_game(place, kShadowLayer, x, y, kShadowNumbers);
+    call_game(putNumber, x + kFirstX, y + 1, sign_extended(load<int8_t>(row.byte_4())), 1u);
     const uint32_t difference = sign_extended(load<int8_t>(row.byte_4())) - sign_extended(load<int8_t>(row.byte_5()));
     tail_call_game(putNumber, x + kSecondX, y + 1, difference, 0u);
 }
@@ -103,7 +97,6 @@ void draw_number_cell(uint32_t place, uint32_t putNumber, uint32_t x, uint32_t y
 // The icon of +6 (frames 0C140C64) in the cell.
 void draw_icon_cell(uint32_t place, uint32_t x, uint32_t y, uint32_t team) {
     constexpr uint32_t kIconFrames = 0x0C140C64;
-    GuestFrame frame(20);    // three saved registers, pr and the team
     call_game(place, kFrameLayer, x, y, kFrameIcon);
     call_game(place, kShadowLayer, x, y, kShadowIcon);
     const uint32_t icon = load<uint8_t>(TeamRow(team).icon_index());
@@ -193,7 +186,6 @@ void draw_team_row(uint32_t team, uint32_t first) {
     constexpr uint32_t kRowY = 0x0C140CA6;                    // u8 per team
     constexpr uint32_t kDrawers = 0x0C140CC4, kDrawersB = 0x0C140CDC;
     constexpr uint32_t kColumns = 6;
-    GuestFrame frame(24);    // five saved registers and pr
     const uint32_t drawers = first != 0 ? kDrawers : kDrawersB;
     for (uint32_t i = 0; i < kColumns; ++i) {
         call_game(load<uint32_t>(drawers + 4 * i), static_cast<uint32_t>(load<uint8_t>(kColumnX + i)),
@@ -209,7 +201,6 @@ void draw_table_heading(uint32_t first) {
     constexpr uint32_t kTitleX = 0x0C140C9A;                  // u8[6]
     constexpr uint32_t kHeading = 20355, kHeadingX = 27, kHeadingY = 4, kTitleY = 10;
     constexpr uint32_t kTitles = 6, kHeadingLayer = 0;
-    GuestFrame frame(24);    // five saved registers and pr
     const uint32_t place = first != 0 ? kSpriteAlloc : kFreeSpritesAt;
     call_game(place, kHeadingLayer, kHeadingX, kHeadingY, kHeading);
     for (uint32_t i = 0; i < kTitles; ++i) {
@@ -231,7 +222,6 @@ void draw_table_corners(ContextPointer context, uint32_t modeArgument) {
     constexpr uint32_t kLayoutB = kSpriteLayouts + 1972 * kLayoutEntryBytes;   // +11832
     constexpr uint32_t kRightLayout = 0x0C1A58CA;                       // layout entry of frame 18355 (+5 height)
     constexpr uint32_t kCornerLayer = 0;
-    GuestFrame frame(28);    // five saved registers, pr and a local
     if (HudMatchState(match::MatchContext(context).match_state()).phase() == kPhaseHidden) return;
     const uint32_t y = load<uint32_t>(kScreenOriginY) + kRowY;
     const uint32_t mode = modeArgument & 0xFF;

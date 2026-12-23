@@ -76,7 +76,6 @@ bool event_is_ours(ContextPointer context, uint32_t player) {
 // 0C09C996 (mode 1's hand-over): clears the record's state; when neither the player's side nor its team index has its
 // options entry busy, the per-side word, timer and mode of the player's side are cleared.
 void controller_clear_step(uint32_t record, ContextPointer context) {
-    const GuestFrame frame(12);  // r13, the return address and a local word
     const uint32_t player = load<uint32_t>(record + kRecordPlayer);
     call::player_clear_state_record(record);
     if (options_side_byte(context, load<int8_t>(player + kPlayerSide), kOptionsSideBusy) != 0) return;
@@ -88,10 +87,7 @@ void controller_clear_step(uint32_t record, ContextPointer context) {
 
 // 0C09C9F6 (mode 3's hand-over): restarts the record's state and clears its phase.
 void controller_init_step(uint32_t record) {
-    {
-        const GuestFrame frame(8);  // the return address and a local word
-        call::player_init_state_record(record);
-    }
+    call::player_init_state_record(record);
     store<uint8_t>(record + kRecordPhase, 0);
 }
 
@@ -100,7 +96,6 @@ void controller_init_step(uint32_t record) {
 // facing - by the second record's heading - within 6371 steps of the direction to the event's point, the side card is
 // drawn (when the side's options entry asks for it) and the record moves to slot 12 with flag 1 and the latch clear.
 void controller_card_step(uint32_t record, ContextPointer context) {
-    const GuestFrame frame(20);  // r12, r13, the return address and two local words
     const uint32_t second = load<uint32_t>(record + kRecordSecond);
     const uint32_t player = load<uint32_t>(record + kRecordPlayer);
     call::player_init_state_record(record);
@@ -136,7 +131,6 @@ void controller_card_step(uint32_t record, ContextPointer context) {
 // team stat 2 of the player's team is counted and the side's timer starts at 20. Otherwise the phase and the flag are
 // cleared.
 void controller_stat_step(uint32_t record, ContextPointer context) {
-    const GuestFrame frame(12);  // r12, r13 and the return address
     const uint32_t player = load<uint32_t>(record + kRecordPlayer);
     call::player_init_state_record(record);
     if (!event_is_ours(context, player)) {

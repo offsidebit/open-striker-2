@@ -13,7 +13,6 @@ namespace vs2::game::hud {
 void set_model_blend_and_mask(ContextPointer context) {
     constexpr uint32_t kGlobalOffset = 0x0C2E1F98;    // float
     {
-        GuestFrame frame(16);   // saved r13, fr15, fr14 and pr
         const uint32_t model = load<uint32_t>(context.address + 36);
         const float offset = load<float>(kGlobalOffset);
         const float base = load<float>(model + 80);

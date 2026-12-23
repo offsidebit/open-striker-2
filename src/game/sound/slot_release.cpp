@@ -19,8 +19,6 @@ void release_side_records(ContextPointer context, uint32_t side) {
     constexpr uint32_t kThirdRecord = 132, kFourthRecord = 140, kSecondSelector = 252;     // side 1
     constexpr uint32_t kSideOneMode = 0x0C1A0918;          // word handed to the slot release for side 1
     constexpr uint32_t kPointerTable = 196, kWordsPerSide = 11;
-    constexpr uint32_t kFrameBytes = 5 * 4 + 4 + 4 + 4;    // five saved registers, return address, MACL, a local
-    GuestFrame frame(kFrameBytes);
 
     const auto release_pair = [&](uint32_t first_offset, uint32_t second_offset, uint32_t selector_offset,
                                   uint32_t mode) {

@@ -109,7 +109,6 @@ void draw_side_status(ContextPointer context, uint32_t panel, uint32_t sideArgum
     constexpr int32_t kPanelValueHighlight = 52;
 
     const SavedMacl savedMacl;  // pushed on entry, popped on exit
-    GuestFrame frame(52);  // six saved registers, pr, MACL and 20 bytes of locals
     const uint32_t side = sideArgument & 0xFF;
     const uint32_t kind = kindArgument & 0xFF;
 
@@ -185,7 +184,6 @@ void draw_side_slot(ContextPointer context, uint32_t panel, uint32_t sideArgumen
     constexpr int32_t kTeamModePaired = 1;
     constexpr int32_t kSpriteWordBlank = 0, kSpriteWordFull = 20;
     constexpr uint32_t kCellOn = 1, kCellFull = 3, kCellHalf = 2;
-    constexpr uint32_t kFrameBytes = 52;  // six saved registers, pr and 24 bytes of locals
 
     const uint32_t side = sideArgument & 0xFF;
     const uint32_t team = load<uint32_t>(context.address + kTeams + 4 * side);
@@ -219,7 +217,6 @@ void draw_side_slot(ContextPointer context, uint32_t panel, uint32_t sideArgumen
     };
 
     {
-        GuestFrame frame(kFrameBytes);
         const int16_t substate = load<int16_t>(match_state(context) + kStateSubstate);
         bool update = true;
         if (substate == 17) {
@@ -273,7 +270,6 @@ void draw_side_slot(ContextPointer context, uint32_t panel, uint32_t sideArgumen
         call::hud_cell_blink_draw.tail(panel, sideArgument, kindArgument);
         return;
     }
-    GuestFrame frame(kFrameBytes);
     draw_paired_cells();
 }
 
@@ -300,7 +296,6 @@ void draw_side_slot(ContextPointer context, uint32_t panel, uint32_t sideArgumen
 // flags are cleared.
 void draw_slot_cell_sprites(ContextPointer context, uint32_t panel, uint32_t sideArgument, uint32_t layerArgument,
                             uint32_t firstArgument) {
-    constexpr uint32_t kFrameBytes = 84;  // six saved registers, pr and 56 bytes of locals
 
     // Frame tables.
     constexpr uint32_t kPlayerRows = 0x0C134758;  // u8 per player index: row of the player frame tables
@@ -329,7 +324,6 @@ void draw_slot_cell_sprites(ContextPointer context, uint32_t panel, uint32_t sid
     constexpr uint32_t kSpriteFlags = 0x34, kSpriteKeepMask = 0xFFFF3FFF, kSpriteFlag = 0x8000;
 
     const uint32_t second = static_cast<uint8_t>(stack_argument<int8_t>(0));
-    GuestFrame frame(kFrameBytes);
     const uint32_t side = sideArgument & 0xFF;
     const uint32_t layer = layerArgument & 0xFF;
     const uint32_t team = load<uint32_t>(context.address + kTeams + 4 * side);
@@ -420,7 +414,6 @@ void slide_panel_slots(ContextPointer context, uint32_t panel) {
     constexpr uint32_t kLayerA = 2, kLayerB = 3;
     constexpr int16_t kSubstate11 = 11, kSubstate2 = 2;
 
-    GuestFrame frame(16);  // saved r12, r13, fr15 and pr
     const int32_t value = load<int32_t>(panel + kPanelValue);
     if (!(value > kSlideLast) && value >= kSlideFirst) {
         // Tests the original makes whose outcomes all continue at the same

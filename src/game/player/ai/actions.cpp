@@ -22,7 +22,6 @@ constexpr uint32_t kSoundEffectCode = 150;
 //   - Without it: needs bits 2..3 of the other's team word +0xB4, and the +8 record's float +0xD0 strictly
 //     between 0.8 and 1.8, then a 1 in 20 roll: state 51 or 82 depending on a coin flip.
 int32_t roll_reaction(uint32_t player, uint32_t other, ContextPointer context) {
-    GuestFrame frame(24);  // saved r8, r12, r13, fr15, pr and macl
     constexpr float kTwo = 2.0f;
     constexpr float kLow = 0x1.999998p-1f;   // game value 0.79999995
     constexpr float kHigh = 0x1.cccccc0p+0f;  // game value 1.79999995

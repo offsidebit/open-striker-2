@@ -59,7 +59,6 @@ uint32_t gd_call_9_thunk(uint32_t a, uint32_t b) { return gd_call_9(a, b); }
 
 // engine_bios_vector_7_caller: syscall 7 from a frame holding only the return address.
 uint32_t gd_call_7_framed(uint32_t a, uint32_t b) {
-    GuestFrame frame(4);
     return gd_call_7(a, b);
 }
 
@@ -95,7 +94,6 @@ uint32_t gd_cmd_status(uint32_t a, uint32_t b, uint32_t c, uint32_t d) { return 
 
 // engine_gd_bios_call_0_zero_r5: command 22 with no parameter block (r5 = 0), from a frame holding only pr.
 uint32_t gd_cmd_pause() {
-    GuestFrame frame(4);
     return call::gd_bios_call_0(22u, 0u);
 }
 

@@ -39,7 +39,6 @@ int32_t claim_decision(uint32_t first, uint32_t second, ContextPointer context) 
     constexpr uint32_t kProbeMode = 2;
     constexpr int32_t kNone = 0, kClaim = 1, kContest = 2;
 
-    GuestFrame frame(44);  // six saved registers, the return address and four local words
     if (load<int32_t>(load<uint32_t>(context.address + kContextControl) + kControlSuspended) == kSuspended) {
         return kNone;
     }

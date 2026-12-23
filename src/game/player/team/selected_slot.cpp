@@ -48,10 +48,8 @@ void player_update_role_mask_counter(uint32_t record, ContextPointer context) {
 void player_enqueue_event9(uint32_t player, ContextPointer context) {
     constexpr uint32_t kTeamByte = 14;  // s8 in a player record
     constexpr uint32_t kEventCode = 9;
-    constexpr uint32_t kFrameBytes = 8;  // r13 and pr
     const MatchContext ctx(context);
     {
-        const GuestFrame frame(kFrameBytes);
         const uint32_t team = ctx.team(load<int8_t>(ctx.player(static_cast<int32_t>(player)) + kTeamByte));
         call::player_list_insert_unique(team, player);
     }

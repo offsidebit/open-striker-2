@@ -27,7 +27,6 @@ int32_t pvr_write_stacked_pair() {
 int32_t pvr_write_stacked_b4() {
     constexpr uint32_t kRegister = 0xB4;
     const uint32_t value = stack_argument(0);
-    GuestFrame frame(kSavedPr);
     call::pvr_write_reg(kRegister, value);
     return 0;
 }

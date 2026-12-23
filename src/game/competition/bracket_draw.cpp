@@ -17,7 +17,6 @@ constexpr uint32_t kFirstRound = 12, kQuarterFinals = 44, kSemiFinals = 60;
 constexpr uint32_t kStartRound = 3, kShownRound = 4;
 constexpr int8_t kStartQuarterFinals = 1, kStartSemiFinals = 2;
 constexpr int32_t kFourTeams = 4, kEightTeams = 8, kAllCells = 16;
-constexpr uint32_t kFrameBytes = 28;         // r8..r13 and the return address
 
 uint32_t cell(uint32_t cells, int32_t index) { return cells + kCellBytes * static_cast<uint32_t>(index); }
 
@@ -42,7 +41,6 @@ void copy_cell(uint32_t destination, uint32_t source) {
 //     bracket starts at the quarter-finals;
 //   * any other count: the first round holds the 16 cells in order and the round bytes stay as they are.
 void draw_bracket(uint32_t record, uint32_t cells, int32_t count, ContextPointer context) {
-    const GuestFrame frame(kFrameBytes);
     call::rand_seed(load<uint32_t>(load<uint32_t>(context.address + kMatchState) + kStateSeed));
     for (int32_t index = 0; index < count; ++index) {
         const int32_t offset = game_mod(static_cast<int32_t>(call::rand_next()), count);

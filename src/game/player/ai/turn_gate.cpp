@@ -153,8 +153,6 @@ int32_t type_bonus(uint32_t record) {
 // rule it out. Otherwise 3 or 2 (heading gap below a quarter turn or not), or 0 / 1 when the penalty count is
 // above 1.
 int32_t turn_gate_kind(uint32_t first, uint32_t second, ContextPointer context) {
-    // r8..r13, fr14, fr15, pr and 40 bytes of locals.
-    GuestFrame frame(76);
     const uint32_t ctx = context.address;
     const auto group_record = [&] {
         const int32_t partnerSlot = load<int8_t>(second + kPartnerSlotByte);

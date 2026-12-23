@@ -16,10 +16,7 @@ void kamui_init_state() {
     constexpr uint32_t kEventBlock = 0x0C23AB64, kEventWords = 9;
     constexpr uint32_t kWordA = 0x0C23ABB4, kWordB = 0x0C23AB60;
     constexpr uint32_t kListWords = kEventBlock + 44, kListCount = 5;
-    {
-        GuestFrame frame(4);   // saved pr
-        call::kmiRegisterPhIntHandler(kInterruptHandler);
-    }
+    call::kmiRegisterPhIntHandler(kInterruptHandler);
     for (const uint32_t flag : kFlags) store<uint32_t>(flag, 0);
     for (uint32_t i = 0; i < kEventWords; ++i) store<uint32_t>(kEventBlock + 4 * i, 0);
     store<uint32_t>(kWordA, 0);
@@ -40,9 +37,7 @@ void effect_init_table() {
     constexpr uint32_t kRecords = 0x0C2E3128, kRecordBytes = 80;
     constexpr uint32_t kSlotPointers = 0x0C2E4428;
     constexpr int32_t kSlotCount = 56;
-    constexpr uint32_t kFrameBytes = 24;   // saved r9-r13 and pr
     store<uint16_t>(kHalfword, kInitialValue);
-    GuestFrame frame(kFrameBytes);
     for (int32_t slot = 0; slot < kSlotCount; ++slot) {
         const uint32_t record = static_cast<uint32_t>(slot) * kRecordBytes + kRecords;
         store<uint32_t>(kSlotPointers + 4 * static_cast<uint32_t>(slot), record);

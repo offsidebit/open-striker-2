@@ -29,16 +29,13 @@ void frame_update(ContextPointer context, uint32_t stadium) {
     math::require_single_moves("stadium frame_update with FPSCR.SZ=1");
     float* m = math::current_matrix();
     for (int i = 0; i < 16; ++i) m[i] = i % 5 == 0 ? 1.0f : 0.0f;
-    {
-        GuestFrame frame(8);    // saved r13 and pr
-        call::hud_upload_card_palettes(stadium);
-        switch (load<uint8_t>(stadium)) {
-            case 1: call::stadium_draw_visible_sections_25610(stadium); break;
-            case 3: call::stadium_draw_section_row(stadium); break;
-            case 0: call::stadium_draw_visible_sections_25862(stadium); break;
-            case 2: call::stadium_draw_stand_sections(stadium); break;
-            default: call::stadium_draw_kind_sections(stadium); break;
-        }
+    call::hud_upload_card_palettes(stadium);
+    switch (load<uint8_t>(stadium)) {
+        case 1: call::stadium_draw_visible_sections_25610(stadium); break;
+        case 3: call::stadium_draw_section_row(stadium); break;
+        case 0: call::stadium_draw_visible_sections_25862(stadium); break;
+        case 2: call::stadium_draw_stand_sections(stadium); break;
+        default: call::stadium_draw_kind_sections(stadium); break;
     }
     if (load<uint8_t>(load<uint32_t>(context.address + kCtxDisplay) + kDisplayMode) == kDisplayModeExtra)
         call::hud_draw_slot_banner.tail(stadium);

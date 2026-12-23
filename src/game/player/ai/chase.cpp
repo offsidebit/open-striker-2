@@ -84,7 +84,6 @@ int32_t chase_step(uint32_t step) {
 // 7, the chase step runs and the sub-state is cleared. Either way the player's AI state code becomes 7. Returns
 // 964, the value the original leaves in r0.
 int32_t enter_chase(uint32_t step) {
-    GuestFrame frame(12);  // saved r13, return address and the player
     const uint32_t player = load<uint32_t>(step + kStepPlayer);  // read before the calls, as the original does
     if (load<uint8_t>(step + kStepState) != kStateChase || static_cast<int32_t>(call::player_target_action_code_ge_71(step)) != 0) {
         store<uint8_t>(step + kStepState, kStateChase);
@@ -133,7 +132,6 @@ float track_distance_squared(uint32_t world, uint32_t index, uint32_t out, uint3
 // with flag 0, the second only when nothing was found or the skip byte is clear) and stores it at +144. Returns 1
 // when a candidate was found (or the world has none to offer) and the step's target x is within 52.5 of the centre.
 int32_t step_follow_ball(uint32_t step, uint32_t value, ContextPointer context) {
-    GuestFrame frame(28);  // six saved registers and the return address
     const uint32_t subject = load<uint32_t>(step + kStepOther);
     if (load<int32_t>(load<uint32_t>(context.address + kContextMatch) + kMatchSide) != kAnySide) {
         const uint32_t world = load<uint32_t>(context.address + kContextWorld);

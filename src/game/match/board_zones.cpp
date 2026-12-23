@@ -38,13 +38,11 @@ void ball_rebound_board_zone_table_b(uint32_t ball) {
     constexpr float kHalfWidth = 100.0f;
     constexpr float kBoardHeight = 1.3499999f;   // 0x3FACCCCC
     constexpr uint32_t kBands = 0x0C192800, kBandCount = 4;
-    constexpr uint32_t kFrameBytes = 28;   // saved r11-r13, fr13-fr15 and pr
     if (!(std::fabs(BallPosition(ball).z()) > kZoneDepth)) return;
     for (uint32_t band = 0; band < kBandCount; ++band) {
         const XBand bounds(kBands + band * XBand::kBytes);
         if (std::fabs(BallPosition(ball).x()) > bounds.upper()) continue;
         if (bounds.lower() > std::fabs(BallPosition(ball).x())) continue;
-        GuestFrame frame(kFrameBytes);
         call::ball_rebound_box(ball, kBoardKind, kHalfWidth, kBoardHeight, kZoneDepth);
         return;
     }
@@ -63,7 +61,6 @@ void ball_rebound_board_zone_table_c_with_goal_strip(uint32_t ball) {
     constexpr float kStripToZ = 0x1.E99998p+4f;     // 30.599998 (0x41F4CCCC)
     constexpr float kStripHalfWidth = 60.5f, kStripDepth = 100.0f;
     constexpr uint32_t kBands = 0x0C12C1A0, kBandCount = 4;
-    constexpr uint32_t kFrameBytes = 28;   // saved r11-r13, fr13-fr15 and pr
     if (kInnerX > std::fabs(BallPosition(ball).x()) && kInnerZ > std::fabs(BallPosition(ball).z())) {
         return;
     }
@@ -71,7 +68,6 @@ void ball_rebound_board_zone_table_c_with_goal_strip(uint32_t ball) {
         const XBand bounds(kBands + band * XBand::kBytes);
         if (std::fabs(BallPosition(ball).x()) > bounds.upper()) continue;
         if (bounds.lower() > std::fabs(BallPosition(ball).x())) continue;
-        GuestFrame frame(kFrameBytes);
         call::ball_rebound_box(ball, kBoardKind, kHalfWidth, kBoardHeight, kBandDepth);
         break;
     }

@@ -42,8 +42,6 @@ uint32_t active_player(ContextPointer context, uint32_t team) {
 void team_follow_active_slot(uint32_t team, ContextPointer context) {
     const MatchContext ctx(context);
     {
-        constexpr uint32_t kFrameBytes = 12;  // r12, r13 and pr
-        const GuestFrame frame(kFrameBytes);
         const int32_t side = load<int8_t>(team + kSide);
         const uint32_t named = load<uint32_t>(ctx.state() + kStateSlots + 4 * static_cast<uint32_t>(side));
         store<uint32_t>(team + kFrames, load<uint32_t>(team + kFrames) + 1);

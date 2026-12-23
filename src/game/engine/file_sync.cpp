@@ -28,7 +28,6 @@ constexpr int32_t kErrorTimeout = -21;
 // Prepares the shared request for `count` sectors and reads them
 // synchronously. -13 when the request could not be set up.
 int32_t read_sectors(uint32_t second, uint32_t count, uint32_t size_argument) {
-    GuestFrame frame(16);
     const uint32_t request = load<uint32_t>(load<uint32_t>(kContextPointer) + kContextRequest);
     const uint32_t prepared = call::file_req_setup(request, 0u, second, count << kSectorShift);
     if (prepared == 0) return kErrorNoRequest;
@@ -39,7 +38,6 @@ int32_t read_sectors(uint32_t second, uint32_t count, uint32_t size_argument) {
 // to 20000 times while it makes no progress; the final status of the
 // request is returned (-21 when the attempts ran out).
 int32_t read_synchronously(uint32_t request, uint32_t buffer, uint32_t size) {
-    GuestFrame frame(32);
     const bool aligned = (size & kAlignmentMask) == 0;
     int32_t status = 0;
     int32_t attempts = 0;

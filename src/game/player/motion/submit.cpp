@@ -223,7 +223,6 @@ int32_t player_act_submit_vel(uint32_t player) { return player_action_submit_gro
 
 // Moves the record towards slot `slot`'s point of the first event list, with the action chosen by the AI (0C0E3622, 0).
 int32_t player_act_table_submit(uint32_t player, uint32_t slot) {
-    GuestFrame frame(20);  // saved fr14, fr15 and pr, two locals
     const uint32_t entry = kSlotTable + (slot & 0xFF) * kSlotSize;
     const float x = load<float>(entry + kSlotX);
     const float z = load<float>(entry + kSlotZ);
@@ -235,7 +234,6 @@ int32_t player_act_table_submit(uint32_t player, uint32_t slot) {
 
 // The same, and the record's marked player is set to 25 afterwards.
 int32_t player_act_submit_slot_point_then_mark(uint32_t player, uint32_t slot) {
-    GuestFrame frame(20);  // saved r13, fr14, fr15 and pr, one local
     const uint32_t record = action_record(player);
     const uint32_t entry = kSlotTable + (slot & 0xFF) * kSlotSize;
     const float x = load<float>(entry + kSlotX);
@@ -249,7 +247,6 @@ int32_t player_act_submit_slot_point_then_mark(uint32_t player, uint32_t slot) {
 // Computes a target (0C0C87A4, mode 2) for the point at +0x58 of the table the context holds at +0x14, with the action
 // chosen by the AI for index 3, and sets the record's marked player to 25.
 int32_t player_act_submit_ctx14_point58_then_mark(uint32_t player, ContextPointer context) {
-    GuestFrame frame(20);  // saved r13, fr14, fr15 and pr, one local
     constexpr uint32_t kTable = 0x14, kTableOffset = 0x58;
     const uint32_t table = load<uint32_t>(context.address + kTable) + kTableOffset;
     const uint32_t record = action_record(player);
@@ -263,7 +260,6 @@ int32_t player_act_submit_ctx14_point58_then_mark(uint32_t player, ContextPointe
 
 // The same for the point at +0x10 of the table at +0x18 of the context.
 int32_t player_act_submit_ctx18_point10_then_mark(uint32_t player, ContextPointer context) {
-    GuestFrame frame(20);  // saved r13, fr14, fr15 and pr, one local
     constexpr uint32_t kTable = 0x18;
     constexpr uint32_t kTableX = 0x10, kTableZ = 0x14;
     const uint32_t table = load<uint32_t>(context.address + kTable);
@@ -394,7 +390,6 @@ int32_t player_act_submit_partner_point(uint32_t player, uint32_t slot, ContextP
 // walks there instead - with player_move_to (mode 4) when the team-mate is farther from the point than he is, else with
 // player_move_to_refined (mode 0, refinement kind 3). Returns 1 when it walked, 0 otherwise.
 int32_t player_act_walk_if_mate_near(uint32_t player, float x, float z, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 24;  // two registers, fr12, fr14, fr15 and the return address
     constexpr uint32_t kAiNearest = 220;  // word: index of the nearest team-mate; -2 = none
     constexpr uint32_t kAiRating = 148;  // float
     constexpr uint32_t kAiReachOther = 248, kAiReach = 252;  // floats
@@ -404,7 +399,6 @@ int32_t player_act_walk_if_mate_near(uint32_t player, float x, float z, ContextP
     constexpr uint32_t kRefineKind = 3;
     constexpr uint32_t kPositionX = 1136, kPositionZ = 1144;
 
-    const GuestFrame frame(kFrameBytes);
     const MatchContext ctx(context);
     const uint32_t ai = action_record(player);
     const int32_t nearest = load<int32_t>(ai + kAiNearest);
@@ -513,13 +507,11 @@ int32_t player_act_slot_submit_refined(uint32_t player, uint32_t slot) {
 // player_act_walk_if_mate_near (0C0DF174) already walked to the slot's point of the first event list, it is walked
 // there with the action the AI chooses for index 2.
 int32_t player_act_slot_submit_after_delay(uint32_t player, uint32_t slot, ContextPointer context) {
-    constexpr uint32_t kSavedBytes = 20;  // two registers, fr15, fr14, the return address
     constexpr uint32_t kStateCounter = 0xB8;  // word of the match state record
     constexpr int32_t kCounterReady = 240;
     constexpr uint32_t kRecordValue = 0x84;
     constexpr uint32_t kPositionX = 0x470, kPositionZ = 0x478;
     const MatchContext ctx(context);
-    const GuestFrame frame(kSavedBytes);
     const uint32_t entry = kSlotTable + (slot & 0xFF) * kSlotSize;
     const uint32_t record = action_record(player);
     const float x = load<float>(entry + kSlotX);

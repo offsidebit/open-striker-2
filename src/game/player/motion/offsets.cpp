@@ -52,7 +52,6 @@ float ease_motion_offsets(uint32_t player, ContextPointer context) {
     constexpr float kForwardStepScale = 0.5f;
     constexpr float kLiftStepScale = 0x1.999998p-3f;  // game value 0.199999988 (0x3E4CCCCC)
 
-    GuestFrame frame(40);  // five saved registers (four floats), the return address and four local words
     float reachStep = kReachStep;
     float offsetStep = kOffsetStep;
     float side, forward;

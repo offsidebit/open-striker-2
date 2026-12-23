@@ -74,8 +74,6 @@ void smooth_follow(ContextPointer context, uint32_t subjectAddress, float dead_z
     const float delta = subject.target_angle() - subject.angle();
     if (subject.locked() == 1) return;
 
-    // Saved r12, r13, fr12..fr15 and pr.
-    GuestFrame frame(28);
     if (std::fabs(delta) > dead_zone) {
         const int16_t phase = load<int16_t>(match::MatchContext(context).match_state() + 0x10);
         const float excess = std::fabs(delta) - dead_zone;
@@ -143,8 +141,6 @@ void update_target_pose(ContextPointer context, uint32_t subjectAddress) {
 
     const FollowSubject subject(subjectAddress);
     const uint32_t target = subjectAddress + FollowSubject::kTargetAngle;
-    // Saved r12, r13, fr14, fr15 and pr.
-    GuestFrame frame(20);
     const uint32_t controlled = load<uint32_t>(load<uint32_t>(context.address + 8) + 0xB0);
     const uint32_t player = load<uint32_t>(context.address + 0xC4 + 4 * controlled);
     store<float>(target, kInitialTarget);
@@ -191,11 +187,7 @@ void follow_ball(ContextPointer context, uint32_t record) {
     constexpr float kFarZ = -31.0f;
     constexpr float kFarHeightFollow = 0x1.333332p-1f;  // 0.6 as the game stores it (0x3F199999)
     constexpr float kLift = 0.5f;
-    {
-        // Saved r13, pr and two locals.
-        GuestFrame frame(16);
-        call::player_ease_motion_offsets(record);
-    }
+    call::player_ease_motion_offsets(record);
     float height = 0.0f;
     if (load<float>(current_ball(context) + 12) + -1.0f > 0.0f) {
         const uint32_t ball = current_ball(context);

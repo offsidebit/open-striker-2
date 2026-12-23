@@ -184,7 +184,6 @@ bool flags_set(uint32_t player) { return static_cast<int32_t>(call::player_test_
 }  // namespace
 
 void player_attempt_dispatcher(uint32_t slot, uint32_t player, ContextPointer context) {
-    GuestFrame frame(32);  // r8-r13, pr and one local word
     const uint32_t profile = profile_of(player);
     const bool active = call::ai_active_state_test(slot, player) == 1;
     if (load<int32_t>(profile + kProfileBusy) != 0 &&

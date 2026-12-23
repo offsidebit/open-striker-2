@@ -56,8 +56,6 @@ constexpr float kFadeDepth = 0x1.003ee8p-9f;           // 0.00195499975 (0x3B001
 constexpr float kFadeFrames = 20.0f;
 constexpr int32_t kFadeLastFrame = 20;
 
-// r8..r13, fr15, pr and macl.
-constexpr uint32_t kFrameBytes = 36;
 
 int32_t ring_byte(uint32_t ring, uint32_t offset) { return load<int8_t>(ring + offset); }
 
@@ -92,7 +90,6 @@ bool move_requested(uint32_t context, uint32_t mask) {
 // back / forward. The turn offset is then pushed into the history of earlier offsets (the original writes it to the
 // first entry before shifting, so the first two entries end up equal), the ring drawn and the fade drawn.
 int32_t model_ring_select_step(uint32_t ring, ContextPointer context) {
-    const GuestFrame frame(kFrameBytes);
     const uint32_t ctx = context.address;
     int32_t side = load<int8_t>(load<uint32_t>(ctx + kContextMatch) + kMatchSide);
     if (load<int8_t>(load<uint32_t>(kModeRecordPointer) + 2) > 1) side = kSharedSide;

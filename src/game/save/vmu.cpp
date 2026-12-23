@@ -89,7 +89,6 @@ int32_t init_slot(uint32_t index, uint32_t name, uint32_t third, uint32_t fourth
     constexpr uint32_t kWordB = 12;
     constexpr int32_t kAlreadySet = -1;
     const uint32_t header = stack_argument(0), last = stack_argument(1);
-    GuestFrame frame(20);  // two saved registers, pr and the copies of `third` and `fourth`
     if (call::vmu_get_slot_flag(index) != 0) return kAlreadySet;
     call::vmu_set_slot_operation(index, kWordB);
     {
@@ -198,10 +197,7 @@ uint32_t card_slots_init() {
     constexpr uint32_t kCardSlotsBytes = 608;
     constexpr uint32_t kHandlerId = 15, kHandlerPriority = 255;
     constexpr uint32_t kHandlerData = 0x0C34E7A8, kHandlerFunction = 0x0C122344;
-    {
-        GuestFrame frame(4);
-        call::mem_fill_u32(kCardSlots, 0u, kCardSlotsBytes);
-    }
+    call::mem_fill_u32(kCardSlots, 0u, kCardSlotsBytes);
     // A tail jump: the handler registration records its caller's return address.
     return call::sys_peripheral_system_start.tail(kHandlerId, kHandlerPriority, kHandlerData, kHandlerFunction);
 }

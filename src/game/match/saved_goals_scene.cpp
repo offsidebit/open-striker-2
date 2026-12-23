@@ -109,7 +109,6 @@ void saved_goals_screen_step(ContextPointer context) {
     enum class Then { Return, RefreshEffects, StartPlayback } then = Then::Return;
     {
         SavedMacl savedMacl;    // the original saves MACL around its record index products (restored before its
-        GuestFrame frame(32);   // tail calls); saved r8..r13, pr and MACL
         const uint32_t report = static_cast<uint32_t>(call::vmu_saved_goals_screen_step());
         if (report == kGoalPicked) {
             call::sprite_layer_clear_flags_all();
@@ -173,12 +172,9 @@ void saved_goals_leave(ContextPointer context) {
     constexpr uint32_t kAssetEntry = 25;
     constexpr uint32_t kModeSelectPhase = 7;
     constexpr int16_t kSavedGoalsMode = 9;
-    {
-        GuestFrame frame(4);   // saved pr
-        call::asset_slot_update(kAssetEntry);
-        store<int32_t>(MatchContext(context).match_state() + kStepTimer, 0);
-        call::match_set_phase(kModeSelectPhase);
-    }
+    call::asset_slot_update(kAssetEntry);
+    store<int32_t>(MatchContext(context).match_state() + kStepTimer, 0);
+    call::match_set_phase(kModeSelectPhase);
     store<int16_t>(MatchContext(context).match_state() + kReturnMode, kSavedGoalsMode);
 }
 

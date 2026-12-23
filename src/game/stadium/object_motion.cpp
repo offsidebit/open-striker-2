@@ -57,7 +57,6 @@ void stadium_object_restart(uint32_t object, uint32_t period) {
     constexpr uint32_t kBaseDivisor = 30, kSpreadDivisor = 300, kOffsetDivisor = 600;
     constexpr float kUnsignedBias = 0x1p32f;
     const SavedMacl savedMacl;
-    GuestFrame frame(20);  // three saved registers, return address and MACL
     store<uint32_t>(object + kObjectPhase, multiply_32(kIdPhaseStep, load<uint8_t>(object + kObjectId)));
     const uint32_t base = game_udiv(period, kBaseDivisor);
     const float roll = call::rand_float_abs();
@@ -112,7 +111,6 @@ void stadium_object_update(uint32_t object, ContextPointer context) {
     if (load<uint32_t>(kRate) == 0) return;
     if ((id & 3) != (tick & 3) && load<int16_t>(clock + kClockPhase) != kPhaseHalfSpeed) return;
 
-    GuestFrame frame(44);  // six saved registers, four saved floats and the return address
     const bool slowFrame = load<int8_t>(kSlowFrame) != 0;  // read once on entry; some states read it again
     const auto phase = [&] { return load<int16_t>(load<uint32_t>(ctx + kContextClock) + kClockPhase); };
     const auto no_countdown = [&] {

@@ -44,7 +44,6 @@ int32_t type_priority(uint32_t /*unused*/, uint32_t typeRecord, uint32_t side) {
 // Classifies `record` by its type byte: 1 for types 1, 24, 26 (and 23/9, or 17, when the range check of `second`
 // passes), 2 for types 2, 3, 13, 14, else 0. Type 17 additionally needs the record's word to lie in 332..334.
 int32_t classify_by_type(uint32_t record, uint32_t second) {
-    GuestFrame frame(20);  // saved pr, four locals
     const uint32_t type = load<uint8_t>(load<uint32_t>(record) + kObjectTypeOffset);
     switch (type) {
         case 1:
@@ -77,7 +76,6 @@ int32_t slot_from_id(uint32_t id) {
 // byte +0x11 of the context's +4 record's entry is 49 it also asks the zone scan (with 2.5 and 1.5) and returns 0 if
 // that reports 1. Returns 1 when it gets through; failing the early tests gives 0.
 uint32_t chase_allowed(uint32_t player, uint32_t other, uint32_t record, ContextPointer context) {
-    GuestFrame frame(8);  // saved pr, one local
     constexpr float kFar = 2.5f;
     constexpr float kNear = 1.5f;
     switch (load<uint8_t>(record)) {

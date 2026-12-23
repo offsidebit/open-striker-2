@@ -106,7 +106,6 @@ void hud_draw_number_alpha(int32_t x, int32_t y, int32_t value, uint32_t alterna
     const float row = static_cast<float>(y) * kCell;
     const auto sprite = [digits](uint32_t digit) { return static_cast<int32_t>(load<int16_t>(digits + 2 * digit)); };
     if (value > 9) {
-        GuestFrame frame(36);  // three saved registers, four saved floats, pr and the column
         const float column = static_cast<float>(x - kTensOffset) * kCell;
         const uint32_t tens = static_cast<uint32_t>(game_mod(game_div(value, kBase), kBase));
         call::hud_draw_sprite_alpha(sprite(tens), column, row, kUnitScale, kUnitScale, kDepth, alpha);

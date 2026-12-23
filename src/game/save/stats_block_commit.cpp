@@ -53,7 +53,6 @@ void count_team_game(uint32_t first, uint32_t second) {
 uint32_t commit_stats_block() {
     constexpr uint32_t saved = kStatsBlock + kSavedPart;
     {
-        GuestFrame frame(8);   // r13 and pr
         store<uint32_t>(kStatsBlock + kStampField, load<uint32_t>(kStampSource));
         const uint32_t crc = call::util_crc16_block(saved);
         store<uint16_t>(kStatsBlock + kCrcField, static_cast<uint16_t>(crc));

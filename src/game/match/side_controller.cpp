@@ -19,12 +19,8 @@ constexpr int32_t kUnsupported = -2;
 // panel (presumably a notice about the controller). Any other side value does nothing.
 void side_controller_class(int32_t side) {
     uint32_t first, second;
-    {
-        // Saved r13, pr and the spilled side.
-        GuestFrame frame(12);
-        first = call::pad_port_get(0);
-        second = call::pad_port_get(1);
-    }
+    first = call::pad_port_get(0);
+    second = call::pad_port_get(1);
     switch (side) {
         case 0:
             if (load<int32_t>(first) != kUnsupported) return;

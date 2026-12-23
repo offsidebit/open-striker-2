@@ -10,7 +10,6 @@ namespace vs2::game::engine {
 // str_equal_ignore_case_counted: 1 when the first `count` characters of `a` and `b` match after str_toupper_char
 // (or both strings end together before that), else 0. A count <= 0 matches.
 int32_t names_equal_ignore_case(uint32_t a, uint32_t b, int32_t count) {
-    GuestFrame frame(20);   // r14, r13, r12, r8, pr
     while (count > 0) {
         if (load<int8_t>(a) == 0) {
             if (load<int8_t>(b) == 0) break;

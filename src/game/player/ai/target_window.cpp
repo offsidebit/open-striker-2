@@ -55,7 +55,6 @@ bool in_window(float threshold, float start, float length) {
 // ai_target_in_window @0C0686F4: 1 when the action `record` applies to `player`, else 0.
 int32_t target_in_window(uint32_t record, uint32_t player) {
     constexpr float kNearWindow = 17.0f, kFarWindow = 31.0f;
-    GuestFrame frame(24);  // five saved registers and the return address
     const uint32_t flags = load<uint32_t>(player + kPlayerFlags);
     const uint32_t profile = load<uint32_t>(player + kPlayerProfile);
     if (((flags >> kAcceptBit) & 1) == 1 && ((flags >> kRejectBit) & 1) == 0) return 1;

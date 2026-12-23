@@ -53,8 +53,6 @@ constexpr uint32_t kControllerLast = 44;    // word: last player index of the te
 // marked (ai_team15_member_within_radius with the AI's radius bytes). Stores his slot (+2) and his team's biased
 // angle (+28) and returns 1; returns 0 when no lane has one.
 int32_t find_lane_mate(uint32_t ai, uint32_t player, uint32_t /*unused*/, uint32_t lanes, ContextPointer context) {
-    // r8..r13, fr12..fr15, pr and 24 bytes of locals.
-    GuestFrame frame(68);
     const uint32_t ctx = context.address;
     const uint32_t controller =
         load<uint32_t>(ctx + kCtxControllers + 4 * static_cast<uint32_t>(load<int8_t>(player + kPlayerTeamSlot)));

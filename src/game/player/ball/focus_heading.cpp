@@ -17,7 +17,6 @@ namespace vs2::game::player {
 // improves, starting from 1000). player_angle_abs_diff and team_update_aim_point then follow the new heading. Nothing
 // happens while the word +120 of the team of byte +8 is 0.
 void focus_choose_heading(uint32_t focus, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 36;  // five saved registers, pr, MACL and two local words
     constexpr uint32_t kFocusTeam = 8, kFocusOtherTeam = 9;  // u8: team indices
     constexpr uint32_t kFocusX = 28, kFocusZ = 32;
     constexpr uint32_t kFocusHeading = 60, kFocusBase = 62, kFocusHigh = 64, kFocusLow = 66;  // s16
@@ -30,7 +29,6 @@ void focus_choose_heading(uint32_t focus, ContextPointer context) {
     const float kEpsilon = float_from_bits(0x33D6BF94);  // 1e-7: below it the square root is skipped
     const MatchContext ctx(context);
     const SavedMacl savedMacl;
-    const GuestFrame frame(kFrameBytes);
 
     const uint32_t otherTeam = ctx.team(load<uint8_t>(focus + kFocusOtherTeam));
     if (load<uint32_t>(ctx.team(load<uint8_t>(focus + kFocusTeam)) + kTeamGate) == 0) return;

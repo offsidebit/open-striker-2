@@ -61,7 +61,6 @@ void copy_field(uint32_t from, uint32_t to, uint32_t bytes) {
 // Fills `out` from the descriptor and verifies the descriptor's CRC. Returns 0, -223 for out-of-range
 // kinds or sizes, or -224 when the CRC (computed with its own field cleared) differs from the stored one.
 int32_t build_block(uint32_t out, uint32_t descriptor_address) {
-    GuestFrame frame(24);  // five saved registers and the return address
     const BlockDescriptor source(descriptor_address);
     if (source.icon_kind() == 0 || source.icon_kind() > kMaxKind || source.palette_kind() > kMaxKind ||
         source.data_bytes() > kMaxDataBytes) {

@@ -63,7 +63,6 @@ void shootout_intro_step(ContextPointer context) {
     constexpr int32_t kFadeFrame = 30, kModeFrame = 14, kPanelFrame = 13;
     constexpr uint32_t kFadeIn = 2, kFadeInFrames = 15, kFadeOut = 3, kFadeOutFrames = 20;
     {
-        GuestFrame frame(8);  // saved pr and a local
         call::gfx_set_slot_position(2, 0, 0);
         call::gfx_set_slot_position(3, 0, 0);
         store<uint8_t>(load<uint32_t>(context.address + kContextMatchRecord) + kRecordByte9, 0);
@@ -104,25 +103,22 @@ void shootout_setup_step(ContextPointer context) {
     constexpr int32_t kAskOnce = 1;
     constexpr uint32_t kSound = 100;
     uint32_t next;
-    {
-        GuestFrame frame(4);  // saved pr
-        if (load<int32_t>(match_state(context) + kStateWord84) == kAskOnce) {
-            store<int32_t>(match_state(context) + kStateWord84, 0);
-            call::match_switch_sides();
-        }
-        call::match_set_state_bytes(1, 1, 1, 1);
-        call::hud_reset_power_gauge();
-        call::pk_shootout_draw_panel();
-        call::hud_draw_match_info();
-        call::hud_draw_side_count();
-        call::hud_draw_team_scores();
-        store<uint32_t>(load<uint32_t>(context.address + kContextPlayBlock) + kPlayFirst, 0);
-        store<uint32_t>(load<uint32_t>(context.address + kContextPlayBlock) + kPlaySecond, 1);
-        call::ai_build_side_lists(load<uint32_t>(context.address + kContextFlaggedState));
-        call::player_refresh_poses();
-        call::snd_play_se_command_3(kSound);
-        next = advance_step(context);
+    if (load<int32_t>(match_state(context) + kStateWord84) == kAskOnce) {
+        store<int32_t>(match_state(context) + kStateWord84, 0);
+        call::match_switch_sides();
     }
+    call::match_set_state_bytes(1, 1, 1, 1);
+    call::hud_reset_power_gauge();
+    call::pk_shootout_draw_panel();
+    call::hud_draw_match_info();
+    call::hud_draw_side_count();
+    call::hud_draw_team_scores();
+    store<uint32_t>(load<uint32_t>(context.address + kContextPlayBlock) + kPlayFirst, 0);
+    store<uint32_t>(load<uint32_t>(context.address + kContextPlayBlock) + kPlaySecond, 1);
+    call::ai_build_side_lists(load<uint32_t>(context.address + kContextFlaggedState));
+    call::player_refresh_poses();
+    call::snd_play_se_command_3(kSound);
+    next = advance_step(context);
     tail_call_game(next);
 }
 
@@ -132,16 +128,13 @@ void shootout_restart_step(ContextPointer context) {
     constexpr uint32_t kOwnerState = 15;
     constexpr int32_t kTimer = 30;
     uint32_t next;
-    {
-        GuestFrame frame(4);  // saved pr
-        call::match_setup_restart();
-        store<uint32_t>(kEvent, 0);
-        store<uint32_t>(kEventTimer, 0);
-        store<uint32_t>(kEventWord, 0);
-        store<uint32_t>(load<uint32_t>(kPairOwner), kOwnerState);
-        store<int32_t>(match_state(context) + kStateTimer, kTimer);
-        next = advance_step(context);
-    }
+    call::match_setup_restart();
+    store<uint32_t>(kEvent, 0);
+    store<uint32_t>(kEventTimer, 0);
+    store<uint32_t>(kEventWord, 0);
+    store<uint32_t>(load<uint32_t>(kPairOwner), kOwnerState);
+    store<int32_t>(match_state(context) + kStateTimer, kTimer);
+    next = advance_step(context);
     tail_call_game(next);
 }
 
@@ -153,8 +146,6 @@ void shootout_ready_step(ContextPointer context) {
     constexpr uint32_t kDisplayValue = 168, kDisplayCode = 172, kDisplayShown = 173;
     constexpr uint32_t kWord25B78C = 0x0C25B78C;
     constexpr int32_t kReadyFrame = 30, kNextTimer = 360;
-    // Saved pr and a local.
-    GuestFrame frame(8);
     if (load<int32_t>(match_state(context) + kStateTimer) == kReadyFrame) {
         call::match_set_state_bytes(1, 1, 1, 0);
         call::match_clear_ball_state();
@@ -230,8 +221,6 @@ void shootout_kick_step(ContextPointer context) {
         store<uint32_t>(load<uint32_t>(kPairOwner), kMissOwnerState);
     };
     {
-        // Saved r8..r13, pr and a local (the kind record).
-        GuestFrame frame(32);
         const int32_t kind = load<int16_t>(object(load<uint32_t>(holder + kHolderKicker)) + kObjectKind);
         const uint32_t kindRecord = load<uint32_t>(load<uint32_t>(context.address + kContextKindTable) + 4 * kind);
         call::match_set_state_bytes(1, 1, 1, 1);
@@ -332,8 +321,6 @@ void shootout_after_kick_step(ContextPointer context) {
         return load<int32_t>(load<uint32_t>(context.address + kContextWorld) + kWorldGoalSide) != kNoSide;
     };
     {
-        // Saved r8, r13, pr and a local.
-        GuestFrame frame(16);
         call::match_counter_reset_check();
         const uint32_t state = match_state(context);
         const int32_t timer = load<int32_t>(state + kStateTimer);
@@ -385,8 +372,6 @@ void report_shootout_result(ContextPointer context) {
     constexpr uint32_t kStateKind = 0x08;  // match state: s16 match mode
     constexpr int16_t kSessionMode = 3, kKnockoutMode = 2, kKnockoutMode12 = 12;
     constexpr int32_t kSwapped = 1;
-    // Saved r13 and pr.
-    GuestFrame frame(8);
     int32_t result = load<int8_t>(load<uint32_t>(context.address + kContextFlaggedState) + kFlaggedResult);
     if (load<int32_t>(match_state(context) + kStateWord84) == kSwapped) {
         if (static_cast<uint8_t>(result) == 1) result = 2;
@@ -412,7 +397,6 @@ void pk_shootout_update_display(uint32_t record, int32_t frames) {
     constexpr int32_t kPeriod = 20, kHalfPeriod = 10;
     uint32_t next;
     {
-        GuestFrame frame(8);  // saved r13 and pr
         const int32_t phase = game_mod(frames, kPeriod);
         const int32_t team = load<int8_t>(record + kRecordTeam);
         if (phase == 0) {
@@ -448,8 +432,6 @@ void pk_shootout_draw_marks(uint32_t team, uint32_t index, uint32_t mark) {
     constexpr uint32_t kLabelSprite = 19505;
     constexpr uint32_t kScoredSprite = 19509, kMissedSprite = 19506, kMark3Sprite = 19511, kOtherSprite = 19512;
     const SavedMacl savedMacl;
-    // Saved r8..r13, pr, MACL and 12 bytes of locals.
-    GuestFrame frame(44);
     const uint8_t teamByte = static_cast<uint8_t>(team);
     const uint8_t markByte = static_cast<uint8_t>(mark);
     const int32_t kicks = load<int32_t>(kKicksPerSide + 4 * (static_cast<uint32_t>(call::match_mode_setting_column3()) & 0xFF));
@@ -521,8 +503,6 @@ int32_t pk_shootout_record_kick(uint32_t record, ContextPointer context) {
         store<int8_t>(address, static_cast<int8_t>(load<int8_t>(address) + amount));
     };
     const auto side_marks = [&](uint32_t side) { return record + kMarks + kMarksPerSide * side; };
-    // Saved r8..r13, pr and two locals.
-    GuestFrame frame(36);
     const int32_t kicksSetting = load<int32_t>(kKicksPerSide + 4 * (static_cast<uint32_t>(call::match_mode_setting_column3()) & 0xFF));
     const int32_t kicks = kicksSetting == kOpenEnded ? kOpenEndedKicks : kicksSetting;
 
@@ -612,8 +592,6 @@ void pk_shootout_settle_result(uint32_t record, ContextPointer context) {
     constexpr uint32_t kTeam = 8, kResult = 125, kDecided = 126, kTotals = 140;
     constexpr uint32_t kFirstSlotInUse = 60, kSecondSlotInUse = 96;  // match record: slot 0 / 1 byte +24
     constexpr int8_t kLevel = 0, kFirstAhead = 1, kSecondAhead = 2, kOpen = 3;
-    // Saved r11..r13 and pr.
-    GuestFrame frame(16);
     const int32_t kicks = load<int32_t>(kKicksPerSide + 4 * (static_cast<uint32_t>(call::match_mode_setting_column3()) & 0xFF));
     const int8_t firstDecided = load<int8_t>(record + kDecided);
     bool settle = firstDecided < 0 || load<int8_t>(record + kDecided + 1) < 0;

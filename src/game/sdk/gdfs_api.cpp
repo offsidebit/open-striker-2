@@ -148,7 +148,6 @@ int32_t gdfs_reset_and_remount() {
 // installed) and forgets their ids, closes every handle (the internal request and the handle-count others) and
 // clears the context pointer.
 void gdfs_shutdown_close_all() {
-    GuestFrame frame(24);   // r10..r14 and pr
     if (load<uint32_t>(kServerHandlerSlot) != 0) call::util_cb_remove_masked(load<uint32_t>(kServerHandlerSlot));
     if (load<uint32_t>(kTailHandlerSlot) != 0) call::util_cb_remove_masked(load<uint32_t>(kTailHandlerSlot));
     store<uint32_t>(kServerHandlerSlot, 0);
@@ -172,7 +171,6 @@ int32_t gdfs_change_directory_entry(uint32_t path, uint32_t table) {
 // that one holds (its word +4); the current table's +8 and count are set. Returns 0, or -12 when entries did not
 // fit.
 int32_t gdfs_set_current_directory_from_table(uint32_t table) {
-    GuestFrame frame(32);   // r8..r14 and pr
     const int32_t count = load<int32_t>(table);
     const uint32_t current = load<uint32_t>(context() + kContextDirectory);
     const int32_t capacity = load<int32_t>(current + kTableCapacity);
@@ -204,7 +202,6 @@ uint32_t gdfs_open_dir_entry_entry(uint32_t name, uint32_t table) {
 // `start` in the first free handle. Start sectors below 45150 are refused (error -32 recorded); no free handle
 // records -9. Returns the handle (error word 0 recorded) or 0.
 uint32_t gdfs_open_sector_range_request(int32_t start, uint32_t sectors) {
-    GuestFrame frame(16);   // r12..r14 and pr
     if (start < kLastProtectedSector) {
         call::engine_set_context_word_30(static_cast<uint32_t>(kErrorRange));
         return 0;
@@ -403,7 +400,6 @@ int32_t gdfs_start_command_100(uint32_t argument) {
 // +52) or the drive reports status 6 (then noted); with drive status 0 it starts command 14 and returns 0; any
 // other status returns 0.
 int32_t gdfs_ensure_disc_ready() {
-    GuestFrame frame(4);   // pr
     if (load<int32_t>(context() + kContextReady) == 1) return 1;
     const uint32_t status = call::gdfs_device_get_status_word();
     if (status == kDriveReady) {

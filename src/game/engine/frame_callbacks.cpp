@@ -19,7 +19,6 @@ constexpr uint32_t kFrameHook = 0x0C1AB680;            // word: optional functio
 // +8 word. The next pointer is read after the call, so a callback may unlink
 // its own node's successor.
 void callback_run_list(uint32_t index) {
-    GuestFrame frame(8);  // saved r14 and pr
     uint32_t node = load<uint32_t>(kCallbackHeads + 4 * index);
     while (node != 0) {
         const CallbackNode callback(node);
@@ -33,7 +32,6 @@ void callback_run_list(uint32_t index) {
 // Samples the hardware counter, runs callback list 0 and the optional frame
 // hook, then samples the counter again. Returns 0.
 int run_frame_callbacks_timed() {
-    GuestFrame frame(8);  // saved r14 and pr
     store<uint32_t>(kCounterBefore, load<uint32_t>(kHardwareCounter));
     callback_run_list(0);
     const uint32_t hook = load<uint32_t>(kFrameHook);

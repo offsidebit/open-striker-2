@@ -28,8 +28,6 @@ constexpr float kLitDivisor = 2.0f, kPlainDivisor = 8.0f;
 constexpr float kLitDepth = 0x1.0385c4p-9f;         // 0.00198 (0x3B01C2E2)
 constexpr float kPlainDepth = 0x1.04d55p-9f;        // 0.00199 (0x3B026AA8)
 
-constexpr uint32_t kFrameBytes = 52;                // r8..r13, fr12..fr15, the return address and two local words
-
 int32_t piece_word(uint32_t piece, uint32_t field) { return load<int32_t>(piece + field); }
 
 // Sums that wrap at 32 bits like the original's.
@@ -47,7 +45,6 @@ int32_t mirrored_x(uint32_t piece) {
 // the right half and drawn mirrored.
 void draw_bracket_path(int32_t round, int32_t cell, uint32_t lit, uint32_t layout, float opacity) {
     const SavedCalleeSavedFloats savedFloats;  // the original saves and restores fr12..fr15
-    const GuestFrame frame(kFrameBytes);
     const uint32_t lists = layout + kRoundBytes * static_cast<uint32_t>(round);
     const uint32_t pieces = cell % 2 == 0 ? load<uint32_t>(lists) : load<uint32_t>(lists + 4);
 

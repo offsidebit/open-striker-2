@@ -73,9 +73,6 @@ constexpr uint8_t kPanelClosing = 10;            // fade timer stored with an an
 constexpr uint32_t kSlotCount = 8;
 constexpr float kTileGridDepth = 0x1.0624DCp-9f;  // 0.002 as the game stores it (0x3B03126E)
 
-// The frame of the original: six saved registers, pr and 12 bytes of locals.
-constexpr uint32_t kFrameBytes = 40;
-
 uint8_t byte(uint32_t address) { return load<uint8_t>(address); }
 int8_t signed_byte(uint32_t address) { return load<int8_t>(address); }
 void set(uint32_t address, uint8_t value) { store<uint8_t>(address, value); }
@@ -262,7 +259,6 @@ int32_t closing_phase(uint8_t mode, uint32_t message, bool startCloses, ContextP
 // vmu_screen_step @0C11E2D6: returns 3 once the screen has timed out, the save flow's status in the closing phases
 // and 0 otherwise.
 int32_t vmu_screen_step(ContextPointer ctx) {
-    const GuestFrame frame(kFrameBytes);
     store<uint32_t>(kFrameCounter, load<uint32_t>(kFrameCounter) + 1);
     if (signed_byte(kScreenDone) != 0) return kResultTimedOut;
 

@@ -25,7 +25,6 @@ constexpr uint32_t kSlotActive = 13;     // u8: non-zero while the animation run
 constexpr uint32_t kFrameCount = 6;
 
 constexpr uint32_t kQuarterTurn = 16384, kThreeQuarterTurn = 49152, kHalfTurn = 32768;
-constexpr uint32_t kSavedBytes = 12;     // r12, r13, pr
 
 // |angle| of a sign-extended 16-bit angle, as the 16-bit value the original compares.
 uint32_t angle_magnitude(int32_t angle) { return static_cast<uint32_t>(angle < 0 ? -angle : angle) & 0xFFFF; }
@@ -50,7 +49,6 @@ bool in_view(int32_t heading) {
 void slot_draw_billboard_frame(uint32_t slot, ContextPointer context) {
     if (load<uint8_t>(slot + kSlotActive) == 0) return;
     math::require_single_moves("ai_slot_draw_billboard_frame entered with FPSCR.SZ=1");
-    GuestFrame frame(kSavedBytes);
 
     const uint32_t camera = load<uint32_t>(context.address + kCtxCamera);
     const float dz = load<float>(camera + kCameraTargetZ) - load<float>(camera + kCameraEyeZ);

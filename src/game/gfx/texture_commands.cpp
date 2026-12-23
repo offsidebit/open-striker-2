@@ -114,7 +114,6 @@ int32_t gfx_run_texture_commands(uint32_t record, uint32_t slots, uint32_t table
 // gfx_walk_command_tree: runs the texture commands of `node`'s record (+4) and of its children (+44, recursively)
 // and siblings (+48, in a loop). The original keeps three registers and pr on the stack.
 void gfx_walk_command_tree(uint32_t node, uint32_t slots, uint32_t table) {
-    GuestFrame frame(16);
     for (;;) {
         if (load<uint32_t>(node + 4) != 0) call::gfx_run_texture_commands(load<uint32_t>(node + 4), slots, table);
         if (load<uint32_t>(node + 44) != 0) call::gfx_walk_command_tree(load<uint32_t>(node + 44), slots, table);

@@ -49,12 +49,10 @@ constexpr int32_t kNoPlayer = -2;
 // middle line (|z| < 9.1) and, by the team's mode byte, deep in its half (beyond 36.07 times +76), or when the setup
 // team is this team, the taker is simply the team's first slot.
 void choose_set_piece_taker(uint32_t side, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 44;  // r8..r13, pr and 16 bytes of locals
     constexpr uint32_t kSideTeam = 8;  // u8
     constexpr uint32_t kSidePointX = 36, kSidePointZ = 40;
     constexpr uint32_t kSideSecond = 340;  // s8: player number
 
-    const GuestFrame frame(kFrameBytes);
     const MatchContext match(context);
     const uint32_t teamIndex = load<uint8_t>(side + kSideTeam);
     const float x = load<float>(side + kSidePointX);

@@ -45,8 +45,6 @@ void ta_select_list_block(uint32_t slot) {
 // (0xA5000000), with the store-queue word copier. Returns 1.
 int32_t ta_write_fifo_word(uint32_t offset, uint32_t source, uint32_t bytes) {
     constexpr uint32_t kVideoMemoryUncached = 0xA5000000;
-    constexpr uint32_t kFrameBytes = 8;           // saved pr and the argument's stack copy
-    GuestFrame frame(kFrameBytes);
     call::sq_copy_words(offset + kVideoMemoryUncached, source, bytes);
     return 1;
 }

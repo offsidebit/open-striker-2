@@ -240,8 +240,6 @@ void choose_speed_rows(uint32_t player, uint32_t flagsArgument, ContextPointer c
     }
     FinalLoad last{kFillB, 0};
     {
-        constexpr uint32_t kFrameBytes = 48;  // six registers, pr and five words of locals
-        const GuestFrame frame(kFrameBytes);
         if (!choose_rows(player, flagsArgument, context, last)) return;
     }
     call::player_load_speed_tables.tail(player, last.which, last.row);

@@ -23,7 +23,6 @@ constexpr uint32_t kConnectHandler = 0x0C022A54;       // alternative "card conn
 constexpr int32_t kDisconnectEvent = 2;
 
 constexpr int kPortCount = 8;
-constexpr uint32_t kFrameBytes = 36;  // seven saved registers, pr and one local word
 
 void set_bits(uint32_t address, uint32_t bits) { store<uint32_t>(address, load<uint32_t>(address) | bits); }
 void clear_bits(uint32_t address, uint32_t bits) { store<uint32_t>(address, load<uint32_t>(address) & ~bits); }
@@ -35,7 +34,6 @@ void clear_bits(uint32_t address, uint32_t bits) { store<uint32_t>(address, load
 void sys_peripheral_hotplug_poll() {
     if (load<uint32_t>(kHotplugEnabled) == 0) return;
 
-    GuestFrame frame(kFrameBytes);
     const uint32_t on_connect = load<uint32_t>(kUseSlotOperation) != 0 ? kBeginSlotOperation1 : kConnectHandler;
     call::task_global_manager_tick_thunk();
 

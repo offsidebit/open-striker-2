@@ -43,10 +43,7 @@ void anim_slot_start(uint32_t slot, uint32_t kind) {
     record.set_resource(kResourceBase + kind);
     record.set_kind(kind);
     record.set_state(0);
-    {
-        GuestFrame frame(8);   // saved register and pr
-        call::anim_slot_setup(slot);
-    }
+    call::anim_slot_setup(slot);
     call::anim_slot_gather_points.tail(slot);
 }
 

@@ -125,11 +125,9 @@ void refresh_port_summaries() {
     constexpr uint32_t kSlotsPerPort = 6;
     constexpr uint32_t kCapsAll = 2047, kCapsWide = 0x003F06FE, kCapsStandard = 0x000F06FE;
     constexpr int32_t kCapsUnknown = -2;
-    constexpr uint32_t kSavedBytes = 32;  // seven registers and the return address
     // Analog fields: {capability bit, slot halfword, summary halfword}.
     constexpr uint32_t kAnalogFields[][3] = {
         {0x00020000, 26, 24}, {0x00010000, 24, 26}, {0x00040000, 28, 28}, {0x00080000, 30, 30}};
-    GuestFrame frame(kSavedBytes);
     uint32_t summary_address = kSummaries;
     for (int32_t port = 0; port < kPorts; ++port, summary_address += kSummaryStride) {
         const PortSummary summary(summary_address);

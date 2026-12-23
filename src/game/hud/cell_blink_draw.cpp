@@ -24,7 +24,6 @@ namespace vs2::game::hud {
 // (whose T bit nothing reads), three marker bytes from the team record into a local array, and the phases of the
 // side's three panel sprite records (hud_cell_blink_phase, a call without side effects).
 void cell_blink_draw(ContextPointer context, uint32_t panel, uint32_t sideArgument, uint32_t layerArgument) {
-    constexpr uint32_t kFrameBytes = 72;                // r8..r13, pr and 44 bytes of locals
 
     // Match controller and match state.
     constexpr uint32_t kTeams = 0x4C;           // team record pointers, one per side
@@ -60,7 +59,6 @@ void cell_blink_draw(ContextPointer context, uint32_t panel, uint32_t sideArgume
     constexpr uint32_t kCells = 3;
     constexpr uint32_t kSpriteFlags = 0x34, kSpriteKeepMask = 0xFFFF3FFF, kSpriteFlag = 0x8000;
 
-    GuestFrame frame(kFrameBytes);
     const uint32_t side = sideArgument & 0xFF;
     const uint32_t layer = layerArgument & 0xFF;
     const uint32_t team = load<uint32_t>(context.address + kTeams + 4 * side);

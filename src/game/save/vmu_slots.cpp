@@ -38,7 +38,6 @@ void advance_index() { store<uint8_t>(kScanIndex, static_cast<uint8_t>(load<uint
 
 // Sets `*mask` to the bits of the slots whose device answers and whose record shows a card.
 void build_present_mask(uint32_t mask) {
-    GuestFrame frame(28);
     store<uint8_t>(kScanIndex, 0);
     store<uint8_t>(mask, 0);
     do {
@@ -53,7 +52,6 @@ void build_present_mask(uint32_t mask) {
 // Refreshes the per-slot status bytes and the present mask: a slot whose device does not answer loses its
 // mask bit; one with a card gets its status byte copied and its bit set; an empty one is left alone.
 void update_present_bits() {
-    GuestFrame frame(28);
     store<uint8_t>(kScanIndex, 0);
     do {
         const uint32_t record = slot_record(current_index());
@@ -76,7 +74,6 @@ void update_present_bits() {
 // that fall short, nothing is stored; any other nonzero code gives 4, zero gives 0.
 void get_slot_status(uint32_t file, uint32_t slot, uint32_t out, uint32_t mayCreate) {
     const uint32_t blocksNeeded = stack_argument(0);
-    GuestFrame frame(28);   // two saved registers, pr and 16 bytes of locals
     const uint32_t index = slot & 0xFF;
     const uint32_t record = slot_record(index);
     if (slot_ready(index) == 0) {

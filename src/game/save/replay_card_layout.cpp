@@ -28,9 +28,6 @@ constexpr LayoutCalls kPackCalls = {0x0C117D3E, 0x0C117BCE, 0x0C117DE4, 0x0C117E
 constexpr LayoutCalls kUnpackCalls = {0x0C1184E4, 0x0C1183C4, 0x0C118580, 0x0C1185E4, 0x0C118284, 0x0C1182AE,
                                       0x0C1182D6, 0x0C11830C, 0x0C118322, 0x0C11833A, 0x0C118360};
 
-// The original's frame: r8..r13 and pr pushed, 28 bytes of locals.
-constexpr uint32_t kFrameBytes = 56;
-
 // Replay record.
 constexpr uint32_t kReplayBlockBytes = 768;
 constexpr uint32_t kReplayFrames = 24;
@@ -140,7 +137,6 @@ void walk_frames(const LayoutCalls& calls, uint32_t replay, uint32_t card) {
 
 // replay_pack_for_save @0C117894: packs the replay record at `replay` into the card image at `card`.
 void replay_pack_for_save(uint32_t replay, uint32_t card) {
-    GuestFrame frame(kFrameBytes);
     const uint32_t tableA = replay + kReplayTableA, tableB = replay + kReplayTableB, bytesC = replay + kReplayBytesC;
 
     bitfield_store_s32(card, 4112, static_cast<uint32_t>(bitfield_extract_s32(replay + 4, 3856)));
@@ -176,7 +172,6 @@ void replay_pack_for_save(uint32_t replay, uint32_t card) {
 
 // replay_unpack_from_save @0C118098: unpacks the card image at `card` into the replay record at `replay`.
 void replay_unpack_from_save(uint32_t replay, uint32_t card) {
-    GuestFrame frame(kFrameBytes);
     const uint32_t tableA = replay + kReplayTableA, tableB = replay + kReplayTableB, bytesC = replay + kReplayBytesC;
 
     bitfield_store_s32(replay + 4, 3856, static_cast<uint32_t>(bitfield_extract_s32(card, 4112)));

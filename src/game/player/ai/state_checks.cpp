@@ -106,7 +106,6 @@ int32_t stage_three_gate(uint32_t step, uint32_t player, ContextPointer context)
     if (load<uint8_t>(step + kStepStage) == 3 &&
         load<uint32_t>(load<uint32_t>(context.address + kContextFlags) + kFlagsBlock) == 0) {
         const uint32_t team = load<uint32_t>(player + kPlayerTeam);
-        GuestFrame frame(20);  // four saved registers and the return address
         if ((static_cast<uint32_t>(call::ai_classify_by_type(team + kTeamCategoryKey, player)) & 0xFF) == 1 ||
             entity_kind_is(team, kTeamCategoryKey, kEntityType, 17) ||
             entity_kind_is(team, kTeamCategoryKey, kEntityKind, 3)) {
@@ -130,7 +129,6 @@ int32_t stage_two_gate(uint32_t step, uint32_t player, ContextPointer context) {
         store<uint32_t>(step + kStepSubWord, 0);
         return 0;
     }
-    GuestFrame frame(24);  // five saved registers and the return address
     if (load<int8_t>(step + kStepSubFlag) == 0) {
         const int32_t slot = load<int8_t>(player + kPlayerSlot);
         const uint32_t slotRecord = load<uint32_t>(context.address + kContextSlots + 4 * slot);
@@ -221,7 +219,6 @@ int32_t pick_side_heading(uint32_t step, uint32_t player, ContextPointer context
         second = load<float>(player + kPlayerZ) > 0.0f ? 24575 : 8191;
     }
     const uint32_t opposing = opposing_record(player, context.address);
-    GuestFrame frame(20);  // four saved registers and the return address
     const int32_t fromFirst = static_cast<int16_t>(call::player_get_angle16_biased(opposing) - first);
     const int32_t fromSecond = static_cast<int16_t>(call::player_get_angle16_biased(opposing) - second);
     const int32_t magnitudeFirst = fromFirst >= 0 ? fromFirst : -fromFirst;
@@ -239,10 +236,7 @@ int32_t late_phase_fast_check(uint32_t step, uint32_t player, ContextPointer con
     if (phase != 3 && phase != 4) return 0;
     if (load<int8_t>(load<uint32_t>(context.address + kContextWorld) + kWorldMatchFlag) == 1) return 0;
     if (!(std::fabs(load<float>(player + kPlayerZ)) > kFastZ)) return 0;
-    {
-        GuestFrame frame(12);  // two saved registers and the return address
-        if (static_cast<int32_t>(call::player_check_motion_flag(player)) == 1) return 0;
-    }
+    if (static_cast<int32_t>(call::player_check_motion_flag(player)) == 1) return 0;
     const uint32_t direction = z_heading(player);
     const int32_t difference = angle_magnitude(load<uint32_t>(step + kStepHeading) - direction);
     return static_cast<uint16_t>(difference) >= kTolerance ? 0 : 1;
@@ -257,10 +251,7 @@ int32_t nudged_step_heading(uint32_t step, uint32_t player, ContextPointer conte
     const uint32_t opposing = opposing_record(player, context.address);
     const uint32_t rounded = round_to_octant(load<int32_t>(step + kStepHeading));
     uint32_t angle;
-    {
-        GuestFrame frame(12);  // two saved registers and the return address
-        angle = call::player_get_angle16_biased(opposing);
-    }
+    angle = call::player_get_angle16_biased(opposing);
     const int32_t difference = static_cast<int16_t>(angle - rounded);
     const int32_t magnitude = difference >= 0 ? difference : -difference;
     const int32_t mode = load<uint8_t>(step + kStepMode);
@@ -308,7 +299,6 @@ void choose_turn_headings(uint32_t step, uint32_t player, uint32_t out) {
     } else {
         bool high;
         {
-            GuestFrame frame(16);  // three saved registers and the return address
             const int8_t fast = static_cast<int8_t>(static_cast<uint32_t>(call::player_is_turning_fast(player)));
             high = fast == 1 ? first_slot() : !first_slot();
         }

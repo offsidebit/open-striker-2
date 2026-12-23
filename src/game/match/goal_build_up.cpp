@@ -82,7 +82,6 @@ int32_t goal_score_build_up(uint32_t goal, int32_t points, int32_t assist, int32
     const int32_t shot = stack_argument<int32_t>(0);
     SavedMacl savedMacl;
     SavedCalleeSavedFloats savedFloats;
-    GuestFrame frame(116);
     if (scorer == kNone) return 0;
 
     const auto event = [goal](int32_t index) { return goal + kEvents + kEventSize * static_cast<uint32_t>(index); };

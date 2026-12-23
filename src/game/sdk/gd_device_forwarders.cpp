@@ -18,7 +18,6 @@ constexpr uint32_t kDeviceRegister = 14;          // the original keeps the devi
 // gd_dev_call_14_and_clear_current @0C021DA6: when there is a current device, calls its function at +20
 // (r14 holding the device) and then clears the current device word.
 void device_shut_down() {
-    GuestFrame frame(8);   // r14 and pr
     const uint32_t device = load<uint32_t>(kDevicePointer);
     if (device == 0) return;
     {

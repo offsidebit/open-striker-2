@@ -216,10 +216,7 @@ void set_viewport(float x0, float y0, float width, float height) {
         store<float>(kViewportWidth, width);
     }
     update_edge_margins();
-    {
-        GuestFrame frame(20);   // four saved floats and pr
-        call::gfx_screen_matrix(kScreenMatrixBuffer);
-    }
+    call::gfx_screen_matrix(kScreenMatrixBuffer);
 
     // The clip rectangle, from the window as given (not doubled): negative edges become 0, edges at or beyond the
     // display size become the size.
@@ -236,7 +233,6 @@ void set_viewport(float x0, float y0, float width, float height) {
     bottom = clamp(bottom, displayHeight);
     const int32_t lastColumn = right - 1, lastRow = bottom - 1;
 
-    GuestFrame frame(28);   // five saved registers, a saved float and pr
     const int32_t stretchEnabled = load<int32_t>(kStretchEnabled);
     const int32_t clipMode = load<int32_t>(kClipMode);
     if (stretchEnabled == 1) {

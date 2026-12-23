@@ -69,8 +69,6 @@ void corner_flag_bounce(ContextPointer context, uint32_t objectAddress, float po
     const auto direction = [&](float x, float z) {
         return call_game<int32_t>(load<uint32_t>(context.address), context, x, z);
     };
-    // A saved register, fr12..fr15, pr and 72 bytes of locals.
-    GuestFrame frame(96);
 
     // Quick rejection: the step's span along x, then along z, widened by the
     // radius, must reach the pole (tested in the original's order).

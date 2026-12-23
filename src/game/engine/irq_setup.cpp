@@ -29,8 +29,6 @@ void irq_vsync_init() {
     constexpr uint32_t kFrameRoutine = 0x0C022140;        // sys_run_frame_callback_timed
     constexpr uint32_t kFrameHook = 0x0C1AB680;           // optional user routine the frame routine runs
     constexpr uint32_t kTrapVSyncFailed = 0x31, kTrapVSyncFailedAt = 0x0C0222AE;
-    constexpr uint32_t kFrameBytes = 8;                   // pr and the saved level
-    GuestFrame frame(kFrameBytes);
     const uint32_t savedLevel = interrupt_mask();
     set_interrupt_mask(kSetupLevel);
     call::util_cb_table_init();
@@ -52,8 +50,6 @@ uint32_t irq_enable_source(int16_t event, uint32_t handler, uint32_t priority, u
     constexpr uint32_t kExternalSourceBits = 0xF;
     constexpr uint32_t kIml2Normal = kUncached | reg::kSbIml2Nrm, kIml2External = kUncached | reg::kSbIml2Ext;
     constexpr uint32_t kTrapUnknownEvent = 0x32, kTrapUnknownEventAt = 0x0C02231A;
-    constexpr uint32_t kFrameBytes = 28;   // r14, pr, the event, the three arguments and the saved level
-    GuestFrame frame(kFrameBytes);
     const uint32_t savedLevel = interrupt_mask();
     set_interrupt_mask(kSetupLevel);
     if (load<uint32_t>(kVbrTableBasePending) != 0) {

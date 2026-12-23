@@ -59,7 +59,6 @@ struct TargetPos {
 // Frame numbers below are relative to the replay's write position. The forward scans stop 16 (`nearEnd`) or 32
 // (`farEnd`) frames ahead of the cursor, or at the goal record's last frame; the backward scan stops at `backLimit`.
 int32_t replay_action_target(uint32_t player, ContextPointer context) {
-    constexpr uint32_t kSavedBytes = 76;  // six registers, fr15, pr, macl and ten local words
     constexpr int8_t kPlaybackMode = 5;
     constexpr int32_t kKeep = -2;
     constexpr int32_t kTargetOwnerPoint = 29;  // target index, and the kind-4 state that asks for it
@@ -67,7 +66,6 @@ int32_t replay_action_target(uint32_t player, ContextPointer context) {
     constexpr int32_t kNearFrames = 16, kFarFrames = 32, kBackFrames = 16, kBackFloor = 16, kBackMargin = 4;
 
     const SavedMacl savedMacl;  // the original keeps its own and its callees' MACL from its caller
-    const GuestFrame frame(kSavedBytes);
     if (load<int8_t>(kCaptureMode) != kPlaybackMode) return kKeep;
 
     const MatchContext ctx(context);
@@ -204,7 +202,6 @@ int32_t replay_action_target(uint32_t player, ContextPointer context) {
 // x), 28 and 29 points kept in the context, 30 a point relative to the player's own record and 31 leaves the position
 // untouched. Everything else takes the position from the world record.
 void resolve_target_position(uint32_t player, ContextPointer context) {
-    constexpr uint32_t kSavedBytes = 24;  // three saved registers, the return address and two local words
     constexpr int32_t kIndexMax = 25;
     constexpr int32_t kIndexGoalA = 26, kIndexGoalB = 27, kIndexPointA = 28, kIndexPointB = 29, kIndexRelative = 30,
                       kIndexKeep = 31;
@@ -226,7 +223,6 @@ void resolve_target_position(uint32_t player, ContextPointer context) {
     constexpr uint32_t kObjectLimit = 116;             // float in an object record
     constexpr uint32_t kTargetLimit = 12;              // float +12 of the world position record
 
-    const GuestFrame frame(kSavedBytes);
     const MatchContext ctx(context);
     const uint32_t owner = load<uint32_t>(player + kPlayerOwner);
     const int32_t initialIndex = static_cast<int32_t>(load<uint32_t>(player + kPlayerTargetIndex));

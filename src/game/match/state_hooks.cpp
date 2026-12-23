@@ -61,7 +61,6 @@ void timed_scene_step(ContextPointer context) {
 void raise_counter(ContextPointer context, uint32_t record, int32_t value) {
     constexpr uint32_t kCounter = 0x20, kPhase = 0x10;
     constexpr uint32_t kEffect = 327;
-    GuestFrame frame(12);    // r13, pr and the value
     if (load<int16_t>(match_state(context) + kStateMode) != kMainMode) return;
     if (load<uint32_t>(record + kCounter) != 0 && load<int16_t>(match_state(context) + kPhase) != 1) {
         if (load<int32_t>(record + kCounter) < value) store<int32_t>(record + kCounter, value);
@@ -78,7 +77,6 @@ void reset_record(ContextPointer context, uint32_t record) {
     constexpr uint32_t kBlockPointer = 0x0C2E2060, kBlock = 0x0C2E2038;
     constexpr uint32_t kScene = 0x06;
     {
-        GuestFrame frame(8);    // pr and the record
         call::match_check_pos_cond();
         const uint32_t state = match_state(context);
         if (load<int16_t>(state + kStateMode) != kMainMode || load<int16_t>(state + kScene) != 0) {
@@ -120,7 +118,6 @@ void pick_event_delay(uint32_t record) {
 int32_t kicker_code(ContextPointer context, uint32_t player) {
     constexpr uint32_t kModeRecord = 0x08, kKickWord = 176, kKicker = 35;
     constexpr int32_t kModulus = 11, kKickState = 10;
-    GuestFrame frame(4);    // pr
     const int32_t kickWord = load<int32_t>(load<uint32_t>(context.address + kModeRecord) + kKickWord);
     const int32_t state = game_mod(kickWord, kModulus) + 1;
     if ((player & 0xFF) != load<uint8_t>(MatchRecord(context).address() + kKicker)) return -1;
@@ -131,7 +128,6 @@ int32_t kicker_code(ContextPointer context, uint32_t player) {
 // pressed flag (0C25B768 + 4 * side) is 1.
 void begin_pressed_team_events() {
     constexpr uint32_t kPressed = 0x0C25B768;
-    GuestFrame frame(20);    // r13, r12, r11, r10 and pr
     for (uint32_t side = 0; side < 2; ++side) {
         if (load<int32_t>(kPressed + 4 * side) == 1) call::match_begin_side_turn(side);
     }
@@ -156,7 +152,6 @@ void release_stadium_group() {
 // (0C29DD18 and the match state's +76) cleared.
 void undo_match_setup(ContextPointer context) {
     constexpr uint32_t kSetupFlag = 0x0C29DD18, kStateSetup = 76;
-    GuestFrame frame(12);    // r13, r12 and pr
     call::rand_init_pos_table_thunk();
     call::ai_init_slots_thunk();
     call::camera_reset_for_display_block();
@@ -187,7 +182,6 @@ void enter_title_scene(ContextPointer context) {
     constexpr int16_t kTitleScene = 6;
     constexpr int32_t kTitleFrames = 1800;
     {
-        GuestFrame frame(8);    // r13 and pr
         call::match_set_phase(1);
         store<int16_t>(match_state(context) + 0x06, kTitleScene);
         store<int8_t>(kSavedScene, kTitleScene);

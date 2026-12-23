@@ -33,7 +33,6 @@ uint32_t manager() { return load<uint32_t>(kManagerPointer); }
 // manager, -6 for another format, -3 when the erase fails, -2 when the header write fails.
 int32_t flash_manager_format(uint32_t format) {
     constexpr int32_t kErrorNoManager = -11, kErrorFormat = -6, kErrorErase = -3, kErrorWrite = -2;
-    GuestFrame frame(16);   // r14, r13, r12 and pr
     if (manager() == 0) return kErrorNoManager;
     if (format != 0 && format != 1) return kErrorFormat;
     if (call::engine_vector_b8_mode3(load<uint32_t>(manager() + kFlashOffset)) != 0) return kErrorErase;

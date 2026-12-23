@@ -28,7 +28,6 @@ void for_each_player(ContextPointer context, uint32_t team, uint32_t function) {
 // team_build_status_lines: builds every player's status line (ai_apply_level_table).
 void build_status_lines(ContextPointer context, uint32_t team) {
     constexpr uint32_t kBuildStatus = 0x0C0E5516;      // ai_apply_level_table(record)
-    GuestFrame frame(16);    // r13, r12, r11 and pr
     for_each_player(context, team, kBuildStatus);
 }
 
@@ -37,7 +36,6 @@ void build_status_lines(ContextPointer context, uint32_t team) {
 void clear_pending_roles(ContextPointer context, uint32_t team) {
     constexpr uint32_t kClearRole = 0x0C0E5358;        // player_clear_pending_role(record)
     constexpr uint32_t kPendingFlag = 124;
-    GuestFrame frame(16);    // r13, r12, r11 and pr
     for_each_player(context, team, kClearRole);
     store<uint8_t>(team + kPendingFlag, 0);
 }
@@ -59,7 +57,6 @@ void update_player_float_pairs(ContextPointer context, uint32_t request) {
     constexpr uint32_t kSideFirst = 0x1D0, kSideSecond = 0x1D4;  // floats in the team-side record
     constexpr int8_t kComputed = 1;
     constexpr uint32_t kTeams = 2;
-    GuestFrame frame(32);    // r8..r13, pr and the saved `request`
     const MatchContext match(context);
     for (uint32_t side = 0; side < kTeams; ++side) {
         const uint32_t team = match.team(side);

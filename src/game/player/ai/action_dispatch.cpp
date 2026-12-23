@@ -83,7 +83,6 @@ constexpr int8_t kLeanLimit = 40;
 // player_dispatch_action (see the file comment).
 void dispatch_action(uint32_t state, ContextPointer context) {
     const uint32_t ctx = context.address;
-    GuestFrame frame(32);  // five saved registers, two saved floats and the return address
     const uint32_t player = load<uint32_t>(state + kStatePlayer);
     const uint32_t subject = load<uint32_t>(state + kStateSubject);
     const auto world = [&] { return load<uint32_t>(ctx + kContextWorld); };

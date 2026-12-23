@@ -221,8 +221,6 @@ uint32_t fold_onto_line(int32_t angle, int32_t offset) {
 // team_entry_update_target_point @0C1061A8: see the file comment. `points` is the team's points record, `side` the
 // team index (byte). Point 1's angle is point 0's final angle plus the second spread offset.
 void team_entry_update_target_point(uint32_t points, uint32_t side, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 156;  // r8..r13, fr12..fr15, pr and 112 bytes of locals
-    const GuestFrame frame(kFrameBytes);
     const MatchContext ctx(context);
 
     const uint32_t team = ctx.team(static_cast<int32_t>(side & 0xFF));

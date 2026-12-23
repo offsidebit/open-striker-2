@@ -26,7 +26,6 @@ int32_t option_prompt_shown(ContextPointer context) {
     constexpr int16_t kPromptPhase = 20;
     constexpr uint32_t kWord25B77C = 0x0C25B77C;
     constexpr uint32_t kOption = 1;
-    GuestFrame frame(4);  // saved pr
     const auto state = [&] { return load<uint32_t>(context.address + kMatchState); };
     if (load<int16_t>(state() + kStatePhase) != kPromptPhase) return 0;
     if (load<uint32_t>(state() + kStateWord84) != 0) return 0;
@@ -50,8 +49,6 @@ void draw_option_marker(ContextPointer context) {
     uint32_t sprite;
     float y, opacity;
     {
-        // Saved r13, fr12..fr15 and pr.
-        GuestFrame frame(24);
         int32_t row = kRow;
         if (call::player_mode_allowed_bits(kOption2) != 0) row = kRowWithOption2;
         if (call::player_mode_allowed_bits(kOption4) != 0) row += kOption4Rows;
@@ -99,8 +96,6 @@ void draw_options_panel() {
         const uint32_t value = load<uint8_t>(address);
         return value > kValueLargest ? kValueLargest : value;
     };
-    // Saved r8..r13, pr and 20 bytes of locals (the two value columns among them).
-    GuestFrame frame(48);
     {
         PushedWords first{kClearBottom};
         call::sprite_layer_free_in_rect(0u, kClearLeft, kClearTop, kClearRight);

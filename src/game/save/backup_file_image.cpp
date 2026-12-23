@@ -52,8 +52,6 @@ constexpr int kBlockShift = 9;
 constexpr int32_t kInvalidInfo = -256;
 constexpr uint8_t kSpace = ' ';
 
-constexpr uint32_t kFrameBytes = 44;       // seven saved registers, pr and three locals
-
 // Copies a NUL-terminated text of at most `limit` characters (the terminator is not copied).
 void copy_text(uint32_t source, uint32_t destination, int32_t limit) {
     for (int32_t i = 0; load<int8_t>(source) != 0;) {
@@ -74,7 +72,6 @@ int32_t vmu_make_backup_file_image(uint32_t image, uint32_t info_address) {
     if (info.palette() == 0 || info.icons() == 0) return kInvalidInfo;
     if (info.eyecatch_type() != 0 && info.eyecatch() == 0) return kInvalidInfo;
 
-    GuestFrame frame(kFrameBytes);
     call::mem_set_bytes(image, 0, kClearedBytes);
     call::mem_set_bytes(image + kMenuText, kSpace, kMenuTextLength);
     call::mem_set_bytes(image + kFileText, kSpace, kFileTextLength);

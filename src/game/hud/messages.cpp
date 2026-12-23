@@ -17,7 +17,6 @@ constexpr uint32_t kOverlayModel = 28847;
 void show_message(ContextPointer context, uint32_t model) {
     constexpr uint32_t kOverride = 0x0C2855CC;
     constexpr uint32_t kRecordFlagsA = 0x40, kRecordFlagsB = 0x64, kNoOverlayFlag = 0x20;
-    GuestFrame frame(8);   // one saved register and pr
     if (load<uint32_t>(kOverride) == 0) {
         const uint32_t record = match::MatchRecord(context).address();
         const uint32_t flags = load<uint32_t>(record + kRecordFlagsA) | load<uint32_t>(record + kRecordFlagsB);
@@ -40,7 +39,6 @@ void show_object_message(ContextPointer context, uint32_t object) {
     constexpr uint32_t kKindModels = 0x0C17AA6C;
     constexpr uint8_t kFirstKind = 4, kKindWithoutOverlay = 12;
     {
-        GuestFrame frame(8);   // pr and the object
         bool overlay = true;
         if (load<uint32_t>(kOverride) == 0) {
             const uint32_t record = match::MatchRecord(context).address();

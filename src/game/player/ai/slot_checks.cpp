@@ -83,7 +83,6 @@ int32_t active_owner_check(uint32_t entry, uint32_t other, ContextPointer contex
 // The match record's owner index unless it is `index` itself; -2 when the match owner test fails.
 // Otherwise the word at +60 of the match record, or its word at +80 when that is -2.
 int32_t find_player_index(uint32_t index, ContextPointer context) {
-    GuestFrame frame(8);   // pr and one local
     if (load<uint32_t>(load<uint32_t>(context.address + kContextMatch) + kMatchOwner) != index) {
         if (static_cast<uint32_t>(call::player_check_match_owner()) != 0) {
             const uint32_t match = load<uint32_t>(context.address + kContextMatch);
@@ -158,7 +157,6 @@ float player_pair_distance(uint32_t value_address, ContextPointer context) {
 int32_t away_from_lines(uint32_t holder, ContextPointer context) {
     constexpr uint32_t kHolderPlayerSlot = 15;
     constexpr uint32_t kPlayerSlotWord = 812;
-    GuestFrame frame(12);   // r13, r12 and pr
     const uint32_t player = load<uint32_t>(holder);
     const uint32_t slot_pointer = load<uint32_t>(context.address + kContextRecordArray +
                                                  static_cast<uint32_t>(load<int8_t>(player + kHolderPlayerSlot)) * 4);
@@ -182,7 +180,6 @@ int32_t away_from_lines(uint32_t holder, ContextPointer context) {
 int32_t is_active_chaser(uint32_t holder) {
     constexpr uint32_t kRecordOffset = 628;
     constexpr uint32_t kRoleOffset = 18;
-    GuestFrame frame(8);   // r13 and pr
     const uint32_t player = load<uint32_t>(holder);
     const uint32_t record = load<uint32_t>(load<uint32_t>(holder + 4) + kRecordOffset);
     if (load<uint8_t>(record + kRoleOffset) == 7) return 1;

@@ -213,12 +213,9 @@ int32_t session_next_substate(ContextPointer context) { return advance_substate(
 // State 7, sub-state 1 (scene_bracket_reset_vars @0C09899C): points the slot screen at the slot record, clears its
 // bytes +2..+6 and resets the match variables.
 int32_t session_slots_reset(ContextPointer context) {
-    {
-        const GuestFrame frame(4);   // the saved return address
-        store<uint32_t>(kSlotRecordPointer, kSlotRecord);
-        clear_slot_bytes(kSlotRecord);
-        call::match_reset_vars(0u);
-    }
+    store<uint32_t>(kSlotRecordPointer, kSlotRecord);
+    clear_slot_bytes(kSlotRecord);
+    call::match_reset_vars(0u);
     return advance_substate(context, 1);
 }
 
@@ -243,7 +240,6 @@ void session_round_begin(ContextPointer context) {
     constexpr uint32_t kSessionSound = 484, kSessionChannel = 11, kSoundFlags = 4, kSessionTrack = 32;
     constexpr uint32_t kSessionAssets = 44, kSessionOverSlot = 14;
     {
-        const GuestFrame frame(12);   // r13, pr and MACL
         const SavedMacl savedMacl;
         call::sprite_layer_clear_flags_all_thunk();
         call::util_init_six_slots();
@@ -267,7 +263,6 @@ void session_round_begin(ContextPointer context) {
 // releases asset group 44 and moves on. Returns 0 while the screen runs, else the new sub-state.
 int32_t session_setup_screen(ContextPointer context) {
     constexpr uint32_t kSessionAssets = 44;
-    const GuestFrame frame(4);   // the saved return address
     if (static_cast<int32_t>(call::hud_match_setup_screen(session_record())) == 0) return 0;
     call::asset_group_release_all(kSessionAssets);
     return advance_substate(context, 1);
@@ -278,7 +273,6 @@ int32_t session_setup_screen(ContextPointer context) {
 // else 0 - and ends like every match setup (state bytes, slot 2, 45 frames).
 void session_setup_board(ContextPointer context) {
     constexpr uint32_t kCrowdCue = 127;
-    const GuestFrame frame(8);   // r13 and pr
     call::snd_cue_cmd_12(kCrowdCue);
     const int32_t balance = static_cast<int16_t>(pairing_win_balance(session_record()));
     int32_t board;

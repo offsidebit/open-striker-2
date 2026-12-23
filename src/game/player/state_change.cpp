@@ -69,8 +69,6 @@ void record_state_change(uint32_t record, uint32_t player, ContextPointer contex
     constexpr int32_t kNoSlot = -2;
     constexpr uint32_t kFlagsBothSet = 0x500, kFlagsClearBit2 = ~4u, kFlagsClearBit0 = ~1u;
 
-    // Four saved registers and the return address.
-    GuestFrame frame(20);
     const uint32_t ai = Player(player).team();
     if (load<int16_t>(load<uint32_t>(context.address + kContextPhase) + kPhaseCode) == kPhaseSpecial &&
         load<int16_t>(player + kPlayerState) == kStateSpecial) {

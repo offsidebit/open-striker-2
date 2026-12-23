@@ -80,7 +80,6 @@ void push_pending_code(uint32_t ai) {
 // player_event_queue_push_step @0C0B7DDA: for every player of side `side` whose flags word +24 has bit 9 clear,
 // pushes the AI record's pending code (see push_pending_code).
 void push_pending_codes_active(uint32_t side, ContextPointer context) {
-    const GuestFrame frame(24);  // r9..r13 and pr
     const MatchContext ctx(context);
     const uint32_t team = ctx.team(static_cast<int32_t>(side & 0xFF));
     for (int32_t number = load<int32_t>(team + kTeamFirst); number <= load<int32_t>(team + kTeamLast); ++number) {
@@ -94,7 +93,6 @@ void push_pending_codes_active(uint32_t side, ContextPointer context) {
 
 // player_event_queue_push_alt @0C0B7EE8: pushes the pending code of every player of side `side`.
 void push_pending_codes_all(uint32_t side, ContextPointer context) {
-    const GuestFrame frame(20);  // r10..r13 and pr
     const MatchContext ctx(context);
     const uint32_t team = ctx.team(static_cast<int32_t>(side & 0xFF));
     for (int32_t number = load<int32_t>(team + kTeamFirst); number <= load<int32_t>(team + kTeamLast); ++number) {

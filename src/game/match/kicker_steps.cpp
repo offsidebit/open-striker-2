@@ -124,7 +124,6 @@ void crowd_pose_setup(ContextPointer context) {
     constexpr float kLineDepth = 34.0f;
     constexpr uint32_t kClearBit9 = 0xFFFFFDFF, kLineUpKeep = 0xFFFFFF5A;   // -513, -166
 
-    GuestFrame frame(68);   // saved r8..r13, fr12..fr15, pr and macl, 20 bytes of locals
     SavedMacl macl;
     const uint32_t side = shown_side(context);
     const uint32_t team = load<uint32_t>(context.address + 76 + 4 * side);
@@ -232,7 +231,6 @@ void crowd_pose_setup(ContextPointer context) {
 void camera_hud_match_info(ContextPointer context) {
     constexpr uint32_t kPoseFlag = 0x0C2C0244, kPlayPhase = 0x0C2E472C;
     constexpr int32_t kGrowFrom = 100;
-    GuestFrame frame(12);   // saved r13, fr15 and pr
     const uint32_t hud = load<uint32_t>(context.address + 36);
     if (load<int8_t>(hud + 2) != 0) {
         const uint32_t team = load<uint32_t>(context.address + 76 + 4 * shown_side(context));
@@ -273,7 +271,6 @@ void camera_hud_match_info(ContextPointer context) {
 // 0C2E2098 to 500 times the whole part of the float +76 of team `side`.
 void send_event_with_timer(uint8_t side, ContextPointer context) {
     constexpr uint32_t kPendingMessage = 0x0C2E2060, kEventTimer = 0x0C2E2098;
-    GuestFrame frame(12);   // saved pr and macl, 4 bytes of locals
     SavedMacl macl;
     call::match_event_message_init(load<uint32_t>(kPendingMessage));
     const uint32_t team = load<uint32_t>(context.address + 76 + 4 * static_cast<uint32_t>(side));
@@ -285,10 +282,7 @@ void send_event_with_timer(uint8_t side, ContextPointer context) {
 // `message`: +12 and +16 to 120, +20, +4 and +0 to 0, +28 to 1.
 void event_message_init(uint32_t message) {
     constexpr uint32_t kPendingMessage = 0x0C2E2060;
-    {
-        GuestFrame frame(8);   // saved r13 and pr
-        call::match_send_event_message(load<uint32_t>(kPendingMessage));
-    }
+    call::match_send_event_message(load<uint32_t>(kPendingMessage));
     store<uint32_t>(message + 12, 120);
     store<uint32_t>(message + 16, 120);
     store<uint32_t>(message + 20, 0);

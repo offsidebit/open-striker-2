@@ -224,11 +224,8 @@ inline void jump_to_subroutine(uint32_t address, uint32_t returnAddress) {
     rc_call(&g_cpu, address, returnAddress);
 }
 
-// Space on the game's stack, released when it goes out of scope. Used for
-// locals whose address is handed to game functions, and to call game
-// functions at the same stack depth as the original did: some read stack
-// words they never wrote (left by earlier calls), so the depth must match the
-// original's frame (saved registers + locals) exactly.
+// Space on the game's stack, released when it goes out of scope: for locals whose address is handed to game functions.
+// The depth of the original's stack is not kept: nothing depends on what earlier calls left there.
 class GuestFrame {
 public:
     explicit GuestFrame(uint32_t bytes) : savedSp_(g_cpu.r[15]) {

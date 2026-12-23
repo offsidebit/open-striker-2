@@ -30,10 +30,8 @@ int32_t may_take_ball(uint32_t request, uint32_t player, ContextPointer context)
     constexpr uint32_t kObjectKind = 17, kObjectState = 16;
     constexpr uint32_t kBallLimit = 160;
     constexpr uint32_t kWorldRecordA = 14488, kWorldRecordB = 14492, kRecordX = 8, kRecordZ = 16;
-    constexpr uint32_t kSavedBytes = 28;  // six saved registers and the return address
     constexpr uint8_t kModeTake = 1, kModeSpecial = 8, kModeNotify = 2;
 
-    const GuestFrame frame(kSavedBytes);
     const uint32_t owner = load<uint32_t>(player + kPlayerOwner);
     const uint32_t side = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerSide)));
     const uint32_t team = load<uint32_t>(context.address + kCtxTeams + 4 * side);

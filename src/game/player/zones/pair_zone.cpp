@@ -53,8 +53,6 @@ int32_t role_slot(uint32_t team, uint32_t codes, uint32_t fixed, uint32_t entry)
 // its target role. Returns 1 when the zone lacks flag 3, when the entry's angle is 14563 or more away from the
 // team's, when no role is excluded, or when the team has no target.
 int32_t pair_zone_check(uint32_t candidates, uint32_t first, uint32_t second, int32_t entry, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 40;  // r8..r13, pr and three local words
-    const GuestFrame frame(kFrameBytes);
     const MatchContext ctx(context);
 
     const uint32_t team = ctx.team(load<int8_t>(first + kPlayerSide));

@@ -125,7 +125,6 @@ int32_t pose_lean(ContextPointer context) {
 
 // Sets the base heading of the poses (a quarter turn, plus the lean in phases 0 and 4) and sets up all 56 poses.
 void refresh_poses(ContextPointer context) {
-    GuestFrame frame(28);  // five saved registers, return address and one local word
     const int32_t lean = pose_lean(context);
     const int32_t phase = load<int16_t>(load<uint32_t>(context.address + kContextPhase) + 8);
     store<uint16_t>(kHeadingWord, static_cast<uint16_t>(phase == 0 || phase == 4 ? lean + kQuarterTurn : kQuarterTurn));

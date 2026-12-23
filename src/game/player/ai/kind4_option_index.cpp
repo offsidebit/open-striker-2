@@ -52,10 +52,7 @@ uint32_t angle_difference(int32_t a, int32_t b) {
 int32_t kind4_best_option_index(uint32_t player, ContextPointer context) {
     const uint32_t motion = load<uint32_t>(player + kPlayerMotion);
     int32_t compare;
-    {
-        GuestFrame frame(kSavedBytes);
-        compare = call::ai_compare_x_side(motion + kMotionAction, player);
-    }
+    compare = call::ai_compare_x_side(motion + kMotionAction, player);
     const uint32_t flip = static_cast<int8_t>(compare) == 1 ? 0 : 1;
 
     const uint32_t teams = context.address + kContextTeams;

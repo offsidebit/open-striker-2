@@ -48,19 +48,13 @@ uint32_t sign_extended_byte(uint32_t address) {
 // Requests the bank, then sends command 0x70000002 with the stored byte
 // (sign-extended, as the original loads it).
 void play_effect_a(uint32_t bank) {
-    {
-        GuestFrame frame(4);  // pr
-        call::sound_bank_request(bank);
-    }
+    call::sound_bank_request(bank);
     call::sound_command.tail(kCommandSeA, sign_extended_byte(kSeArgumentA));
 }
 
 // Requests the bank, then sends command 0x70000003 with the stored byte.
 void play_effect_b(uint32_t bank) {
-    {
-        GuestFrame frame(4);  // pr
-        call::sound_bank_request(bank);
-    }
+    call::sound_bank_request(bank);
     call::sound_command.tail(kCommandSeB, sign_extended_byte(kSeArgumentB));
 }
 
@@ -80,20 +74,14 @@ void voice_cue_tick() {
 // Clears the cue timer, resets global command 0x10A4 and sends command 0x70000000.
 void cue_reset_main() {
     store<uint32_t>(kCueCountdown, 0);
-    {
-        GuestFrame frame(4);  // pr
-        static_cast<uint32_t>(call::snd_global_command(0u, 4260u, 0u));
-    }
+    static_cast<uint32_t>(call::snd_global_command(0u, 4260u, 0u));
     call::sound_command.tail(kCommandReset, 0u);
 }
 
 // Same with command 0x70000007.
 void cue_reset_7() {
     store<uint32_t>(kCueCountdown, 0);
-    {
-        GuestFrame frame(4);  // pr
-        static_cast<uint32_t>(call::snd_global_command(0u, 4260u, 0u));
-    }
+    static_cast<uint32_t>(call::snd_global_command(0u, 4260u, 0u));
     call::sound_command.tail(kCommandCue7, 0u);
 }
 
@@ -143,10 +131,7 @@ int global_command(uint32_t channel, uint32_t code, uint32_t value) {
         case 0xA4: {
             const uint32_t first = ((0x7F00 & value) << 8) + 0x70A4;
             uint32_t result;
-            {
-                GuestFrame frame(12);  // saved r13, r14 and pr
-                result = static_cast<uint32_t>(call::snd_queue_command(first));
-            }
+            result = static_cast<uint32_t>(call::snd_queue_command(first));
             if (result != 0) return static_cast<int>(result);
             word = ((kValueMask7 & value) << 16) + 0xA4;
             break;
@@ -162,17 +147,13 @@ int global_command(uint32_t channel, uint32_t code, uint32_t value) {
 // unknown code. 0xA5 first queues a word carrying bits 8-14 of the value and gives up if that fails; the
 // others add a value field in bits 16 and up (masked to 7 or 4 bits, or offset by 64 first).
 int channel_command(uint32_t channel, uint32_t code, uint32_t value) {
-    constexpr uint32_t kSavedBytes = 16;  // three registers and the return address
     const uint32_t channelBits = (channel & kChannelMask) << 8;
     const uint32_t value7 = (value & kValueMask7) << 16;
     uint32_t word = channelBits + code;
     switch (code) {
         case 0xA5: {
             int result;
-            {
-                GuestFrame frame(kSavedBytes);
-                result = call::snd_queue_command(((0x7F00 & value) << 8) + channelBits + 0x70A5);
-            }
+            result = call::snd_queue_command(((0x7F00 & value) << 8) + channelBits + 0x70A5);
             if (result != 0) return result;
             word = channelBits + value7 + 0xA5;
             break;

@@ -119,7 +119,6 @@ int32_t start_motion_row(uint32_t record, uint32_t player, ContextPointer contex
     constexpr int8_t kConsumed = -2;
 
     SavedMacl saved_macl;
-    GuestFrame frame(24);  // four saved registers, the return address and MACL
     const uint32_t row = record + kRowSize * load<uint8_t>(record + kRowIndex);
     const uint32_t team = load<uint32_t>(player + Player::kTeamPointer);
     const uint32_t profile = load<uint32_t>(record + kBaseProfile);
@@ -183,7 +182,6 @@ int32_t row_verdict(uint32_t record, uint32_t other, ContextPointer context) {
     constexpr uint8_t kModeBlockCheck = 2;
 
     SavedMacl saved_macl;
-    GuestFrame frame(12);  // saved register, return address and MACL
     const uint32_t row = record + kRowSize * load<uint8_t>(record + kRowIndex);
     const auto blocked = [&]() { return (static_cast<uint32_t>(call::ai_entry_code_blocked(other)) & 0xFF) != 0; };
     const auto span = [](int32_t from, int32_t to) {
@@ -240,7 +238,6 @@ void advance_motion(uint32_t record, uint32_t player, ContextPointer context) {
     constexpr float kOverscale = 0x1.199998p+0f;  // game value 1.1 (0x3F8CCCCC)
 
     SavedMacl saved_macl;
-    GuestFrame frame(16);  // r13, r12, return address and MACL
     const uint32_t row = record + kRowSize * load<uint8_t>(record + kRowIndex);
     const auto profile = [&]() { return load<uint32_t>(record + kBaseProfile); };
     const auto profile_float = [&](uint32_t offset) { return load<float>(profile() + offset); };
@@ -330,7 +327,6 @@ void start_second_row(uint32_t record, uint32_t player, uint32_t mode, ContextPo
     constexpr float kDegreesToAngle = 0x1.6c16c0p+7f;  // 65536 / 360 (0x43360B60)
 
     SavedMacl saved_macl;
-    GuestFrame frame(28);  // four saved registers, saved fr15, the return address and MACL
     const uint32_t slot = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerSlot)));
     const uint32_t side = load<uint32_t>(context.address + kContextSides + 4 * slot);
     store<uint8_t>(record + kRecordMode, static_cast<uint8_t>(mode));

@@ -85,9 +85,6 @@ constexpr LegendSprite kChoosingLegend[] = {
 };
 constexpr LegendSprite kShortLegend[] = {{21669, 448.0f}, {21673, 472.0f}, {21671, 512.0f}, {21672, 536.0f}};
 
-// r8..r13, fr12..fr15, pr and 8 bytes of locals.
-constexpr uint32_t kFrameBytes = 52;
-
 int32_t byte_at(uint32_t record, uint32_t offset) { return load<int8_t>(record + offset); }
 uint32_t cell(uint32_t record, int32_t entrant) { return record + kCells + 2 * static_cast<uint32_t>(entrant); }
 uint32_t taken_flag(uint32_t record, int32_t team) { return record + kTaken + static_cast<uint32_t>(team); }
@@ -227,7 +224,6 @@ void fill_remaining_entrants(uint32_t record, uint32_t context) {
 // one;
 // 4 and 5 are the confirmation dialog; 6 fades out over 24 frames and fills the remaining entrants.
 int32_t team_select_screen_step(uint32_t record, ContextPointer context) {
-    const GuestFrame frame(kFrameBytes);
     const uint32_t ctx = context.address;
     const int32_t side = controlling_side(record, ctx);
 
@@ -322,9 +318,6 @@ constexpr uint32_t kArrowLeft = 21603, kArrowRight = 21604, kCountLabel = 21609,
 constexpr float kArrowLeftX = 264.0f, kArrowRightX = 352.0f;
 constexpr float kCountRowY = 184.0f, kPlayersRowY = 256.0f, kPlayersOnlyRowY = 240.0f;
 constexpr uint32_t kNumberColumn = 40, kCountNumberRow = 23, kPlayersNumberRow = 32, kPlayersOnlyNumberRow = 30;
-
-// r8..r13, fr12..fr15, pr, macl and 24 bytes of locals.
-constexpr uint32_t kSetupFrameBytes = 72;
 
 // The shared auto-repeat counter: counts the frames a direction of the side's ports is held, restarts at 0 on a
 // press and runs 8..15 cyclically once past 8.
@@ -471,7 +464,6 @@ void draw_players_row(uint32_t record, uint32_t context, float fade, bool bothPa
 // input only while the counter is 0; the player count falls back to 1 unless both pads are plugged in. In game
 // states 2 and 3 up / down (bits 4 / 5) switch between the entrant count row and the player count row.
 int32_t team_select_setup_step(uint32_t record, ContextPointer context) {
-    const GuestFrame frame(kSetupFrameBytes);
     const uint32_t ctx = context.address;
     const int32_t side = load<int8_t>(load<uint32_t>(ctx + kContextMatch) + kMatchSide);
     const float fade =
@@ -532,9 +524,6 @@ constexpr int32_t kSkipTakenSteps = 40;
 // The hidden team: team 38 chosen with button 4 pressed while bit 3 is held and none of 0x703, on either port.
 constexpr uint32_t kHiddenPress0 = 4, kHiddenBlock0 = 1795, kHiddenHold0 = 8;
 constexpr uint32_t kHiddenPress1 = 0x00040000, kHiddenBlock1 = 0x07030000, kHiddenHold1 = 0x00080000;
-
-// r8..r13, pr, macl and 8 bytes of locals.
-constexpr uint32_t kChooseFrameBytes = 40;
 
 uint32_t group_list(uint32_t record) {
     return kGroupLists + kGroupListBytes * static_cast<uint32_t>(byte_at(record, kCursorGroup));
@@ -628,7 +617,6 @@ void skip_taken_teams(uint32_t record) {
 }
 
 void choose_input(uint32_t record, uint32_t context) {
-    const GuestFrame frame(kChooseFrameBytes);
     const int32_t side = controlling_side(record, context);
     call::side_controller_class(static_cast<uint32_t>(side));
     const uint32_t ports = static_cast<uint32_t>(side + 1);

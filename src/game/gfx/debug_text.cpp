@@ -158,7 +158,6 @@ uint32_t gfx_debug_printf() {
     const uint32_t format = stack_argument(0);
     // The arguments after the format, at the first word-aligned address above it.
     const uint32_t arguments = ((entrySp + 4) & 3) == 0 ? entrySp + 4 : entrySp + 8;
-    GuestFrame frame(4);   // pr
     call::engine_clear_block_helper(kTextBuffer, format, arguments);
     call::gfx_setup_store_queue_and_submit_sprite_header(kTextBuffer);
     return 0;

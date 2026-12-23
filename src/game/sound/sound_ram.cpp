@@ -85,7 +85,6 @@ constexpr int32_t kTimedOut = -256;
 constexpr int32_t kImageTooSmall = -1;
 constexpr int32_t kBadRamMode = -2;
 
-constexpr uint32_t kRangeFrameBytes = 16;             // r12..r14 and the return address
 constexpr uint32_t kUploadFrameBytes = 40;            // r8..r14, the return address and two locals
 constexpr uint32_t kUnloadFrameBytes = 32;            // r9..r14, the return address and one local
 
@@ -127,7 +126,6 @@ uint32_t record_offset(uint32_t index, uint32_t recordBytes) { return (index * r
 // as ARM addresses). Waits until the length word reads back nonzero, then queues the move command; 0 once queued,
 // -256 when either step times out.
 int32_t aica_range_command(uint32_t source, uint32_t destination, uint32_t bytes) {
-    GuestFrame frame(kRangeFrameBytes);
     store<uint32_t>(kMoveSource, source + kArmAddressBias);
     store<uint32_t>(kMoveDestination, destination + kArmAddressBias);
     store<uint32_t>(kMoveLength, bytes);

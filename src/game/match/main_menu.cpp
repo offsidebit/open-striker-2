@@ -316,11 +316,7 @@ SelectExit select_step(ContextPointer context) {
 void main_menu_select_step(ContextPointer context) {
     constexpr uint32_t kNextAssetGroup = 25;
     SelectExit exit;
-    {
-        // Saved r8..r13, fr15 and pr.
-        GuestFrame frame(32);
-        exit = select_step(context);
-    }
+    exit = select_step(context);
     switch (exit) {
         case SelectExit::kReturn: return;
         case SelectExit::kUpdateAssets: call::asset_slot_update.tail(kNextAssetGroup); return;
@@ -362,8 +358,6 @@ void draw_three_entry_panel(ContextPointer context) {
     constexpr uint32_t kSelectedSprites = 0x0C192FBE, kPlainSprites = 0x0C192FB8;
     constexpr float kPanelY = 252.0f, kPanelHeight = 112.0f, kFirstEntryY = 260.0f;
     constexpr int32_t kEntries = 3;
-    // Saved r8..r13, fr12..fr15 and pr.
-    GuestFrame frame(44);
     const int32_t panelColumns = static_cast<int32_t>(layout_width(kPanelSizeSprite));
     const float panelX = static_cast<float>((kGridColumns - panelColumns) / 2 - 1) * kColumnWidth;
     const float panelWidth = static_cast<float>(panelColumns + 2) * kColumnWidth;
@@ -392,8 +386,6 @@ void draw_two_entry_panel(ContextPointer context) {
     constexpr float kPanelY = 288.0f, kPanelWidth = 176.0f, kPanelHeight = 80.0f, kFirstEntryY = 296.0f;
     constexpr float kEntryIndent = 16.0f;
     constexpr int32_t kEntries = 2;
-    // Saved r8..r13, fr12..fr15, pr and a local (the base opacity).
-    GuestFrame frame(48);
     const int32_t columns = static_cast<int32_t>(layout_width(kFirstSizeSprite) + layout_width(kSecondSizeSprite)) + 1;
     const float panelX = static_cast<float>(kCentreColumn - columns / 2) * kColumnWidth;
     call::hud_draw_bordered_panel(kPanelCentre, kPanelEdge, kPanelBorder, panelX, kPanelY, kPanelWidth, kPanelHeight,

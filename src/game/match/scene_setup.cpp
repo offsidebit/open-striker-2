@@ -71,7 +71,6 @@ constexpr uint32_t kTeams = 2, kSideMembers = 11;
 // 24 bytes) is kept; it pushes one more word around rand_float_abs and around match_read_side_values, whose two
 // outputs land in that frame.
 void scene_setup_teams_players(ContextPointer context) {
-    GuestFrame frame(52);
     const uint32_t owner = context.address;
     const auto field = [owner](uint32_t offset) { return load<uint32_t>(owner + offset); };
     const auto state = [&field] { return field(kMatchState); };

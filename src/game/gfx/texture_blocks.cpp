@@ -313,7 +313,6 @@ int32_t tex_banks_reset() {
     constexpr uint32_t kOtherList = 0x0C18AE44, kOtherNext = 4;
     constexpr uint32_t kBankWords = 5;
     {
-        GuestFrame frame(12);  // two saved registers and pr
         const auto release_list = [](uint32_t head) {
             for (uint32_t block = load<uint32_t>(head); block != 0;) {
                 const uint32_t next = Block(block).next();
@@ -385,7 +384,6 @@ void tex_move_through_buffer(uint32_t destination, uint32_t source, uint32_t siz
 // 32-byte aligned first gives its unaligned head to a new free record; a free block that then touches the next
 // free one absorbs it. Returns 0, or 3 when no block record was available for the split.
 int32_t tex_bank_compact(uint32_t free_head, uint32_t free_tail, uint32_t used_head, uint32_t /*used_tail*/) {
-    constexpr uint32_t kFrameBytes = 32;  // seven saved registers and pr
     constexpr int32_t kOutOfRecords = 3;
     constexpr uint32_t kAlignMask = 31;
     constexpr uint32_t kTableBase = 8, kTableEntries = 12, kTableEntryBytes = 64;
@@ -408,7 +406,6 @@ int32_t tex_bank_compact(uint32_t free_head, uint32_t free_tail, uint32_t used_h
     const auto starts_after = [](uint32_t a, uint32_t b) {  // signed comparison of the block starts
         return static_cast<int32_t>(Block(a).start()) > static_cast<int32_t>(Block(b).start());
     };
-    GuestFrame frame(kFrameBytes);
 
     uint32_t hole_node = load<uint32_t>(free_head);
     uint32_t used_node = load<uint32_t>(used_head);

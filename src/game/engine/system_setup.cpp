@@ -64,19 +64,15 @@ void cpu_write_ccr(uint32_t value) {
 // Hardware bring-up: interrupt registers, timer configuration, cache control
 // (through its uncached mirror), then the timer initialisation as a tail call.
 void hardware_init() {
-    {
-        GuestFrame frame(4);
-        call::sys_interrupt_regs_init();
-        call::sys_icache_invalidate(load<uint32_t>(kTimerConfigWord), load<uint32_t>(kTimerConfigArgument));
-        call::sys_noop_hook();
-        call_game<void>(kCpuWriteCcr | kUncachedMirror, load<uint32_t>(kCcrValueWord));
-    }
+    call::sys_interrupt_regs_init();
+    call::sys_icache_invalidate(load<uint32_t>(kTimerConfigWord), load<uint32_t>(kTimerConfigArgument));
+    call::sys_noop_hook();
+    call_game<void>(kCpuWriteCcr | kUncachedMirror, load<uint32_t>(kCcrValueWord));
     tail_call_game<void>(kTimerInit);
 }
 
 // 1 unless the slot reports the busy state (-1).
 uint32_t slot_is_not_busy(uint32_t slot) {
-    GuestFrame frame(8);
     const int32_t state = call::ta_check_idle(slot);
     return state == kTaBusy ? 0u : 1u;
 }
@@ -127,13 +123,10 @@ uint32_t gd_send_command_28(uint32_t argument) {
 // Resets the timers: starts channel 0, flushes the frame, resets the timer
 // record and refreshes the five-word copy, then zeroes both counters.
 void reset_timers() {
-    {
-        GuestFrame frame(4);
-        call::timer_start_ch0();
-        call::gfx_flush_frame();
-        call::engine_reset_timer_record();
-        call::mem_copy5_words();
-    }
+    call::timer_start_ch0();
+    call::gfx_flush_frame();
+    call::engine_reset_timer_record();
+    call::mem_copy5_words();
     store<uint32_t>(kTimerCounterA, 0);
     store<uint32_t>(kTimerCounterB, 0);
 }
@@ -141,10 +134,7 @@ void reset_timers() {
 // Installs the two timer/interrupt handlers: the first through its
 // installer thunk, the second as a tail call.
 void install_timer_hooks() {
-    {
-        GuestFrame frame(4);
-        call::vmu_slot_hook_set_all_thunk(kFirstHandler);
-    }
+    call::vmu_slot_hook_set_all_thunk(kFirstHandler);
     call::vmu_slot_second_hook_set_all_thunk.tail(kSecondHandler);
 }
 

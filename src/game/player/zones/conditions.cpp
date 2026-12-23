@@ -113,7 +113,6 @@ constexpr int32_t kQuarterTurn = 16383;
 
 // 1 when no member of the subject's team is in the cone for either of its two side bytes, else 0.
 int32_t cone_clear_both_sides(uint32_t step, uint32_t value) {
-    GuestFrame frame(20);  // saved r13, two float registers, return address and one local word
     const uint32_t subject = load<uint32_t>(step + kStepSubject);
     if (call::team_any_in_cone(subject, static_cast<int32_t>(load<int8_t>(subject + kSubjectSideA)), value,
                            kConeInner, kConeOuter, kConeWidth) != 0)

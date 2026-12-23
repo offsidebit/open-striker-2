@@ -36,7 +36,6 @@ bool turned_kind(uint32_t kind) { return kind >= 9 && kind <= 18; }
 
 // player_zone_pair_lookup @0C0E6D94.
 void ai_update_role_pose_tail(uint32_t ai, uint32_t modeArgument, ContextPointer context) {
-    const GuestFrame frame(12);  // r13, the return address and the mode byte (kept on the stack by the original)
     const int8_t mode = static_cast<int8_t>(modeArgument);
     const uint32_t player = load<uint32_t>(ai + kAiPlayer);
     const int32_t slot = load<int16_t>(player + kPlayerSlot);

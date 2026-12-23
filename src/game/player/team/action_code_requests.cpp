@@ -73,10 +73,8 @@ int32_t try_request_action_30_31(uint32_t code, ContextPointer context) {
     constexpr float kFocusWeight = 3.0f, kPartnerWeight = 4.0f, kWeightSum = 7.0f;
     constexpr float kBackOff = -0.5f;
     // Six saved registers, four saved floats, pr and 20 bytes of locals.
-    constexpr uint32_t kFrameBytes = 64;
     math::require_single_moves("player_try_request_action_30_31 entered with FPSCR.SZ=1");
 
-    const GuestFrame frame(kFrameBytes);
     const MatchContext match(context);
     const uint32_t focus = focus_player(match);
     const uint32_t focusAi = ai_of(focus);
@@ -139,10 +137,8 @@ int32_t try_request_action_29(uint32_t code, ContextPointer context) {
     constexpr float kAhead = 10.0f;
     constexpr float kOffsetScale = 0x1.333332p+0f;   // 1.2 as the game stores it (0x3F999999)
     // Six saved registers, three saved floats, pr and 16 bytes of locals.
-    constexpr uint32_t kFrameBytes = 56;
     math::require_single_moves("player_try_request_action_29 entered with FPSCR.SZ=1");
 
-    const GuestFrame frame(kFrameBytes);
     const MatchContext match(context);
     const uint32_t focus = focus_player(match);
     const uint32_t focusAi = ai_of(focus);
@@ -200,10 +196,8 @@ int32_t try_request_action_23(uint32_t code, ContextPointer context) {
     constexpr float kMateShiftScale = 0x1.999998p+0f;  // 1.6 (0x3FCCCCCC)
     constexpr float kFirstMateZ = -2.0f, kSecondMateZ = 2.0f;
     // Five saved registers, three saved floats, pr and 8 bytes of locals.
-    constexpr uint32_t kFrameBytes = 44;
     math::require_single_moves("player_try_request_action_23 entered with FPSCR.SZ=1");
 
-    const GuestFrame frame(kFrameBytes);
     const MatchContext match(context);
     const uint32_t focus = focus_player(match);
     const uint32_t focusAi = ai_of(focus);
@@ -257,7 +251,6 @@ void request_code_9_actions(uint32_t side, uint32_t /*player*/, uint32_t ai, Con
     const MatchContext match(context);
     const uint32_t sideIndex = side & 0xFF;
     {
-        const GuestFrame frame(12);   // saved r12, r13 and pr
         uint32_t table = kLateTable;
         if (load<int8_t>(match.team(static_cast<int32_t>(sideIndex)) + kTeamLevel) < kHighLevel) {
             const uint32_t team = match.team(static_cast<int32_t>(sideIndex));

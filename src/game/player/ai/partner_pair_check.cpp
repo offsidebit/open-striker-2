@@ -14,7 +14,6 @@ namespace vs2::game::player {
 // ai_partner_pair_check(player) -> 1 or 0. The context (r14) is the match context: +8 the match state, +40 the pair record,
 // +56 the object table, +0x4C the teams, +0xC4 the players.
 int32_t partner_pair_check(uint32_t player, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 36;   // r9, r11..r13, pr and 16 bytes of locals
     constexpr uint32_t kMirroredPairNumbers = 0x0C192AF0;   // word per pair number: its mirrored counterpart
 
     constexpr uint32_t kPlayerNumber = 12;       // s8
@@ -40,7 +39,6 @@ int32_t partner_pair_check(uint32_t player, ContextPointer context) {
     constexpr uint8_t kWidePairNumber = 16;
     constexpr uint32_t kWidePairBits = 0x1E000, kPairBits = 0x1E00;
 
-    const GuestFrame frame(kFrameBytes);
     const MatchContext match(context);
     const uint32_t team = match.team(load<int8_t>(player + kPlayerTeam));
     const uint32_t partner = match.player(static_cast<int32_t>(load<uint32_t>(team + kTeamActive)));

@@ -206,7 +206,6 @@ void scene_events(ContextPointer context, uint32_t side) {
 // 1) and the team's byte for the ball's side of five times its float +72
 // (+60 beyond it, +61 otherwise) is 2, the request is cleared.
 void play_events(ContextPointer context, uint32_t side) {
-    constexpr uint32_t kFrameBytes = 24;             // five saved registers and pr
     constexpr int32_t kPlayModeStop = 10;
 
     // Selection record fields.
@@ -223,7 +222,6 @@ void play_events(ContextPointer context, uint32_t side) {
     constexpr uint32_t kRingRecord = 0x04, kRingCurrent = 14488, kEntryX = 8;
 
     {
-        GuestFrame frame(kFrameBytes);
         const uint32_t team = team_record(context, side);
         const uint32_t selection = load<uint32_t>(context.address + kSelection);
         call::team_update_action_targets(team);
@@ -293,10 +291,7 @@ void play_events(ContextPointer context, uint32_t side) {
 // last step (both take the side as a sign-extended byte).
 void side_routines(uint32_t side, uint32_t first, uint32_t last) {
     const uint32_t sideByte = static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(side)));
-    {
-        GuestFrame frame(8);   // pr and the side byte
-        call_game(first, sideByte);
-    }
+    call_game(first, sideByte);
     tail_call_game(last, sideByte);
 }
 
@@ -310,7 +305,6 @@ void team_dispatch_by_mode(ContextPointer context, uint32_t selection, uint32_t 
                        kMode1Last = 0x0C0B7E7E;  // team_dispatch_side_routine_latch_6768, 0C0B7E7E
     constexpr uint32_t kMode3First = 0x0C0B73EC, kMode3Last = 0x0C0B77E8;  // team_choose_action_code, 0C0B77E8
     {
-        GuestFrame frame(8);  // one saved register and pr
         call::match_reset_team_selection_second_queue(selection);
     }
     switch (load<int32_t>(load<uint32_t>(context.address + kModeRecord))) {
@@ -354,8 +348,6 @@ void pair_for_duel(uint32_t first, uint32_t second, ContextPointer context) {
     constexpr uint32_t kDuelFlags = 322;
     constexpr uint32_t kHalfTurn = 32768;
     constexpr float kHalf = 0.5f;
-    // Saved r9..r13, fr12..fr15, pr and 12 bytes of locals.
-    GuestFrame frame(52);
     const uint32_t secondObject = load<uint32_t>(context.address + kObjects + 4 * second);
     const uint32_t firstObject = load<uint32_t>(context.address + kObjects + 4 * first);
     const uint32_t firstSlot = load<uint32_t>(firstObject + kObjectSlotRecord);

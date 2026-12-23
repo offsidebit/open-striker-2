@@ -17,9 +17,6 @@ constexpr uint32_t kFallbackB = 0x0C0B8A00;        // 0C0B8A00(side)
 constexpr uint32_t kLatchA = 0x0C2E6768, kLatchB = 0x0C2E676C;  // words: 1 once the dispatcher ran
 constexpr uint32_t kHoldPending = 0x0C25B77C;      // word
 
-// Saved r13 and pr, plus 8 bytes of locals.
-constexpr uint32_t kFrameBytes = 4 + 4 + 8;
-
 constexpr uint32_t kCtxState = 8;
 constexpr uint32_t kCtxOptions = 12;
 constexpr uint32_t kCtxClock = 52;
@@ -37,7 +34,6 @@ int16_t clock_mode(ContextPointer context) {
 
 // Picks the routine for this frame; 0 when the latch was already set.
 uint32_t choose_routine(ContextPointer context, uint32_t latch, uint32_t fallback) {
-    const GuestFrame frame(kFrameBytes);
     if (load<uint32_t>(latch) != 0) return 0;
     store<uint32_t>(latch, 1);
     const uint32_t clock = load<uint32_t>(context.address + kCtxClock);

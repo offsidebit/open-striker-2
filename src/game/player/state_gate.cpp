@@ -35,7 +35,6 @@ bool phase_blocks_entry(int32_t phase) {
 
 // Returns the blocking phase code when the phase forbids the entry, else 49 (both are what the original leaves in r0).
 int32_t enter_state(uint32_t player, uint32_t other, uint32_t value, uint32_t code, ContextPointer context) {
-    GuestFrame frame(16);  // saved r13, return address and two local words
     const uint32_t phaseRecord = load<uint32_t>(context.address + kContextPhaseRecord);
     const int32_t phase = load<int16_t>(phaseRecord + kPhaseCode);
     if (phase_blocks_entry(phase)) return phase;

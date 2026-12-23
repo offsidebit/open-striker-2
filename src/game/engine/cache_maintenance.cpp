@@ -28,8 +28,6 @@ void cpu_invalidate_operand_cache() {
     constexpr uint32_t kOnChipRamShift = 5;   // CCR.ORA
     constexpr uint32_t kWholeArray = 0x4000, kRamModeFirstEnd = 0x1000;
     constexpr uint32_t kRamModeSecondBegin = 0x2000, kRamModeSecondEnd = 0x3000;
-    constexpr uint32_t kFrameBytes = 4;       // the saved level
-    GuestFrame frame(kFrameBytes);
     const uint32_t savedLevel = interrupt_mask();
     set_interrupt_mask(kAllMasked);
     const auto clear_entries = [](uint32_t begin, uint32_t end, uint32_t loopHead) {

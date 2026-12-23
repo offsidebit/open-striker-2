@@ -94,7 +94,6 @@ bool inside_outer(uint32_t record, const LimitedAxis& axis) {
 // instead of the step toward the desired position; kind 6 adds its own step, and a desired height
 // below zero is raised to zero.
 void update_movement(uint32_t record) {
-    GuestFrame frame(3 * 4 + 3 * 4 + 4 + 12);  // r11..r13, fr13..fr15, the return address and 12 bytes of locals
     const uint8_t state = load<uint8_t>(record + kState);
     const float pitch = call::camera_update_pitch(record);
     const bool targeted = load<uint8_t>(record + kLimitsEasing) == 1 || load<uint8_t>(record + kHoldActive) == 1;

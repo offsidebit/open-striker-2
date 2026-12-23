@@ -74,7 +74,6 @@ void player_step_pad_level(uint32_t record, ContextPointer context) {
     const uint32_t ctx = context.address;
     {
         SavedMacl macl;  // pushed on entry, popped before the fall-through
-        GuestFrame frame(32);  // six saved registers, pr and macl
         const uint32_t player = load<uint32_t>(record + kRecordPlayer);
         const uint32_t ai = load<uint32_t>(record + kRecordAi);
         const uint32_t teamSlot = static_cast<uint32_t>(load<int8_t>(player + kPlayerTeamSlot));

@@ -86,7 +86,6 @@ void effect_drift_step(uint32_t effect, float x, float z) {
     constexpr uint32_t kModel = 29046;
     constexpr uint32_t kAngleShift = 11, kAngleMask = 31, kDriftBytes = 8;
     vu::require_single_moves("effect_table_draw_entry");
-    GuestFrame frame(20);   // r13, pr and 12 bytes of locals
     const int32_t step = load<int32_t>(kFrameStep);
     float frames = static_cast<float>(step);
     frames = frames * kTickUnit;
@@ -124,9 +123,7 @@ void effect_drop_step(uint32_t effect, float x, float z) {
     constexpr float kTrailFade = 0x1.999998p-4f;   // the game's 0.1 (0x3DCCCCCC)
     constexpr uint32_t kModel = 29065;
     constexpr uint8_t kFalling = 0, kBurst = 1;
-    constexpr uint32_t kFrameBytes = 6 * 4 + 4 * 4 + 4 + 24;   // r8..r13, fr12..fr15, pr and 24 bytes of locals
     vu::require_single_moves("effect_table_draw_particles");
-    GuestFrame frame(kFrameBytes);
     const float frames = tick(kFrameUnit);
     const uint8_t state = load<uint8_t>(effect + kState);
 
@@ -275,7 +272,6 @@ void effect_draw_static(uint32_t index, uint32_t section, float x, float y, floa
     const uint32_t frameIndex =
         (load<uint32_t>(load<uint32_t>(context.address + kContextClock) + kClockFrame) + (index << 2)) & kFrameMask;
     {
-        GuestFrame frame(36);   // r13, fr15, fr14, pr and 20 bytes of locals
         vu::load_identity();
         const float back = -z;
         const int32_t direction = context_angle(context, x, back);

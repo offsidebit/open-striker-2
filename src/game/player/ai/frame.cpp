@@ -121,14 +121,12 @@ void player_ai_resync_state(uint32_t ai) {
     constexpr uint32_t kEntryFrames = 3;          // u8 in the looked-up entry
     constexpr uint32_t kPlayerFrame = 0x4A0, kPlayerFrameEnd = 0x4A8;
     constexpr uint32_t kPlayerFlags = 0x18, kForceBit = 11;
-    constexpr uint32_t kFrameBytes = 16;          // r11-r13 and pr
 
     const uint32_t player = load<uint32_t>(ai);
     const uint32_t block = ai + kAiStateBlock;
     if (load<int8_t>(ai + kAiActive) == 0) return;
     if (load<int8_t>(block + kBlockBusy) != 0) return;
 
-    const GuestFrame frame(kFrameBytes);
     const uint32_t entry = call::snd_object_update(block, player);
     const auto should_resync = [&]() {
         const float remaining = load<float>(player + kPlayerFrame) - load<float>(player + kPlayerFrameEnd);
@@ -150,12 +148,8 @@ void player_ai_resync_state(uint32_t ai) {
 
 // Runs the two halves of the role/pose update with the same mode byte (sign-extended).
 void player_ai_update_role_pose(uint32_t ai, int32_t mode) {
-    constexpr uint32_t kFrameBytes = 12;  // pr and 8 bytes of locals
     const int32_t modeByte = static_cast<int8_t>(mode);
-    {
-        const GuestFrame frame(kFrameBytes);
-        call::ai_update_pose(ai, modeByte);
-    }
+    call::ai_update_pose(ai, modeByte);
     call::player_zone_pair_lookup(ai, modeByte);  // a tail jump in the original
 }
 
@@ -295,10 +289,8 @@ void player_event_cleanup(uint32_t ai) {
     constexpr uint32_t kPlayerFlags = 0x18;
     constexpr uint32_t kFlagsSet = 0x51, kFlagsCleared = 0x0C;
     constexpr uint32_t kPlayerMarker = 0x50, kPlayerCleared = 0x5E;
-    constexpr uint32_t kFrameBytes = 12;  // r12, r13 and pr
     const uint32_t block = ai + kAiStateBlock;
     const uint32_t player = load<uint32_t>(ai);
-    const GuestFrame frame(kFrameBytes);
     if (load<uint32_t>(block) != 0) call::player_record_state_change(block, player);
     call::ai_refresh_from_entry(block, player);
     call::player_reset_to_default(block, player);

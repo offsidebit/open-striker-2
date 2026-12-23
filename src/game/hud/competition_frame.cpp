@@ -24,17 +24,14 @@ constexpr int32_t kTitleLayer = 0, kTitleKind = 54, kTitleCount = 4;
 // draws the 16 owner rows and the state row, then (a tail call in the original) allocates the round's title
 // sprite. The two competition calls read fr8 as their caller left it; nothing here touches it.
 void competition_screen_frame(uint32_t screen, ContextPointer context) {
-    {
-        GuestFrame frame(16);   // three registers and pr
-        call::competition_play_bracket_round(screen);
-        if (load<uint8_t>(screen + kScreenSetupPending) == 1) {
-            call::competition_setup_entry_order(screen);
-            store<uint8_t>(screen + kScreenSetupPending, 0);
-        }
-        call::hud_slot_cursor_sync(screen);
-        for (int32_t row = 0; row < kOwnerRows; ++row) call::hud_draw_owner_row(screen, row);
-        call::hud_draw_state_row(screen, 0);
+    call::competition_play_bracket_round(screen);
+    if (load<uint8_t>(screen + kScreenSetupPending) == 1) {
+        call::competition_setup_entry_order(screen);
+        store<uint8_t>(screen + kScreenSetupPending, 0);
     }
+    call::hud_slot_cursor_sync(screen);
+    for (int32_t row = 0; row < kOwnerRows; ++row) call::hud_draw_owner_row(screen, row);
+    call::hud_draw_state_row(screen, 0);
     const uint32_t round = load<uint8_t>(load<uint32_t>(context.address + kContextMatch) + kMatchRound);
     const int32_t sprite = load<int16_t>(kRoundSprites + 2 * round);
     call::sprite_layer_alloc.tail(kTitleLayer, kTitleKind, kTitleCount, sprite);

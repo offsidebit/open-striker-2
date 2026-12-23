@@ -114,9 +114,7 @@ void draw_digit(int32_t digit, float x, float y, float z) { draw_unit(asset_at(k
 // hud_draw_number_3_digits (0C0841D4): `value` clamped to 999, drawn with one digit sprite per digit: three
 // digits at x - 16, x and x + 16, two at x - 8 and x + 8, one at x.
 void draw_number_3_digits(int32_t value, float x, float y, float z) {
-    constexpr uint32_t kFrameBytes = 40;   // r8..r13, fr13..fr15 and pr
     constexpr int32_t kMax = 999;
-    GuestFrame frame(kFrameBytes);
     if (value > kMax) value = kMax;
     const int32_t tens = game_div(value, 10);
     const int32_t units = game_mod(value, 10);
@@ -136,9 +134,7 @@ void draw_number_3_digits(int32_t value, float x, float y, float z) {
 
 // hud_draw_number_2_digits (0C0842B2): `value` clamped to 99: two digits at x - 8 and x + 8, one at x.
 void draw_number_2_digits(int32_t value, float x, float y, float z) {
-    constexpr uint32_t kFrameBytes = 32;   // r10..r13, fr13..fr15 and pr
     constexpr int32_t kMax = 99;
-    GuestFrame frame(kFrameBytes);
     if (value > kMax) value = kMax;
     const int32_t units = game_mod(value, 10);
     if (value > 9) {
@@ -201,8 +197,6 @@ void draw_opponent_row(int32_t row, int32_t teamCode, int32_t goalsFor, int32_t 
 uint32_t session_team_record(uint32_t record, ContextPointer context) {
     SavedMacl macl;
     // r8..r13, fr12..fr15, pr, MACL and 28 bytes of locals.
-    constexpr uint32_t kFrameBytes = 76;
-    GuestFrame frame(kFrameBytes);
     const uint32_t ctx = context.address;
 
     int32_t pad = byte_at(load<uint32_t>(ctx + kPadObject) + 10);

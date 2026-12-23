@@ -114,7 +114,6 @@ void place_player(uint32_t player, uint32_t index) {
 void scene_player_step_frame(ContextPointer context) {
     constexpr uint32_t kSubStepHandlers = 0x0C134604;
     {
-        GuestFrame frame(4);   // saved pr
         const int32_t subStep = load<int16_t>(state_of(context) + kStateSubStep);
         call_game(load<uint32_t>(kSubStepHandlers + 4 * static_cast<uint32_t>(subStep)));
         if (load<uint32_t>(kSceneRow) == 0) return;
@@ -152,7 +151,6 @@ void scene_begin_events(ContextPointer context) {
     constexpr uint32_t kPlayers = 22, kFirstPlayer = 196;
     constexpr int8_t kEmptySide = -2;
 
-    GuestFrame frame(76);   // saved r8..r13, fr12..fr15 and pr, 32 bytes of locals
     if (load<uint32_t>(kSceneRow) == 0) {
         store<uint32_t>(kSceneRow, kFilledRow);
         call::match_slot_table_fill(kFilledRow, static_cast<uint32_t>(record_slot(context)));
@@ -221,7 +219,6 @@ void scene_begin_events(ContextPointer context) {
 void scene_load_track_panels(ContextPointer context) {
     constexpr uint32_t kChannel = 11, kSound = 463;
     {
-        GuestFrame frame(8);   // saved pr and the wait mode
         const uint32_t waitMode = call::asset_wait_mode_get();
         call::asset_wait_mode_set(static_cast<uint32_t>(-2));
         call::snd_channel_load_sound(kSound, kChannel, 4u);
@@ -264,10 +261,7 @@ void scene_close_banners(ContextPointer context) {
     const uint32_t row = load<uint32_t>(kSceneRow);
     if (static_cast<int32_t>(load<uint32_t>(state_of(context) + kStateCountdown)) >= kDrawFrom) {
         uint32_t hit;
-        {
-            GuestFrame frame(8);   // saved r13 and pr
-            hit = call::match_slot_draw_step(row, static_cast<uint32_t>(slot));
-        }
+        hit = call::match_slot_draw_step(row, static_cast<uint32_t>(slot));
         if (hit != 0) store<uint32_t>(state_of(context) + kStateCountdown, kDrawFrom);
         call::hud_draw_time_counter.tail(load<uint32_t>(state_of(context) + kStateCountdown) - 55);
         return;
@@ -277,7 +271,6 @@ void scene_close_banners(ContextPointer context) {
         return;
     }
     if (load<uint32_t>(state_of(context) + kStateCountdown) != 0) return;
-    GuestFrame frame(8);   // saved r13 and pr
     call::match_close_side_session(static_cast<uint32_t>(slot));
     store<uint32_t>(kClockWord, 0);
     count_up_sub_step(context);
@@ -300,7 +293,6 @@ void scene_init_state_sync(ContextPointer context) {
         if (static_cast<int32_t>(left) > 0) store<uint32_t>(state + kStateCountdown, left - 1);
     }
     if (load<uint32_t>(state_of(context) + kStateCountdown) != 0) return;
-    GuestFrame frame(4);   // saved pr
     if (load<int8_t>(kSessionFlag) != 0) {
         if (static_cast<uint32_t>(call::vmu_card_sync_step(3u)) == 0) return;
         store<uint8_t>(kSessionFlag, 0);

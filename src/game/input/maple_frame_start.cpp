@@ -64,7 +64,6 @@ uint32_t buffer(uint32_t index) { return load<uint32_t>(context() + kBuffers + 4
 // starts it, then switches to the other buffer and reply bank and moves every active port's command to its
 // "previous" fields. Returns 0, -3 (not ready), -1 (transfer running) or -2 (lock taken: reported).
 int32_t maple_begin_frame() {
-    GuestFrame frame(20);  // four saved registers and the return address
     // The context's stop flag word doubles as the ready flag: 1 between frames, cleared once a frame is started.
     if (MapleContext::current().stop_flag() != 1) return kErrorNotReady;
     if ((load<uint32_t>(dma_registers() + kDmaStart) & 1) != 0) return kErrorDmaBusy;

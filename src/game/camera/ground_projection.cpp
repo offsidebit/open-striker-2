@@ -42,7 +42,6 @@ void build_ground_projection(float height, float x, float z) {
     angle = kQuarterTurn - elevation;
     g_cpu.fpul = angle;
     const float scaleForDraw = 1.0f / math::fsca_sin_cos(angle).sin;
-    GuestFrame frame(48);    // saved r13, fr12..fr15, pr and 24 bytes of locals
     call::gfx_set_ctx_1(scaleForDraw);
 }
 

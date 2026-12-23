@@ -102,7 +102,6 @@ constexpr uint32_t kModeKeepLevel = 4;
 constexpr uint32_t kObjectFadeTarget = 36;    // word: record holding the fade's targets
 constexpr uint32_t kTargetColours = 12;       // twelve 32-bit colour targets
 constexpr uint32_t kTargetPositions = 80;     // four float position targets, eight bytes apart
-constexpr uint32_t kStartFrameBytes = 156;    // six saved registers, four float registers, pr and 112 bytes
 
 // Five groups of four tracks: a position track followed by three colour tracks.
 constexpr int kGroupCount = 5, kTracksPerGroup = 4;
@@ -146,7 +145,6 @@ void screen_fade_start(ContextPointer object, uint32_t flags, int32_t frames) {
 
     float startLevel;
     if (mode != kModeKeepLevel) {
-        const GuestFrame frame(kStartFrameBytes);
         call::screen_fade_reset();
         startLevel = kMaxLevel;
     } else {
@@ -220,7 +218,6 @@ void screen_fade_step(ContextPointer object) {
     }
     if (fade.frames_left() <= 0) return;
 
-    GuestFrame frame(36);  // six saved registers, fr15, pr and one local
     if ((fade.flags() & kFreezeTracks) == 0) {
         for (int k = 0; k < kTrackCount; ++k) {
             const uint32_t track = fade.track(k);
@@ -266,7 +263,6 @@ void screen_fade_step(ContextPointer object) {
 void screen_fade_reset() {
     constexpr uint32_t kBlock = 0x0C2E1F84;
     constexpr uint32_t kLayers = 6;
-    GuestFrame frame(16);    // r13, r12, r11 and pr
     store<int32_t>(kBlock, -1);
     store<uint32_t>(kBlock + 8, 0);
     store<uint32_t>(kBlock + 4, 0);

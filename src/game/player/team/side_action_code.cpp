@@ -57,7 +57,6 @@ int32_t team_kicker_busy_check(uint32_t player, ContextPointer context) {
     constexpr int8_t kBeyondCode = 2;
     constexpr uint8_t kKindA = 7, kKindB = 1;
     constexpr uint32_t kTurnedAway = 5461;
-    GuestFrame frame(20);   // r11..r13, fr15 and pr
     const auto beyond_line = [&](uint32_t team, float factor) {
         const float line = factor * load<float>(team + kTeamDirection) + load<float>(team + kTeamTargetX);
         const int8_t code = load<float>(player + kPlayerX) > line ? load<int8_t>(team + kTeamAheadCode)
@@ -107,8 +106,6 @@ int32_t team_side_action_code(uint32_t side, ContextPointer context) {
     constexpr int32_t kRepeatedCount = 5;
     constexpr uint32_t kRequestedCode = 31;
 
-    // r8..r13, fr12, fr14, fr15, pr and 16 bytes of locals.
-    GuestFrame frame(56);
     const uint32_t sideIndex = side & 0xFF;
     const MatchContext ctx(context);
     const auto focus_number = [&] { return load<int32_t>(ctx.state() + kStateFocusPlayer); };

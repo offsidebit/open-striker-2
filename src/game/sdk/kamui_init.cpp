@@ -45,8 +45,6 @@ constexpr uint32_t kGrey = 0x007F7F7F;            // the default fog colours
 // game asks for another HARDWARE key (the others ask for KAMUI, RENDER and VertexBuffer keys), so 0 serves for all.
 uint32_t kamui_config_lookup(uint32_t section, uint32_t key, uint32_t fallback) {
     constexpr uint32_t kSectionHardware = 0x0C12B628, kKeyEnableTexture16Mb = 0x0C12B634;
-    constexpr uint32_t kFrameBytes = 12;               // pr and two spilled arguments
-    GuestFrame frame(kFrameBytes);
     if (call::util_fill_record_wrap(section, kSectionHardware) != 0) return fallback;
     call::util_fill_record_wrap(key, kKeyEnableTexture16Mb);
     return 0;
@@ -96,8 +94,6 @@ void kamui_prepare_state() {
     constexpr uint32_t kDefaultRegionSize = 24576, kDefaultObjListSize = 0x0007A000;
     constexpr uint32_t kDefaultParamSize = 0x00180000, kDefaultBufferBase = 0xACC00000;
     constexpr uint32_t kDefaultBufferSize = 0x00400000, kDefaultTimeout = 10;
-    constexpr uint32_t kFrameBytes = 44;               // r8-r14, pr and three spilled sizes
-    GuestFrame frame(kFrameBytes);
     auto config = [](uint32_t section, uint32_t key, uint32_t fallback) {
         return call::kamui_config_lookup(section, key, fallback);
     };
@@ -331,8 +327,6 @@ void kmi_initialize_ta() {
     constexpr uint32_t kResetTa = 1;
     constexpr uint32_t kTaMemoryBytes = 0x0C23AAA4, kTaBufferBytes = 0x0C23AAAC, kTaBufferCopy = 0x0C23AAB0;
     constexpr uint32_t kParameterBases = 0x0C23AAC8, kWordAAE8 = 0x0C23AAE8, kDirection = 0x0C23AB08;
-    constexpr uint32_t kFrameBytes = 4;                // pr
-    GuestFrame frame(kFrameBytes);
     call::pvr_write_reg(kSoftReset, kResetTa);
     call::pvr_write_reg(kSoftReset, 0u);
     call::kmiInitializeDMA();
@@ -350,8 +344,6 @@ void kmi_initialize_fog() {
     constexpr uint32_t kDefaultDensity = 0xFF07;
     constexpr uint32_t kFirstFogValue = 255;
     constexpr uint32_t kFogLoop = 0x0C0574CE;
-    constexpr uint32_t kFrameBytes = 24;               // r10-r14 and pr
-    GuestFrame frame(kFrameBytes);
     call::pvr_write_reg(kFogDensity, kDefaultDensity);
     call::pvr_write_reg(kFogColorVertex, kGrey);
     call::pvr_write_reg(kFogColorRam, kGrey);
@@ -371,8 +363,6 @@ void kmi_initialize_hardware() {
     constexpr uint32_t kBufferBytes = 0x0C23AAB4, kTilesX = 0x0C23AAB8, kTilesY = 0x0C23AABC;
     constexpr uint32_t kWordAAC0 = 0x0C23AAC0;
     constexpr uint32_t kDefaultBufferBytes = 0x00100000;
-    constexpr uint32_t kFrameBytes = 8;                // r14 and pr
-    GuestFrame frame(kFrameBytes);
     call::util_noop_3();
     call::pvr_setup_core_registers();
     call::kmiInitializeTA();

@@ -47,20 +47,14 @@ void clear_flags(uint32_t player) {
 
 // State 5 entry: clear flags, store the heading word at +0x60, set the state.
 void enter_state_5(uint32_t player, ContextPointer context) {
-    {
-        const GuestFrame frame(8);  // saved r13 and the return address
-        call::player_clear_flags(player);
-    }
+    call::player_clear_flags(player);
     store<uint32_t>(player + 96, heading_word(context));
     call::player_set_state.tail(player, 5u);
 }
 
 // State 7 entry: as state 5.
 void enter_state_7(uint32_t player, ContextPointer context) {
-    {
-        const GuestFrame frame(8);  // saved r13 and the return address
-        call::player_clear_flags(player);
-    }
+    call::player_clear_flags(player);
     store<uint32_t>(player + 96, heading_word(context));
     call::player_set_state.tail(player, 7u);
 }
@@ -68,7 +62,6 @@ void enter_state_7(uint32_t player, ContextPointer context) {
 // State 6 entry: clear flags and set the state. The original keeps the player pushed across the clearing call.
 void enter_state_6(uint32_t player) {
     {
-        const GuestFrame frame(4);  // the saved return address
         const PushedWords pushedPlayer{player};
         call::player_clear_flags(player);
     }
@@ -78,7 +71,6 @@ void enter_state_6(uint32_t player) {
 // State 8 entry: clear flags and set the state. The original keeps the player pushed across the clearing call.
 void enter_state_8(uint32_t player) {
     {
-        const GuestFrame frame(4);  // the saved return address
         const PushedWords pushedPlayer{player};
         call::player_clear_flags(player);
     }
@@ -88,10 +80,7 @@ void enter_state_8(uint32_t player) {
 // State 3 or 4 entry: clear flags; state 3 when the record's word +0x78 is set and its float at +0x20 is not above 0
 // (the heading word at +0x60 is then left alone), else state 4 with the heading word stored.
 void enter_state_3_or_4(uint32_t player, ContextPointer context) {
-    {
-        const GuestFrame frame(8);  // saved r13 and the return address
-        call::player_clear_flags(player);
-    }
+    call::player_clear_flags(player);
     const uint32_t record = load<uint32_t>(context.address + 24);
     uint32_t state = 4;
     if (load<uint32_t>(load<uint32_t>(record) + 120) != 0 && !(load<float>(record + 32) > 0.0f)) {
@@ -115,7 +104,6 @@ void clear_player_flags(ContextPointer context) {
 
 // Time field of the entry the lookup finds for the two arguments: the u16 at +4, as a float.
 float entry_time(uint32_t first, uint32_t second) {
-    GuestFrame frame(4);  // the saved return address
     const uint32_t entry = call::snd_object_update(first, second);
     return static_cast<float>(load<uint16_t>(entry + 4));
 }
@@ -123,7 +111,6 @@ float entry_time(uint32_t first, uint32_t second) {
 // Map cell value for the 16-bit difference of two fields (a +0x1C, b +0x28); also stores a 1 at out[1] and the cell
 // value at out[0].
 void cell_difference(uint32_t a, uint32_t b, uint32_t out) {
-    GuestFrame frame(12);  // saved r8 and pr, one local
     const uint32_t difference = static_cast<uint32_t>(
         static_cast<int32_t>(static_cast<int16_t>(load<uint32_t>(a + 28) - load<uint32_t>(b + 40))));
     store<uint8_t>(out + 1, 1);
@@ -142,7 +129,6 @@ uint32_t has_trait_one(uint32_t id, ContextPointer context) {
 // Picks an action code for a player: 49 unless the +8 record's word +0x78 is -2; then 125 when the side class is
 // 0x55 and the id check passes, else 96.
 int32_t pick_action_code(uint32_t player, uint32_t other, ContextPointer context) {
-    GuestFrame frame(12);  // saved pr, two locals
     if (load<int32_t>(load<uint32_t>(context.address + 8) + 120) != -2) return 49;
     const int32_t sideClass = static_cast<int8_t>(static_cast<uint32_t>(call::player_side_class(player, other)));
     if (sideClass == 85) {

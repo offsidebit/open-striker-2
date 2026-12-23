@@ -28,7 +28,6 @@ void set_marker_mask(ContextPointer context) {
 // Marker with both coordinates relative to the origin and the offset.
 void draw_relative_marker(ContextPointer context, uint32_t firstField, uint32_t secondField) {
     {
-        GuestFrame frame(16);   // saved r13, fr14, fr15 and pr
         const uint32_t entry = load<uint32_t>(context.address + kEntryPointer);
         const float origin = load<float>(entry + kOrigin);
         const float offset = load<float>(kMarkerOffset);
@@ -48,7 +47,6 @@ void draw_relative_marker(ContextPointer context, uint32_t firstField, uint32_t 
 void draw_marker_a(ContextPointer context) {
     constexpr uint32_t kFirst = 0x70, kSecond = 0x80;
     {
-        GuestFrame frame(8);    // saved r13 and pr
         const uint32_t entry = load<uint32_t>(context.address + kEntryPointer);
         const float span = load<float>(entry + kSecond) - load<float>(entry + kOrigin);
         const float second = span - load<float>(kMarkerOffset);
@@ -74,7 +72,6 @@ void draw_marker_c(ContextPointer context) { draw_relative_marker(context, 0x78,
 uint32_t draw_sprite_at(uint32_t record) {
     constexpr uint32_t kSprite = 0x1C, kArgumentA = 0x08, kArgumentB = 0x0C, kTableIndex = 0x10;
     constexpr uint32_t kFlags = 0x34, kBlendMask = 0xFFFF3FFF, kBlendVariant = 0x8000;
-    GuestFrame frame(8);    // saved r13 and pr
     const int32_t table = load<int16_t>(record + 2 * load<uint32_t>(record + kTableIndex));
     const uint32_t entry =
         call::sprite_layer_alloc(load<uint32_t>(record + kSprite), load<uint32_t>(record + kArgumentA),

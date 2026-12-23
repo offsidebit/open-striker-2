@@ -143,7 +143,6 @@ void watch_render(const Watchdog& watchdog, uint32_t slot) {
 // pvr_vblank_in_handler: the V-blank-in service (see the top of the file). Returns 1 when the next slot's lists
 // could not be sent, else 0.
 uint32_t vblank_in_handler() {
-    GuestFrame frame(52);   // r8..r14, pr and 20 bytes of locals
     store<uint32_t>(kInterruptStatus, kVblankInBit);
     store<uint32_t>(kEventFlags, load<uint32_t>(kEventFlags) | kVblankSeen);
     store<uint32_t>(kVblankCount, load<uint32_t>(kVblankCount) + 1);

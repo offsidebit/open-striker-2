@@ -18,12 +18,9 @@ void ramp_layers(uint32_t steps, Value value) {
     constexpr int32_t kLayers = 6, kFullRange = 32;
     constexpr uint32_t kByteMask = 0xFF;
     const uint8_t increment = static_cast<uint8_t>(game_div(kFullRange, static_cast<int32_t>(steps & kByteMask)));
-    {
-        GuestFrame frame(24);   // four saved registers, pr and the increment
-        for (int32_t layer = 0; layer < kLayers; ++layer) {
-            const uint32_t v = value(load<uint32_t>(kLevel));   // 32-bit wrapping, as the original
-            call::sprite_layer_set_position(layer, v, v, v);
-        }
+    for (int32_t layer = 0; layer < kLayers; ++layer) {
+        const uint32_t v = value(load<uint32_t>(kLevel));   // 32-bit wrapping, as the original
+        call::sprite_layer_set_position(layer, v, v, v);
     }
     store<uint32_t>(kLevel, load<uint32_t>(kLevel) + increment);
 }

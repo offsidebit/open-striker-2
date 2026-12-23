@@ -61,7 +61,6 @@ private:
 // reads that register on entry and leaves the same intermediate values in it while the callees run.
 int32_t state6_or_chase_ball(uint32_t player, ContextPointer context) {
     const RestoreFr15 savedFr15;   // also the uninitialised variable's value
-    GuestFrame frame(20);          // three registers, fr15 and pr
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     store<int32_t>(ai + kAiTimer, kTimerStart);
     if (call::player_try_switch_state(ai, kStateSix) == 1) return load<int8_t>(ai + kAiLastMode);

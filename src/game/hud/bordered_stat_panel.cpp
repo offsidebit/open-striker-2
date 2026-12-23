@@ -58,7 +58,6 @@ void draw_setting_rows(bool phaseOne) {
 
 // hud_draw_bordered_stat_panel @0C08BB5A(context, panel): returns 1 when the panel's animation has finished, else 0.
 uint32_t draw_bordered_stat_panel(ContextPointer context, uint32_t panel) {
-    GuestFrame frame(44);   // r13..r8, fr15..fr12 and pr
     const uint32_t record = load<uint32_t>(context.address + 12);
     uint32_t side = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(record + 10)));
     call::sprite_layer_clear_flags_all();

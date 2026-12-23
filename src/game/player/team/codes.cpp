@@ -65,8 +65,6 @@ uint32_t formation_member(uint32_t team, uint32_t codeTable, uint32_t role) {
 // is the marked one (`marked`). The phase +125 then picks the codes; where the sign of the world's +14696 matters
 // the side flag +58 (positive) or +59 selects between two codes, and its magnitude is compared with 14.6.
 void team_update_codes(uint32_t team, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 24;  // r10..r13, pr and one local word
-    const GuestFrame frame(kFrameBytes);
     const MatchContext ctx(context);
 
     for (uint32_t offset = 0; offset < 12; offset += 4) {
@@ -165,8 +163,6 @@ void team_update_codes(uint32_t team, ContextPointer context) {
 // (17/39 when the probe gives 0, 18/40 when it gives 1) store the slot byte +130 of that code into the role code
 // picked by +126 and the probe result.
 void team_update_role_codes(uint32_t team, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 36;  // r8..r13, pr and two local words
-    const GuestFrame frame(kFrameBytes);
 
     for (uint32_t offset = 0; offset < 20; offset += 4) {
         store<uint32_t>(team + kRoleCodesPrevious + offset, load<uint32_t>(team + kRoleCodes + offset));
@@ -275,8 +271,6 @@ void team_choose_marked_pair(uint32_t team, ContextPointer context) {
     constexpr int8_t kGiveUp = 4;
 
     const SavedMacl savedMacl;  // the original saves MACL around its call and its mul.l chain
-    constexpr uint32_t kFrameBytes = 20;  // r11..r13, pr and macl
-    const GuestFrame frame(kFrameBytes);
     const MatchContext ctx(context);
     const auto give_up = [team] { store<int8_t>(team + kMarkSlot, kGiveUp); };
 

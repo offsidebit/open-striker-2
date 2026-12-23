@@ -95,9 +95,7 @@ void player_action_record_event(uint32_t record, uint32_t player, int32_t code) 
 // limited to 5..100.
 float player_speed_factor(uint32_t player) {
     constexpr uint32_t kTeamValue = 252;
-    constexpr uint32_t kFrameBytes = 8;  // saved fr15 and pr
     constexpr float kLowValue = 20.0f, kBonusLow = 2.0f, kBonusHigh = 1.5f, kMin = 5.0f, kMax = 100.0f;
-    const GuestFrame frame(kFrameBytes);
     const float value = load<float>(load<uint32_t>(player + Player::kTeamPointer) + kTeamValue);
     float bonus;
     float random;

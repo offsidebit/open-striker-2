@@ -40,7 +40,6 @@ void step_menu_cursor(ContextPointer context, uint32_t pad_select, int32_t count
     const auto move_to = [](int32_t entry) { store<int8_t>(kCursor, static_cast<int8_t>(entry)); };
 
     {
-        GuestFrame frame(20);    // r11..r13, pr and the saved count
         bool moved = true;
         if (load<int8_t>(kCursor) > 0 && stepping(up)) {
             move_to(load<int8_t>(kCursor) - 1);

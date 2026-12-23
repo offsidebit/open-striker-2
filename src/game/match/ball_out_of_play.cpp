@@ -54,7 +54,6 @@ void record_crossing(const Ball& ball, float x, float y, float z) {
 // the step's end, or against the interpolated point when the goal line was crossed too, and records the ball's
 // current position.
 void ball_check_out_of_play(uint32_t ballAddress) {
-    constexpr uint32_t kFrameBytes = 48;      // saved r11-r13, fr14, fr15, pr and 24 bytes of locals
     const Ball ball(ballAddress);
     if (load<int32_t>(ballAddress + Ball::kOutKind) != kInPlay) return;
 
@@ -69,7 +68,6 @@ void ball_check_out_of_play(uint32_t ballAddress) {
         if (t > 1.0f) {
             t = 1.0f;
         } else {
-            GuestFrame frame(kFrameBytes);
             if (call::math_is_nan(t) != 0) {
                 t = 1.0f;
             } else if (0.0f > t) {

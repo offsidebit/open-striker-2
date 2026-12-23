@@ -46,9 +46,6 @@ constexpr float kMaxPull = 0x1.999998p-2f;          // 0.4 (0x3ECCCCCC)
 constexpr float kPullScale = 10.0f;
 constexpr float kTinySquare = 0x1.ad7f28p-24f;      // 9.99999941e-08 (0x33D6BF94)
 
-// Frame: r8..r13, fr12..fr15 and pr (44 bytes) and 76 bytes of locals.
-constexpr uint32_t kFrameBytes = 44 + 76;
-
 constexpr int kX = 0, kY = 1, kZ = 2;
 
 // The ball as the net sees it.
@@ -121,7 +118,6 @@ bool push_points(const Net& net, uint32_t kind, const Ball& ball, int axis, bool
 // goal_net_update_slots(net, depth, height, lateral, half steps): the ball's push, the springs, the motion.
 void goal_net_update_slots(uint32_t netAddress, float depth, float height, float lateral, float depthStep,
                            float heightStep, float lateralStep, ContextPointer context) {
-    GuestFrame frame(kFrameBytes);
     const Net net(netAddress);
     const Ball ball{{depth, height, lateral}, {depthStep, heightStep, lateralStep}};
     const uint32_t kind = net.kind();

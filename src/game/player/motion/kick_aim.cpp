@@ -385,7 +385,6 @@ void apply_curve_side(uint32_t kick) {
 // far the kick's heading may stay off the player's base heading; the difference adds curve and speed and changes
 // the pitch (kind 10: the heading) through the flight rows.
 void adjust_flight(uint32_t kick, uint32_t player, uint32_t alternatePower) {
-    GuestFrame frame(36);  // r10..r13, fr12..fr15 and pr
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     const uint32_t baseHeading = load<uint32_t>(ai + kAiBaseHeading);
     if (kWeakPower > load<float>(kick + kKickPower) && load<int16_t>(player + kPlayerAnimation) == kAnimationNoAdjust) {

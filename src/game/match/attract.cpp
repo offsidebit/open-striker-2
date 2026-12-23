@@ -99,7 +99,6 @@ void attract_step(ContextPointer context) {
     constexpr uint8_t kDemoSaved = 5;
     constexpr int32_t kDemoHoldFrames = 1800, kInterruptFrames = 34;
     {
-        GuestFrame frame(8);    // pr and the saved mode
         const int16_t mode = scene_state(context).mode();
         store<uint32_t>(kTitleLate, 0);
         call_game(scene_handler(context));
@@ -128,7 +127,6 @@ void attract_step(ContextPointer context) {
 void interrupt_scene() {
     constexpr uint8_t kDemoScene = 5;
     if (load<uint8_t>(kSavedScene) == kDemoScene) {
-        GuestFrame frame(4);    // pr
         call::match_dispatch_state();
     }
     call::match_attract_interrupt_reset.tail();
@@ -144,7 +142,6 @@ void scene_3_start(ContextPointer context) {
     constexpr int32_t kFrames = 130;
     constexpr uint32_t kSound = 454, kChannel = 11, kChannelMode = 4;
     {
-        GuestFrame frame(8);    // pr and the saved engine word
         store<uint32_t>(load<uint32_t>(context.address + 8) + kRecordWord, kRecordValue);
         call::save_recover_block();
         store<uint16_t>(kDemoFrame, 0);
@@ -162,13 +159,10 @@ void scene_3_start(ContextPointer context) {
 // match_scene_4_pass (scene 4): steps the scene, runs a match frame and goes
 // straight on to the next scene's handler.
 void scene_4_pass(ContextPointer context) {
-    {
-        GuestFrame frame(4);    // pr
-        call::sprite_layer_clear_flags_all_thunk();
-        save_and_advance_scene(context);
-        call::scene_fade_hook_noop();
-        call::match_setup();
-    }
+    call::sprite_layer_clear_flags_all_thunk();
+    save_and_advance_scene(context);
+    call::scene_fade_hook_noop();
+    call::match_setup();
     tail_call_game(scene_handler(context));
 }
 
@@ -177,7 +171,6 @@ void scene_4_pass(ContextPointer context) {
 // time, then gives the scene 1500 frames and steps it.
 void scene_9_start(ContextPointer context) {
     constexpr int32_t kFrames = 1500;
-    GuestFrame frame(4);    // pr
     call::save_recover_block();
     call::match_setup();
     store<uint16_t>(kDemoFrame, 0);
@@ -204,7 +197,6 @@ void demo_scene(ContextPointer context) {
     constexpr uint32_t kTrack = 2;
     constexpr uint8_t kDemoScene = 5;
     const auto frame_count = [] { return static_cast<int32_t>(load<uint16_t>(kDemoFrame)); };
-    GuestFrame frame(8);    // r13 and pr
 
     if (frame_count() == 0) store<uint32_t>(kDemoClock, kStartClock);
     if (!(frame_count() > kCueEnd)) call::clock_sprite_cues_update();
@@ -236,7 +228,6 @@ void scene_1_step(ContextPointer context) {
     constexpr int32_t kNextFrames = 300;
     uint32_t engineWord;
     {
-        GuestFrame frame(20);    // r13, pr and 12 bytes of locals
         const int32_t first = scene_state(context).frames();
         if (first < 60 && first >= 30) call::gfx_flush_dirty_state();
         const int32_t second = scene_state(context).frames();
@@ -357,7 +348,6 @@ void scene_6_title(ContextPointer context) {
     constexpr uint32_t kGroup = 25;
     constexpr uint8_t kDemoScene = 5;
     {
-        GuestFrame frame(20);    // r13, r12, fr15, pr and the saved engine word
         if (step_card_flow()) return;
         if (scene_state(context).frames() >= kFlushFrom) call::gfx_flush_dirty_state();
         if (scene_state(context).frames() >= kEventBase) {
@@ -490,7 +480,6 @@ void scene_10_results(ContextPointer context) {
     constexpr int32_t kEventReset = 1260, kEventFlagged = 1212, kEventSet = 1196, kEventClear = 660;
     constexpr uint32_t kEventValue = 30000;
     constexpr uint8_t kFlaggedCode = 2;
-    GuestFrame frame(24);    // r9..r13 and pr
 
     if (load<uint32_t>(kResultsBuilt) != 0) {
         switch (scene_state(context).frames()) {
@@ -559,10 +548,7 @@ void scene_10_results(ContextPointer context) {
 // match_scene_21_run_state (scene 21 of the handler table): runs the match state machine once, then the common scene
 // end 0C0A4FE4 (a tail call), like the interrupt scene does after an interrupted demonstration.
 void run_state_then_end_scene() {
-    {
-        GuestFrame frame(4);    // pr
-        call::match_dispatch_state();
-    }
+    call::match_dispatch_state();
     call::match_attract_interrupt_reset.tail();
 }
 

@@ -37,7 +37,6 @@ bool meets_role(uint32_t side, uint32_t mask) {
 int32_t role_overlap(ContextPointer context) {
     constexpr int32_t kNever = -2;
     SavedMacl saved_macl;
-    GuestFrame frame(48);  // four saved registers, MACL and five local words
 
     const uint32_t pair = load<uint32_t>(context.address + kContextPair);
     const uint32_t gate_first = load<uint8_t>(pair + kPairFirstGate);

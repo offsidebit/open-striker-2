@@ -110,11 +110,8 @@ void vmu_reset_hotplug_state_and_stop_tasks() {
     constexpr uint32_t kHotplugWord = 0x0C18A584;
     constexpr uint32_t kPortTableIndex = 0x0C129AF0;
     store<uint32_t>(kHotplugWord, 0);
-    {
-        GuestFrame frame(4);  // pr
-        call::util_store_word_idx(load<uint32_t>(kPortTableIndex), 0u);
-        call::save_clear_1024_block();
-    }
+    call::util_store_word_idx(load<uint32_t>(kPortTableIndex), 0u);
+    call::save_clear_1024_block();
     call::save_init_work_tables_helper.tail();
 }
 
@@ -123,12 +120,9 @@ void vmu_reset_hotplug_state_and_stop_tasks() {
 int32_t vmu_shutdown_if_all_slots_idle() {
     constexpr uint32_t kSlotCount = 8;
     constexpr uint32_t kResetHotplug = 0x0C02284C;
-    {
-        GuestFrame frame(16);  // three saved registers and pr
-        for (uint32_t slot = 0; slot < kSlotCount; ++slot) {
-            if (slot != 0) loop_back_edge(0x0C022878);
-            if (static_cast<int32_t>(call::vmu_get_slot_flag(slot)) != 0) return -1;
-        }
+    for (uint32_t slot = 0; slot < kSlotCount; ++slot) {
+        if (slot != 0) loop_back_edge(0x0C022878);
+        if (static_cast<int32_t>(call::vmu_get_slot_flag(slot)) != 0) return -1;
     }
     loop_back_edge(kResetHotplug);
     call::vmu_reset_hotplug_state_and_stop_tasks.tail();

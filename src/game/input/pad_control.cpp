@@ -247,7 +247,6 @@ void Step::run() {
 }  // namespace
 
 void pad_ctrl_step(ContextPointer context) {
-    GuestFrame frame(44);  // six saved registers, the return address and four local words
     Step(context.address).run();
 }
 

@@ -37,9 +37,7 @@ int32_t player_queue_angle(uint32_t player, ContextPointer context) {
 // away from zero, else 0.
 int32_t player_ball_in_reach_or_wide(uint32_t player, ContextPointer context) {
     constexpr uint32_t kCtxWorld = 4, kWorldBall = 14488, kBallSide = 16;
-    constexpr uint32_t kFrameBytes = 4;  // return address
     const float kSideLimit = float_from_bits(0x40951EB8);  // 4.66
-    const GuestFrame frame(kFrameBytes);
     const int32_t closeness = call::ball_dist_from_point(player);
     if (closeness == 1) return 1;
     const uint32_t ball = load<uint32_t>(load<uint32_t>(context.address + kCtxWorld) + kWorldBall);

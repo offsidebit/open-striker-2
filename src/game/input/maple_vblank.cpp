@@ -38,7 +38,6 @@ void maple_vblank_handler() {
     counters.set_external_vblanks(counters.external_vblanks() + 1);
     const uint32_t callback = load<uint32_t>(kFrameCallback);
     if (callback == 0) return;
-    GuestFrame frame(12);  // two saved registers and pr
     call_game(callback, 0, kCallbackSecondArgument, counters.vblanks(), 0);
 }
 
@@ -52,7 +51,6 @@ void sys_run_vblank_callbacks() {
     constexpr uint32_t kServicedVblanks = kCounters + 12;
     constexpr uint32_t kCallbackTable = 0x0C1B19D8;
     constexpr uint32_t kCallbackCount = 32;
-    GuestFrame frame(24);   // r10..r14 and pr
     set_sr(&g_cpu, (get_sr(&g_cpu) & ~kInterruptMaskBits) | kInterruptMaskBits);
     if (load<uint32_t>(kFrameInFlight) != 0) {
         store<uint32_t>(kFrameInFlight, 0);

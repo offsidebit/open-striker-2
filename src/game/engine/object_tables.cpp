@@ -34,7 +34,6 @@ constexpr uint32_t kObjectTableOffset = 56;  // word in the context object: addr
 // Gives a slot a random position: x in [-20, 20], z fixed at 57, y in [3, 7],
 // then sets the two flag bytes to 0 and 1.
 void init_slot_position(uint32_t slot) {
-    GuestFrame frame(8);
     const float x = call::rand_float_abs() * kPositionXRange + kPositionXBase;
     store<float>(slot + kSlotPositionX, x);
     store<float>(slot + kSlotPositionZ, kPositionZ);

@@ -69,9 +69,7 @@ constexpr float kRollScale = 100.0f;
 // 24 and 25 become 28 or 26 by the contact class, codes outside 0..31 are replaced by the fallback code, and the code
 // is then requested (table, mates, 29, 23, 30/31, else the handler of codes 0..10 or a request of 25) and stored.
 void team_choose_action_code(uint32_t side, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 48;  // r8-r13, fr12-fr15, pr and 4 bytes of locals
     const SavedCalleeSavedFloats savedFloats;
-    const GuestFrame frame(kFrameBytes);
     const MatchContext ctx(context);
     const uint32_t sideIndex = side & 0xFF;
     const auto clock = [&] { return load<uint32_t>(context.address + kCtxClock); };

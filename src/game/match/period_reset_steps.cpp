@@ -57,7 +57,6 @@ void clear_layers_and_corner_box() {
 void reset_vars_and_queues(ContextPointer context) {
     constexpr uint32_t kStepHandlers = 0x0C13A2A8;
     {
-        GuestFrame frame(4);   // saved pr
         if (load<uint32_t>(match_state(context) + kStateSwitchRequest) == 1 || load<uint32_t>(kSideToggle) == 1) {
             call::match_switch_sides();
             store<uint32_t>(match_state(context) + kStateSwitchRequest, 0);
@@ -88,7 +87,6 @@ void start_level_reset(ContextPointer context, uint32_t record) {
     constexpr uint32_t kSound = 315;
     constexpr uint32_t kPhaseCount = 20;
     {
-        GuestFrame frame(24);   // saved r9..r13 and pr
         const auto start_class_sounds = [&] {
             const uint32_t classByte = load<uint32_t>(context.address + kContextClassByte);
             call::snd_start_class_sounds(static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(classByte))));
@@ -151,7 +149,6 @@ void reset_counters_and_hud_scores(ContextPointer context) {
     constexpr int16_t kPause = 3;
     bool resumed;   // which tail jump follows: match_copy_side_byte_to_slot or hud_panel_place_sprites
     {
-        GuestFrame frame(16);   // saved r11..r13 and pr
         const uint32_t state = match_state(context);
         if (load<int16_t>(state + kStateKind) == kPause && load<int32_t>(state + kStateTimer) > kBannerTime) {
             call::hud_draw_side_scores();
@@ -210,7 +207,6 @@ void reset_default_fields_and_formation(ContextPointer context) {
     constexpr uint32_t kRecordFormationWord = 520, kRecordMarkX = 524, kRecordFlag = 23, kRecordMarks = 740;
     const uint32_t ctx = context.address;
     const auto timer = [&] { return load<int32_t>(match_state(context) + kStateTimer); };
-    GuestFrame frame(24);   // saved r9..r13 and pr
 
     if (timer() > kFormationTime) {
         const float random = call::rand_float_abs();

@@ -141,31 +141,28 @@ uint32_t sprite_layer_alloc(int32_t layer, uint32_t x, uint32_t y, uint32_t fram
     constexpr uint32_t kVariantBit = 0x8000;
     constexpr int kSizeShift = 3, kPositionShift = 3;
     if (layer >= load<int32_t>(kSpriteLayerCount)) return 0;
-    {
-        GuestFrame guestFrame(28);   // r9-r14 and pr
-        if ((static_cast<uint32_t>(call::asset_lookup_index(frame)) & 0xFFFF) == 0) return 0;
-        if ((frame & kVariantBit) == 0) {
-            call::sprite_layer_free_at_position(layer, x, y, frame);
-            const uint32_t sprite = call::sprite_layer_find_free(layer);
-            if (sprite == 0) return 0;
-            const SpriteSlot slot(sprite);
-            const uint32_t rect = call::asset_get_rect(frame);
-            call::asset_init_info(slot.info());
-            call::asset_fill_info(rect, slot.info());
-            slot.set_x(static_cast<uint16_t>(x));
-            slot.set_y(static_cast<uint16_t>(y));
-            const int32_t width = static_cast<int32_t>(op_ftrc(load<float>(rect + kRectWidth)));
-            slot.set_width(static_cast<uint16_t>(width >> kSizeShift));
-            const int32_t height = static_cast<int32_t>(op_ftrc(load<float>(rect + kRectHeight)));
-            slot.set_height(static_cast<uint16_t>(height >> kSizeShift));
-            slot.set_frame(static_cast<uint16_t>(frame));
-            slot.set_flags(slot.flags() | kSpriteInUse);
-            const float scale = call::sprite_layer_get_scale(layer);
-            const float px = static_cast<float>(static_cast<int32_t>(x << kPositionShift));
-            const float py = static_cast<float>(static_cast<int32_t>(y << kPositionShift));
-            call::asset_info_set_vec3(slot.info(), px, py, scale);
-            return slot.info();
-        }
+    if ((static_cast<uint32_t>(call::asset_lookup_index(frame)) & 0xFFFF) == 0) return 0;
+    if ((frame & kVariantBit) == 0) {
+        call::sprite_layer_free_at_position(layer, x, y, frame);
+        const uint32_t sprite = call::sprite_layer_find_free(layer);
+        if (sprite == 0) return 0;
+        const SpriteSlot slot(sprite);
+        const uint32_t rect = call::asset_get_rect(frame);
+        call::asset_init_info(slot.info());
+        call::asset_fill_info(rect, slot.info());
+        slot.set_x(static_cast<uint16_t>(x));
+        slot.set_y(static_cast<uint16_t>(y));
+        const int32_t width = static_cast<int32_t>(op_ftrc(load<float>(rect + kRectWidth)));
+        slot.set_width(static_cast<uint16_t>(width >> kSizeShift));
+        const int32_t height = static_cast<int32_t>(op_ftrc(load<float>(rect + kRectHeight)));
+        slot.set_height(static_cast<uint16_t>(height >> kSizeShift));
+        slot.set_frame(static_cast<uint16_t>(frame));
+        slot.set_flags(slot.flags() | kSpriteInUse);
+        const float scale = call::sprite_layer_get_scale(layer);
+        const float px = static_cast<float>(static_cast<int32_t>(x << kPositionShift));
+        const float py = static_cast<float>(static_cast<int32_t>(y << kPositionShift));
+        call::asset_info_set_vec3(slot.info(), px, py, scale);
+        return slot.info();
     }
     // Variant frames: the original branches into the free routine with its own frame already popped.
     return static_cast<uint32_t>(call::sprite_layer_free_at_position.tail(layer, x, y, frame));
@@ -193,7 +190,6 @@ void sprite_layer_draw_with_offset(int32_t layer) {
     constexpr int32_t kBlendNormal = 2, kBlendNone = -1;
     constexpr float kSizeUnit = 8.0f;                 // a sprite's size (+8, +10) counts units of 8 screen units
 
-    GuestFrame frame(76);   // r8-r14, fr12-fr15, pr and 28 bytes of locals
     if (layer >= load<int32_t>(kSpriteLayerCount)) return;
     const auto record = [&] { return LayerDrawRecord(sprite_entry(layer).layer()); };
     if ((record().flags() & kLayerEnabled) == 0) return;

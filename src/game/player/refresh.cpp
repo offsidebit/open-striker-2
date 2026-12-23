@@ -13,9 +13,7 @@ namespace vs2::game::player {
 void player_refresh_slot_frame_update_pair(uint32_t player) {
     constexpr uint32_t kUpdateRecord = 628;   // 628 + player: record updated by player_frame_update
     constexpr uint32_t kTailRecord = 964;     // 964 + player: record handed to the tail callee
-    constexpr uint32_t kSavedBytes = 8;       // the original had pushed one register and the return address
     {
-        const GuestFrame frame(kSavedBytes);
         call::player_frame_update(player + kUpdateRecord, load<uint32_t>(player));
     }
     call::player_countdown_timers_12_and_2_fields.tail(player + kTailRecord);
@@ -54,7 +52,6 @@ int32_t slot_in_match_mode(uint32_t player, ContextPointer context) {
     constexpr int32_t kModeSpecial = 10;
     constexpr int32_t kFieldMarker = 18, kFieldLow = 17, kFieldHigh = 22;
     constexpr int32_t kTeamMarkSelected = 3;
-    constexpr uint32_t kFrameBytes = 12;          // two saved registers and the return address
 
     const uint32_t ctx = context.address;
     const uint32_t owner = load<uint32_t>(player + kPlayerOwner);
@@ -92,7 +89,6 @@ int32_t slot_in_match_mode(uint32_t player, ContextPointer context) {
         return slot == static_cast<int32_t>(load<uint32_t>(team_of_side(side) + kTeamSlotB)) ? 1 : 0;
     }
     if (mode2 == kModeScan || mode2 == kModeScanB || mode2 == kModeScanC) {
-        const GuestFrame frame(kFrameBytes);
         const int32_t inactive = static_cast<int8_t>(static_cast<uint32_t>(call::player_get_field78_inactive(owner)));
         const int32_t active = static_cast<int8_t>(static_cast<uint32_t>(call::player_get_field78_active(owner)));
         if (active == kFieldMarker) return 1;

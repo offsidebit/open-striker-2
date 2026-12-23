@@ -123,7 +123,6 @@ void play_phase_frame_step(ContextPointer context) {
         store<int32_t>(clock, std::max<int32_t>(1, load<int32_t>(clock) - frames));
     }
 
-    constexpr uint32_t kFrameBytes = 44;             // six saved registers, three float registers, pr, a local
     constexpr uint32_t kStateFrames = 40, kStateClockA = 52, kStateClockB = 56, kStateRequest = 84;
     constexpr uint32_t kStatePhase = 4;              // s16
     constexpr int32_t kDecisionFrames = 25, kDecisionTime = 90;
@@ -218,7 +217,6 @@ void play_phase_frame_step(ContextPointer context) {
     // for every call after a launch.
     const uint32_t savedFr13 = g_cpu.fr.u[13], savedFr14 = g_cpu.fr.u[14], savedFr15 = g_cpu.fr.u[15];
     {
-        GuestFrame frame(kFrameBytes);
         const uint32_t state = match_state();
         store<uint32_t>(state + kStateFrames, load<uint32_t>(state + kStateFrames) + 1);
 

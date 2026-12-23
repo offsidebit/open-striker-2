@@ -35,7 +35,6 @@ void answer_handover(uint32_t player, ContextPointer context) {
     constexpr uint32_t kBlockEvenB = 0x0C139DE0, kBlockOddB = 0x0C139D10;  // used when the flag is set
     constexpr uint32_t kValueA = 13, kValueB = 15;
     constexpr uint32_t kRequestCode = 5;
-    constexpr uint32_t kSavedBytes = 20;  // four saved registers and the return address
 
     const MatchContext ctx(context);
     const uint32_t owner = load<uint32_t>(player + kPlayerOwner);
@@ -61,10 +60,7 @@ void answer_handover(uint32_t player, ContextPointer context) {
     const int32_t ownerState = static_cast<int32_t>(load<uint32_t>(owner + kOwnerState));
     const int32_t otherState = static_cast<int32_t>(load<uint32_t>(other + kOwnerState));
     if (ownerState != 7 && ownerState != 6 && otherState != 7 && otherState != 6) return;
-    {
-        const GuestFrame frame(kSavedBytes);
-        call::ball_set_action_request(owner, block, value, kRequestCode);
-    }
+    call::ball_set_action_request(owner, block, value, kRequestCode);
     call::ball_set_action_request.tail(other, block, value, kRequestCode);
 }
 
@@ -84,7 +80,6 @@ void request_close_to_active(uint32_t player, ContextPointer context) {
     constexpr uint32_t kRequestParam = 21, kRequestCode = 6;
     const float kEpsilon = float_from_bits(0x33D6BF94);  // 1e-7
     constexpr float kCloseDistance = 4.0f;
-    constexpr uint32_t kSavedBytes = 16;  // three saved registers and the return address
 
     const MatchContext ctx(context);
     const uint32_t owner = load<uint32_t>(player + kPlayerOwner);
@@ -107,10 +102,7 @@ void request_close_to_active(uint32_t player, ContextPointer context) {
     const float distance = kEpsilon > sumSquares ? 0.0f : std::sqrt(sumSquares);
     if (distance > kCloseDistance) return;
 
-    {
-        const GuestFrame frame(kSavedBytes);
-        call::ball_set_action_request(owner, kRequestBlock, kRequestParam, kRequestCode);
-    }
+    call::ball_set_action_request(owner, kRequestBlock, kRequestParam, kRequestCode);
     const float offsetX = load<int8_t>(player + kPlayerSide) == 0 ? 5.0f : -5.0f;
     store<float>(owner + kOwnerPointX, load<float>(player + kPlayerValueX) + offsetX);
     store<float>(owner + kOwnerPointZ, load<float>(player + kPlayerValueZ) + 3.0f);

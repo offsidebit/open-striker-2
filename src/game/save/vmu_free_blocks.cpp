@@ -27,7 +27,6 @@ bool block_is_free(uint32_t drive, int32_t block) {
 // blocks at the start of the table is counted. -255 when there is no usable card, -253 when
 // its system area is not ready.
 int32_t vmu_count_free_blocks(uint32_t drive, int32_t mode) {
-    GuestFrame frame(32);  // five saved registers, pr and two locals
     const int32_t record_offset = static_cast<int16_t>(multiply_s16(kDriveRecordBytes, drive));
     const uint32_t record = kDriveRecords + record_offset;
     if (DriveRecord(record).enabled() == 0) return kErrorNoDrive;

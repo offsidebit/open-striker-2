@@ -69,7 +69,6 @@ uint32_t gfx_begin_lines(uint32_t flags) {
     constexpr uint32_t kFlushStoreQueue = 0x0C0375AA;       // store_queue_flush: pref @address
     constexpr uint32_t kUseSecondList = 1;
     constexpr float kHalf = 0.5f, kMinusOne = -1.0f;
-    constexpr uint32_t kFrameBytes = 8;   // saved r14 and pr
 
     store<float>(kClipRight, load<float>(kViewportWidth) * kHalf);
     store<float>(kClipTop, load<float>(kViewportHeight) * kHalf);
@@ -98,7 +97,6 @@ uint32_t gfx_begin_lines(uint32_t flags) {
     const uint32_t queue = (listAddress & kQueueAddressMask) | kStoreQueueArea;
     for (uint32_t i = 0; i < kHeaderWords; ++i) store<uint32_t>(queue + 4 * i, load<uint32_t>(header + 4 * i));
 
-    GuestFrame frame(kFrameBytes);
     const uint32_t destination = ta_queue_destination(queue);
     const bool fifo = ta_fifo_destination(destination);
     const uint32_t control = load<uint32_t>(header);
@@ -122,8 +120,6 @@ uint32_t gfx_begin_lines(uint32_t flags) {
 // outside endpoint onto the crossed bound until both are inside (returns 1) or both lie beyond the same bound
 // (returns 0). The start point is clipped first.
 int32_t gfx_clip_line(uint32_t start, uint32_t end) {
-    constexpr uint32_t kFrameBytes = 32;                 // seven saved registers and pr
-    GuestFrame frame(kFrameBytes);
     for (;;) {
         const uint32_t startCode = static_cast<uint32_t>(call::gfx_line_outcode(start));
         const uint32_t endCode = static_cast<uint32_t>(call::gfx_line_outcode(end));

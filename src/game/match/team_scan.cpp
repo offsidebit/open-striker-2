@@ -61,8 +61,6 @@ uint32_t team_of(ContextPointer context, uint32_t team) {
 int32_t team_any_in_cone(ContextPointer context, uint32_t asker, uint32_t team, uint32_t heading, float near_limit,
                          float far_limit, float max_offset) {
     const Cone cone{heading, near_limit, far_limit, max_offset};
-    // Saved r10..r13, fr13..fr15, pr and 24 bytes of locals.
-    GuestFrame frame(56);
     const uint32_t record = team_of(context, team);
     for (int32_t i = load<int32_t>(record + kFirstMember); !(i > load<int32_t>(record + kLastMember)); ++i) {
         uint32_t linked;
@@ -77,8 +75,6 @@ uint32_t team_nearest_in_cone(ContextPointer context, uint32_t asker, uint32_t t
                               float far_limit, float max_offset) {
     const Cone cone{heading, near_limit, far_limit, max_offset};
     constexpr float kNoneDistance = 1000.0f;
-    // Saved r9..r13, fr12..fr15, pr and 24 bytes of locals.
-    GuestFrame frame(64);
     const uint32_t record = team_of(context, team);
     float best = kNoneDistance;
     uint32_t nearest = 0;

@@ -17,13 +17,10 @@ namespace vs2::game::player {
 void lane_entry_request(uint32_t /*unused*/, uint32_t /*unused*/, uint32_t actor, ContextPointer context) {
     constexpr uint32_t kActionTable = 0x0C138CB0, kEntryPointers = 0x0C2E65A4;
     constexpr uint8_t kRequested = 3;
-    {
-        GuestFrame frame(12);   // saved fr15 and pr, the actor
-        store<uint8_t>(load<uint32_t>(context.address + 28) + 204, 4);
-        call::player_init_lane_entries_alias();
-        call::player_request_action_with_bit(actor, kActionTable, 33u, 0u);
-        call::player_set_pending_action(0u, 60u, 0.0f, 0.0f);
-    }
+    store<uint8_t>(load<uint32_t>(context.address + 28) + 204, 4);
+    call::player_init_lane_entries_alias();
+    call::player_request_action_with_bit(actor, kActionTable, 33u, 0u);
+    call::player_set_pending_action(0u, 60u, 0.0f, 0.0f);
     const int32_t number = static_cast<int32_t>(load<uint32_t>(load<uint32_t>(context.address + 8) + 176));
     const uint32_t entry = game_div(number, 11) == 0 ? load<uint32_t>(kEntryPointers + 4) : load<uint32_t>(kEntryPointers);
     store<uint8_t>(entry + 1, kRequested);

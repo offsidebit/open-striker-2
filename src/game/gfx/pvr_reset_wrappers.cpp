@@ -11,8 +11,6 @@ namespace vs2::game::gfx {
 int32_t pvr_soft_reset_ta_core() {
     constexpr uint32_t kSoftResetRegister = 8, kIdRegister = 0;
     constexpr uint32_t kResetTaAndCore = 3;
-    constexpr uint32_t kFrameBytes = 8;   // saved r14 and pr
-    GuestFrame frame(kFrameBytes);
     call::pvr_write_reg(kSoftResetRegister, kResetTaAndCore);
     call::pvr_write_reg(kIdRegister, 0u);
     return call::pvr_write_reg(kSoftResetRegister, 0u);

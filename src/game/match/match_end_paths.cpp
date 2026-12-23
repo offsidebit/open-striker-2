@@ -199,7 +199,6 @@ void rank_and_refresh_frame(ContextPointer context) {
 void input_buttons_free_check(ContextPointer context) {
     constexpr int32_t kSkippableBelow = 880;
     {
-        const GuestFrame frame(12);   // r13, r12 and pr
         const uint32_t record = options(context);
         const uint32_t side = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(record + kOptionsSide)));
         if (load<int32_t>(match_state(context) + kStateTimer) < kSkippableBelow && load<uint8_t>(record + 11) != 4 &&
@@ -218,10 +217,7 @@ void input_buttons_free_check(ContextPointer context) {
 // match_init_state_two_param_sets_then_phase @0C0C4CD2: initialises the motion record's two parameter sets, then
 // sets play phase 23 (a tail call).
 void init_two_param_sets_then_phase(ContextPointer context) {
-    {
-        const GuestFrame frame(4);   // pr
-        call::player_init_state_two_param_sets(load<uint32_t>(context.address + kCtxMotion));
-    }
+    call::player_init_state_two_param_sets(load<uint32_t>(context.address + kCtxMotion));
     call::match_set_play_phase.tail(23u);
 }
 
@@ -600,17 +596,14 @@ namespace vs2::game::player {
 // +8 = 0; +108 / +24 / +36 = 0, +112 / +28 / +40 = 0.5, +116 / +32 / +44 = -30) and its byte +176 to 19, resets
 // the screen fade and starts fade 3 over 80 frames (a tail call).
 void reset_motion_fade_tail(uint32_t record) {
-    {
-        const GuestFrame frame(8);   // r13 and pr
-        call::player_reset_motion(record);
-        store<float>(record, match::bits(0x41800000));
-        store<float>(record + 4, match::bits(0x41200000));
-        for (uint32_t offset : {8u, 108u, 24u, 36u}) store<float>(record + offset, 0.0f);
-        for (uint32_t offset : {112u, 28u, 40u}) store<float>(record + offset, match::bits(0x3F000000));
-        for (uint32_t offset : {116u, 32u, 44u}) store<float>(record + offset, match::bits(0xC1F00000));
-        store<uint8_t>(record + 176, 19);
-        call::screen_fade_reset();
-    }
+    call::player_reset_motion(record);
+    store<float>(record, match::bits(0x41800000));
+    store<float>(record + 4, match::bits(0x41200000));
+    for (uint32_t offset : {8u, 108u, 24u, 36u}) store<float>(record + offset, 0.0f);
+    for (uint32_t offset : {112u, 28u, 40u}) store<float>(record + offset, match::bits(0x3F000000));
+    for (uint32_t offset : {116u, 32u, 44u}) store<float>(record + offset, match::bits(0xC1F00000));
+    store<uint8_t>(record + 176, 19);
+    call::screen_fade_reset();
     call::screen_fade_start.tail(3u, 80u);
 }
 
@@ -618,7 +611,6 @@ void reset_motion_fade_tail(uint32_t record) {
 // limits +108 / +24 / +36 = 0, +112 / +28 / +40 = 1.5, +116 / +32 / +44 = -40, +0 = 5, +4 = 20, +8 = 25 and the byte
 // +176 to 22.
 void reset_motion_turn_limits(uint32_t record) {
-    const GuestFrame frame(8);   // r13 and pr
     call::player_reset_motion(record);
     call::player_reset_turn_state(record);
     for (uint32_t offset : {108u, 24u, 36u}) store<float>(record + offset, 0.0f);

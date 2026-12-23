@@ -127,8 +127,6 @@ void advance_log(const NetBall& ball) {
 void step_goal_nets(ContextPointer context, uint32_t objectAddress, float goalLineX, float topDepth, float groundDepth,
                     float postZ) {
     const NetBall ball(objectAddress);
-    // r8-r13, fr12-fr15, pr and 80 bytes of locals.
-    GuestFrame frame(124);
 
     // The entry the next event goes to and the one before it (the log wraps for reading).
     int32_t count = load<int8_t>(ball.log_count_address());

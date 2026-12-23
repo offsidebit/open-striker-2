@@ -15,7 +15,6 @@ namespace vs2::game::player {
 // player_pair_line_up(first, second): player numbers. Point and offsets in world units; the facing point's x is
 // 10 for a player whose s8 +14 is 1, else -10.
 void pair_line_up(uint32_t firstNumber, uint32_t secondNumber, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 48;   // r11..r13, fr12..fr15, pr and 16 bytes of locals
     constexpr uint32_t kFlaggedLeadActions = 0x0C139CF0, kLeadActions = 0x0C139D10, kPartnerActions = 0x0C139D30;
     constexpr uint32_t kRequestParam = 15, kRequestExtra = 5;
 
@@ -32,7 +31,6 @@ void pair_line_up(uint32_t firstNumber, uint32_t secondNumber, ContextPointer co
     constexpr float kAlong = -0.59f;               // 0xBF170A3D
     constexpr float kAside = -0.04f;               // 0xBD23D70A
 
-    const GuestFrame frame(kFrameBytes);
     const MatchContext match(context);
     uint32_t lead = match.player(static_cast<int32_t>(firstNumber));
     uint32_t partner = match.player(static_cast<int32_t>(secondNumber));

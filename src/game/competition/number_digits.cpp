@@ -29,11 +29,9 @@ uint32_t digit_sprite(uint32_t table, int32_t digit) {
 // 16 units to its left. The original keeps its scale and position in fr13..fr15 and restores them before it ends
 // with a tail call that draws the ones digit.
 void draw_two_digit_number(int32_t value, float x, float y) {
-    constexpr uint32_t kFrameBytes = 20;  // saved register, fr13..fr15 and the return address
     uint32_t onesSprite;
     {
         const SavedCalleeSavedFloats savedFloats;
-        const GuestFrame frame(kFrameBytes);
         if (value > kDigitBase - 1) {
             call::hud_draw_unit_sprite(digit_sprite(kTwoDigitSprites, game_div(value, kDigitBase)),
                             x + kTensOffset, y, kTwoDigitScale);
@@ -46,9 +44,7 @@ void draw_two_digit_number(int32_t value, float x, float y) {
 // competition_draw_three_digit_number @0C0860E8: the same for up to three digits (hundreds digit 32 units to the left, above 99; tens
 // digit, above 9), with the three-digit style's sprites and scale. It ends with an ordinary call.
 void draw_three_digit_number(int32_t value, float x, float y) {
-    constexpr uint32_t kFrameBytes = 32;  // four saved registers, fr13..fr15 and the return address
     const SavedCalleeSavedFloats savedFloats;
-    const GuestFrame frame(kFrameBytes);
     if (value > kHundred - 1) {
         call::hud_draw_unit_sprite(digit_sprite(kThreeDigitSprites, game_div(value, kHundred)),
                         x + kHundredsOffset, y, kThreeDigitScale);

@@ -40,7 +40,6 @@ constexpr uint32_t kWorldFlag = 14680;          // s8 of the world
 // ai_action_weight @0C0E25F4: the weight of `action` for AI state record `record`. `previous` is returned unchanged
 // for an action of kind 24 outside phase 6 (see last_float.h).
 float ai_action_weight(uint32_t record, uint32_t action, float previous, ContextPointer context) {
-    constexpr uint32_t kSavedBytes = 24;  // four registers, fr15 and pr
     constexpr float kRangeScale = 0x1.b33332p-1f;       // 0.85 (0x3F599999)
     constexpr float kTeamFlagScale = 0x1.bd70a2p-1f;    // 0.87 (0x3F5EB851)
     constexpr float kCode509Scale = 0x1.199998p+1f;     // 2.2 (0x400CCCCC)
@@ -54,7 +53,6 @@ float ai_action_weight(uint32_t record, uint32_t action, float previous, Context
     constexpr int32_t kCounterLimit = 240;
     constexpr int16_t kPhaseHalved = 6;
 
-    const GuestFrame frame(kSavedBytes);
     const MatchContext ctx(context);
     const uint32_t player = load<uint32_t>(record + kStatePlayer);
     const auto rate = [&](uint32_t index) { return load<float>(record + kStateRates + 4 * index); };

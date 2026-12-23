@@ -18,9 +18,6 @@ namespace {
 
 // Game routines called through the game's calling convention.
 
-// Saved r8..r13, fr15 and pr, plus 44 bytes of locals.
-constexpr uint32_t kFrameBytes = 6 * 4 + 4 + 4 + 44;
-
 // The AI record.
 constexpr uint32_t kAiAngle = 148;      // word: a direction angle tested against the team's arc
 constexpr uint32_t kAiEnabled = 252;    // word: zero skips the main chain of tests
@@ -66,7 +63,6 @@ int32_t pass_state_code(uint32_t ai, uint32_t player, ContextPointer context) {
     const uint32_t profile = load<uint32_t>(player + Player::kTeamPointer);
     const auto ball = [&match] { return load<uint32_t>(match.world() + kWorldBall); };
 
-    const GuestFrame frame(kFrameBytes);
     const uint8_t blocked = static_cast<uint8_t>(static_cast<uint32_t>(call::ai_entry_code_blocked(player)));
     const uint8_t mode = load<uint8_t>(profile + kProfileMode);
     const uint8_t modeB = load<uint8_t>(profile + kProfileModeB);

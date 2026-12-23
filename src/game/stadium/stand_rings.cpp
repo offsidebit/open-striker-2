@@ -48,8 +48,6 @@ constexpr int32_t kHeadingOffset = 18432;
 constexpr int32_t kViewSpan = 36864;
 constexpr int32_t kInView = 1;
 
-constexpr uint32_t kFrameBytes = 6 * 4 + 4 + 28;   // r8..r13, pr and 28 bytes of locals
-
 // The section-in-view flags (stadium_state.h).
 void set_flag(uint32_t word, int32_t value) { section_flags("stadium_draw_visible_sections_25610").set(word, value); }
 bool flag_set(uint32_t word) { return section_flags("stadium_draw_visible_sections_25610").in_view(word); }
@@ -101,7 +99,6 @@ constexpr RingModels kRingModels[] = {
 // section word.
 void draw_visible_sections_b(uint32_t object, ContextPointer context) {
     math::require_single_moves("stadium_draw_visible_sections_25610 entered with FPSCR.SZ=1");
-    GuestFrame frame(kFrameBytes);
     const uint16_t heading = view_heading(context);
     const uint32_t stadiumMode = load<uint8_t>(load<uint32_t>(context.address + kCtxStadium) + kStadiumMode);
 

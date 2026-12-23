@@ -42,7 +42,6 @@ int32_t vmu_init_work_buffers(int32_t layout_blocks, uint32_t port_mask, uint32_
     const uint32_t table_blocks = load<uint32_t>(kTableBlocksByLayout + 4 * layout);
     const uint32_t directory_blocks = load<uint32_t>(kDirectoryBlocksByLayout + 4 * layout);
 
-    GuestFrame frame(52);  // seven saved registers, pr and five locals
     const uint32_t slice_bytes = (static_cast<uint32_t>(layout_blocks) << kBlockShift) + kPrefixBytes;
     const uint32_t directory_offset = ((table_blocks + 1) << kBlockShift) + kPrefixBytes;
     uint32_t slice = buffer;

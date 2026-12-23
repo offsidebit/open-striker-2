@@ -118,8 +118,6 @@ void ta_reset_state() {
     constexpr uint32_t kVblankCount = 0x0C23A9CC, kWaitVblanks = 10;
     constexpr uint32_t kRenderBusy = 0x0C23A864, kListEndPending = 0x0C23A868, kSingleBuffer = 0x0C23A9A0;
     constexpr uint32_t kIdleHook = 0x0C23A8C4, kIdleHookArgument = 0x0C23A8C8;
-    constexpr uint32_t kFrameBytes = 12;   // r13, r14 and pr
-    GuestFrame frame(kFrameBytes);
     store<uint32_t>(kSlotStates, kSlotFree);
     for (uint32_t slot = 1; slot < kSlotCount; ++slot) store<int32_t>(kSlotStates + 4 * slot, kSlotUnused);
     store<uint32_t>(kFillingSlot, 0);

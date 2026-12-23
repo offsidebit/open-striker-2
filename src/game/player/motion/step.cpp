@@ -70,7 +70,6 @@ void player_step_counter_at_boundary(uint32_t player, uint32_t counter, ContextP
     constexpr uint32_t kTeamRoles = 0x8D;                 // s8 at +0 and +4
     constexpr uint32_t kRoleOffset = 4;
     constexpr int32_t kCounterMax = 10;
-    constexpr uint32_t kFrameBytes = 20;                  // r11-r13, pr and 4 bytes of locals
     const MatchContext ctx(context);
     const uint32_t team = ctx.team(load<int8_t>(player + kPlayerTeamByte));
     const int8_t role = load<int8_t>(player + (load<int8_t>(team + kTeamMode) == 0 ? kRoleNormal : kRoleAlternate));
@@ -81,7 +80,6 @@ void player_step_counter_at_boundary(uint32_t player, uint32_t counter, ContextP
     }
     const bool beyond = load<float>(ctx.world() + kWorldTargetZ) > 0.0f;
     const int8_t slot = load<int8_t>(team + (beyond ? kSlotBeyond : kSlotWithin));
-    const GuestFrame frame(kFrameBytes);
     const int32_t flagged = call::player_kind_flag_test(static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(team + kTeamKind))), kKindFlags);
     const bool alternate = flagged == 0 ? slot != 0 : slot == 0;
     if (load<int8_t>(team + kTeamRoles + (alternate ? kRoleOffset : 0)) != role) return;

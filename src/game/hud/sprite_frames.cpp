@@ -24,19 +24,15 @@ void draw_bordered_panel(uint32_t centre, uint32_t edge, float border, float x, 
                          float alpha, float z) {
     float edgeScale, spanScale;
     const float heightScale = height / kUnit;
-    {
-        // Saved r13, fr12..fr15, pr and 32 bytes of locals.
-        GuestFrame frame(56);
-        if ((centre & 0xFFFF) != kNoSprite) {
-            call::hud_draw_sprite_alpha(centre, x, y, width / kUnit, heightScale, z, alpha);
-        }
-        if ((edge & 0xFFFF) == kNoSprite) return;
-        edgeScale = border / kUnit;
-        spanScale = (2.0f * border + width) / kUnit;
-        call::hud_draw_sprite_alpha(edge, x - border, y - border, spanScale, edgeScale, z, alpha);
-        call::hud_draw_sprite_alpha(edge, x - border, y, edgeScale, heightScale, z, alpha);
-        call::hud_draw_sprite_alpha(edge, x - border, y + height, spanScale, edgeScale, z, alpha);
+    if ((centre & 0xFFFF) != kNoSprite) {
+        call::hud_draw_sprite_alpha(centre, x, y, width / kUnit, heightScale, z, alpha);
     }
+    if ((edge & 0xFFFF) == kNoSprite) return;
+    edgeScale = border / kUnit;
+    spanScale = (2.0f * border + width) / kUnit;
+    call::hud_draw_sprite_alpha(edge, x - border, y - border, spanScale, edgeScale, z, alpha);
+    call::hud_draw_sprite_alpha(edge, x - border, y, edgeScale, heightScale, z, alpha);
+    call::hud_draw_sprite_alpha(edge, x - border, y + height, spanScale, edgeScale, z, alpha);
     call::hud_draw_sprite_alpha.tail(edge, x + width, y, edgeScale, heightScale, z, alpha);
 }
 
@@ -48,8 +44,6 @@ void draw_tile_grid(float z) {
                        kBottomRight = 18607;
     constexpr int32_t kColumns = 4, kRowsEnd = 60, kPitch = 20;
     const auto at = [](int32_t units) { return static_cast<float>(units) * kUnit; };
-    // Saved r8..r13, fr12..fr15, pr and a local.
-    GuestFrame frame(48);
     for (int32_t column = 0; column < kColumns; ++column) {
         const int32_t left = column * kPitch;
         for (int32_t top = 0; top < kRowsEnd; top += kPitch) {
@@ -72,12 +66,8 @@ void draw_top_strip(float z) {
     constexpr int32_t kPieces = 5;
     constexpr float kTop = 32.0f;
     constexpr float kPieceX[kPieces] = {0.0f, 128.0f, 256.0f, 384.0f, 512.0f};
-    {
-        // Saved fr14, fr15 and pr.
-        GuestFrame frame(12);
-        for (int32_t piece = 0; piece + 1 < kPieces; ++piece) {
-            call::hud_draw_unit_sprite(kFirstSprite + piece, kPieceX[piece], kTop, z);
-        }
+    for (int32_t piece = 0; piece + 1 < kPieces; ++piece) {
+        call::hud_draw_unit_sprite(kFirstSprite + piece, kPieceX[piece], kTop, z);
     }
     call::hud_draw_unit_sprite.tail(kFirstSprite + kPieces - 1, kPieceX[kPieces - 1], kTop, z);
 }

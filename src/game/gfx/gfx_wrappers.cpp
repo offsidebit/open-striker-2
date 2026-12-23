@@ -96,7 +96,6 @@ void tex_upload_block(uint32_t destination, uint32_t source, uint32_t sizeCode) 
 
 // Flushes the two frame-buffer sort queues.
 void tex_flush_sort_queues() {
-    GuestFrame frame(4);  // pr
     call::kmiFBSortQueue();
     call::tex_flush_sort_pair();
 }
@@ -105,7 +104,6 @@ void tex_flush_sort_queues() {
 // head pointers: (+8, +12, +0, +4) go to the processing routine. Returns the first non-zero result, else 0.
 uint32_t tex_flush_sort_pair() {
     constexpr uint32_t kFirstLists = 0x0C18AE1C, kSecondLists = 0x0C18AE30;
-    GuestFrame frame(8);  // saved r14 and pr
     auto process = [](uint32_t lists) {
         return static_cast<uint32_t>(call::tex_bank_compact(lists + 8, lists + 12, lists, lists + 4));
     };

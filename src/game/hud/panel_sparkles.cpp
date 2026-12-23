@@ -51,8 +51,6 @@ constexpr uint32_t kTeamKeyRedraw = 285;            // three bytes, one per key
 void panel_random_sparkle(uint32_t, uint32_t side_word, uint32_t key_word, uint32_t first_word,
                           ContextPointer context) {
     const uint8_t second = stack_argument<uint8_t>(0);
-    // Saved r8..r13, fr12, pr and one local.
-    GuestFrame frame(36);
     const match::MatchContext controller(context);
     const uint32_t side = side_word & 0xFF;
     const uint32_t key = key_word & 0xFF;
@@ -104,8 +102,6 @@ uint32_t panel_sparkle_spawn(uint32_t panel, uint32_t side_word, ContextPointer 
     const uint32_t x = kSideWidth * side + kSideX;
     uint32_t y;
     {
-        // Saved r8..r13, fr15, pr and three locals (the match record at +8 is stored and never read back).
-        GuestFrame frame(44);
         // 0C09C43C..0C09C488 test the slot (state 37 or word +0x14 == 1) and the other side's slot, but the
         // result (T) is overwritten before any branch: only loads, so nothing to mirror.
         y = call::gd_status_second_word_get() + kSlotTop;

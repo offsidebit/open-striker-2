@@ -73,8 +73,6 @@ float onto_band_edge(uint32_t player, float limit, ContextPointer context) {
 //  * +20: the team scale times 41.5 + 2.75 * step for the step in -3..2 whose direction from the world object to
 //    (scale * (41.5 + 2.75 * step), +24) is closest to the player's heading (the first such on ties).
 void place_heading_target(uint32_t targets, uint32_t player, ContextPointer context) {
-    // Six saved registers, fr13..fr15, pr, macl and 44 bytes of locals (seven angle differences among them).
-    const GuestFrame frame(88);
     const int32_t team = load<int8_t>(player + kPlayerTeam);
     const uint32_t target = targets + kTargetSize * static_cast<uint32_t>(team);
     const uint32_t teamRecord = load<uint32_t>(context.address + kContextTeams + 4 * static_cast<uint32_t>(team));

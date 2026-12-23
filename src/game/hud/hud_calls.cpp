@@ -36,10 +36,7 @@ void release_banner_slot(uint32_t entry, uint32_t count) {
 void place_default_sprite() {
     constexpr uint32_t kLayerOffset = 7, kGroup = 3, kFrame = 19461;
     uint32_t layer;
-    {
-        GuestFrame frame(4);    // saved pr
-        layer = call::gd_status_first_word_get();
-    }
+    layer = call::gd_status_first_word_get();
     call::sprite_layer_free_at_position.tail(0u, kGroup, layer + kLayerOffset, kFrame);
 }
 
@@ -56,11 +53,8 @@ void place_record_sprite(uint32_t record) {
 // hud_reset_banners: resets the HUD banners: releases them all (for the object at
 // +0x20 of the context), then releases both sets of sound channels.
 void reset_banners() {
-    {
-        GuestFrame frame(4);    // saved pr
-        call::hud_banner_release_all();
-        call::snd_release_slots(0u);
-    }
+    call::hud_banner_release_all();
+    call::snd_release_slots(0u);
     call::snd_release_slots.tail(1u);
 }
 
@@ -68,7 +62,6 @@ void reset_banners() {
 // clears its slot range (count taken from +0x114), frees it and forgets it.
 void release_slot_a() {
     constexpr uint32_t kEntry = 144, kCount = 276;
-    GuestFrame frame(8);    // saved r13 and pr
     if (load<uint32_t>(kHudAssets + kEntry) == 0) return;
     call::slot_table_clear_range(load<uint32_t>(kHudAssets + kEntry), load<uint32_t>(kHudAssets + kCount));
     call::asset_free_entry(load<uint32_t>(kHudAssets + kEntry));
@@ -79,10 +72,7 @@ void release_slot_a() {
 // when they are set (the handles stay).
 void release_slots_c() {
     constexpr uint32_t kEntryA = 176, kEntryB = 180;
-    {
-        GuestFrame frame(8);    // saved r13 and pr
-        if (load<uint32_t>(kHudAssets + kEntryA) != 0) call::asset_free_entry(load<uint32_t>(kHudAssets + kEntryA));
-    }
+    if (load<uint32_t>(kHudAssets + kEntryA) != 0) call::asset_free_entry(load<uint32_t>(kHudAssets + kEntryA));
     // The original frees the second entry with a jump, after popping its frame.
     if (load<uint32_t>(kHudAssets + kEntryB) != 0) call::asset_free_entry(load<uint32_t>(kHudAssets + kEntryB));
 }
@@ -106,7 +96,6 @@ int32_t entry_needs_display(ContextPointer context, uint32_t entry, uint32_t sid
 // hud_release_banner_slots_0x94_0x98: releases the banner slots +0x94 and +0x98 of the
 // asset block (counts at +0x10C and +0x110).
 void release_slots_b() {
-    GuestFrame frame(8);    // saved r13 and pr
     release_banner_slot(kHudAssets + 148, kHudAssets + 268);
     release_banner_slot(kHudAssets + 152, kHudAssets + 272);
 }
@@ -114,7 +103,6 @@ void release_slots_b() {
 // hud_release_banner_slots_0x9c_0xa0: releases the banner slots +0x9C and +0xA0 (counts at
 // +0x100 and +0x104).
 void release_slots_d() {
-    GuestFrame frame(8);    // saved r13 and pr
     release_banner_slot(kHudAssets + 156, kHudAssets + 256);
     release_banner_slot(kHudAssets + 160, kHudAssets + 260);
 }
@@ -122,12 +110,9 @@ void release_slots_d() {
 // hud_banner_release_all: releases every banner slot (the last group as a
 // tail call).
 void banner_release_all() {
-    {
-        GuestFrame frame(4);    // saved pr
-        call::hud_release_banner_slot_0x90();
-        call::hud_release_banner_slots_0x94_0x98();
-        call::hud_free_asset_entries_0xb0_0xb4();
-    }
+    call::hud_release_banner_slot_0x90();
+    call::hud_release_banner_slots_0x94_0x98();
+    call::hud_free_asset_entries_0xb0_0xb4();
     call::hud_release_banner_slots_0x9c_0xa0.tail();
 }
 
@@ -141,7 +126,6 @@ void banner_load_a(uint32_t index) {
     constexpr uint32_t kEntry = kHudAssets + 144, kCount = kHudAssets + 276, kSize = kHudAssets + 226;
     const uint32_t count = kCounts + 4 * index;
     {
-        GuestFrame frame(20);    // saved r13, pr and three locals
         call::hud_release_banner_slot_0x90();
         store<uint32_t>(kEntry, load<uint32_t>(kEntryHandle));
         store<uint32_t>(kCount, load<uint32_t>(count));
@@ -174,7 +158,6 @@ void banner_load_b(uint32_t banner, uint32_t dataA, uint32_t dataB) {
         call::asset_bind_block(load<uint32_t>(slot.entry), load<uint32_t>(kAssetData), size);
     };
     {
-        GuestFrame frame(36);    // saved r11..r13, pr and 20 bytes of locals
         const uint32_t firstSize = load<uint16_t>(kFirst.size);
         call::hud_release_banner_slots_0x94_0x98();
         load_slot(kFirst, firstSize, dataA);
@@ -198,13 +181,10 @@ void banner_load_pair(uint32_t first, uint32_t second) {
         call::asset_bind_block(load<uint32_t>(entry), load<uint32_t>(kAssetData),
                   static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(size))));
     };
-    {
-        GuestFrame frame(16);    // saved r13, pr and the two banners
-        call::hud_free_asset_entries_0xb0_0xb4();
-        load_entry(first, kEntryA, kSizeA);
-        call::slot_table_insert_range(load<uint32_t>(kEntryA), kCountA);
-        load_entry(second, kEntryB, kSizeB);
-    }
+    call::hud_free_asset_entries_0xb0_0xb4();
+    load_entry(first, kEntryA, kSizeA);
+    call::slot_table_insert_range(load<uint32_t>(kEntryA), kCountA);
+    load_entry(second, kEntryB, kSizeB);
     call::slot_table_insert_range.tail(load<uint32_t>(kEntryB), kCountB);
 }
 
@@ -240,8 +220,6 @@ void load_assets() {
         return static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(address)));
     };
     {
-        // Saved r8..r13, pr and the descriptor cursor.
-        GuestFrame frame(32);
         const uint32_t data = load<uint32_t>(kAssetData);
         store<uint32_t>(kLinkedA, kLinkedAddressA & kAlignMask);
         store<uint32_t>(kLinkedB, kLinkedAddressB & kAlignMask);
@@ -276,11 +254,7 @@ void load_assets() {
     }
     store<uint32_t>(kTailEntryA, load<uint32_t>(kTailHandleA));
     store<uint32_t>(kTailEntryB, load<uint32_t>(kTailHandleB));
-    {
-        // The shared tail's saved r13 and pr.
-        GuestFrame frame(8);
-        call::asset_load(kTailAsset, load<uint32_t>(kTailEntryA));
-    }
+    call::asset_load(kTailAsset, load<uint32_t>(kTailEntryA));
     call::asset_load.tail(kTailAsset, load<uint32_t>(kTailEntryB));
 }
 
@@ -299,7 +273,6 @@ void load_banner_set(uint32_t set, ContextPointer context) {
     constexpr int32_t kOwnCode = 38, kOwnCodeAlternate = 39;
     const auto banner = [set] { return static_cast<uint32_t>(load<uint8_t>(set + kBanner)); };
     {
-        GuestFrame frame(16);    // saved r11..r13 and pr
         int32_t first = load<int8_t>(set + kFirstCode);
         int32_t second = load<int8_t>(set + kSecondCode);
         call::hud_banner_load_slot_0x90(banner());
@@ -321,20 +294,14 @@ void load_banner_set(uint32_t set, ContextPointer context) {
 // context (hud_load_banner_set), then runs 0C115908 as a tail call.
 void show_player_banner_pair(ContextPointer context) {
     constexpr uint32_t kBannerOwner = 0x20;
-    {
-        GuestFrame frame(4);    // saved pr
-        call::hud_load_banner_set(load<uint32_t>(context.address + kBannerOwner));
-    }
+    call::hud_load_banner_set(load<uint32_t>(context.address + kBannerOwner));
     call::match_release_snd_slots.tail();
 }
 
 // hud_draw_team_scores: hands the two teams' scores (the match record's bytes +50 and +86, as two digits each) to the
 // empty stub 0C116C28; the second call is a tail call.
 void draw_team_scores() {
-    {
-        GuestFrame frame(16);    // saved r13, pr and 8 bytes of locals
-        call::hud_team_score_digits_hook_noop();
-    }
+    call::hud_team_score_digits_hook_noop();
     call::hud_team_score_digits_hook_noop.tail();
 }
 
@@ -353,21 +320,17 @@ void load_fixed_entry() {
     constexpr uint32_t kEntryHandle = 0x0C1A2790;
     constexpr uint32_t kSize = 0x0C1A27E6;        // s16
     constexpr uint32_t kEntryAsset = 405, kDataAsset = 406;
-    {
-        GuestFrame frame(8);    // saved r13 and pr
-        store<uint32_t>(kFixedEntry, load<uint32_t>(kEntryHandle));
-        call::asset_load(kEntryAsset, load<uint32_t>(kFixedEntry));
-        call::asset_load(kDataAsset, load<uint32_t>(kAssetData));
-        call::asset_bind_block(load<uint32_t>(kFixedEntry), load<uint32_t>(kAssetData),
-                  static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(kSize))));
-    }
+    store<uint32_t>(kFixedEntry, load<uint32_t>(kEntryHandle));
+    call::asset_load(kEntryAsset, load<uint32_t>(kFixedEntry));
+    call::asset_load(kDataAsset, load<uint32_t>(kAssetData));
+    call::asset_bind_block(load<uint32_t>(kFixedEntry), load<uint32_t>(kAssetData),
+              static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(kSize))));
     call::slot_table_insert_range.tail(load<uint32_t>(kFixedEntry), kFixedEntryCount);
 }
 
 // hud_release_fixed_entry: releases the fixed asset slot +128 when it is loaded: clears its 26611 slot-table entries,
 // frees it and forgets it.
 void release_fixed_entry() {
-    GuestFrame frame(8);    // saved r13 and pr
     if (load<uint32_t>(kFixedEntry) == 0) return;
     call::slot_table_clear_range(load<uint32_t>(kFixedEntry), kFixedEntryCount);
     call::asset_free_entry(load<uint32_t>(kFixedEntry));

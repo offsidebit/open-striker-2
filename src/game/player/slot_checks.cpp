@@ -21,7 +21,6 @@ int32_t check_action_row_masks(uint32_t player, ContextPointer context) {
     constexpr uint32_t kActionByte = 100, kPlayerTeam = 12, kCtxRowMasks = 92;
     const int32_t action = load<int8_t>(player + kActionByte);
     if (action != 1) return action;
-    const GuestFrame frame(8);   // r13 and pr
     const int32_t team = load<int8_t>(player + kPlayerTeam);
     const uint32_t masks = load<uint32_t>(context.address + kCtxRowMasks + 4 * static_cast<uint32_t>(team));
     const int32_t overlap = call::ai_table_row_overlaps_masks(masks);

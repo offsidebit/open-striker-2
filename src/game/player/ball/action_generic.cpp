@@ -14,10 +14,6 @@
 namespace vs2::game::player {
 namespace {
 
-// Mode 1 saves r8..r13, pr and MACL; the other modes also keep one local word (the team record, later the clock).
-constexpr uint32_t kFrameSingle = 6 * 4 + 4 + 4;
-constexpr uint32_t kFrameGeneral = 6 * 4 + 4 + 4 + 4;
-
 // The match context (r14).
 constexpr uint32_t kCtxState = 8;
 constexpr uint32_t kCtxWorld = 4;
@@ -141,7 +137,6 @@ void start_action_generic(uint32_t record, uint32_t player, uint32_t mode, Conte
         uint32_t entry, aimed;
         {
             const SavedMacl savedMacl;
-            const GuestFrame frame(kFrameSingle);
             const int8_t side = load<int8_t>(player + kPlayerSide);
             const uint32_t ai = load<uint32_t>(player + kPlayerAi);
             store<uint8_t>(record + kRecordEntryIndex, side != 0 ? 1 : 0);
@@ -156,7 +151,6 @@ void start_action_generic(uint32_t record, uint32_t player, uint32_t mode, Conte
     }
 
     const SavedMacl savedMacl;
-    const GuestFrame frame(kFrameGeneral);
     const uint32_t team = load<uint32_t>(context.address + kCtxTeams + 4 * load<int8_t>(player + kPlayerSide));
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     store<uint8_t>(record + kRecordEntryIndex, kEntryGeneral);

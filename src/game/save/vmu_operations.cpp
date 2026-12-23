@@ -24,8 +24,6 @@ void set_parameters(uint32_t slot, uint32_t p1, uint32_t p2, uint32_t p3, uint32
 // Starts operation 1 on `slot` (parameters: the slot number and zeros).
 int32_t vmu_begin_operation_1(uint32_t slot) {
     constexpr uint32_t kOperation = 1;
-    constexpr uint32_t kFrameBytes = 12;   // two saved registers and pr
-    GuestFrame frame(kFrameBytes);
     if (call::vmu_get_slot_flag(slot) != 0) return kBusy;
     call::vmu_set_slot_operation(slot, kOperation);
     set_parameters(slot, slot, 0, 0, 0, 0, 0);
@@ -60,8 +58,6 @@ int32_t vmu_begin_operation_11(uint32_t slot, uint32_t name, uint32_t a, uint32_
 // Starts operation 18 on `slot` (parameters: the slot number and zeros).
 int32_t vmu_begin_operation_18(uint32_t slot) {
     constexpr uint32_t kOperation = 18;
-    constexpr uint32_t kFrameBytes = 12;   // two saved registers and pr
-    GuestFrame frame(kFrameBytes);
     if (call::vmu_get_slot_flag(slot) != 0) return kBusy;
     call::vmu_set_slot_operation(slot, kOperation);
     set_parameters(slot, slot, 0, 0, 0, 0, 0);
@@ -71,8 +67,6 @@ int32_t vmu_begin_operation_18(uint32_t slot) {
 // Starts operation 7 on `slot` with the name `name` (parameters: the slot number, the name and zeros).
 int32_t vmu_begin_operation_7(uint32_t slot, uint32_t name) {
     constexpr uint32_t kOperation = 7;
-    constexpr uint32_t kFrameBytes = 16;   // three saved registers and pr
-    GuestFrame frame(kFrameBytes);
     if (call::vmu_get_slot_flag(slot) != 0) return kBusy;
     call::vmu_set_slot_operation(slot, kOperation);
     set_parameters(slot, slot, name, 0, 0, 0, 0);

@@ -30,8 +30,6 @@ uint32_t stack_header(int8_t slot) { return kStackHeaders + kHeaderSize * static
 // lengths, then the translation by -eye.
 void look_at(uint32_t eye, uint32_t target, uint32_t rollArgument) {
     const uint32_t roll = rollArgument & 0xFFFF;
-    // Three saved registers, fr13..fr15, pr and the direction (a local triple).
-    GuestFrame frame(40);
     if (roll != 0) call::gfx_mtx_rotate_z_u16_angle(roll);
 
     const float dx = load<float>(target) - load<float>(eye);
@@ -53,15 +51,11 @@ void look_at(uint32_t eye, uint32_t target, uint32_t rollArgument) {
 // live header is saved into its slot, the header of `stack` becomes live and the matrix at its top current.
 void select_matrix_stack(uint32_t stack) {
     uint32_t top;
-    {
-        // A saved register, the return address and the argument.
-        GuestFrame frame(12);
-        call::gfx_mtx_store_current(0u);
-        copy_struct_words(stack_header(load<int8_t>(kActiveStack)), kStackHeaders, kHeaderSize);
-        store<int8_t>(kActiveStack, static_cast<int8_t>(stack));
-        copy_struct_words(kStackHeaders, stack_header(load<int8_t>(kActiveStack)), kHeaderSize);
-        top = load<uint32_t>(kStackHeaders + kHeaderTop);
-    }
+    call::gfx_mtx_store_current(0u);
+    copy_struct_words(stack_header(load<int8_t>(kActiveStack)), kStackHeaders, kHeaderSize);
+    store<int8_t>(kActiveStack, static_cast<int8_t>(stack));
+    copy_struct_words(kStackHeaders, stack_header(load<int8_t>(kActiveStack)), kHeaderSize);
+    top = load<uint32_t>(kStackHeaders + kHeaderTop);
     call::gfx_mtx_load_current.tail(top);
 }
 

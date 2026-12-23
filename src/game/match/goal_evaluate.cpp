@@ -550,8 +550,6 @@ int32_t conceding_keeper_state_high(uint32_t goal, int32_t frame, ContextPointer
     constexpr int32_t kFirstFrame = 16;
     constexpr uint8_t kHighState = 75;
     const SavedMacl savedMacl;
-    // Saved r13, pr, MACL and a local.
-    GuestFrame stack(16);
     const uint32_t scoringSide = bitfield_extract_s16(goal + kScoringSideField, kScoringSideBits);
     const uint32_t keeper = multiply_32(kPlayersPerTeam, 1 - scoringSide);
     call::replay_read_player_frame(frame >= kFirstFrame ? frame : kFirstFrame, 0);

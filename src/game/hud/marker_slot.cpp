@@ -28,7 +28,6 @@ uint32_t draw_marker_by_slot(uint32_t side, uint32_t slot, ContextPointer contex
     const uint32_t row = static_cast<uint8_t>(slot) == 0 ? kRowFree : kRowTaken;
     uint32_t frameValue;
     {
-        GuestFrame frame(16);    // two saved registers, pr and a local
         const int32_t sideIndex = static_cast<int8_t>(side);
         const match::SlotRecord record = match::MatchRecord(context).slot(static_cast<uint8_t>(slot));
         const uint32_t frames = kMarkerFrames + static_cast<uint32_t>(sideIndex) * kSideStride;

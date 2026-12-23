@@ -40,7 +40,6 @@ constexpr float kTrackHeight = 0x1.d3458cp-4f;   // 0.11408 (0x3DE9A2C6)
 void reset_players_for_restart(ContextPointer context) {
     const uint32_t ctx = context.address;
     {
-        GuestFrame frame(28);   // saved r8..r13 and pr
         for (uint32_t teamIndex = 0;;) {
             const uint32_t team = load<uint32_t>(ctx + kContextTeams + 4 * teamIndex);
             call::team_reset_markers(team);

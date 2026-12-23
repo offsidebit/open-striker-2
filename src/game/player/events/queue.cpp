@@ -74,7 +74,6 @@ void team_queue_lead_events(uint32_t team_index, ContextPointer context) {
 
     if (load<int32_t>(match.state() + kStateCode) != kProbeState) {
         if (load<int32_t>(match.world() + kWorldClock) < kClockLimit) {
-            const GuestFrame frame(kFrameBytes);
             const uint32_t named = load<uint32_t>(context.address + kCtxNamedRecord);
             call::player_enqueue_event9(load<uint32_t>(named + kNamedPlayer));
         }
@@ -113,7 +112,6 @@ void team_queue_lead_events(uint32_t team_index, ContextPointer context) {
 // (+0x27, or the nearest team-mate to the entry's point other than +0x26 when it is -2), a code-8 event with the
 // entry's point (+0x00, +0x04) - unless that target is the holder.
 void team_queue_entry_events(uint32_t team_index, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 40;  // r8..r13, fr14, fr15, pr and macl
     constexpr uint32_t kCtxEntries = 0x14;
     constexpr uint32_t kEntrySize = 0x2C;
     constexpr uint32_t kEntryX = 0x00, kEntryZ = 0x04, kEntryPlayer = 0x26, kEntryTarget = 0x27;
@@ -124,7 +122,6 @@ void team_queue_entry_events(uint32_t team_index, ContextPointer context) {
     {
         // The original saves MACL on entry and restores it before its tail jump; its own product stays inside.
         const SavedMacl savedMacl;
-        const GuestFrame frame(kFrameBytes);
         const uint32_t entry =
             load<uint32_t>(context.address + kCtxEntries) + multiply_u16(kEntrySize, team_index & 0xFF);
         const int32_t entry_player = load<int8_t>(entry + kEntryPlayer);

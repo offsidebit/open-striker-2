@@ -30,8 +30,6 @@ constexpr float kLitDivisor = 2.0f;  // the original's fldi1 + fadd
 constexpr float kLitDepth = 0x1.0385c4p-9f;  // 0.00198 (0x3B01C2E2)
 constexpr float kOpaque = 1.0f;
 
-// r8..r13, fr12..fr15, the return address, MACL and three local words.
-constexpr uint32_t kFrameBytes = 60;
 constexpr uint32_t kPieceLoopHead = 0x0C0892C8;   // the piece loop (its safe point)
 
 int32_t piece_word(uint32_t piece, uint32_t field) { return load<int32_t>(piece + field); }
@@ -49,7 +47,6 @@ uint32_t u(int32_t value) { return static_cast<uint32_t>(value); }
 void draw_winner_path(int32_t round, int32_t cell, int32_t frame, uint32_t layout) {
     const SavedMacl savedMacl;  // the original saves and restores MACL ...
     const SavedCalleeSavedFloats savedFloats;  // ... and fr12..fr15
-    const GuestFrame guestFrame(kFrameBytes);
     const int32_t elapsed = frame - kStartFrame;
     if (elapsed < 0) return;
 

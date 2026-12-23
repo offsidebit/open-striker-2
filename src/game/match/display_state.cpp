@@ -35,7 +35,6 @@ void set_state(uint8_t state) { store<uint8_t>(kDisplayState, state); }
 void pick_display_state(ContextPointer context) {
     constexpr uint32_t kResultRecord = 0x08, kEndCode = 156, kResultKind = 4;
     constexpr uint8_t kIdle = 15;
-    GuestFrame frame(8);    // fr15 and pr
     const uint32_t result = load<uint32_t>(context.address + kResultRecord);
     switch (load<uint8_t>(result + kEndCode)) {
         case 0: {

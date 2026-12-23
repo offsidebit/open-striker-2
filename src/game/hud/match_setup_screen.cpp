@@ -151,7 +151,6 @@ void play_confirm() {
 // choice. Returns 1 when the screen is done (a match was set up, or an unknown choice), else 0.
 uint32_t table_screen(uint32_t record, ContextPointer context) {
     SavedMacl macl;
-    GuestFrame frame(128);
     const uint32_t ctx = context.address;
 
     uint32_t pad = static_cast<uint32_t>(byte_at(load<uint32_t>(ctx + kPadObject) + 10));
@@ -445,37 +444,34 @@ uint32_t table_screen(uint32_t record, ContextPointer context) {
 // runs; state 1 returns what hud_draw_side_controller_rows does.
 uint32_t match_setup_screen(uint32_t record, ContextPointer context) {
     int32_t state;
-    {
-        GuestFrame frame(24);   // r13, fr15..fr12, pr
-        if (byte_at(record + kState) != 2) {
-            call::sprite_layer_clear_flags_all();
-            call::hud_place_panel_cells(4u);
+    if (byte_at(record + kState) != 2) {
+        call::sprite_layer_clear_flags_all();
+        call::hud_place_panel_cells(4u);
+    }
+    state = byte_at(record + kState);
+    if (state == 0 || state == 1) {
+        // Fade in by the frame counter.
+        if (byte_at(record + kFrames) > 0) {
+            const float alpha = static_cast<float>(byte_at(record + kFrames)) / 18.0f;
+            call::hud_draw_sprite_alpha(17856u, -8.0f, -8.0f, 82.0f, 62.0f,
+                      state == 0 ? kFadeDepth : kFadeDepth1, alpha);
         }
-        state = byte_at(record + kState);
-        if (state == 0 || state == 1) {
-            // Fade in by the frame counter.
-            if (byte_at(record + kFrames) > 0) {
-                const float alpha = static_cast<float>(byte_at(record + kFrames)) / 18.0f;
-                call::hud_draw_sprite_alpha(17856u, -8.0f, -8.0f, 82.0f, 62.0f,
-                          state == 0 ? kFadeDepth : kFadeDepth1, alpha);
-            }
-        } else if (state == 2) {
-            const uint32_t step = call::vmu_file_screen_entry_step(0u);
-            if (step == 2) {
-                call::session_pack(load<uint32_t>(kModeRecordPointer));
-            } else if (step == 4 || step == 3) {
-                call::match_reset_vars(0u);
-                store<uint8_t>(record + kState, 0);
-                store<uint8_t>(record + kFrames, 0);
-                const uint32_t group = load<uint8_t>(kGroupTable + load<uint8_t>(kGroupIndex));
-                call::asset_group_release_all(group);
-                call::snd_play_track(32u);
-                call::asset_slot_update(44u);
-            }
-            return 0;
-        } else {
-            return 1;
+    } else if (state == 2) {
+        const uint32_t step = call::vmu_file_screen_entry_step(0u);
+        if (step == 2) {
+            call::session_pack(load<uint32_t>(kModeRecordPointer));
+        } else if (step == 4 || step == 3) {
+            call::match_reset_vars(0u);
+            store<uint8_t>(record + kState, 0);
+            store<uint8_t>(record + kFrames, 0);
+            const uint32_t group = load<uint8_t>(kGroupTable + load<uint8_t>(kGroupIndex));
+            call::asset_group_release_all(group);
+            call::snd_play_track(32u);
+            call::asset_slot_update(44u);
         }
+        return 0;
+    } else {
+        return 1;
     }
     if (state == 0) return table_screen(record, context);
     return call::hud_session_team_record.tail(record);

@@ -83,7 +83,6 @@ void init_state_block(ContextPointer context) {
 // (0, 1). Otherwise the pair is (1, 0) when the second side is taken and
 // (0, 1) when it is free.
 void side_pair(ContextPointer context, uint32_t value, uint32_t firstOut, uint32_t secondOut) {
-    GuestFrame frame(28);    // r13, r12, r11, pr and 12 bytes of locals
     const auto taken = [&](uint32_t side) { return load<int8_t>(MatchRecord(context).slot_at(side) + kSlotFree) != 0; };
     const auto write = [&](uint32_t first, uint32_t second) {
         store<uint32_t>(firstOut, first);
@@ -116,7 +115,6 @@ float slot_ratio_17(ContextPointer context, uint32_t slotIndex) { return slot_ra
 // match_active_side_ready: in mode 0, whether the current slot (+0x0A) has flag bit 0
 // set; in mode 1, whether slots 0 and 1 both have it; 0 in other modes.
 int32_t active_side_ready(ContextPointer context) {
-    GuestFrame frame(4);    // pr
     const auto flag = [](int32_t slot) { return static_cast<uint8_t>(static_cast<uint32_t>(call::player_get_flag_bit0(slot))) != 0; };
     switch (load<uint8_t>(MatchRecord(context).address() + kMode)) {
         case 0: return flag(load<int8_t>(MatchRecord(context).address() + kSlotA)) ? 1 : 0;
@@ -134,7 +132,6 @@ int32_t active_side_ready(ContextPointer context) {
 void randomize_timer(ContextPointer context) {
     constexpr float kRange = 31.0f;
     constexpr uint8_t kNoLimit = 255;
-    GuestFrame frame(4);    // pr
     const float random = call::rand_float_abs();
     store<uint8_t>(MatchRecord(context).address() + kTimer, static_cast<uint8_t>(op_ftrc(random * kRange)));
     store<uint8_t>(MatchRecord(context).address() + kTimerLimit, kNoLimit);
@@ -165,7 +162,6 @@ void update_side_rating(ContextPointer context, uint32_t sideArgument) {
     constexpr int32_t kStep = 3;
     constexpr float kPercent = 100.0f;
     const SavedMacl savedMacl;    // the original saves and restores MACL around its multiply
-    GuestFrame frame(44);         // r13, r12, r11, r10, r8, pr, macl and 16 bytes of locals
 
     const int8_t side = static_cast<int8_t>(sideArgument);
     const int32_t code = call::match_phase_stat_code();

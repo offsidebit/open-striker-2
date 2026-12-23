@@ -55,7 +55,6 @@ void draw_choice_dialog() {
 
     float depth, panelX, panelY, panelWidth, panelHeight;
     {
-        GuestFrame frame(68);  // r8..r13, fr12..fr15, pr and 24 bytes of locals
         const bool leftChosen = load<int8_t>(kLeftChosen) != 0;
         const int32_t promptHeight = layout_byte(kPromptLayout, kLayoutHeight);
         const int32_t promptWidth = layout_byte(kPromptLayout, kLayoutWidth);
@@ -109,7 +108,6 @@ void draw_choice_buttons(uint32_t mode) {
     constexpr uint32_t kLeftLabel = 17876, kRightLabel = 17870, kUpperFrame = 17875, kLowerFrame = 17874;
     constexpr uint32_t kLeftCursor = 17889, kRightCursor = 17881, kCursorUpper = 17888, kCursorLower = 17887;
 
-    GuestFrame frame(32);  // r12, r13, fr12..fr15, pr and 4 bytes of locals
     const uint8_t which = static_cast<uint8_t>(mode);
     if (which == kDialogMode) {
         call::save_draw_choice_dialog();

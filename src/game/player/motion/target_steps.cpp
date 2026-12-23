@@ -51,7 +51,6 @@ uint32_t team_of(ContextPointer context, uint32_t player) {
 // player_target_step_small @0C0DF600: targets (kind 1) the point (0, 0), with the team's heading (+102) when the
 // focus record's byte +204 is 1 and the player's heading word otherwise.
 int32_t target_step_small(uint32_t player, ContextPointer context) {
-    const GuestFrame frame(12);  // r13, fr15 and the return address
     const uint32_t record = action_record(player);
     const uint32_t focus = load<uint32_t>(context.address + kCtxFocus);
     const uint32_t heading = load<uint8_t>(focus + kFocusTeamHeading) == 1
@@ -65,7 +64,6 @@ int32_t target_step_small(uint32_t player, ContextPointer context) {
 // and the ball's z; a wide ball (|z| > 2.785) with the player inside the half length (|x| < 52.5) has the z moved
 // 1.5 back towards the middle.
 int32_t target_step_medium(uint32_t player, ContextPointer context) {
-    const GuestFrame frame(24);  // r13, fr15, the return address and 12 bytes of locals
     const uint32_t record = action_record(player);
     const uint32_t ball = load<uint32_t>(load<uint32_t>(context.address + kCtxWorld) + kWorldBall);
     float z = load<float>(ball + kBallZ);
@@ -80,7 +78,6 @@ int32_t target_step_medium(uint32_t player, ContextPointer context) {
 // player_target_pose_nudge @0C0DFA0A: targets (kind 1, the player's heading word) the player's own x and the action
 // record's z at +516.
 int32_t target_pose_nudge(uint32_t player) {
-    const GuestFrame frame(12);  // r12, r13 and the return address
     const uint32_t record = action_record(player);
     const float z = load<float>(record + kRecordNudgeZ);
     call::player_set_target_pos(record, 1, load<uint32_t>(player + kPlayerHeading), load<float>(player + kPlayerX), z);
@@ -89,7 +86,6 @@ int32_t target_pose_nudge(uint32_t player) {
 
 // player_target_step_tail @0C0DFACC: targets (kind 3, the player's heading word) the team's +72 times 52, at z 6.26.
 int32_t target_step_tail(uint32_t player, ContextPointer context) {
-    const GuestFrame frame(8);  // r13 and the return address
     const uint32_t record = action_record(player);
     const float x = load<float>(team_of(context, player) + kTeamLineX) * kTailScale;
     call::player_set_target_pos(record, 3, load<uint32_t>(player + kPlayerHeading), x, kTailZ);

@@ -51,7 +51,6 @@ void draw_kind5_board_numbers(ContextPointer context) {
 
     uint32_t secondSide;
     {
-        GuestFrame frame(16);    // saved r12, r13, fr15 and pr
         if (load<uint32_t>(kSectionInView) != 1) return;
         for (uint32_t model : kModels) call::model_draw_index_saved_mtx(model);
         const bool sideOneFirst = load<uint32_t>(load<uint32_t>(context.address + kCtxClock) + kClockSideOrder) == 1;

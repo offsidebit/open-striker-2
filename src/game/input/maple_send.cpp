@@ -63,7 +63,6 @@ uint32_t big_endian_word(uint32_t address) {
 uint32_t maple_send_command(uint32_t port, uint32_t code, uint32_t arguments, int32_t count) {
     const uint32_t extra = stack_argument(0);
     const int32_t extraCount = stack_argument<int32_t>(1);
-    GuestFrame frame(60);  // seven saved registers, the return address and seven locals
 
     const int32_t recordOffset = static_cast<int16_t>(multiply_s16(kPortRecordBytes, port));
     const auto record = [recordOffset] {

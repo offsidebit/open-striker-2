@@ -158,7 +158,6 @@ void reset_ball_after_take(uint32_t ball, uint32_t player, ContextPointer contex
     constexpr uint32_t kBallRef = 136, kBallHeading = 148, kBallRadius = 8, kBallAfterByte = 39;
     constexpr uint32_t kBallTail = 88;  // the sub-record at +88 with the radius float (+8) and a byte (+39)
     constexpr uint32_t kRefA = 0x0C1367A4, kRefB = 0x0C136984;
-    constexpr uint32_t kSavedBytes = 16;          // two saved registers, return address and one local
     constexpr int32_t kNoSlot = -2;
 
     const MatchContext ctx(context);
@@ -184,7 +183,6 @@ void reset_ball_after_take(uint32_t ball, uint32_t player, ContextPointer contex
     const bool act = sideBit != 0 ? direction > 0 : direction < 0;
     if (!act) return;
     store<uint32_t>(ball + kBallHeading, load<uint32_t>(owner + kOwnerHeading));
-    const GuestFrame frame(kSavedBytes);
     call::player_polar_point_around_world_ref(ball, load<uint32_t>(ball + kBallHeading),
                                               load<float>(ball + kBallTail + kBallRadius));
     store<int8_t>(ball + kBallTail + kBallAfterByte, kNoSlot);

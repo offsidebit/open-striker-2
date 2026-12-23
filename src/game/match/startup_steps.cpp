@@ -58,7 +58,6 @@ void startup_card_screen_step(ContextPointer context) {
     constexpr uint32_t kNextPhase = 1;
     constexpr int32_t kNextTimer = 120;
     {
-        GuestFrame frame(8);   // saved r13 and pr
         const uint32_t report = static_cast<uint32_t>(call::vmu_screen_step());
         if (report != kCardScreenDone) return;
 

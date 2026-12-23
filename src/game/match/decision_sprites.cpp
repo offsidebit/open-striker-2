@@ -63,8 +63,6 @@ void draw_label(uint32_t id, float x, float z) { call::hud_draw_sprite_alpha(id,
 // match_decision_draw_sprites(kind, frames since the decision, flag).
 void decision_draw_sprites(int32_t kind, int32_t frames, uint32_t flag, ContextPointer context) {
     math::require_single_moves("match_decision_draw_sprites entered with FPSCR.SZ=1");
-    constexpr uint32_t kFrameBytes = 11 * 4 + 12;   // r8..r13, fr12..fr15, pr and 12 bytes of locals
-    const GuestFrame frame(kFrameBytes);
     const float panelOffset = slide_offset(frames);
     const float labelOffset = slide_offset(frames - 5);
     const int32_t lateFrames = frames - 30;

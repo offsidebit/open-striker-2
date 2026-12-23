@@ -55,7 +55,6 @@ bool motion_blocks(uint8_t motion) {
 
 // Everything up to the original's tail jumps, inside its stack frame.
 Tail shot_ready_body(uint32_t player, uint32_t other, uint32_t ctx) {
-    GuestFrame frame(24);  // four saved registers, the return address and one local word
     const auto controller = [ctx] { return load<uint32_t>(ctx + kContextController); };
     const uint32_t profile = load<uint32_t>(other + kPlayerProfile);
     const uint8_t role = role_of(load<uint32_t>(player));

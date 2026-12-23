@@ -94,7 +94,6 @@ float update_pitch(uint32_t targetAddress) {
     constexpr float kStepParam = 0.25f;
     constexpr float kDegreesToAngle = 0x1.6C16Cp+7f;    // 65536 / 360 (0x43360B60)
     const Target target(targetAddress);
-    GuestFrame frame(28);    // r13, fr15, fr14, fr13, pr and 8 bytes of locals
 
     float step = kDefaultStep;
     const float depth = target.z() + kTouchLine;

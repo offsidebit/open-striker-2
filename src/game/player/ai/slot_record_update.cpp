@@ -15,7 +15,6 @@ constexpr uint32_t kSlotRecordCount = 4;
 
 // ai_update_all_slots @0C08EF70: steps each slot record in order.
 void update_all_slot_records() {
-    GuestFrame frame(12);   // r13, r12, pr
     const uint32_t end = kSlotRecords + 4 * kSlotRecordCount;
     uint32_t entry = kSlotRecords;
     do {

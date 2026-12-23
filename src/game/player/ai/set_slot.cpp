@@ -26,7 +26,6 @@ constexpr uint32_t kWorldTrackedObject = 14496;
 
 // player_set_action_slot @0C09CB96
 void set_action_slot(uint32_t record, uint32_t slot, ContextPointer context) {
-    GuestFrame frame(8);   // r13, pr
     store<uint8_t>(record + kSlot, static_cast<uint8_t>(slot));
     store<uint8_t>(record + kSlotPhase, 0);
     store<uint8_t>(record + kSlotStep, 0);

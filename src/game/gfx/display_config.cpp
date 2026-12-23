@@ -38,10 +38,8 @@ int32_t gfx_init_device_buffers(int32_t opaque, int32_t opaqueModifier, int32_t 
     constexpr uint32_t kModelWithoutList0 = 32, kModelWithoutList2 = 34, kModelWithoutList4 = 36;
     constexpr float kPercent = 100.0f;
     constexpr uint32_t kTrapInitFailed = 0x41, kTrapInitFailedAt = 0x0C026672;
-    constexpr uint32_t kFrameBytes = 20;               // r11..r14 and pr
     // Hidden input: the size used for an unknown latency model is whatever the caller left in r13.
     const uint32_t callerSize = g_cpu.r[13];
-    GuestFrame frame(kFrameBytes);
     const auto buffer_mode = [] { return load<int32_t>(kConfigBlock + kBufferMode); };
     const auto latency_model = [] { return load<uint32_t>(kConfigBlock + kLatencyModel); };
     const auto set_share = [](uint32_t list, float share) {

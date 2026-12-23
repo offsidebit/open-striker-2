@@ -18,7 +18,6 @@ constexpr uint32_t kOffsetX = 24, kOffsetY = 28;     // floats
 // its offset (+24, +28) to 0 - looking the record up again for each store, as the original does. The original
 // keeps r14, fr15 and pr on the stack.
 void sprite_layer_clear_offset(int32_t layer) {
-    GuestFrame frame(12);
     if (layer >= load<int32_t>(kSpriteLayerCount)) return;
     if (call::sprite_layer_get_checked(layer) == 0) return;
     const uint32_t flags = call::sprite_layer_get_field0(layer);

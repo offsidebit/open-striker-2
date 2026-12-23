@@ -14,9 +14,7 @@ void player_clamp_scan_window(uint32_t player, ContextPointer context) {
     constexpr uint32_t kPlayerMode = 48, kPlayerOwner = 0, kOwnerSlot = 14, kCtxSlotRecords = 76;
     constexpr uint32_t kPlayerValue = 116, kPlayerLower = 112, kPlayerUpper = 108, kSlotCentre = 100;
     constexpr uint32_t kModeNoReach = 2;
-    constexpr uint32_t kFrameBytes = 8;  // saved register and return address
     const float kReach = float_from_bits(0x42200000);  // 40
-    const GuestFrame frame(kFrameBytes);
     call::player_scan_nearest_two_sides(player, load<uint32_t>(player + kPlayerMode) == kModeNoReach ? 0.0f : kReach);
 
     const uint32_t owner = load<uint32_t>(player + kPlayerOwner);

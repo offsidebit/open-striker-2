@@ -99,7 +99,6 @@ void reset_kickoff_state(ContextPointer context) {
         {0x0C2E4720, 4, 0}, {0x0C2E4724, 4, 0}, {0x0C2E4728, 4, 0}, {0x0C2E471C, 1, 0}, {0x0C2E471B, 1, 0},
         {0x0C2E471A, 1, 0}, {0x0C2E4719, 1, 0}, {0x0C2E4718, 1, 0}, {0x0C2E471D, 1, 0},
     };
-    GuestFrame frame(12);    // r13, r8 and pr
     const MatchContext match(context);
     call::sprite_layer_clear_flags_all_thunk();
     call::hud_reset_gauge_layers();
@@ -157,43 +156,39 @@ int32_t reset_state(ContextPointer context) {
     constexpr uint32_t kAssetSlots = 23, kAssetGroups = 63, kMenuAssetGroup = 13;
     const MatchContext match(context);
     const uint32_t controller = context.address;
-    {
-        // Saved r10..r13 and pr.
-        GuestFrame frame(20);
-        store<uint8_t>(kResetRequest, 0);
-        if (load<uint32_t>(match.match_state() + kWord4C) != 0) call::match_undo_setup();
-        call::snd_cue_cmd_8();
-        call::snd_send_stop_all();
-        call::snd_cue_cmd_12(kCueVolume);
-        call::match_init_state_block();
-        store<int16_t>(kPaused, 0);
-        call::match_set_phase(1);
-        store<int32_t>(match.match_state() + kTimer, kStartTimer);
-        store<int16_t>(match.match_state() + kSubstate, kStartSubstate);
-        store<uint8_t>(kSavedSubstate, static_cast<uint8_t>(kStartSubstate));
-        for (const uint32_t offset : kClearedHalfwords) store<int16_t>(match.match_state() + offset, 0);
-        store<uint32_t>(kSideMarks, 0);
-        store<uint32_t>(kSideMarks + 4, 0);
-        for (uint32_t channel = kLastChannel; channel > 0; --channel) call::snd_channel_release(channel);
-        call::snd_channel_load_sound(kStartSound, kStartSoundChannel, kStartSoundBank);
-        call::slot_table_release();
-        call::slot_table_release();
-        call::slot_table_release();
-        call::hud_reset_banners();
-        for (uint32_t slot = 0; slot < kAssetSlots; ++slot) call::asset_release_slot(slot);
-        for (uint32_t group = 0; group < kAssetGroups; ++group) call::asset_group_release_all(group);
-        call::sprite_layer_draw_all();
-        call::gfx_flush_frame();
-        call::asset_load_lang_pack();
-        call::asset_slot_update(kMenuAssetGroup);
-        call::match_reset_vars(0);
-        store<uint32_t>(controller + kLinkA, controller + kRecordA);
-        store<uint32_t>(load<uint32_t>(controller + kLinkA), 0);
-        store<uint32_t>(controller + kLinkB, controller + kRecordB);
-        store<uint32_t>(controller + kRecordB, 1);
-        store<uint32_t>(controller + 0x0C, controller + kMatchRecord);
-        call::match_init_state_block();
-    }
+    store<uint8_t>(kResetRequest, 0);
+    if (load<uint32_t>(match.match_state() + kWord4C) != 0) call::match_undo_setup();
+    call::snd_cue_cmd_8();
+    call::snd_send_stop_all();
+    call::snd_cue_cmd_12(kCueVolume);
+    call::match_init_state_block();
+    store<int16_t>(kPaused, 0);
+    call::match_set_phase(1);
+    store<int32_t>(match.match_state() + kTimer, kStartTimer);
+    store<int16_t>(match.match_state() + kSubstate, kStartSubstate);
+    store<uint8_t>(kSavedSubstate, static_cast<uint8_t>(kStartSubstate));
+    for (const uint32_t offset : kClearedHalfwords) store<int16_t>(match.match_state() + offset, 0);
+    store<uint32_t>(kSideMarks, 0);
+    store<uint32_t>(kSideMarks + 4, 0);
+    for (uint32_t channel = kLastChannel; channel > 0; --channel) call::snd_channel_release(channel);
+    call::snd_channel_load_sound(kStartSound, kStartSoundChannel, kStartSoundBank);
+    call::slot_table_release();
+    call::slot_table_release();
+    call::slot_table_release();
+    call::hud_reset_banners();
+    for (uint32_t slot = 0; slot < kAssetSlots; ++slot) call::asset_release_slot(slot);
+    for (uint32_t group = 0; group < kAssetGroups; ++group) call::asset_group_release_all(group);
+    call::sprite_layer_draw_all();
+    call::gfx_flush_frame();
+    call::asset_load_lang_pack();
+    call::asset_slot_update(kMenuAssetGroup);
+    call::match_reset_vars(0);
+    store<uint32_t>(controller + kLinkA, controller + kRecordA);
+    store<uint32_t>(load<uint32_t>(controller + kLinkA), 0);
+    store<uint32_t>(controller + kLinkB, controller + kRecordB);
+    store<uint32_t>(controller + kRecordB, 1);
+    store<uint32_t>(controller + 0x0C, controller + kMatchRecord);
+    call::match_init_state_block();
     store<uint32_t>(match.match_state() + kWord54, 0);
     return static_cast<int32_t>(kWord54);
 }

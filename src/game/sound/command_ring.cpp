@@ -115,17 +115,13 @@ void mark_sent_this_frame(uint32_t id) { store<uint32_t>(last_frame_slot(id), lo
 // Sends `code` with `value` to every channel in use that takes part in broadcasts and logs each send; any
 // failure ends in fatal_error. The original keeps seven registers and its return address on the stack.
 void broadcast(uint32_t value, uint32_t log_command, uint32_t code, uint32_t error_code, uint32_t error_site) {
-    constexpr uint32_t kSavedBytes = 32;
     uint32_t errors = 0;
-    {
-        GuestFrame frame(kSavedBytes);
-        for (uint32_t channel = 0; static_cast<int32_t>(channel) < kChannelCount; ++channel) {
-            const ChannelRecord entry = channel_record(channel);
-            if (entry.in_use() == 0) continue;
-            if (entry.broadcasts() == 0) continue;
-            errors |= static_cast<uint32_t>(call::snd_channel_command(channel, code, value));
-            log_full(log_command, code, value, channel, errors);
-        }
+    for (uint32_t channel = 0; static_cast<int32_t>(channel) < kChannelCount; ++channel) {
+        const ChannelRecord entry = channel_record(channel);
+        if (entry.in_use() == 0) continue;
+        if (entry.broadcasts() == 0) continue;
+        errors |= static_cast<uint32_t>(call::snd_channel_command(channel, code, value));
+        log_full(log_command, code, value, channel, errors);
     }
     if (errors != 0) call::fatal_error(error_site, error_code);
 }
@@ -185,8 +181,6 @@ uint32_t log_command_full(uint32_t command, uint32_t argument, uint32_t paramA, 
 // Once a frame: advances the frame counter, tracks the peak number of commands sent in one frame (printing a
 // debug warning while it is above 12) and resets this frame's count.
 void command_frame_tick() {
-    constexpr uint32_t kSavedBytes = 12;
-    GuestFrame frame(kSavedBytes);
     store<uint32_t>(kFrameCounter, load<uint32_t>(kFrameCounter) + 1);
     const int32_t count = load<int32_t>(kCommandsThisFrame);
     if (load<int32_t>(kCommandsPeak) < count) store<int32_t>(kCommandsPeak, count);
@@ -205,10 +199,8 @@ void command_frame_tick() {
 // from `flags` and logs it. 0 on success, 2 if the channel already holds the sound, 1 if the bank could not
 // be loaded (after reporting a fatal error), 3 if the slot could not be started.
 int channel_load_sound(uint32_t sound, uint32_t channel, uint32_t flags) {
-    constexpr uint32_t kSavedBytes = 20;
     constexpr uint32_t kSiteAfterLoad = 0x0C124760;
     constexpr uint32_t kErrorLoad = 146;
-    GuestFrame frame(kSavedBytes);
     const ChannelRecord entry = channel_record(channel);
     if (entry.sound() == sound) return 2;
     if (entry.in_use() != 0) call::snd_channel_release(channel);
@@ -229,11 +221,9 @@ int channel_load_sound(uint32_t sound, uint32_t channel, uint32_t flags) {
 // Releases a channel: for a channel in use, sends the stop commands its flags ask for and stops its slot
 // (a failure there ends in fatal_error); then frees the record and logs the release.
 void channel_release(uint32_t channel) {
-    constexpr uint32_t kSavedBytes = 20;
     constexpr uint32_t kSiteAfterStop = 0x0C1248F2;
     constexpr uint32_t kErrorStop = 148;
     {
-        GuestFrame frame(kSavedBytes);
         bool failed = false;
         if (channel_record(channel).in_use() != 0) {
             // The original tests the in-use byte a second time before the stop commands.
@@ -275,12 +265,10 @@ uint32_t send_global_10a4(uint32_t channel, uint32_t value) {
 // Sends sound `id` as global command 0xA4 (at most once per frame) and logs it; the log's parameter C is the
 // address of the stacked parameter B, as the original passes it. A failure ends in fatal_error.
 void sound_send_global(int32_t id) {
-    constexpr uint32_t kSavedBytes = 16;
     constexpr uint32_t kSiteAfterLog = 0x0C124F9A;
     constexpr uint32_t kError = 150;
     const uint32_t slot = static_cast<uint32_t>(id);
     {
-        GuestFrame frame(kSavedBytes);
         if (!sound_sendable(id)) return;
         const uint32_t result = static_cast<uint32_t>(call::snd_global_command(0u, kSoundGlobalCode, sound_argument(slot)));
         {
@@ -299,26 +287,22 @@ void sound_send_global(int32_t id) {
 // Sends sound `id` as channel command 0xA5 to every channel in use that takes part in broadcasts (at most once
 // per frame), logging each send. A failure ends in fatal_error.
 void sound_send_channels(int32_t id) {
-    constexpr uint32_t kSavedBytes = 32;
     constexpr uint32_t kSiteAfterLog = 0x0C12508A;
     constexpr uint32_t kError = 151;
     const uint32_t slot = static_cast<uint32_t>(id);
     uint32_t errors = 0;
-    {
-        GuestFrame frame(kSavedBytes);
-        if (!sound_sendable(id)) return;
-        for (uint32_t channel = 0; static_cast<int32_t>(channel) < kChannelCount; ++channel) {
-            const ChannelRecord entry = channel_record(channel);
-            if (entry.in_use() == 0) continue;
-            if (entry.broadcasts() == 0) continue;
-            errors |= static_cast<uint32_t>(call::snd_channel_command(channel, kSoundChannelCode,
-                                                                      sound_argument(slot)));
-            log_full(kLogSoundChannels, kSoundChannelCode, sound_argument(slot), channel, errors);
-        }
-        if (errors == 0) {
-            mark_sent_this_frame(slot);
-            return;
-        }
+    if (!sound_sendable(id)) return;
+    for (uint32_t channel = 0; static_cast<int32_t>(channel) < kChannelCount; ++channel) {
+        const ChannelRecord entry = channel_record(channel);
+        if (entry.in_use() == 0) continue;
+        if (entry.broadcasts() == 0) continue;
+        errors |= static_cast<uint32_t>(call::snd_channel_command(channel, kSoundChannelCode,
+                                                                  sound_argument(slot)));
+        log_full(kLogSoundChannels, kSoundChannelCode, sound_argument(slot), channel, errors);
+    }
+    if (errors == 0) {
+        mark_sent_this_frame(slot);
+        return;
     }
     call::fatal_error.tail(kSiteAfterLog, kError);  // a tail jump in the original
 }

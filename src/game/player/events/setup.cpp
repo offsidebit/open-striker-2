@@ -340,7 +340,6 @@ int32_t clamp_level(int32_t value, int32_t low, int32_t high) {
 // player's flag bits are set from the AI's role code (and the level table may be re-applied, as a tail jump).
 // The distance pairs the player's x with the point's z and its z with the point's x, exactly as the game does.
 void ai_event_reset_state(uint32_t ai, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 12;  // r12, r13 and pr
     const uint32_t player = load<uint32_t>(ai + kAiPlayer);
     if (load<int8_t>(load<uint32_t>(player + kPlayerAi) + kAiRepositionFlag) == 1) {
         const int32_t side = load<int8_t>(player + kPlayerSide);
@@ -351,7 +350,6 @@ void ai_event_reset_state(uint32_t ai, ContextPointer context) {
         };
         const bool owns = static_cast<int32_t>(load<uint8_t>(event_record(context) + kEventSide)) == side;
         if (!owns || (!named(kTeamFirstNamed) && !named(kTeamSecondNamed))) {
-            const GuestFrame frame(kFrameBytes);
             store<float>(player + kPlayerX, call::player_slot_mean_extent(player));
             store<float>(player + kPlayerZ, call::player_count_offset(player));
         }

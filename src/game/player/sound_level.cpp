@@ -35,10 +35,7 @@ void send_sound_level(uint32_t record, int32_t offset) {
     const int32_t ceiling = load<int8_t>(kLevelCeiling);
     store<int32_t>(record + kRecordOffset, static_cast<uint32_t>(offset));
     if (level > ceiling) level = ceiling;
-    {
-        GuestFrame frame(8);  // saved register and return address
-        call::snd_broadcast_command_a6(static_cast<uint32_t>(level));
-    }
+    call::snd_broadcast_command_a6(static_cast<uint32_t>(level));
     call::snd_broadcast_command_10a5.tail(static_cast<uint32_t>(level));
 }
 

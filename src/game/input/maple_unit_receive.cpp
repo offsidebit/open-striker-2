@@ -101,7 +101,6 @@ int32_t maple_recv_status_byte_edges(uint32_t port) {
 // computation for kind 0) on its reply, and collects the resulting edge bits. Returns the
 // handler's result.
 int32_t maple_receive_unit(int32_t unit, int32_t port) {
-    GuestFrame frame(36);  // five saved registers, pr and three locals
     const uint32_t port_info = context() + kPortInfo + kPortInfoStride * static_cast<uint32_t>(port);
     const UnitState state(context() + kUnitStates + static_cast<int16_t>(multiply_s16(kUnitStateStride, unit)));
     const uint32_t reply = context() + kUnitReplies + static_cast<int16_t>(multiply_s16(kUnitReplyStride, unit));

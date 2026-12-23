@@ -135,7 +135,6 @@ void player_request_pair_restart(uint32_t first_index, uint32_t second_index, Co
 // ticks and 4 on even ones, and every listed player after the first gets the ball request (0, 30, 3) on its +0xD00
 // record. Returns 1.
 int32_t player_request_action_with_mates(uint32_t code, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 24;  // four saved registers, fr15 and the return address
     constexpr uint32_t kCtxState = 8, kStateActive = 176, kCtxMatchRecord = 52, kMatchTicks = 32;
     constexpr uint32_t kCtxOptions = 12, kOptionsMode = 9, kOptionsSides = 36, kSideEntrySize = 36;
     constexpr uint32_t kSideKind = 8, kSideEnabled = 24;
@@ -151,7 +150,6 @@ int32_t player_request_action_with_mates(uint32_t code, ContextPointer context) 
     constexpr uint32_t kPendingCode = 180;
     constexpr uint32_t kMateRequestA = 0, kMateRequestB = 30, kMateRequestC = 3;
     const MatchContext ctx(context);
-    const GuestFrame frame(kFrameBytes);
     const uint32_t state = load<uint32_t>(context.address + kCtxState);
     const uint32_t player = ctx.player(static_cast<int32_t>(load<uint32_t>(state + kStateActive)));
     const uint32_t team = load<uint32_t>(player + kPlayerTeam);

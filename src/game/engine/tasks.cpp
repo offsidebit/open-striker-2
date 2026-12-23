@@ -45,10 +45,7 @@ constexpr uint32_t kReturnAddressBytes = 4;
 
 // Clears the task state and the scheduler words.
 void task_state_reset() {
-    {
-        GuestFrame frame(kReturnAddressBytes);
-        call::mem_set_bytes(kTaskState, 0u, kTaskStateBytes);
-    }
+    call::mem_set_bytes(kTaskState, 0u, kTaskStateBytes);
     store<uint32_t>(kCurrentScheduler, 0);
     store<uint32_t>(kPreviousScheduler, 0);
     store<uint32_t>(kTaskWord1EA0, 0);
@@ -57,21 +54,15 @@ void task_state_reset() {
 // Resets the task state and creates the global manager with 8 slots; returns the manager.
 uint32_t task_init_global_manager() {
     uint32_t manager;
-    {
-        GuestFrame frame(kReturnAddressBytes);
-        call::engine_task_state_reset();
-        manager = call::task_manager_create(kGlobalTaskSlots);
-    }
+    call::engine_task_state_reset();
+    manager = call::task_manager_create(kGlobalTaskSlots);
     store<uint32_t>(kGlobalManager, manager);
     return manager;
 }
 
 // Start-up step: interrupt callback set-up, then the memory initialisation (a tail jump with a zero argument).
 uint32_t boot_init_stage() {
-    {
-        GuestFrame frame(kReturnAddressBytes);
-        call::cb_table_init_masked();
-    }
+    call::cb_table_init_masked();
     return call::engine_init_hw_tables.tail();
 }
 

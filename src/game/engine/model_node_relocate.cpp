@@ -28,7 +28,6 @@ bool needs_relocation(uint32_t field, uint32_t base) {
 // original's entry point) and its following siblings (in a loop). Every field is reloaded from memory at each
 // use, as the original does.
 void model_node_relocate(uint32_t node, uint32_t base) {
-    GuestFrame frame(12);   // r13, r14 and pr
     for (;;) {
         if (needs_relocation(node + kNodeMesh, base)) {
             store<uint32_t>(node + kNodeMesh, load<uint32_t>(node + kNodeMesh) + base);

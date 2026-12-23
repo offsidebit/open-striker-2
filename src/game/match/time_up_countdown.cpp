@@ -340,15 +340,12 @@ void keep_deciding_scorer(ContextPointer context) {
 // match_time_up_countdown: one frame of the countdown after the time is up (see the top of the file). Ends with a
 // tail call of hud_panel_clear_slots.
 void time_up_countdown(ContextPointer context) {
-    {
-        GuestFrame frame(64);   // r8..r13, pr and 36 bytes of locals
-        announce_at_tick(context);
-        update_banners(context);
-        count_down(context);
-        if (step_timer(context) == 0) {
-            settle_result(context);
-            keep_deciding_scorer(context);
-        }
+    announce_at_tick(context);
+    update_banners(context);
+    count_down(context);
+    if (step_timer(context) == 0) {
+        settle_result(context);
+        keep_deciding_scorer(context);
     }
     call::hud_panel_clear_slots.tail(load<uint32_t>(kPanelValue));
 }

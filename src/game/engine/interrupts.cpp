@@ -19,7 +19,6 @@ constexpr uint32_t kAllMasked = 15, kTimerLevel = 14;
 
 // Rebuilds the callback list table (util_cb_table_init) at interrupt level 14, then restores the previous level.
 void cb_table_init_masked() {
-    GuestFrame frame(8);   // return address and the saved level
     const uint32_t savedLevel = interrupt_mask();
     set_interrupt_mask(kTimerLevel);
     call::util_cb_table_init();
@@ -38,7 +37,6 @@ void sys_set_cache_mode(uint32_t mode) {
     constexpr uint32_t kCopyBack = 1, kCopyBackAlt = 129, kWriteThrough = 33, kWriteThroughAlt = 161;
     constexpr uint32_t kInstructionArrays = 48, kOperandArraysCopyBack = 15, kOperandArraysWriteThrough = 5;
     constexpr uint32_t kInvalidateBoth = 0x808;    // OCI | ICI
-    GuestFrame frame(24);   // r11..r14, return address and the saved mode
     const uint32_t savedSr = get_sr(&g_cpu);
     set_sr(&g_cpu, savedSr | kInterruptMaskBits);
     const uint32_t current = load<uint32_t>(kCacheControl);
@@ -101,7 +99,6 @@ void timer_start_ch0() {
 // original leaves the new SR in r0; no caller reads it.)
 void sys_table_entry_set_masked(uint32_t owner, uint32_t index, uint32_t first, uint32_t second) {
     constexpr uint32_t kTable = 564, kEntryBytes = 8;
-    GuestFrame frame(12);   // return address and two locals
     const uint32_t savedLevel = interrupt_mask();
     set_interrupt_mask(kAllMasked);
     if (first != 0) {
@@ -120,7 +117,6 @@ void sys_icache_invalidate(uint32_t address, uint32_t argument) {
     constexpr uint32_t kCacheControl = 0xFF00001C;   // CCR
     constexpr uint32_t kInvalidateInstructions = 0x800;
     constexpr uint32_t kWholeCache = 0x80000000;
-    GuestFrame frame(12);   // return address and two locals
     const uint32_t savedLevel = interrupt_mask();
     set_interrupt_mask(kAllMasked);
     store<uint32_t>(kCacheControl, load<uint32_t>(kCacheControl) | kInvalidateInstructions);

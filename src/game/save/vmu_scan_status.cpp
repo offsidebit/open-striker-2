@@ -33,7 +33,6 @@ uint32_t copy_text(uint32_t destination, uint32_t source, uint32_t count, uint32
 uint32_t vmu_scan_slot_has_room() {
     constexpr uint32_t kBlocksNeeded = 0x0C349F3C;
     constexpr uint32_t kRecordFreeBlocks = 58;
-    GuestFrame frame(8);  // r13 and pr
     if (call::vmu_slot_responds_thunk(static_cast<uint32_t>(load<uint8_t>(kScanSlotIndex))) == 0) return 0;
     const uint32_t record = call::vmu_get_slot_record(static_cast<uint32_t>(load<uint8_t>(kScanSlotIndex)));
     return load<uint32_t>(kBlocksNeeded) > load<uint16_t>(record + kRecordFreeBlocks) ? 0 : 1;

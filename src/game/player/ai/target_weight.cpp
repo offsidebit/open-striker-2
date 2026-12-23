@@ -54,7 +54,6 @@ int32_t target_weight(uint32_t subject, uint32_t target, uint32_t angle, Context
     constexpr uint32_t kControlTargetId = 60;
     constexpr uint32_t kFlagsNoBonus = 14680;
 
-    GuestFrame frame(28);  // four saved words, saved fr12, the return address and one local word
     int32_t bonus = 0;
     const int16_t delta = static_cast<int16_t>(angle - load<uint32_t>(subject + kSubjectHeading));
     const uint32_t reach = abs_angle(delta);

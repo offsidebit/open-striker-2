@@ -25,12 +25,9 @@ uint32_t gfx_init_surfaces(uint32_t buffer, int32_t capacity) {
     constexpr int32_t kLibraryCapacity = 3;
     constexpr uint32_t kGameSlot = 1;
     uint32_t base;
-    {
-        GuestFrame frame(20);   // saved r14, pr and three locals
-        call::gfx_alloc_surface(stack_slot(2), kSlot2Buffer, kLibraryCapacity);
-        call::gfx_alloc_surface(stack_slot(3), kSlot3Buffer, kLibraryCapacity);
-        base = call::gfx_alloc_surface(stack_slot(kGameSlot), buffer, capacity + 1);
-    }
+    call::gfx_alloc_surface(stack_slot(2), kSlot2Buffer, kLibraryCapacity);
+    call::gfx_alloc_surface(stack_slot(3), kSlot3Buffer, kLibraryCapacity);
+    base = call::gfx_alloc_surface(stack_slot(kGameSlot), buffer, capacity + 1);
     store<int8_t>(kActiveSlot, static_cast<int8_t>(kGameSlot));
     copy_struct_words(MatrixStack::kAddress, stack_slot(kGameSlot), kHeaderSize);
     return base;

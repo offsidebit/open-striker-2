@@ -44,7 +44,6 @@ bool take_lock() {
 
 // Calls maple_get_request_entry and returns its result.
 uint32_t touch_request_entry(uint32_t index) {
-    GuestFrame frame(4);  // pr
     return call::maple_get_request_entry(index);
 }
 

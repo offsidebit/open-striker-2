@@ -51,7 +51,6 @@ void overlay_update(ContextPointer context) {
     const auto state = [&context]() { return load<uint32_t>(context.address + 0x34); };
     uint32_t effect;
     {
-        GuestFrame frame(16);    // r13, r12, pr and a local
         const uint32_t stage = load<uint8_t>(kOverlay + kStage);
         effect = kSoundIdle;
         const auto both_pressed = [] {

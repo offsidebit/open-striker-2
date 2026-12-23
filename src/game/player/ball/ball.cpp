@@ -8,11 +8,8 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kFrameBytes = 4;                  // pr
-
 // The action code for the same two arguments, as a byte.
 uint8_t action_code(uint32_t first, uint32_t second) {
-    const GuestFrame frame(kFrameBytes);
     return static_cast<uint8_t>(static_cast<uint32_t>(call::player_action_code_from_angle(first, second)));
 }
 

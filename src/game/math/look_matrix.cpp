@@ -88,7 +88,6 @@ uint32_t build_head_matrix(ContextPointer context, uint32_t model) {
     const Vec4 local = transform(current_matrix(), {world.x, world.y, world.z, 1.0f});
     gfx::pop_matrix(1);
 
-    GuestFrame frame(36);    // saved r12, r13, fr13..fr15, pr and 12 bytes of locals
     const float rate = static_cast<float>(load<int32_t>(kTurnRate));
     const uint32_t step = static_cast<uint16_t>(op_ftrc(rate * 1536.0f / 256.0f));
     const auto snap = [&] { return (load<uint32_t>(model + kFlags) & kFlagSnapHead) == kFlagSnapHead; };

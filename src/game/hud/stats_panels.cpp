@@ -27,14 +27,12 @@ uint32_t alloc(uint32_t layer, int32_t x, int32_t y, uint32_t frame) {
 constexpr uint32_t kPanelLayer = 1;
 
 void draw_set_0() {
-    GuestFrame frame(8);  // r13 and pr
     alloc(kPanelLayer, 9, 16, 19031);
     alloc(kPanelLayer, 9, 22, 19116);
     alloc(kPanelLayer, 9, 27, 19034);
 }
 
 void draw_set_5() {
-    GuestFrame frame(8);  // r13 and pr
     alloc(kPanelLayer, 9, 20, 19121);
     alloc(kPanelLayer, static_cast<int32_t>(width_of(19121) + 9), 20, 19122);
     alloc(kPanelLayer, 9, 26, 19063);
@@ -43,7 +41,6 @@ void draw_set_5() {
 // Kinds 1-4: the list of 24-byte numbered panels at 0C199C94[kind], ended by a word -1.
 void draw_numbered_list(uint32_t kind) {
     constexpr uint32_t kPanelLists = 0x0C199C94, kPanelBytes = 24, kListEnd = 0xFFFFFFFF;
-    GuestFrame frame(8);  // r13 and pr
     uint32_t panel = load<uint32_t>(kPanelLists + 4 * kind);
     while (load<uint32_t>(panel) != kListEnd) {
         loop_back_edge(0x0C0EB398);

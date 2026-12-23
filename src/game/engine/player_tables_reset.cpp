@@ -27,7 +27,6 @@ uint32_t player(ContextPointer object, int slot) { return load<uint32_t>(object.
 // Sets every entry of each player's two float tables to 1.0, formats the texts of both teams,
 // and marks every player with 99.
 void team_reset_player_tables(ContextPointer object) {
-    GuestFrame frame(24);  // five saved registers and pr
     for (int slot = 0; slot < kPlayerCount; ++slot) {
         const uint32_t record = player(object, slot);
         for (int entry = 0; entry < kEntryCount; ++entry) {

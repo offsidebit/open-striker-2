@@ -18,9 +18,7 @@ void player_update_step_scales(uint32_t source, uint32_t player, ContextPointer 
     constexpr uint32_t kTeamScaleA = 280, kTeamScaleB = 324;
     constexpr uint32_t kTeamX = 464, kTeamXCopy = 456, kTeamZ = 468, kTeamZCopy = 460;
     constexpr uint32_t kTeamStepA = 300, kTeamStepB = 304, kTeamOtherA = 388, kTeamOtherB = 384;
-    constexpr uint32_t kFrameBytes = 16;  // three saved registers and the return address
     const float kSpecial = float_from_bits(0x41C8CCCC);  // 25.1
-    const GuestFrame frame(kFrameBytes);
     const int32_t slot_index = load<int8_t>(player + kPlayerSlot);
     const uint32_t team = load<uint32_t>(player + kPlayerTeam);
     const uint32_t slot = load<uint32_t>(context.address + kCtxSlots + 4 * static_cast<uint32_t>(slot_index));

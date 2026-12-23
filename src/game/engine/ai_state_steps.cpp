@@ -65,7 +65,6 @@ using math::heading_gap;
 // towards the point - in mode 0 when it already faces it (both heading gaps under a quarter turn, tested only in
 // phase 7 and for point codes 6..7 without the world flag or codes from 8 up), in mode 4 otherwise.
 int32_t pick_point_and_move(uint32_t player, ContextPointer context) {
-    GuestFrame frame(36);  // six saved registers, fr14, fr15 and the return address
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     const uint32_t control = load<uint32_t>(context.address + kCtxControl);
     const uint32_t partner =

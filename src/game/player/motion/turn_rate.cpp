@@ -19,18 +19,15 @@ constexpr int32_t kFixedTurnRate = 64;            // state 1: rate magnitude, si
 // context record's side byte; anything else 0) and tail-calls the turning step with it.
 int32_t apply_turn_rate(uint32_t player, ContextPointer context) {
     int32_t rate = 0;
-    {
-        GuestFrame frame(8);  // saved register and return address
-        switch (load<uint8_t>(player + kStateOffset)) {
-            case 2: rate = static_cast<int32_t>(call::player_turn_class_from_heading_delta(player)); break;
-            case 3: rate = call::player_turn_request_from_ball(player); break;
-            case 1: {
-                const uint32_t record = load<uint32_t>(context.address + kContextRecord);
-                rate = load<uint8_t>(record + kContextRecordSide) == 1 ? kFixedTurnRate : -kFixedTurnRate;
-                break;
-            }
-            default: break;
+    switch (load<uint8_t>(player + kStateOffset)) {
+        case 2: rate = static_cast<int32_t>(call::player_turn_class_from_heading_delta(player)); break;
+        case 3: rate = call::player_turn_request_from_ball(player); break;
+        case 1: {
+            const uint32_t record = load<uint32_t>(context.address + kContextRecord);
+            rate = load<uint8_t>(record + kContextRecordSide) == 1 ? kFixedTurnRate : -kFixedTurnRate;
+            break;
         }
+        default: break;
     }
     return call::ai_turn_request_smoothstep.tail(player, rate);
 }

@@ -46,7 +46,6 @@ uint32_t send_command_2(uint32_t port) { return send_plain(port, 2); }
 // Starts the command each port has requested, then marks the ring as done.
 // Ports whose busy byte is set, or that are not in use, are skipped.
 uint32_t dispatch_port_requests() {
-    GuestFrame frame(32);
     const MapleContext context = MapleContext::current();
     if (static_cast<int32_t>(context.ring_pending()) > 0) {
         static_cast<uint32_t>(call::maple_ring_advance(context.ring_pending()));

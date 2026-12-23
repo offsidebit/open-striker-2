@@ -55,9 +55,7 @@ int32_t keep_current_target(ContextPointer context) {
 void player_set_target_if_free(uint32_t ai, uint32_t candidate) {
     constexpr uint32_t kAiTarget = 0xE0;
     constexpr uint32_t kNoTarget = 0xFFFFFFFE;  // -2
-    constexpr uint32_t kFrameBytes = 12;        // r12, r13 and pr
     if (load<uint32_t>(ai + kAiTarget) != kNoTarget) {
-        const GuestFrame frame(kFrameBytes);
         if (static_cast<uint32_t>(call::player_pick_pair_best(candidate,
                                                               load<uint32_t>(ai + kAiTarget))) != candidate) return;
     }

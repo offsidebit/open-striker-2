@@ -89,7 +89,6 @@ Planar rotate(float x, float y, math::SineCosine angle) {
 
 void ball_rebound_box(uint32_t ball_address, uint32_t kind_argument, float half_width, float height, float depth,
                       ContextPointer context) {
-    GuestFrame frame(88);  // three saved registers, fr12-fr15, the return address and 56 bytes of locals
     const Ball ball(ball_address);
     const uint32_t kind = kind_argument & 0xFF;
     if (kind == kKindFlagB || kind == kKindFlagA) ball.set_touch_kind(1);

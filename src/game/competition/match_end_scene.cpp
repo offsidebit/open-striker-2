@@ -71,7 +71,6 @@ int32_t match_end_clock_play(ContextPointer context) {
 // asset group, moves the sub-state on and raises the pending memory-card request. Returns 0 while the panel runs,
 // the new sub-state after.
 int32_t match_end_marker_panel(ContextPointer context) {
-    GuestFrame frame(4);   // pr
     constexpr float kFirstDepth = 0x1.0385c4p-9f;    // 0x3B01C2E2
     constexpr float kSecondDepth = 0x1.04d55p-9f;    // 0x3B026AA8
     call::sprite_layer_clear_flags_all();
@@ -131,23 +130,17 @@ void match_end_release_sides(ContextPointer context) {
 // engine_slot_pair_tail @0C09A95C: hud_sprite_layer_alloc_pair(side, 0), then hud_sprite_layer_alloc_slot(side, 0) as
 // a tail call.
 void match_kickoff_slot_sprites(uint32_t side) {
-    {
-        GuestFrame frame(8);   // pr and the side
-        call::hud_sprite_layer_alloc_pair(side, 0u);
-    }
+    call::hud_sprite_layer_alloc_pair(side, 0u);
     call::hud_sprite_layer_alloc_slot.tail(side, 0u);
 }
 
 // Kickoff: clears the side's slot request, plays effects 282 and 283, begins the side's turn and continues into
 // engine_slot_pair_tail(side) as a tail call.
 void match_kickoff_side_turn(uint32_t side) {
-    {
-        GuestFrame frame(8);   // r13 and pr
-        call::player_reset_slot_request(side);
-        call::snd_play_se_command_2(282u);
-        call::snd_play_se_command_2(283u);
-        call::match_begin_side_turn(side);
-    }
+    call::player_reset_slot_request(side);
+    call::snd_play_se_command_2(282u);
+    call::snd_play_se_command_2(283u);
+    call::match_begin_side_turn(side);
     call::engine_slot_pair_tail.tail(side);
 }
 

@@ -156,14 +156,12 @@ void player_set_action_target(uint32_t record, uint32_t a, uint32_t b, uint32_t 
 // each slot's player gets its AI slot byte, the record's number/kit tables are filled in and the AI is told to act;
 // the record's slot count (+660) is then cleared.
 void player_apply_action_slots(uint32_t record, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 28;  // six saved registers and pr
     constexpr uint32_t kTargets = 664, kPlayers = 676, kCountOffset = 660, kLastTarget = 672;
     constexpr uint32_t kTableBase = 347, kNumbers = 340, kSlotByte = 284;
     constexpr uint32_t kTargetTables = 0x0C13B1E0;
     constexpr uint32_t kAiSlot = 17, kPlayerNumber = 12, kPlayerKit = 13;
     constexpr int32_t kActionFlags = -128;
     const MatchContext ctx(context);
-    const GuestFrame frame(kFrameBytes);
     const int32_t count = load<uint32_t>(record + kLastTarget) == kNone ? 2 : 3;
     const uint32_t table = load<uint32_t>(kTargetTables + 4 * static_cast<uint32_t>(load<int8_t>(record + kSlotByte)));
     if (count > 0) {
@@ -187,10 +185,8 @@ void player_apply_action_slots(uint32_t record, ContextPointer context) {
 // Starts the pass-score search for a record's team when it is idle: not flagged at +292, with +120 set, whose entry in
 // the options record (36 bytes per team, kind byte +8 not 37, word +20 clear) allows it. Stores the score at +285.
 void player_card_check(uint32_t record, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 8;  // r13 and pr
     constexpr uint32_t kBusy = 292, kActive = 120, kScore = 285, kEntryKind = 8, kEntryFlag = 20;
     constexpr uint32_t kEntries = 36, kEntrySize = 36;
-    const GuestFrame frame(kFrameBytes);
     if (load<uint32_t>(record + kBusy) == 1) return;
     if (load<uint32_t>(record + kActive) != 1) return;
     const uint32_t entry =
@@ -208,11 +204,9 @@ void player_card_check(uint32_t record, ContextPointer context) {
 // set to `mode`, or to the other side when the entry allows it and a random roll is at least 0.75. The latch is then
 // copied to +286..+288, and +292 and +289 are cleared.
 void player_handle_team_event_latch(uint32_t record, uint32_t mode, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 16;  // r13, r12, r11 and pr
     constexpr uint32_t kLatch = 285, kClearStart = 296, kClearBytes = 32;
     constexpr uint32_t kEntries = 36, kEntrySize = 36, kEntryFlag = 20, kEntryRandom = 24;
     const float kRandomLimit = float_from_bits(0x3F400000);  // 0.75
-    const GuestFrame frame(kFrameBytes);
     const uint32_t options = context_word(context, kCtxOptions);
     const uint32_t entry = options + kEntries + kEntrySize * static_cast<uint32_t>(load<int8_t>(record));
     bool reset = mode == 2;

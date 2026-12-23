@@ -32,7 +32,6 @@ void step_toward_target_limited(uint32_t player, float limit) {
     const float dy = load<float>(player + kTarget + 4) - load<float>(player + kPosition + 4);
     const float dz = load<float>(player + kTarget + 8) - load<float>(player + kPosition + 8);
     {
-        GuestFrame frame(20);  // saved register, three saved floats and the return address
         const PushedWords pushed{player + kClamped + 8};
         call::vec_clamp_length3(player, kClampTable, player + kClamped, player + kClamped + 4, limit, dx, dy,
                         dz);

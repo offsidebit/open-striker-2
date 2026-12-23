@@ -54,7 +54,6 @@ uint32_t absolute_u16(int16_t value) {
 // motion_target_heading @0C078EB4.
 int32_t motion_target_heading(uint32_t record, ContextPointer context) {
     const uint32_t ctx = context.address;
-    GuestFrame frame(20);   // four saved registers and the return address
     const uint8_t state = load<uint8_t>(record + kRecordState);
 
     int32_t limit = kNoLimit;
@@ -113,7 +112,6 @@ int32_t motion_target_heading(uint32_t record, ContextPointer context) {
 //   * 7 / 8: the heading player_queue_angle gives;
 //   * otherwise the heading approaches the target by a step of (target - start) / limit.
 void player_action_step(uint32_t record, int32_t limit, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 12;  // two saved registers and the return address
     constexpr uint32_t kRecordAction = 204, kRecordSubState = 205;  // u8
     constexpr uint32_t kRecordStart = 200;                          // word
     constexpr uint8_t kStateTimed = 10;
@@ -127,7 +125,6 @@ void player_action_step(uint32_t record, int32_t limit, ContextPointer context) 
     constexpr uint32_t kFixedTeam0 = 47104, kFixedTeam1 = 18432;
     constexpr uint32_t kSubStateReversed = 2;
     constexpr uint32_t kTimerScaleShift = 14;
-    const GuestFrame frame(kFrameBytes);
     auto active_player = [&] {
         const uint32_t state = load<uint32_t>(context.address + kCtxState);
         return load<uint32_t>(context.address + kContextPlayers + 4 * load<uint32_t>(state + kStateActive));

@@ -53,7 +53,6 @@ void step_levels(ContextPointer context, uint32_t record) {
     constexpr int32_t kMaxLevel = 70;
 
     {
-        GuestFrame frame(12);   // one saved register, pr and a local
         const int32_t frames = load<int32_t>(MatchContext(context).match_state() + kStateFrames);
         if (game_mod(frames, kEveryNthFrame) == 0) {
             int32_t level = load<int32_t>(record + kLevel);
@@ -106,10 +105,7 @@ void update_balance(ContextPointer context, uint32_t record) {
     const uint32_t side = load<uint32_t>(load<uint32_t>(context.address + kSideRecord) + kSide);
     const uint32_t team = MatchContext(context).team(side);
     int32_t zone;
-    {
-        GuestFrame frame(20);   // three saved registers, pr and a local
-        zone = call::ball_end_zone_code();
-    }
+    zone = call::ball_end_zone_code();
     const auto substate = [&] { return load<int16_t>(MatchContext(context).match_state() + kStateSubstate); };
     const auto add_to_counter = [](uint32_t address) { store<uint32_t>(address, load<uint32_t>(address) + 1); };
     const auto move_balance = [](int32_t step) {
@@ -285,7 +281,6 @@ void goal_crowd_reaction(ContextPointer context, uint32_t side) {
 // Steps 0, 7, 14 and the unused values do nothing. "Side sounds" is match_step_level_by_state on the
 // record 0C2E208C points to.
 void state_step(ContextPointer context, uint32_t record) {
-    constexpr uint32_t kFrameBytes = 36;                  // six saved registers, pr and two words of locals
     constexpr uint32_t kSequenceRecord = 0x0C2E208C;      // word: the current sequence record
     constexpr uint32_t kEventRecord = 0x0C2E2060;         // word: record of the event messages
 
@@ -346,7 +341,6 @@ void state_step(ContextPointer context, uint32_t record) {
     // Several steps end by jumping to another routine once the frame is gone.
     uint32_t finalRoutine = 0, finalArgument = 0;
     {
-        GuestFrame frame(kFrameBytes);
         if (load<int32_t>(record + kStep) >= 4) call::match_countdown_sound(sequence_record());
         const uint32_t step = load<uint32_t>(record + kStep);
         const uint32_t current = sequence_record();
@@ -530,7 +524,6 @@ void start_levels(uint32_t record, ContextPointer context) {
     constexpr float kPairedAmount = 0x1.0dfffep+11f;      // 2159.99976 (0x4506FFFF)
     constexpr uint32_t kStartLevel = 70;
     {
-        GuestFrame frame(8);    // saved r13 and pr
         const uint32_t soundRecord = load<uint32_t>(context.address + kContextSoundRecord);
         call::snd_start_class_sounds(static_cast<int32_t>(load<int8_t>(soundRecord)));
         store<uint32_t>(record + kRecordWord20, 0);
@@ -566,7 +559,6 @@ void step_level_by_state(uint32_t record, ContextPointer context) {
     constexpr int32_t kMaxLevel = 70, kRaisedTarget = 60;
     int32_t level;
     {
-        GuestFrame frame(16);   // saved r11..r13 and pr
         int32_t period, target;
         switch (load<int32_t>(record)) {
             case 9:

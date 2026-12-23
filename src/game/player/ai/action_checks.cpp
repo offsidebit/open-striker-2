@@ -74,7 +74,6 @@ constexpr int32_t kKindTwo = 2;
 // category allow it and the player's heading is close enough to the owner's; returns 0 otherwise. Category 0 never
 // passes, categories above 2 pass without a heading test, category 1 passes outright when the world flag is 1.
 int32_t action_check_heading(uint32_t player, uint32_t other, ContextPointer context) {
-    GuestFrame frame(16);  // three saved registers and the return address
     const uint32_t owner = load<uint32_t>(other + kOwnerOffset);
     if (load<uint8_t>(player + kPlayerMode) <= 2) {
         const uint32_t world = load<uint32_t>(context.address + kContextWorld);
@@ -116,7 +115,6 @@ int32_t action_check_heading(uint32_t player, uint32_t other, ContextPointer con
 // case nudges the player's target facing (+0x18) by 8191 angle units towards the pair's facing when the two are less
 // than 30947 apart.
 int32_t action_check_hold(uint32_t player, uint32_t other, ContextPointer context) {
-    GuestFrame frame(20);  // two saved registers, return address and two local words
     const uint32_t owner = load<uint32_t>(other + kOwnerOffset);
     uint32_t count = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerMode)));
     if ((load<uint32_t>(owner + kOwnerFlags) & kOwnerHoldFlag) != 0) {
@@ -163,7 +161,6 @@ int32_t action_check_hold(uint32_t player, uint32_t other, ContextPointer contex
 // current target is less than a quarter turn from the heading the choice is based on. Returns 1 (after resetting the
 // stage and byte 0 and refreshing the owner's table) when a target was set, else 0.
 int32_t action_pick_heading(uint32_t player, uint32_t other, ContextPointer context) {
-    GuestFrame frame(24);  // four saved registers, return address and one local word
     if (load<int8_t>(player + kPlayerStage) != 0) return 0;
 
     const int32_t side = load<int8_t>(other + kOtherSlot14);

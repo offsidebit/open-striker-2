@@ -101,7 +101,6 @@ void drop_leading_bytes(uint32_t number, int32_t skip) {
 uint32_t printf_emit(uint32_t source, int32_t count, uint32_t stream) {
     constexpr uint32_t kMemoryMode = 1, kPutFailed = 0xFFFFFFFF;
     constexpr uint32_t kMode = 0, kTarget = 4, kWritten = 8, kPut = 12;
-    GuestFrame frame(20);   // r11..r14 and pr
     const uint32_t mode = load<uint32_t>(stream + kMode);
     if (mode == kMemoryMode) {
         const uint32_t result = call::memcpy(load<uint32_t>(stream + kTarget), source, count);

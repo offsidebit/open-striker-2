@@ -48,7 +48,6 @@ constexpr uint32_t kMatchStateSide = 52;  // word of the match state record: a t
 // checks against the other team's active player: pair checks, a heading within a sixth of a turn and a distance
 // inside a heading-dependent reach, and finally its record's +252 against this one's +248.
 int32_t player_choose_mode_e4(uint32_t /*unused*/, uint32_t player, ContextPointer context) {
-    constexpr uint32_t kSavedBytes = 52;  // five registers, fr15, fr12, pr and 20 bytes of locals
     constexpr int32_t kModeOne = 1, kModeTwo = 2;
     constexpr int8_t kField78Seven = 7, kField78Eight = 8;
     constexpr uint32_t kActionCodeKept = 3;
@@ -58,7 +57,6 @@ int32_t player_choose_mode_e4(uint32_t /*unused*/, uint32_t player, ContextPoint
     constexpr float kReachNear = 4.0f, kReachFar = -6.5f;
     const float kCoincidentSquared = float_from_bits(0x33D6BF94);  // 1e-7
 
-    const GuestFrame frame(kSavedBytes);
     const MatchContext ctx(context);
     const uint32_t owner = load<uint32_t>(player + kPlayerOwner);
     if (load<uint32_t>(ctx.state()) != 0) return kModeOne;

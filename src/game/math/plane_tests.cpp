@@ -46,7 +46,6 @@ uint32_t point_in_view_band(uint32_t heading, ContextPointer context, float targ
     // The original computes the direction of (dx, dz, -1) through a vector helper inlined here: the third component
     // is a constant -1, so its "planar vector" tests (0 > -1) always hold and are left out. It also adds -0.0 to both
     // components before the direction call, which leaves these differences unchanged.
-    GuestFrame frame(48);   // three floats, pr and 32 bytes of locals
     const float dx = targetX - viewerX, dz = targetZ - viewerZ;
     const uint32_t direction = static_cast<uint16_t>(context_angle(context, dx, dz));
     const int32_t relative = static_cast<int16_t>(direction - heading);

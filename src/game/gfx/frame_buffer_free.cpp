@@ -36,10 +36,7 @@ uint32_t kmiFBfreeEx(uint32_t first, uint32_t second) {
 // five used-word counts are cleared and 0 returned. Its argument is not used.
 uint32_t gfx_free_frame_buffers() {
     uint32_t result;
-    {
-        GuestFrame frame(4);   // pr
-        result = call::kmiFBfreeEx(load<uint32_t>(kFrameBuffers), load<uint32_t>(kFrameBuffers + 4));
-    }
+    result = call::kmiFBfreeEx(load<uint32_t>(kFrameBuffers), load<uint32_t>(kFrameBuffers + 4));
     if (result != 0) return result;
     for (uint32_t i = 0; i < kListCount; ++i) {
         loop_back_edge(0x0C0503B8);

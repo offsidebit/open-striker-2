@@ -233,7 +233,6 @@ void keep_deciding_scorer(ContextPointer context) {
 // pk_shootout_result_step: shootout step 6 (see the top of the file). Ends with a tail call of hud_panel_clear_slots.
 void shootout_result_step(ContextPointer context) {
     {
-        GuestFrame frame(36);   // r11..r13, pr and 20 bytes of locals
         constexpr int32_t kReportTick = 100, kStripEnd = 99;
         if (step_timer(context) == kReportTick) report_result(context);
         if (shootout_winner(context) != 0) call::hud_show_result_banner();

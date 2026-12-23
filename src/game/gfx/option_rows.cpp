@@ -25,7 +25,6 @@ constexpr uint32_t kTitleRecordBytes = 6, kTitleCountByte = 5;
 constexpr int32_t kTitleSpan = 80;
 constexpr int32_t kSpecialMode = 7;   // the screen mode that adds corner sprites
 constexpr int32_t kLastRow = 7, kRows = 8;
-constexpr uint32_t kFrameBytes = 52;   // six saved registers, four saved floats, pr and 8 bytes of locals
 
 constexpr float kDepth = 0x1.0385c4p-9f;   // 0.00198 as the game stores it (0x3B01C2E2)
 constexpr float kTitleY = 24.0f, kTitleScale = 8.0f;
@@ -44,7 +43,6 @@ uint32_t sprite_id(uint32_t table, uint32_t index) {
 
 // Draws the screen. The title's column is the span of 80 minus a table byte, halved towards zero, in 8-pixel units.
 void hud_draw_option_rows() {
-    GuestFrame frame(kFrameBytes);
 
     const int32_t width = kTitleSpan - static_cast<int32_t>(load<uint8_t>(kSpriteLayouts + kTitleWidthByte));
     const int32_t half = (width + (width < 0 ? 1 : 0)) >> 1;

@@ -10,9 +10,6 @@
 namespace vs2::game::player {
 namespace {
 
-// Saved r8..r13, pr and MACL, plus 24 bytes of locals.
-constexpr uint32_t kFrameBytes = 6 * 4 + 4 + 4 + 24;
-
 // The match context (r14).
 constexpr uint32_t kCtxPair = 12;          // pointer: record with a (pose, side) pair at +34/+35 and per-side words
 constexpr uint32_t kCtxModeRecord = 52;    // pointer: s16 kind at +4, side word at +84
@@ -94,7 +91,6 @@ void setup_player_parts(uint32_t player, ContextPointer context) {
 
     int32_t clip;
     if (pose == kPoseSpecial) {
-        const GuestFrame frame(kFrameBytes);
         clip = static_cast<int32_t>(call::match_init_menu_table(team,
                                                                 static_cast<int32_t>(load<int8_t>(player + kPlayerStyle)), 0));
     } else {

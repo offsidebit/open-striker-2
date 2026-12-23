@@ -30,37 +30,34 @@ void table_script_step(uint32_t frame) {
     constexpr int32_t kRevealed = 1, kBare = 0;
     const int32_t counter = static_cast<int32_t>(frame);
     uint32_t finalRow;
-    {
-        GuestFrame guest(16);    // three saved registers and pr
-        if (game_mod(counter, kFramesPerStep) != 0) return;
-        switch (game_div(counter, kFramesPerStep)) {
-            case 2:
-                call::hud_table_draw_heading(1u);
-                finalRow = 0;
-                break;
-            case 3: finalRow = 1; break;
-            case 4: finalRow = 2; break;
-            case 5: finalRow = 3; break;
-            case 6: finalRow = 4; break;
-            case 8:
-                call::hud_table_draw_heading(1u);
-                for (int32_t row = 0; row < kRowsPerHalf; ++row) {
-                    call::hud_table_draw_row(static_cast<uint32_t>(row), static_cast<uint32_t>(kBare));
-                }
-                finalRow = 5;
-                break;
-            case 9: finalRow = 6; break;
-            case 10: finalRow = 7; break;
-            case 11: finalRow = 8; break;
-            case 12: finalRow = 9; break;
-            case 14:
-                call::hud_table_draw_heading(0u);
-                for (int32_t row = kRowsPerHalf; row < 2 * kRowsPerHalf; ++row) {
-                    call::hud_table_draw_row(static_cast<uint32_t>(row), static_cast<uint32_t>(kBare));
-                }
-                return;
-            default: return;
-        }
+    if (game_mod(counter, kFramesPerStep) != 0) return;
+    switch (game_div(counter, kFramesPerStep)) {
+        case 2:
+            call::hud_table_draw_heading(1u);
+            finalRow = 0;
+            break;
+        case 3: finalRow = 1; break;
+        case 4: finalRow = 2; break;
+        case 5: finalRow = 3; break;
+        case 6: finalRow = 4; break;
+        case 8:
+            call::hud_table_draw_heading(1u);
+            for (int32_t row = 0; row < kRowsPerHalf; ++row) {
+                call::hud_table_draw_row(static_cast<uint32_t>(row), static_cast<uint32_t>(kBare));
+            }
+            finalRow = 5;
+            break;
+        case 9: finalRow = 6; break;
+        case 10: finalRow = 7; break;
+        case 11: finalRow = 8; break;
+        case 12: finalRow = 9; break;
+        case 14:
+            call::hud_table_draw_heading(0u);
+            for (int32_t row = kRowsPerHalf; row < 2 * kRowsPerHalf; ++row) {
+                call::hud_table_draw_row(static_cast<uint32_t>(row), static_cast<uint32_t>(kBare));
+            }
+            return;
+        default: return;
     }
     call::hud_table_draw_row.tail(finalRow, static_cast<uint32_t>(kRevealed));
 }

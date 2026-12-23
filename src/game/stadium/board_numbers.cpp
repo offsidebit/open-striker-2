@@ -43,7 +43,6 @@ void draw_board_numbers_b(ContextPointer context) {
     constexpr uint32_t kBoardModel = 25636;
     constexpr float kSpacing = -0x1.199998p+0f;  // -1.1 (0xBF8CCCCC)
     {
-        GuestFrame frame(16);  // saved r12, r13, fr15 and pr
         for (uint32_t model : kModels) call::model_draw_index_saved_mtx(model);
         const bool sideZeroFirst = load<uint32_t>(load<uint32_t>(context.address + kCtxClock) + 84) == 1;
         const uint32_t leftSide = sideZeroFirst ? 0 : 1, rightSide = sideZeroFirst ? 1 : 0;
@@ -72,7 +71,6 @@ void draw_board_timer_numbers(ContextPointer context) {
     constexpr float kTimerInner = 0x1.b1e4f6p+1f;  // 3.3898 (0x4058F27B)
     const auto phase = [&] { return load<int16_t>(load<uint32_t>(context.address + kCtxClock) + kClockPhase); };
     {
-        GuestFrame frame(16);  // saved r12, r13, fr15 and pr
         call::model_draw_index_saved_mtx(kTimerModel);
         call::model_draw_index_saved_mtx(kFrameModel);
         if (phase() != kPhaseOpening) call::model_draw_index_saved_mtx(kNumbersModel);
@@ -100,7 +98,6 @@ void draw_board_numbers_a(ContextPointer context) {
     constexpr float kSpacing = 1.8f;  // 0x3FE66666
     uint32_t secondSide;
     {
-        GuestFrame frame(16);  // saved r12, r13, fr15 and pr
         for (uint32_t model : kModels) call::model_draw_index_saved_mtx(model);
         const bool sideOneFirst = load<uint32_t>(load<uint32_t>(context.address + kCtxClock) + 84) == 1;
         secondSide = sideOneFirst ? 0 : 1;
@@ -134,7 +131,6 @@ void draw_board_team_numbers(ContextPointer context) {
     };
     uint32_t second;
     {
-        GuestFrame frame(20);  // saved r11..r13, fr15 and pr
         for (uint32_t model : kModels) call::model_draw_index_saved_mtx(model);
         const bool sideOneFirst = load<uint32_t>(load<uint32_t>(context.address + kCtxClock) + 84) == 1;
         const uint32_t firstSide = sideOneFirst ? 1 : 0, secondSide = sideOneFirst ? 0 : 1;
@@ -159,7 +155,6 @@ void draw_models_26681_26692(ContextPointer context) {
     constexpr float kSpacing = -0x1.666666p+0f;   // -1.4 (0xBFB33333)
     uint32_t rightSide;
     {
-        GuestFrame frame(16);  // saved r12, r13, fr15 and pr
         if (load<uint32_t>(kBoardShown) != 1) return;
         call::model_draw_index_saved_mtx(kFirstModel);
         call::model_draw_index_saved_mtx(kSecondModel);
@@ -265,7 +260,6 @@ void draw_models_26519(uint32_t board, ContextPointer context) {
     const auto mode = [&] { return load<int16_t>(load<uint32_t>(context.address + kCtxClock) + 16); };
     uint32_t rightSide;
     {
-        GuestFrame frame(16);  // saved r13, r12, fr15 and pr
         if (load<uint32_t>(kBoardShown) != 1) return;
         call::stadium_board_draw_scrolled_model(board, kScrolledModel, 0u, 0u);
         call::model_draw_index_saved_mtx(kSecondModel);

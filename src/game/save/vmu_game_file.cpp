@@ -153,7 +153,6 @@ int32_t vmu_write_next_game_block(uint32_t handle_address, uint32_t source) {
 // chain writer (mode 1) or the game-file writer (mode 2). Returns 0, -256 without a handle, -255 when the drive is
 // not enabled, -245 for another mode, or the first error.
 int32_t vmu_write_file_blocks(uint32_t handle_address, uint32_t source, int32_t count) {
-    GuestFrame frame(28);  // six saved registers and pr
     const FileHandle handle(handle_address);
     if (!handle) return kErrorNoHandle;
     if (drive_record(handle.drive()).enabled() == 0) return kErrorNoDrive;
@@ -171,7 +170,6 @@ int32_t vmu_write_file_blocks(uint32_t handle_address, uint32_t source, int32_t 
 // vmu_read_next_chain_block_wrap: reads `count` blocks of the open file `handle` into `destination`. Returns 0, -256
 // without a handle, -255 when the drive is not enabled, or the first error.
 int32_t vmu_read_file_blocks(uint32_t handle_address, uint32_t destination, int32_t count) {
-    GuestFrame frame(24);  // five saved registers and pr
     const FileHandle handle(handle_address);
     if (!handle) return kErrorNoHandle;
     if (drive_record(handle.drive()).enabled() == 0) return kErrorNoDrive;

@@ -52,7 +52,6 @@ void insert_record_slots(uint32_t base, uint32_t record, uint32_t list) {
 // Registers the slot descriptors of two sound records at the base indices
 // the selector picks in the mode's tables (entries of -1 are skipped).
 void register_record_slots(uint32_t first, uint32_t second, uint32_t selector, uint32_t mode) {
-    GuestFrame frame(36);
     const uint32_t offset = selector << 2;
     const uint32_t first_list = SoundRecord(first).slot_list();
     const uint32_t first_base = load<uint32_t>(first_table(mode) + offset);
@@ -65,7 +64,6 @@ void register_record_slots(uint32_t first, uint32_t second, uint32_t selector, u
 // Clears the slot-table entries of two sound records (each only when given).
 // Releasing the first record in mode 1 also clears the release flag.
 void release_record_slots(uint32_t first, uint32_t second, uint32_t selector, uint32_t mode) {
-    GuestFrame frame(36);
     if (selector == kNoSlots) return;
     const uint32_t offset = selector << 2;
     if (first != 0) {

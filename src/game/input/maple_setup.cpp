@@ -55,7 +55,6 @@ constexpr uint8_t kSingleByteBValue = 160;
 // Registers the four interrupt handlers and clears the driver's state words
 // and tables.
 void init_state() {
-    GuestFrame frame(16);
     struct Source {
         uint32_t source;
         uint32_t handler;
@@ -78,7 +77,6 @@ void init_state() {
 // clears the 24 port records (re-initialising each) and the per-port tables.
 // When both context arguments are given the context init is run too.
 void reset_tables(uint32_t context, uint32_t second, uint32_t third) {
-    GuestFrame frame(40);
     store<uint32_t>(kContextWord, context);
     store<uint32_t>(kFlagA, 0);
     store<uint32_t>(kFlagB, 1);
@@ -107,7 +105,6 @@ void reset_tables(uint32_t context, uint32_t second, uint32_t third) {
 uint32_t maple_set_context_init(uint32_t receive_buffer, uint32_t send_buffer) {
     constexpr uint32_t kDriverStarted = 0x0C1B1F18;
     constexpr uint32_t kUnusedSize = 0xC000;         // set in the second argument register, never read
-    GuestFrame frame(16);   // return address and three locals
     const uint32_t savedLevel = (get_sr(&g_cpu) >> kInterruptMaskShift) & 15;
     set_sr(&g_cpu, get_sr(&g_cpu) | kInterruptMaskBits);
     call::maple_init_state();

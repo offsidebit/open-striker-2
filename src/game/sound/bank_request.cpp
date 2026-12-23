@@ -26,7 +26,6 @@ void sound_bank_request(uint32_t bank) {
     constexpr uint32_t kRequestMask = 168;
     constexpr uint32_t kLogReturnAddress = 0x0C1249DE; // the address the logging call returns to, passed as "where"
     constexpr uint32_t kQueueFailureCode = 149;
-    constexpr uint32_t kFrameBytes = 16;               // three saved registers and the return address
 
     const int32_t signed_bank = static_cast<int32_t>(bank);
     if (signed_bank < 0) return;
@@ -44,12 +43,9 @@ void sound_bank_request(uint32_t bank) {
     if (load<uint32_t>(load<uint32_t>(kLoadedTablePointer) + offset) == load<uint32_t>(kLoadGeneration)) return;
 
     uint32_t queue_result;
-    {
-        GuestFrame frame(kFrameBytes);
-        store<uint32_t>(kRequestCounter, load<uint32_t>(kRequestCounter) + 1);
-        queue_result = static_cast<uint32_t>(call::snd_queue_command(load<uint32_t>(descriptor_address)));
-        call::snd_log_command(bank, queue_result);
-    }
+    store<uint32_t>(kRequestCounter, load<uint32_t>(kRequestCounter) + 1);
+    queue_result = static_cast<uint32_t>(call::snd_queue_command(load<uint32_t>(descriptor_address)));
+    call::snd_log_command(bank, queue_result);
     if (queue_result != 0) {
         call::fatal_error.tail(kLogReturnAddress, kQueueFailureCode);
         return;

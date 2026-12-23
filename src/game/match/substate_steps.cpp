@@ -37,7 +37,6 @@ void run_button_step(ContextPointer context, uint32_t handlers, int32_t frameLim
     const uint32_t stateAddress = load<uint32_t>(context.address + 0x34);
     const int32_t mode = load<int16_t>(stateAddress + kMode);
     {
-        GuestFrame frame(12);    // pr and two locals
         const int32_t substate = load<int16_t>(stateAddress + kSubstate);
         call_game(load<uint32_t>(handlers + 4 * static_cast<uint32_t>(substate)));
         if (mode != load<int16_t>(load<uint32_t>(context.address + 0x34) + kMode)) return;
@@ -77,7 +76,6 @@ void countdown_tick(ContextPointer context) {
     constexpr int32_t kSoundId = 507, kSoundChannel = 10, kSoundVolume = 32;
     constexpr int32_t kOverlayLeft = 2, kOverlayRight = 3;
 
-    GuestFrame frame(4);    // pr
     call::gfx_set_slot_position(kOverlayLeft, 0, 0);
     call::gfx_set_slot_position(kOverlayRight, 0, 0);
     const int32_t timer = load<int32_t>(load<uint32_t>(context.address + 0x34) + kTimer);
@@ -117,7 +115,6 @@ void demo_match_start(ContextPointer context) {
     constexpr int32_t kSoundId = 455, kSoundChannel = 11, kSoundMode = 4;
     const auto state = [&context]() { return load<uint32_t>(context.address + 0x34); };
 
-    GuestFrame frame(8);    // r13 and pr
     call::save_recover_block();
     store<uint32_t>(kEndRequest, 0);
     call::snd_channel_load_sound(kSoundId, kSoundChannel, kSoundMode);
@@ -152,7 +149,6 @@ void demo_match_step(ContextPointer context) {
     constexpr int32_t kOverlayLeft = 2, kOverlayRight = 3;
     const auto state = [&context]() { return load<uint32_t>(context.address + 0x34); };
 
-    GuestFrame frame(4);    // pr
     if (load<uint16_t>(kFrameCounter) > 0) call::hud_draw_score_row();
     call::match_dispatch_state();
     if (load<uint16_t>(kFrameCounter) == 1) call::snd_play_track_global(kTrack);
@@ -196,7 +192,6 @@ void end_to_scene(ContextPointer context) {
     constexpr int32_t kShortTimer = 16, kLongTimer = 120;
     const auto state = [&context]() { return load<uint32_t>(context.address + 0x34); };
     {
-        GuestFrame frame(8);    // r13 and pr
         const int32_t counting = load<int32_t>(state() + kEndTimer);
         if (counting > 0) store<int32_t>(state() + kEndTimer, load<int32_t>(state() + kEndTimer) - 1);
         if (load<int32_t>(state() + kEndTimer) != 0) return;

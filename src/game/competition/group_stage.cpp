@@ -126,8 +126,6 @@ bool recode_margin_win(uint32_t margin) {
 // settled for one side when setting A is 4, or - when it is non-zero - half the time. Otherwise each side's squared
 // strength times a random value decides the winner, and decided_score the goals.
 void simulate_match(uint32_t first, uint32_t second, uint32_t firstResult, uint32_t secondResult) {
-    // Five saved registers, fr12..fr15, pr and a byte local.
-    const GuestFrame frame(44);
     const float firstStrength = team_strength(static_cast<int8_t>(first));
     const float secondStrength = team_strength(static_cast<int8_t>(second));
     store<uint8_t>(load<uint32_t>(kCompetitionRecord) + kCompetitionRules, 1);
@@ -214,8 +212,6 @@ void simulate_match(uint32_t first, uint32_t second, uint32_t firstResult, uint3
 // `source` into the group record and swaps every cell with a random one ((random + position) mod 32), so the teams
 // fall into random groups.
 void draw_groups(uint32_t record, uint32_t source, ContextPointer context) {
-    // Four saved registers and pr.
-    const GuestFrame frame(20);
     call::rand_seed(load<uint32_t>(load<uint32_t>(context.address + kContextClock) + kSeedOffset));
     const uint32_t cells = record + kCells;
     for (int32_t cell = 0; cell < kCellCount; ++cell) {
@@ -288,8 +284,6 @@ void simulate_marked_groups(uint32_t record) {
 // elevens (entries 1..10 and 12..21 of the context's player list) the byte of its team's block at +512 - the first
 // team's to the first eleven, or to the second when the sides are swapped (re-read for every player).
 void prepare_group_match(uint32_t record, ContextPointer context) {
-    // Four saved registers, pr and a local word.
-    const GuestFrame frame(24);
     const int32_t group = load<int8_t>(record + kNextGroup);
     const int32_t match = load<int8_t>(record + kRound) * kMatchesPerRound + load<int8_t>(record + kMatch);
     const uint32_t pair = kMatchPairs + static_cast<uint32_t>(2 * match);

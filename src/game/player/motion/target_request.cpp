@@ -17,9 +17,7 @@ int32_t player_request_team_target(uint32_t player, ContextPointer context) {
     constexpr uint32_t kTeamFlags = 480, kTeamTargetX = 512, kTeamTargetZ = 516, kTeamWord = 520;
     constexpr uint32_t kFlagUseTeamWord = 2, kFlagModeThree = 4, kFlagModeFour = 32;
     constexpr uint32_t kModeSpecial = 2, kModeThree = 3, kModeFour = 4, kModeDefault = 1;
-    constexpr uint32_t kFrameBytes = 16;  // three saved registers and the return address
     constexpr int32_t kResult = 7;
-    const GuestFrame frame(kFrameBytes);
     const uint32_t team = load<uint32_t>(player + kPlayerTeamRecord);
     const uint32_t object = load<uint32_t>(load<uint32_t>(context.address + kCtxObjects) +
                                            4 * static_cast<uint32_t>(load<int16_t>(player + kPlayerObject)));

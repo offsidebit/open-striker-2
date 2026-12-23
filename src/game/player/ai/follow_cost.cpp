@@ -100,7 +100,6 @@ void follow_base_cost(uint32_t step, uint32_t flag, uint32_t kind, uint32_t coun
 void follow_entry_cost(uint32_t step, int32_t entries, uint32_t kind, uint32_t mode) {
     const uint32_t count = stack_argument(0);
     const uint32_t allowance = stack_argument(1);
-    GuestFrame frame(24);  // five saved registers and the return address
     const uint32_t flag = (kind == 0 || mode == 1) ? 1 : 0;
     {
         const PushedWords pushed{allowance};
@@ -199,7 +198,6 @@ int32_t follow_point_within_budget(uint32_t step, uint32_t flag, int32_t budget,
 // ai_follow_refresh_target: copies the position of the step's track entry (+144) into the step's target (+160..+168). An index
 // of 0 or one past the world's last usable index is replaced by that last index (and +144 is cleared).
 void follow_refresh_target(uint32_t step, ContextPointer context) {
-    GuestFrame frame(8);  // saved register and the return address
     const int32_t chosen = load<int32_t>(step + kStepTrackIndex);
     int32_t index = chosen;
     if (chosen == 0 || chosen > load<int32_t>(load<uint32_t>(context.address + kContextWorld) + kWorldTrackLast)) {

@@ -57,7 +57,6 @@ int32_t update_follow(uint32_t follow, ContextPointer context) {
     constexpr uint8_t kKindKeep = 6;
     constexpr uint32_t kBoundaryA = 68, kBoundaryB = 72;
 
-    GuestFrame frame(44);  // six saved registers, fr15, the return address and three local words
     const uint32_t actor = load<uint32_t>(follow + kFollowActor);
     const uint32_t target = load<uint32_t>(follow + kFollowTarget);
     const uint32_t angle_routine = load<uint32_t>(context.address);
@@ -135,7 +134,6 @@ int32_t finish_follow(uint32_t follow, ContextPointer context) {
     constexpr float kBehind = -0x1.666666p-1f;  // -0.7 (0xBF333333)
     constexpr float kCoincident = 0x1.ad7f28p-24f;  // game value 9.99999994e-08
 
-    GuestFrame frame(36);  // three saved registers, three saved floats, the return address and two local words
     const uint32_t actor = load<uint32_t>(follow + 0);
     const uint32_t target = load<uint32_t>(follow + 4);
     const uint32_t angle_routine = load<uint32_t>(context.address);

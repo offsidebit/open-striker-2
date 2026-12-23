@@ -49,8 +49,6 @@ constexpr uint32_t kMarkerTables = 0x0C12E7E8;     // pointer per variant to a u
 constexpr uint32_t kFallbackCandidates = 3;
 constexpr float kGrowth = 0x1.199998p+0f;          // 1.1 (0x3F8CCCCC)
 
-constexpr uint32_t kSavedBytes = 64;   // r8..r13, fr13..fr15, pr, macl and 20 bytes of locals
-
 uint32_t player_record(ContextPointer context, uint32_t index) {
     return load<uint32_t>(context.address + kCtxPlayers + 4 * index);
 }
@@ -100,7 +98,6 @@ void draw_slot_models_scaled(ContextPointer context) {
     constexpr uint32_t kModelPlain = 28882, kModelVariant = 28883, kModelSpecial = 28886;
     math::require_single_moves("hud_draw_slot_models_scaled entered with FPSCR.SZ=1");
     SavedMacl savedMacl;
-    GuestFrame frame(kSavedBytes);
 
     const int8_t excluded = load<int8_t>(load<uint32_t>(context.address + kCtxOptions) + kOptionsExcludedSlot);
     for (uint32_t slot = 0; slot < kSlots; ++slot) {

@@ -87,7 +87,6 @@ void adjust_point_angle(uint32_t ai, uint32_t outX, uint32_t outZ, ContextPointe
 // player_adjust_point_clamp @0C0C8C68: without a marked player the point is kept; otherwise it is halved along
 // the axis on which the point lies nearer to the marked player.
 void adjust_point_marked(uint32_t ai, uint32_t outX, uint32_t outZ, ContextPointer context, float x, float z) {
-    GuestFrame frame(44);   // six registers, four floats, pr
     const uint32_t player = load<uint32_t>(ai + kAiPlayer);
     if (load<int32_t>(ai + kAiMarkedSlot) == kNoMarkedSlot) {
         store<float>(outZ, z);

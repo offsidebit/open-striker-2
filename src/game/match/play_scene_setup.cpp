@@ -195,7 +195,6 @@ void place_both_slots(ContextPointer context) {
     constexpr SlotSprite kSlotSprites[] = {{0, 0, 35},  {64, 0, 36},  {0, 32, 37}, {64, 32, 38},
                                            {0, 48, 39}, {64, 48, 40}, {0, 56, 41}, {64, 56, 42}};
     {
-        GuestFrame frame(16);   // saved r12, r13, fr15 and pr
         call::sprite_layer_clear_flag0_all(kSlotLayer);
         call::gfx_set_slot_position(kSlotLayer, 0u, 0u);
         for (const SlotSprite& s : kSlotSprites) call::sprite_layer_alloc(kSlotLayer, s.x, s.y, s.sprite);

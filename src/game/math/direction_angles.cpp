@@ -19,7 +19,6 @@ void direction_angles(ContextPointer context, uint32_t pair, uint32_t outPitch, 
     const float horizontal = std::sqrt(dx * dx + 0.0f * 0.0f + dz * dz + 0.0f * 0.0f);
     const float dy = load_float(pair + kSecond + 4) - load_float(pair + 4);
 
-    GuestFrame frame(40);    // saved r8, r9, r13, pr and 24 bytes of locals
     const int32_t pitch = static_cast<int16_t>(context_angle(context.address, dy, horizontal));
     store<int32_t>(outPitch, pitch);
     const int32_t heading = static_cast<int16_t>(context_angle(context.address, dx, dz));

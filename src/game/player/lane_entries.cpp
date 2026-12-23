@@ -57,7 +57,6 @@ void init_lane_entry(uint32_t entry, uint32_t index, ContextPointer context) {
 
 // player_init_lane_entries: fills the pointer table and initialises the four entries.
 void init_lane_entries() {
-    GuestFrame frame(28);  // five saved registers, the return address and MACL
     for (uint32_t index = 0; index < kEntryCount; ++index) {
         const uint32_t entry = kEntries + kEntrySize * index;
         store<uint32_t>(kEntryPointers + 4 * index, entry);

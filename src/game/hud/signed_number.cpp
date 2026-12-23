@@ -35,7 +35,6 @@ int32_t magnitude(int32_t value) { return value >= 0 ? value : static_cast<int32
 // +-999 is drawn as 999 - the original clamps negative values to +999 too. The sign sits 12 units left of the first
 // digit and the digits 12 units apart, ending at x (three digits), x - 4 (two) or x - 10 (one).
 void draw_signed_number(int32_t value, uint32_t showSign, float x, float y) {
-    const GuestFrame frame(40);   // r9..r13, fr12..fr15 and pr
     uint32_t sign = 0;
     if (showSign != 0) {
         if (value > 0)

@@ -44,7 +44,6 @@ void store_team_board_line(ContextPointer context, uint32_t team) {
 // Sub-state 0: clears the sprite layers, re-initialises the six layer slots and updates the screen's assets.
 // Returns the new sub-state (what the original leaves in r0).
 int32_t reset_knockout_screen(ContextPointer context) {
-    const GuestFrame frame(4);   // the saved return address
     call::sprite_layer_clear_flags_all_thunk();
     call::util_init_six_slots();
     call::asset_slot_update(knockout_asset_group(context));
@@ -56,7 +55,6 @@ int32_t reset_knockout_screen(ContextPointer context) {
 // the new
 // sub-state.
 int32_t play_knockout_rounds(ContextPointer context) {
-    const GuestFrame frame(20);   // r10..r13 and the return address
     call::competition_play_unattended_rounds(knockout_record());
     struct RoundSounds {
         uint32_t soundA, soundB;   // for channels A and B
@@ -80,7 +78,6 @@ int32_t play_knockout_rounds(ContextPointer context) {
 
 // Sub-state 2: runs the bracket screen until it reports it is done. Returns 0 while it runs, then the new sub-state.
 int32_t run_knockout_screen(ContextPointer context) {
-    const GuestFrame frame(4);
     if (call::bracket_screen_run(knockout_record()) == 0) return 0;
     return advance_substate(context, 1);
 }
@@ -95,7 +92,6 @@ int32_t run_knockout_screen(ContextPointer context) {
 // passes on what snd_channel_release left in r7, and so does this call, which sets r4 alone.
 void start_knockout_round(ContextPointer context) {
     {
-        const GuestFrame frame(28);   // r10..r13, fr14, fr15 and the return address
         call::asset_group_release_all(knockout_asset_group(context));
         call::snd_channel_release(kChannelA);
         call::snd_channel_release(kChannelB);

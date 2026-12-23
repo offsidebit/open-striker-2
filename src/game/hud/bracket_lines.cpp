@@ -141,7 +141,6 @@ void draw_bracket_line(float x0, float y0, float x1, float y1, ContextPointer co
     constexpr float kMinimumScale = 0x1.199998p+1f;  // 2.1999998 (0x400CCCCC)
     gfx::vector_unit::require_single_moves("hud_draw_bracket_line");
     {
-        GuestFrame frame(36);  // fr12..fr15, pr and 16 bytes of locals
         float a = x0, b = x1;
         if (a > b) std::swap(a, b);
         if (y0 > y1) std::swap(a, b);
@@ -168,7 +167,6 @@ void draw_bracket_line(float x0, float y0, float x1, float y1, ContextPointer co
 // saves and restores fr12..fr15 around its own use of them.
 void draw_tournament_bracket(uint32_t bracket, uint32_t frames, ContextPointer context) {
     SavedCalleeSavedFloats savedFloats;
-    GuestFrame frame(92);  // six registers, fr12..fr15, pr and 48 bytes of locals
     const uint8_t round = load<uint8_t>(load<uint32_t>(context.address + kMatchRecord) + kRevealedRound);
     const float reveal = static_cast<float>(static_cast<int32_t>(static_cast<uint32_t>(kRevealFrames) - frames));
     switch (round) {

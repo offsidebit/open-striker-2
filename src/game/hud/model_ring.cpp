@@ -82,9 +82,7 @@ void place_item(uint32_t ring, int32_t index, int8_t turn) {
 }  // namespace
 
 void draw_model_ring(uint32_t ring, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 56;   // r8..r13, fr12..fr15, pr, macl and two words of locals
     const SavedMacl savedMacl;
-    const GuestFrame frame(kFrameBytes);
     vu::require_single_moves("hud_draw_model_ring entered with FPSCR.SZ=1");
 
     const uint32_t frontKind = static_cast<uint32_t>(

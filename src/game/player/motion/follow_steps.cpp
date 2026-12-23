@@ -95,8 +95,6 @@ void ease_and_step_position(uint32_t self, ContextPointer context) {
     constexpr float kEarlyHeight = 0x1.b33332p+0f;                   // 1.7 (0x3FD99999)
     constexpr float kEarlyZ = -0x1.a99998p+3f;                       // -13.3 (0xC154CCCC)
     constexpr float kEarlyTargetY = 0x1.999998p-1f;                  // 0.8 (0x3F4CCCCC)
-    // r12, r13, fr12..fr15 and pr.
-    const GuestFrame frame(28);
     const MatchContext ctx(context);
     const uint32_t leader = ctx.player(0);
     call::player_clear_flags(context_word(context, kCtxFlagsRecord));
@@ -191,7 +189,6 @@ void ease_motion_then_follow(uint32_t self, ContextPointer context) {
     constexpr float kSlope = 0x1.696968p-5f;  // 0.0441 (0x3D34B4B4)
     float limit;
     {
-        const GuestFrame frame(12);  // r12, r13 and pr
         const MatchContext ctx(context);
         const uint32_t source = ctx.player(load<int32_t>(ctx.state() + kStateViewSource));
         call::player_ease_motion_offsets(self);
@@ -211,7 +208,6 @@ void ease_motion_then_follow(uint32_t self, ContextPointer context) {
 // player_follow_camera_update @0C077F7A: moves to its own target, follows, steps and updates the movement; then a
 // running hold (+92 = 1) counts +100 down and, once below zero, ends with state 3; without a hold +100 is cleared.
 void follow_camera_update(uint32_t self) {
-    const GuestFrame frame(8);  // r13 and pr
     call::player_set_position(self, load<float>(self + kOwnX), load<float>(self + kOwnY), load<float>(self + kOwnZ));
     call::camera_smooth_follow(self, kHalf);
     call::player_step_toward_target_limited(self, kSmallStep);
@@ -265,7 +261,6 @@ void follow_view_matrix_tail(uint32_t self, ContextPointer context) {
 // 1.3 when the focus bias +136 is positive; then the follow step with the tiny limit.
 void set_position_follow_tail(uint32_t self, ContextPointer context) {
     {
-        const GuestFrame frame(12);  // r12, r13 and pr
         const MatchContext ctx(context);
         uint32_t followed = ctx.player(load<int32_t>(ctx.state() + kStateFollowed));
         if (load<int32_t>(ctx.state() + kStateFollowedMode) == 3)
@@ -301,13 +296,10 @@ void follow_state_from_time(uint32_t self) {
 
 // player_smooth_follow_step_tail @0C0777FA: moves to its own target, follows, steps and updates the movement.
 void smooth_follow_step(uint32_t self) {
-    {
-        const GuestFrame frame(8);  // r13 and pr
-        call::player_set_position(self, load<float>(self + kOwnX), load<float>(self + kOwnY),
-                                  load<float>(self + kOwnZ));
-        call::camera_smooth_follow(self, kHalf);
-        call::player_step_toward_target_limited(self, kSmallStep);
-    }
+    call::player_set_position(self, load<float>(self + kOwnX), load<float>(self + kOwnY),
+                              load<float>(self + kOwnZ));
+    call::camera_smooth_follow(self, kHalf);
+    call::player_step_toward_target_limited(self, kSmallStep);
     call::player_update_movement.tail(self);
 }
 

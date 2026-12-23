@@ -82,7 +82,6 @@ int16_t match_phase(ContextPointer context) { return load<int16_t>(context_word(
 // every player's place, the area clearance and, as a tail call, the players' float pairs.
 void penalty_setup(uint32_t action, ContextPointer context) {
     {
-        const GuestFrame frame(40);   // r8..r13, fr13..fr15 and pr
         const MatchContext ctx(context);
         const uint32_t team = ctx.team(load<uint8_t>(action + kActionTeam));
         store<uint8_t>(action + kActionKind, match_phase(context) == kPhaseKind6 ? kKindPhase8 : kKindOther);

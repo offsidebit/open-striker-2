@@ -23,7 +23,6 @@ constexpr uint32_t kPlacementCode = 485;
 // 2; the first two floats 6 and 1 for animations 71/72, 1 and 1 otherwise). Returns 1 for those animations, 0 for any
 // other.
 int32_t place_on_animation(uint32_t move, uint32_t player) {
-    GuestFrame frame(16);   // saved r12, r13, fr15 and pr
     const int32_t animation = load<int16_t>(player + kPlayerAnimation);
     const uint32_t flags = (load<uint32_t>(player + kPlayerFlags) | 4) ^ 2;
     float threshold, first = 1.0f;

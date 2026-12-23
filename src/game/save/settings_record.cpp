@@ -93,7 +93,6 @@ void set_assignment(uint32_t target, uint32_t value) {
 
 // save_pack_settings_record @0C112874.
 void save_pack_settings_record() {
-    const GuestFrame frame(16);  // three saved registers and pr
     for (const PackedField& f : kFieldsBeforeMode) pack_field(f);
     const uint32_t mode = static_cast<uint32_t>(call::match_mode_setting_column3()) & 0xFF;
     bitfield_store_u32(kSaveBlock + kModeWord, kModePacked, mode & kModeMask);
@@ -119,7 +118,6 @@ void save_pack_settings_record() {
 
 // save_unpack_settings_record @0C112CA6.
 void save_unpack_settings_record() {
-    const GuestFrame frame(12);  // two saved registers and pr
     // Per-port assignments (3 bits each), reduced to 0..4.
     set_assignment(2, field(0, 0x0003));
     set_assignment(3, field(0, 0x0303));

@@ -82,9 +82,7 @@ void queues_reset() {
         store<uint32_t>(queue.write(), 0);
         store<uint32_t>(queue.count(), 0);
     }
-    constexpr uint32_t kSavedBytes = 12;
     constexpr int32_t kRepeats = 1;
-    GuestFrame frame(kSavedBytes);
     for (int32_t i = 0; i < kRepeats; ++i) {
         call::snd_queue_push_pattern_7351(kSelectBoth, 1u);
         call::snd_queue_push_pattern_22_6(kSelectBoth, 1u);
@@ -94,9 +92,7 @@ void queues_reset() {
 
 // `rounds` times: both patterns above and a 14, each to both queues (the helper queues_reset branches into).
 void queue_push_rounds(int32_t rounds) {
-    constexpr uint32_t kSavedBytes = 12;   // r12, r13 and the return address
     constexpr uint32_t kLoopHead = 0x0C07669E;
-    GuestFrame frame(kSavedBytes);
     if (rounds <= 0) return;
     for (int32_t round = 1;; ++round) {
         call::snd_queue_push_pattern_7351(kSelectBoth, 1u);

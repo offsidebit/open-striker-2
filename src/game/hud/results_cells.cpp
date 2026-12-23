@@ -29,8 +29,6 @@ void draw_results_cell(uint32_t table, int32_t index, uint32_t shown, uint32_t b
     constexpr uint32_t kFlagged = 0x8000;
     constexpr int32_t kEntries = 37, kWrapY = 72, kBase = 10;
     constexpr uint32_t kLineMask = 7, kLineHeight = 2, kBlockHeight = 16, kTop = 16;
-    // Saved r8..r13, pr and the table.
-    GuestFrame frame(32);
 
     const uint32_t magnitude = index >= 0 ? static_cast<uint32_t>(index) : 0u - static_cast<uint32_t>(index);
     const uint32_t line = index >= 0 ? magnitude & kLineMask : 0u - (magnitude & kLineMask);

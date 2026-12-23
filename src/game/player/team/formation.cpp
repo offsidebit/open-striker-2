@@ -81,9 +81,7 @@ void team_apply_kit_colors(uint32_t team) {
 void team_assign_slot_codes(uint32_t team, ContextPointer context) {
     constexpr uint32_t kSlotIndices = 0x183;  // bytes, one per slot
     constexpr uint32_t kAiSlotCode = 0x14;
-    constexpr uint32_t kFrameBytes = 16;      // r11-r13 and pr
     const MatchContext ctx(context);
-    const GuestFrame frame(kFrameBytes);
     for (int32_t slot = 0; slot < kSlotCount; ++slot) {
         const SlotPlayer found = lookup_slot_player(team, slot);
         store<uint8_t>(team + kSlotIndices + static_cast<uint32_t>(slot), static_cast<uint8_t>(found.number));
@@ -102,13 +100,11 @@ void team_assign_positions(uint32_t team, ContextPointer context) {
     constexpr uint32_t kSlotPositions = 0x150;    // bytes, one per slot
     constexpr uint32_t kAiPosition = 0x10, kAiPositionCopy = 0x11;
     constexpr uint32_t kPositionTables = 0x0C13B1E0;
-    constexpr uint32_t kFrameBytes = 24;          // r9-r13 and pr
     const MatchContext ctx(context);
     for (uint32_t entry = team + kPositionPlayers; entry < team + kPositionPlayers + kPositionCount; ++entry) {
         store<uint8_t>(entry, kNone);
     }
     const uint32_t codes = formation_entry(team, kPositionTables);
-    const GuestFrame frame(kFrameBytes);
     for (int32_t slot = 0; slot < kSlotCount; ++slot) {
         const SlotPlayer found = lookup_slot_player(team, slot);
         const uint32_t ai = load<uint32_t>(ctx.player(static_cast<int32_t>(found.number)) + Player::kTeamPointer);
@@ -218,7 +214,6 @@ void team_setup_formation(uint32_t team, ContextPointer context) {
         return kDefaultsTable + 4 * static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(team + kTeamFormation)));
     };
     {
-        const GuestFrame frame(8);  // a saved register and the return address
         store<uint8_t>(team + kDefaultA, load<uint8_t>(defaults_entry()));
         store<uint8_t>(team + kDefaultB, load<uint8_t>(defaults_entry() + 1));
         store<uint8_t>(team + kDefaultC, load<uint8_t>(defaults_entry() + 2));

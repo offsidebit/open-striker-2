@@ -62,7 +62,6 @@ static_assert(__builtin_bit_cast(uint32_t, kFrameAlpha) == 0x3E999999u);
 // mark the port's state 0 unless it is 1 (confirmed). A missing pad shows the two "insert" prompts and marks the
 // port's selected flag; any other pad leaves the state at 2 (waiting).
 void draw_select_sprites(uint32_t port) {
-    GuestFrame frame(28);   // r13, r12, r11, fr15, fr14, pr, macl
     SavedMacl savedMacl;
     const uint32_t pad = call::pad_port_get(port);
     const uint32_t row = multiply_32(25, port);
@@ -98,7 +97,6 @@ void draw_select_sprites(uint32_t port) {
 // up/down step the cursor within 0..2 (sound 292); in the alternate layout up/down cycle it through 0..5 (sound
 // 292) and right/left cycle the assignment the cursor points at through 0..4 (+1 / +4 mod 5, sound 293).
 uint32_t handle_select_input(uint32_t port, uint32_t cursor, ContextPointer context) {
-    GuestFrame frame(12);   // r13, r12, pr
     const uint32_t pad = call::pad_port_get(port);
     if (load<int8_t>(kPortState + port) != 0) return cursor;
     const uint32_t shift = port << 4;
@@ -142,7 +140,6 @@ uint32_t handle_select_input(uint32_t port, uint32_t cursor, ContextPointer cont
 // save_draw_option_panel: one frame of the panel (see the top of the file). The context (r14) is passed on to the
 // steps that read it.
 void draw_option_panel(ContextPointer context) {
-    GuestFrame frame(28);   // r13, r12, r11, r10, r9, fr15, pr
     constexpr float kOrigin = -1.0f;
 
     const int8_t phase = load<int8_t>(kPanelPhase);

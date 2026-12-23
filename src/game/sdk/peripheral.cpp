@@ -29,8 +29,6 @@ uint32_t kd_dev_get_fd(uint32_t info, uint32_t function) {
 // has) in `result`, its four bytes read in big-endian order. Returns 0, or -1 when the device is not a controller.
 int32_t kd_dev_get_controller_info(uint32_t result, uint32_t info) {
     constexpr uint32_t kControllerFunction = 1;
-    constexpr uint32_t kFrameBytes = 12;                // pr and the two spilled arguments
-    GuestFrame frame(kFrameBytes);
     const uint32_t data = call::kdDevGetFD(info, kControllerFunction);
     if (data == 0) return -1;
     uint32_t value = 0;
@@ -43,8 +41,6 @@ int32_t kd_dev_get_controller_info(uint32_t result, uint32_t info) {
 // `result` as two words (+0 and +4). Returns 0, or -1 when the device has no vibration function.
 int32_t kd_dev_get_vibration_info(uint32_t result, uint32_t info) {
     constexpr uint32_t kVibrationFunction = 0x100;
-    constexpr uint32_t kFrameBytes = 12;                // pr and the two spilled arguments
-    GuestFrame frame(kFrameBytes);
     const uint32_t data = call::kdDevGetFD(info, kVibrationFunction);
     if (data == 0) return -1;
     store<uint32_t>(result, load<uint8_t>(data));

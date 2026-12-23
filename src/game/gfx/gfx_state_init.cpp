@@ -19,12 +19,9 @@ void gfx_state_init(uint32_t value) {
     constexpr float kDefaultDistance = 600.0f;
     store<uint32_t>(kValue, value);
     state.set_flags(0);
-    {
-        GuestFrame frame(12);   // two saved registers and pr
-        if (static_cast<int32_t>(call::gd_get_error_code()) == 0) state.set_flags(state.flags() | kFlagNoDriveError);
-        call::gfx_forward_reset(kApplyDirtyState);
-        call::gfx_refresh_slots();
-    }
+    if (static_cast<int32_t>(call::gd_get_error_code()) == 0) state.set_flags(state.flags() | kFlagNoDriveError);
+    call::gfx_forward_reset(kApplyDirtyState);
+    call::gfx_refresh_slots();
     for (uint32_t entry = 0; entry < RenderState::kFogTableEntries; ++entry) state.set_fog_table_entry(entry, 0.0f);
     state.set_fog_density(kDefaultDistance);
     state.set_scale_second(0.0f);

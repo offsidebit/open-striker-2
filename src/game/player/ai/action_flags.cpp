@@ -44,8 +44,6 @@ void ai_action_flags(uint32_t record, uint32_t player, uint32_t flags, ContextPo
     constexpr int16_t kAnimA = 584, kAnimB = 23;
 
     if (load<int16_t>(load<uint32_t>(context.address + kContextPhase) + kPhaseCode) != kPhaseActive) return;
-    // Saved registers and the return address; the blend compare runs at this depth.
-    GuestFrame frame(16);
     const auto set = [&](uint32_t bit) { store<uint32_t>(flags, load<uint32_t>(flags) | bit); };
     const auto blend_holds = [&]() {
         const uint32_t block = Player(player).team() + kAiSlotBlock;

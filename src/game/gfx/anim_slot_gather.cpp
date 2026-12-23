@@ -12,10 +12,7 @@ namespace vs2::game::gfx {
 // anim_slot_reset_points(slot).
 void anim_slot_gather_points(uint32_t slot) {
     const AnimSlot record(slot);
-    {
-        GuestFrame frame(8);   // saved r13 and pr
-        call::engine_gather_model_points(slot, record.points(), record.point_count());
-    }
+    call::engine_gather_model_points(slot, record.points(), record.point_count());
     call::anim_slot_reset_points.tail(slot);
 }
 

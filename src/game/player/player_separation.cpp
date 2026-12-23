@@ -69,7 +69,6 @@ void separate_players(uint32_t pairs, ContextPointer context) {
     constexpr uint32_t kTurnAway = 2048;
     const uint32_t ctx = context.address;
 
-    GuestFrame frame(76);  // ten saved registers (four floats), the return address and 32 bytes of locals
     for (int32_t i = 0; i < kSlotCount; ++i) {
         if (load<uint32_t>(pairs + kPairMasks + 4 * i) == 0) continue;
         if (load<int8_t>(pairs + kPairSkip + i) != 0) continue;

@@ -128,7 +128,6 @@ uint32_t prepare_command_record(uint32_t port, uint32_t callback, uint32_t count
 
 // maple_send_command_0xfc @0C03EB50: command 0xFC with no argument block and two zero words on the stack.
 uint32_t send_command_0xfc(uint32_t port) {
-    GuestFrame savedPr(4);
     PushedWords stackArguments{0, 0};
     return call::maple_send_command(port, 0xFCu, 0u, 0u);
 }
@@ -158,7 +157,6 @@ int32_t send_cmd10_checked(uint32_t port, uint32_t function, uint32_t count, uin
 // first up to 100000 counts, then, after writing the block's three clear words, the key, the 0xC3500000 control word
 // and the 0x0CFF0000 buffer word, up to 17000 counts. Returns 0.
 uint32_t wait_for_hardware_idle() {
-    GuestFrame frame(28);   // r14, r13, r12, r11, r10, r9, pr
     const auto hardware = [] { return load<uint32_t>(context_address() + kOffsetHardware); };
     uint32_t start = call::tmr_read_counter0();
     while ((load<uint32_t>(hardware() + 24) & kHardwareBusyBit) != 0) {

@@ -90,7 +90,6 @@ float rebound(float position, float step) {
 // the far side of the wall (u with the sign of x) and not above it, the u step is reversed and damped, the step is
 // turned back and the ball is re-placed at last frame's position plus that step, with new speeds and heading.
 void rebound_off_slanted_wall(uint32_t ball_address, ContextPointer context) {
-    const GuestFrame frame(96);  // r13, fr15, the return address and 84 bytes of locals
     const ReboundBall ball(ball_address);
     const float x = ball.x();
     const float pivotX = x > 0.0f ? kPivotX : -kPivotX;

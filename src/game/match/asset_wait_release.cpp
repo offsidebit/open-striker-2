@@ -28,7 +28,6 @@ void asset_wait_release_all(ContextPointer context) {
     };
     uint32_t waitMode;
     {
-        GuestFrame frame(12);   // saved r13 and pr, the wait mode
         waitMode = call::asset_wait_mode_get();
         call::asset_wait_mode_set(static_cast<uint32_t>(-2));
         if (load<uint32_t>(state() + kStateCountdown) == 320) {

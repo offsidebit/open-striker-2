@@ -67,7 +67,6 @@ void follow_state_step(uint32_t self, float value, uint32_t holdTime, uint32_t b
                        ContextPointer context) {
     // Three saved registers, fr13..fr15, pr and 12 bytes of locals.
     {
-        const GuestFrame frame(40);
         const uint8_t state = static_cast<uint8_t>(load<int8_t>(self + kState));
         const uint32_t control = load<uint32_t>(load<uint32_t>(context.address + kContextControl));
         const uint32_t followedIndex = load<uint32_t>(control + kControlFollowed);

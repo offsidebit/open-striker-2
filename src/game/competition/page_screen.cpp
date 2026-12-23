@@ -59,8 +59,6 @@ bool confirm_pressed(uint32_t side) {
 // confirmation and jumps to 360 or, at 360, on to 361. From there two prompt sprites stay up and a sprite fades with
 // (timer - 361) / 18; past 382 the screen's assets are released, a sound loaded and the phase advanced.
 void opening_phase_tick(uint32_t screen, ContextPointer context) {
-    // Six saved registers, fr14, fr15 and pr.
-    const GuestFrame frame(36);
     uint32_t side = static_cast<uint32_t>(
         static_cast<int32_t>(load<int8_t>(load<uint32_t>(context.address + kContextOptions) + kOptionsSide)));
     if (timer(screen) == 0) call::snd_play_se_command_3(kOpenSound);

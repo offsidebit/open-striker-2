@@ -62,7 +62,6 @@ constexpr uint32_t kHudRecordPointer = 0x0C2E4B74;
 void mode_substate_dispatch(ContextPointer context) {
     constexpr uint32_t kHandlers = 0x0C1345E0;
     {
-        GuestFrame frame(4);   // saved pr
         const int32_t substate = ModeState(ModeContext(context).state()).substate();
         call_game(load<uint32_t>(kHandlers + 4 * static_cast<uint32_t>(substate)), context);
     }
@@ -163,7 +162,6 @@ void mode_substate_player_list(ContextPointer context) {
     constexpr uint32_t kPhase = 10, kTrack = 28;
     constexpr int32_t kWaitWithFlag = 75, kWaitWithoutFlag = 45;
     {
-        GuestFrame frame(12);  // two saved registers and pr
         const int32_t shown = load<int8_t>(ModeContext(context).setup() + kSetupShown);
         call::hud_name_entry_frame(load<uint32_t>(kListRecordPointer));
         call::hud_draw_countdown_seconds();
@@ -204,11 +202,8 @@ void mode_substate_player_list(ContextPointer context) {
 uint32_t mode_set_entry_state(ContextPointer context, uint32_t entry, uint32_t state) {
     constexpr uint32_t kEntries = 36, kEntryBytes = 36, kEntryState = 9;
     const auto entry_address = [&] { return ModeContext(context).setup() + kEntries + (entry & 0xFF) * kEntryBytes; };
-    {
-        GuestFrame frame(16);  // three saved registers and pr
-        call::mode_entry_state_before_hook_noop();
-        call::match_slot_role_hook_noop();
-    }
+    call::mode_entry_state_before_hook_noop();
+    call::match_slot_role_hook_noop();
     store<uint8_t>(entry_address() + kEntryState, static_cast<uint8_t>(state));
     return state;
 }
@@ -261,7 +256,6 @@ void mode_scene_reset_slots(ContextPointer context) {
     constexpr int32_t kReloadAt = 16, kHudAt = 10;
     constexpr uint32_t kAssetEntry = 26;
     {
-        GuestFrame frame(4);   // pr
         const int32_t step = ModeState(ModeContext(context).state()).timer();
         if (step == kReloadAt) {
             call::util_init_six_slots();

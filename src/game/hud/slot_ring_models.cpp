@@ -43,8 +43,6 @@ constexpr uint32_t kPlayerSlots = 22;
 constexpr float kDepthScale = 100000.0f;
 constexpr float kNearScale = 0x1.b43524p-17f;        // 1.3e-5 (0x375A1A92)
 
-constexpr uint32_t kSavedBytes = 72;   // r8..r13, fr12..fr15, pr and 28 bytes of locals
-
 // The per-player marker: a slot-state marker (unless suppressed) and a ring, both at the player's screen position.
 void draw_player_marker(ContextPointer context, uint32_t player) {
     const uint32_t ctx = context.address;
@@ -124,7 +122,6 @@ void draw_slot_and_ring_models(float focal, ContextPointer context) {
     constexpr float kFrameScaleZ = 0x1.4f8b58p-17f;   // 1e-5 (0x3727C5AC)
     const uint32_t ctx = context.address;
     math::require_single_moves("hud_draw_slot_and_ring_models entered with FPSCR.SZ=1");
-    GuestFrame frame(kSavedBytes);
 
     const uint32_t clock = load<uint32_t>(ctx + kCtxClock);
     if (load<int16_t>(clock + kClockMatchMode) != kOverlayMode) return;

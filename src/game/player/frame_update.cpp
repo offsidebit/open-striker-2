@@ -47,7 +47,6 @@ constexpr uint32_t kShiftBlockSize = 16;
 // player_frame_update
 void frame_update(uint32_t record, uint32_t owner) {
     {
-        GuestFrame frame(16);  // three saved registers and the return address
         const uint32_t team = load<uint32_t>(owner + kOwnerTeam);
         call::ai_refresh_pair_state(record, owner);
         call::ai_select_active_entry(record, owner);

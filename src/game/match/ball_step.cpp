@@ -76,8 +76,6 @@ constexpr uint32_t kX = 0, kY = 1, kZ = 2;
 // method, given the planar vector (as math_read_angle_signed does).
 void step_moving_object(ContextPointer context, uint32_t objectAddress) {
     const MovingObject object(objectAddress);
-    // Two saved registers, fr12..fr15, pr and 12 bytes of locals.
-    GuestFrame frame(40);
 
     int32_t changed = 0;
     const uint32_t swapped = static_cast<uint32_t>(call::obj_swap_state_block(objectAddress, 0u));
@@ -154,7 +152,6 @@ void replay_snapshot(uint32_t objectAddress) {
 
     if (object.snapshot_sequence() != load<int32_t>(objectAddress + kRingCounter)) return;
     {
-        GuestFrame frame(12);  // two saved registers and pr
         const auto snapshot_float = [](uint32_t offset) { return load<float>(kSnapshot + offset); };
         const auto snapshot_word = [](uint32_t offset) { return load<uint32_t>(kSnapshot + offset); };
         call::match_ring_begin_at_point(objectAddress, snapshot_float(Snapshot::kPosition),

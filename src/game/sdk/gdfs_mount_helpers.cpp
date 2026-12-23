@@ -50,7 +50,6 @@ void gdfs_table_fixup(uint32_t table) {
 // gdfs_find_dir_entry_in_root @0C020B74: (name, out). Looks `name` up in the context's directory table; when found,
 // fills `out` with the entry's sector + 150 (+0), its size (+4) and its flags byte (+8) and returns 0, else -8.
 int32_t gdfs_find_in_root(uint32_t name, uint32_t out) {
-    GuestFrame frame(12);   // r14, pr and MACL
     const SavedMacl savedMacl;
     const uint32_t index =
         call::file_find_dir_entry(name, load<uint32_t>(load<uint32_t>(kContextPointer) + kContextTable), 0u);

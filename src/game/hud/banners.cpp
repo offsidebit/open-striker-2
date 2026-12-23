@@ -69,8 +69,6 @@ void draw_banner_frame() {
     const uint32_t height = LayoutEntry(kBannerEntry).height();
     const uint32_t x0 = static_cast<uint32_t>(centred(width));
     const uint32_t x1 = x0 + width;
-    // Saved r11..r13 and pr; the first y1 stays pushed during the second call.
-    GuestFrame frame(16);
     GuestFrame firstPush(4);
     store<uint32_t>(firstPush[0], height + kBottomMargin);
     call::sprite_layer_free_in_rect(0u, x0, kTop, x1);
@@ -92,11 +90,7 @@ void draw_score_row(ContextPointer context) {
     constexpr float kDepth = 0x1.0385C4p-9f;  // 0x3B01C2E2
     if ((HudMatchState(match::MatchContext(context).match_state()).display_flags() & kShowScoreRow) == 0) return;
     float y;
-    {
-        // Saved fr15 and pr.
-        GuestFrame frame(8);
-        y = kUnit * static_cast<float>(static_cast<int32_t>(call::gd_status_second_word_get())) + kBaseY;
-    }
+    y = kUnit * static_cast<float>(static_cast<int32_t>(call::gd_status_second_word_get())) + kBaseY;
     const float x = static_cast<float>(centred(LayoutEntry(kEntry).width())) * kUnit;
     call::hud_draw_unit_sprite.tail(kSprite, x, y, kDepth);
 }
@@ -106,8 +100,6 @@ void draw_score_row(ContextPointer context) {
 void hide_meter_text(uint32_t slot) {
     constexpr uint32_t kTextEntry = kSpriteLayouts + 17754, kExtraWidth = kSpriteLayouts + 17458;
     constexpr uint32_t kSlotWidth = 48, kSlotX = 4, kTop = 55;
-    // Saved r13 and pr.
-    GuestFrame frame(8);
     const uint32_t x0 = slot * kSlotWidth + kSlotX;
     const uint32_t y0 = call::gd_status_second_word_get() + kTop;
     const uint32_t x1 = x0 + LayoutEntry(kTextEntry).width() + load<uint8_t>(kExtraWidth);
@@ -117,8 +109,6 @@ void hide_meter_text(uint32_t slot) {
 // hud_reset_layer_offsets: resets the offset of sprite layers 0..5.
 void reset_layer_offsets() {
     constexpr int32_t kLayerCount = 6;
-    // Saved r11..r13, fr15 and pr.
-    GuestFrame frame(20);
     for (int32_t layer = 0; layer < kLayerCount; ++layer) call::sprite_layer_set_offset(layer, 0.0f, 0.0f);
 }
 
@@ -164,8 +154,6 @@ void draw_sprite_row(uint32_t sprites, float x, float y, float alpha) {
     constexpr int32_t kCount = 5, kNarrowAfter = 2;
     constexpr float kSpacing = 12.0f, kNarrowSpacing = 8.0f;
     constexpr float kDepth = 0x1.04D550p-9f;  // 0x3B026AA8
-    // Saved r10..r13, fr12..fr15, pr and 8 bytes of locals.
-    GuestFrame frame(44);
     for (int32_t i = 0; i < kCount; ++i) {
         const uint32_t entry = sprites + 2 * static_cast<uint32_t>(i);
         if (load<int16_t>(entry) == 0) continue;
@@ -188,8 +176,6 @@ void draw_side_scores(ContextPointer context) {
     const auto timer = [&] { return HudMatchState(match::MatchContext(context).match_state()).timer(); };
     uint32_t first, second;
     {
-        // Saved r12, r13, pr and 12 bytes of locals.
-        GuestFrame frame(24);
         const match::MatchRecord record(context);
         if (const int goals = g_cheatGoalsPending.exchange(0); goals > 0) {   // F9: the player scores
             const uint32_t counter = record.slot_at(0) + match::SlotRecord::kCounter;
@@ -228,8 +214,6 @@ void draw_countdown_seconds(ContextPointer context) {
     constexpr uint32_t kBannerEntry = 0x0C1A9C7A;
     constexpr uint32_t kCentreX = 64, kTop = 3, kDigits = 2, kNumberFrame = 21243;
     constexpr int32_t kFramesPerSecond = 60;
-    // Saved r13 and pr.
-    GuestFrame frame(8);
     const int32_t frames = HudMatchState(match::MatchContext(context).match_state()).frames();
     int32_t seconds = game_div(wrapping_add(frames, kFramesPerSecond - 1), kFramesPerSecond);
     if (seconds < 0) seconds = 0;
@@ -301,7 +285,6 @@ void draw_minute_marker(ContextPointer context, uint32_t side, int32_t frames) {
 // call's.
 void draw_team_panels() {
     constexpr uint32_t kX0 = 63, kY0 = 7, kX1 = 79, kY1 = 19;
-    GuestFrame frame(12);  // saved r12, r13 and pr
     GuestFrame firstPush(4);
     store<uint32_t>(firstPush[0], kY1);
     call::sprite_layer_free_in_rect(0u, kX0, kY0, kX1);
@@ -320,11 +303,8 @@ void show_golden_banner() {
     constexpr uint32_t kBannerEntry = 0x0C1A7274;
     constexpr uint32_t kFrame = 19514, kTop = 5;
     uint32_t y;
-    {
-        GuestFrame frame(4);  // saved pr
-        call::hud_draw_banner_frame();
-        y = call::gd_status_first_word_get() + kTop;
-    }
+    call::hud_draw_banner_frame();
+    y = call::gd_status_first_word_get() + kTop;
     const uint32_t x = static_cast<uint32_t>(centred(LayoutEntry(kBannerEntry).width()) + 1);
     call::sprite_layer_alloc.tail(0u, x, y, kFrame);
 }
@@ -334,10 +314,7 @@ void show_golden_banner() {
 void show_message_18404() {
     constexpr uint32_t kEntry = 0x0C1A59F0;
     constexpr uint32_t kFrame = 18404, kClearedLayer = 5;
-    {
-        GuestFrame frame(8);  // saved pr and a local
-        call::sprite_layer_clear_flag0_all(kClearedLayer);
-    }
+    call::sprite_layer_clear_flag0_all(kClearedLayer);
     const int32_t y = centred_on(kBannerHeight, LayoutEntry(kEntry).height());
     const int32_t x = centred(LayoutEntry(kEntry).width());
     call::sprite_layer_alloc.tail(0u, static_cast<uint32_t>(x), static_cast<uint32_t>(y), kFrame);
@@ -361,7 +338,6 @@ void draw_banner_box() {
     constexpr uint32_t kBoxEntry = kSpriteLayouts + 17892;
     constexpr uint32_t kCentredHeight = kSpriteLayouts + 17957;  // u8: height of frame 2992 (+5)
     constexpr uint32_t kLeft = 39, kRight = 41;
-    GuestFrame frame(8);  // saved pr and a local
     const uint32_t width = LayoutEntry(kBoxEntry).width();
     const uint32_t y = static_cast<uint32_t>(centred_on(kBannerHeight, load<uint8_t>(kCentredHeight)));
     hide_rect(0, kLeft - width, y - 1, width + kRight, y + LayoutEntry(kBoxEntry).height());
@@ -374,7 +350,6 @@ void tick_banner_seconds(int32_t frames) {
     constexpr int32_t kFramesPerSecond = 60;
     constexpr uint32_t kEntry = 0x0C1A70B8;
     constexpr uint32_t kNumberX = 40, kNumberFrame = 19366, kDigits = 2;
-    GuestFrame frame(8);  // saved r13 and pr
     if (game_mod(frames, kFramesPerSecond) != 0) return;
     const int32_t shown = game_div(frames, kFramesPerSecond) - 1;
     if (shown < 0) return;
@@ -392,10 +367,7 @@ void show_boxed_message_19376() {
     constexpr uint32_t kEntry = 0x0C1A70B8;
     constexpr uint32_t kFrame = 19376;
     constexpr int32_t kRaise = 4;
-    {
-        GuestFrame frame(8);  // saved pr and a local
-        call::hud_draw_banner_box();
-    }
+    call::hud_draw_banner_box();
     const int32_t y = centred_on(kBannerHeight, LayoutEntry(kEntry).height()) - kRaise;
     const int32_t x = centred(LayoutEntry(kEntry).width());
     call::sprite_layer_free_at_position.tail(0u, static_cast<uint32_t>(x), static_cast<uint32_t>(y), kFrame);
@@ -415,7 +387,6 @@ void draw_score_line(ContextPointer context) {
         const int32_t value = load<uint8_t>(match::MatchRecord(context).address() + offset);
         return value > kMaxShown ? kMaxShown : value;
     };
-    GuestFrame frame(12);  // saved r13, pr and the value
     {
         const int32_t value = capped(kFirstByte);
         GuestFrame framePush(4);
@@ -444,7 +415,6 @@ void draw_score_line(ContextPointer context) {
 void draw_score_frame() {
     constexpr uint32_t kBoxEntry = 0x0C1A716C, kSecondEntry = 0x0C1A726E;
     constexpr uint32_t kTop = 5, kLeftCentre = 10, kRightCentre = 83;
-    GuestFrame frame(28);  // saved r8..r13 and pr
     uint32_t bottom = LayoutEntry(kBoxEntry).height() + kTop;
     const uint32_t width = LayoutEntry(kBoxEntry).width();
     const uint32_t leftX0 = kLeftCentre - width, leftX1 = width + kLeftCentre;
@@ -481,7 +451,6 @@ void place_scaled_panels() {
     constexpr uint32_t kLayer = 4, kFrame = 26, kStepX = 32;
     constexpr uint32_t kStretched = 0x1000;
     constexpr float kScaleY = 3.0f;
-    GuestFrame frame(12);  // saved r13, fr15 and pr
     store<uint32_t>(kScale, kInitialScale);
     if (load<int32_t>(kMode) == kDoubledMode) {
         store<uint32_t>(kScale, op_ftrc(static_cast<float>(load<int32_t>(kScale)) * 2.0f));
@@ -505,7 +474,6 @@ void clear_centred_box() {
     constexpr uint32_t kWidth = kSpriteLayouts + 12040;  // u8: width of frame 2006 (+4)
     constexpr uint32_t kHeight = kSpriteLayouts + 18053;  // u8: height of frame 3008 (+5)
     constexpr uint32_t kTop = 14, kBottomMargin = 38;
-    GuestFrame frame(20);  // saved r10..r13 and pr
     const uint32_t width = load<uint8_t>(kWidth);
     const uint32_t x0 = static_cast<uint32_t>(centred(width));
     const uint32_t bottom = load<uint8_t>(kHeight) + kBottomMargin;
@@ -526,7 +494,6 @@ void clear_centred_box() {
 void clear_corner_box() {
     constexpr uint32_t kEntry = 0x0C1A599C;
     constexpr uint32_t kLeft = 20, kTop = 20, kWidthExtra = 20, kHeightExtra = 31;
-    GuestFrame frame(12);  // saved r12, r13 and pr
     const uint32_t x1 = LayoutEntry(kEntry).width() + kWidthExtra;
     const uint32_t y1 = LayoutEntry(kEntry).height() + kHeightExtra;
     GuestFrame push1(4);
@@ -543,20 +510,17 @@ void clear_corner_box() {
 // the origin (the last as a tail call).
 void reset_gauge_layers(ContextPointer context) {
     constexpr int16_t kModeWithStrip = 9;
-    {
-        GuestFrame frame(4);  // saved pr
-        if (HudMatchState(match::MatchContext(context).match_state()).strip_mode() == kModeWithStrip) {
-            hide_rect(0, 60, 8, 60, 14);
-        }
-        {
-            GuestFrame stackArgument(4);
-            store<uint32_t>(stackArgument[0], 1u);
-            call::hud_panel_slots_hook_noop();
-        }
-        call::gfx_set_slot_position(5u, 0u, 0u);
-        call::gfx_set_slot_position(2u, 0u, 0u);
-        call::gfx_set_slot_position(3u, 0u, 0u);
+    if (HudMatchState(match::MatchContext(context).match_state()).strip_mode() == kModeWithStrip) {
+        hide_rect(0, 60, 8, 60, 14);
     }
+    {
+        GuestFrame stackArgument(4);
+        store<uint32_t>(stackArgument[0], 1u);
+        call::hud_panel_slots_hook_noop();
+    }
+    call::gfx_set_slot_position(5u, 0u, 0u);
+    call::gfx_set_slot_position(2u, 0u, 0u);
+    call::gfx_set_slot_position(3u, 0u, 0u);
     call::gfx_set_slot_position.tail(0u, 0u, 0u);
 }
 
@@ -565,7 +529,6 @@ void reset_gauge_layers(ContextPointer context) {
 void place_panel_cells(uint32_t layer) {
     constexpr uint32_t kFirstCell = 27, kColumnX = 64;
     constexpr uint32_t kRowY[4] = {0, 32, 48, 56};
-    GuestFrame frame(12);  // saved r12, r13 and pr
     call::gfx_set_slot_position(layer, 0u, 0u);
     for (uint32_t row = 0; row < 4; ++row) {
         call::sprite_layer_alloc(layer, 0u, kRowY[row], kFirstCell + 2 * row);
@@ -582,7 +545,6 @@ void show_time_up() {
     constexpr uint32_t kTop = 5;
     uint32_t y;
     {
-        GuestFrame frame(4);  // saved pr
         call::hud_draw_banner_frame();
         GuestFrame savedText(4);
         store<uint32_t>(savedText[0], kText);
@@ -599,7 +561,6 @@ void show_half_time() {
     constexpr uint32_t kTop = 5;
     uint32_t y;
     {
-        GuestFrame frame(4);  // saved pr
         call::hud_draw_banner_frame();
         GuestFrame savedText(4);
         store<uint32_t>(savedText[0], kText);
@@ -634,8 +595,6 @@ void show_result_banner(ContextPointer context) {
     uint32_t text = 0, y, numberX = 0;
     int32_t sprite = 0;
     {
-        // Saved r10..r13, pr and 12 bytes of locals.
-        GuestFrame frame(32);
         const uint32_t winner = static_cast<uint32_t>(call::match_second_side_won());
         call::hud_draw_banner_frame();
         bothInUse = slot_in_use(0) != 0 && slot_in_use(1) != 0;
@@ -664,8 +623,6 @@ void clear_banner_rows() {
     constexpr uint32_t kBannerEntry = 0x0C1A7274;
     constexpr uint32_t kTopOffset = 4;
     constexpr uint32_t kLeft = 0;
-    // Saved r12, r13 and pr.
-    GuestFrame frame(12);
     const uint32_t top = call::gd_status_first_word_get() + kTopOffset;
     const uint32_t bottom = top + LayoutEntry(kBannerEntry).height();
     PushedWords first{bottom};
@@ -684,7 +641,6 @@ void clear_stat_boxes() {
     constexpr uint32_t kHeight3004 = kSpriteLayouts + 18029, kHeight2041 = kSpriteLayouts + 12251;
     constexpr uint32_t kLeft = 4, kTop = 33, kRight = 76, kHeightExtra = 34, kWidthExtra = 4;
     const auto byte = [](uint32_t address) { return static_cast<int32_t>(load<int8_t>(address)); };
-    GuestFrame frame(36);  // saved r10..r13, pr and 16 bytes of locals
     const uint32_t height =
         static_cast<uint8_t>(byte(kEntry2039 + 5) + byte(kHeight3004) + byte(kHeight2041) + kHeightExtra);
     const uint32_t width = static_cast<uint8_t>(2 * byte(kEntry2043 + 4) + byte(kEntry2039 + 4) + kWidthExtra);
@@ -720,7 +676,6 @@ void clear_player_card(ContextPointer context) {
     constexpr uint32_t kRightEntry = 0x0C1A5A14;
     constexpr int16_t kPhaseShown = 3;
     constexpr uint32_t kLeft = 3, kTopOffset = 31, kRightEdge = 77;
-    GuestFrame frame(44);  // saved r8, r10..r13, pr and 20 bytes of locals
     const uint32_t width = static_cast<uint16_t>(3 * LayoutEntry(kEntry2026).width());
     const uint32_t height = static_cast<uint16_t>(LayoutEntry(kEntry3064).height() + load<uint8_t>(kHeight2032) +
                                                   LayoutEntry(kEntry2026).height() + 1);
@@ -754,12 +709,9 @@ void draw_team_header(ContextPointer context) {
     const uint32_t record = match::MatchRecord(context).address();
     const int8_t first = ScoreBytes(record).first();
     const int8_t second = ScoreBytes(record).second();
-    {
-        GuestFrame frame(16);  // saved pr and 12 bytes of locals
-        call::hud_draw_side_rows(static_cast<uint32_t>(centred(LayoutEntry(kBoxEntry).width())), kRowsY,
-                  kSecondRowsY);
-        call::hud_draw_centred_number(static_cast<uint32_t>(static_cast<uint8_t>(first)), kNumberX, kFirstY);
-    }
+    call::hud_draw_side_rows(static_cast<uint32_t>(centred(LayoutEntry(kBoxEntry).width())), kRowsY,
+              kSecondRowsY);
+    call::hud_draw_centred_number(static_cast<uint32_t>(static_cast<uint8_t>(first)), kNumberX, kFirstY);
     call::hud_draw_centred_number.tail(static_cast<uint32_t>(static_cast<uint8_t>(second)), kNumberX, kSecondY);
 }
 
@@ -768,10 +720,7 @@ void draw_team_header(ContextPointer context) {
 // 21015 and 21014 on layer 2 and the table corners).
 void hide_panel_four() {
     constexpr uint32_t kPanelLayer = 4;
-    {
-        GuestFrame frame(4);  // saved pr
-        call::hud_place_panel_cells(kPanelLayer);
-    }
+    call::hud_place_panel_cells(kPanelLayer);
     call::hud_table_corners_alloc.tail();
 }
 
@@ -793,8 +742,6 @@ void draw_caption_bars(ContextPointer context) {
     constexpr int32_t kBarX = -10, kTopBarY = -2, kBottomBarY = 56, kBarFrame = 17856;
     constexpr float kBarStretch = 100.0f, kTopBarExtra = 8.0f, kBottomBarExtra = 6.0f, kDigits = 10.0f;
     constexpr uint32_t kStretched = 0x1000;
-    // Saved r8, r11..r13, fr15 and pr.
-    GuestFrame frame(24);
 
     const auto state_half = [&](uint32_t offset) {
         return load<int16_t>(load<uint32_t>(context.address + kMatchState) + offset);
@@ -853,14 +800,11 @@ void show_clock_each_second(ContextPointer context) {
     };
     int32_t seconds, x;
     uint32_t y;
-    {
-        GuestFrame frame(12);  // pr and two locals
-        if (clock() <= 0) return;
-        if (game_mod(clock(), kFramesPerSecond) != 0) return;
-        seconds = game_div(clock(), kFramesPerSecond);
-        y = call::gd_status_first_word_get() + kTop;
-        x = centred(LayoutEntry(kBannerEntry).width()) + 1;
-    }
+    if (clock() <= 0) return;
+    if (game_mod(clock(), kFramesPerSecond) != 0) return;
+    seconds = game_div(clock(), kFramesPerSecond);
+    y = call::gd_status_first_word_get() + kTop;
+    x = centred(LayoutEntry(kBannerEntry).width()) + 1;
     call::hud_draw_banner_with_number.tail(0u, seconds, x, y);
 }
 
@@ -881,7 +825,6 @@ void show_time_banner(ContextPointer context) {
     uint32_t y = 0;
     uint8_t kind;
     {
-        GuestFrame frame(8);  // pr and the seconds
         const int32_t clock = load<int32_t>(match::MatchContext(context).match_state() + kClockFrames);
         seconds = game_div(clock, kFramesPerSecond) + 1;
         call::hud_draw_banner_frame();

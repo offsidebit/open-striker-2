@@ -30,7 +30,6 @@ constexpr int32_t kPercentA = 100, kPercentB = 50;
 // team_init_colors @0C0E8B1A: for both entries of `team`, stores the result of hud_team_row_rating(team, side) (the
 // meter value for the team and that side) in the entry's colour byte.
 void team_init_colors(uint32_t team) {
-    GuestFrame frame(16);    // two saved registers, pr and a local
     for (uint32_t side = 0; side < kSideCount; ++side) {
         const uint32_t result = static_cast<uint32_t>(call::hud_team_row_rating(team, side));
         store<uint8_t>(team_stat_address(team, side) + kColorByte, static_cast<uint8_t>(result));
@@ -74,7 +73,6 @@ void team_init_match_stats(uint32_t team, ContextPointer context) {
     constexpr uint32_t kFirstByte = 42, kSecondByte = 78;   // match record: s8 each
     constexpr uint32_t kEntryByte = 10;                // statistics entry: s8
     {
-        GuestFrame frame(8);    // r13 and pr
         call::team_stat_record_time(team);
         call::team_calc_possession_pct(team);
         call::team_init_ratings(team);

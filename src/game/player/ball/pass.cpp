@@ -199,8 +199,6 @@ int32_t player_move_slot(uint32_t player, uint32_t entry) {
     constexpr uint32_t kSideMode = 0;
     constexpr uint32_t kMoveMode = 4, kMoveFlag = 1;
     constexpr int32_t kMoved = 7;
-    constexpr uint32_t kFrameBytes = 20;  // fr14, fr15, pr and 8 bytes of locals
-    const GuestFrame frame(kFrameBytes);
     const uint32_t ai = load<uint32_t>(player + Player::kTeamPointer);
     const uint32_t slot = kEventListB + kEventListEntries + kEventEntrySize * (entry & 0xFF);
     const float x = load<float>(slot + kEntryX);

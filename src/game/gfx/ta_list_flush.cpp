@@ -140,7 +140,6 @@ void ta_flush_lists_by_mask(uint32_t first, uint32_t second, uint32_t third, uin
     constexpr uint32_t kListBank = 0x0C1BAF20;
     constexpr uint32_t kLists = 5;
     int32_t mask = stack_argument<int32_t>(0);
-    GuestFrame frame(40);   // five saved registers, pr and the copies of the four register arguments
     for (uint32_t list = 0; list < kLists; ++list, mask >>= 1) {
         if ((mask & 1) == 0) continue;
         PushedWords stackArguments{fourth, third};

@@ -60,7 +60,6 @@ uint32_t side_angle(uint32_t player, ContextPointer context) {
     constexpr int32_t kModeTwo = 2, kModeOne = 1, kModeThree = 3;
     constexpr uint32_t kAngleMask = 0xFFFF;
 
-    GuestFrame frame(16);  // two saved registers and two local words
     const uint32_t match = load<uint32_t>(context.address + kContextMatch);
     const uint32_t team = load<uint32_t>(player + Player::kTeamPointer);
     const uint32_t entity_index = load<uint32_t>(match + kMatchEntityIndex);

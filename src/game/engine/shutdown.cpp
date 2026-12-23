@@ -23,7 +23,6 @@ constexpr uint32_t kUncachedMirror = 0xA0000000;        // P2
 void shutdown_hardware() {
     constexpr uint32_t kFinalLevel = 14;
     {
-        GuestFrame frame(8);   // saved r13 and pr
         const uint32_t file = call::gd_dev_call_30();
         if (file != 0) {
             call::gdfs_start_request_with_timer_and_wait(file);
@@ -47,7 +46,6 @@ void shutdown_hardware() {
 
 // engine_gd_sys_call_thunk: retries vmu_shutdown_if_all_slots_idle until it succeeds (returns 0).
 void wait_cards_idle_and_shut_down() {
-    GuestFrame frame(8);   // saved r13 and pr
     while (static_cast<uint32_t>(call::vmu_shutdown_if_all_slots_idle()) != 0) loop_back_edge(0x0C121F78);
 }
 

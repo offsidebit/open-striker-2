@@ -301,7 +301,6 @@ uint32_t replay_start_goal_playback(ContextPointer context, uint32_t restore, ui
 // index (it looks for the next record to play); otherwise answers 0.
 int32_t replay_goals_step() {
     constexpr uint32_t kRecordIndex = 0x0C29E15A;       // u8 index of the goal record being replayed
-    GuestFrame frame(4);    // saved pr
     if (call::replay_playback_step() == 0) return 0;
     const uint8_t index = static_cast<uint8_t>(load<int8_t>(kRecordIndex) + 1);
     store<uint8_t>(kRecordIndex, index);
@@ -325,7 +324,6 @@ int32_t play_next_goal_record(int32_t first, ContextPointer context) {
     constexpr int32_t kFirstReplayRecord = 7;
     constexpr uint32_t kRestore = 1, kWindowLast = 3, kWindowOther = 2;
     const SavedMacl savedMacl;
-    GuestFrame frame(16);   // saved r12, r13, pr and MACL
     const auto state = [&] { return MatchContext(context).match_state(); };
     const int32_t count = load<uint8_t>(kGoalRecordCount);
     int32_t index = first;
@@ -377,8 +375,6 @@ void prepare_goal_replays(ContextPointer context) {
     const auto count_goal = [] { store<int8_t>(kSideGoals, static_cast<int8_t>(load<int8_t>(kSideGoals) + 1)); };
     {
         const SavedMacl savedMacl;
-        // Saved r11..r13, pr and MACL.
-        GuestFrame frame(20);
         store<uint8_t>(kSideGoals, 0);
         uint32_t record = kGoalRecords + kGoalRecordSize * kFirstReplayRecord;
         for (int32_t index = kFirstReplayRecord; index < static_cast<int32_t>(load<uint8_t>(kRecordCount));

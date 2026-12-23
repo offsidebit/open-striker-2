@@ -117,7 +117,6 @@ void mark_target(uint32_t player, uint32_t other, ContextPointer context) {
 // `player` is clear, the byte +0x77 of `other`'s team record is 1 and its id (+0x44) is not 512 or 513, the answer is
 // that of the role pick helper; else 1 exactly when byte +0xCB is clear.
 int32_t start_gate(uint32_t player, uint32_t other, uint32_t candidate, ContextPointer context) {
-    GuestFrame frame(12);  // saved r13 and pr, one local
     const uint32_t team = Player(other).team();
     const int32_t id = load<int16_t>(other + 68);
     const int32_t candidateId = load<int8_t>(candidate + 12);
@@ -161,7 +160,6 @@ int32_t angle_gate(uint32_t player, uint32_t other, uint32_t record, uint32_t fl
 // key = `player`'s byte +0x0C and a second mask (0x1E000 when the word at +0x3C0 of `player`'s team record is 16,
 // else 0x1E00). Returns 1 when both are non-zero, else 0.
 int32_t pair_fields_present(uint32_t player, uint32_t other, ContextPointer context) {
-    GuestFrame frame(20);  // saved r13 and pr, three locals
     constexpr uint32_t kFirstMask = 0x0001FE00;
     const uint32_t secondMask = load<uint32_t>(Player(player).team() + 960) == 16 ? 0x0001E000u : 7680u;
     const uint32_t table = load<uint32_t>(context.address + 40);

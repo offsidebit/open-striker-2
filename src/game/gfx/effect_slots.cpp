@@ -126,7 +126,6 @@ void effect_draw_particle_pool() {
     constexpr uint32_t kFrameModels = 0x0C134584;
     constexpr int kAgeShift = 10;
     constexpr uint32_t kLastFrame = 4;
-    GuestFrame frame(44);   // r8-r13, pr and 16 bytes of locals
     for (uint32_t particle = kPool; particle < kPool + kPoolBytes; particle += kParticleBytes) {
         if (load<int16_t>(particle) == 0) continue;
         uint32_t index = static_cast<uint32_t>(load<int16_t>(particle + 2) >> kAgeShift) & 0xFFFF;

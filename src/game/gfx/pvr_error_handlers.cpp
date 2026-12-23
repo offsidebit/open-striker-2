@@ -53,7 +53,6 @@ uint32_t gfx_indirect_dispatch_pointer(uint32_t code) {
 
 // gfx_ta_dma_key_idle_wait: 0 when no tile accelerator DMA tagged with the frame's key is pending, else 13.
 uint32_t gfx_ta_dma_key_idle_wait() {
-    GuestFrame frame(4);   // pr
     return call::ta_dma_key_idle(load<uint32_t>(kDmaKey)) == 1 ? 0 : kDmaBusy;
 }
 
@@ -108,7 +107,6 @@ uint32_t gfx_ta_error_bit2() {
     store<int32_t>(kSlotStates + 4 * load<uint32_t>(kCurrentSlot), kSlotOverflowed);
     if (load<int32_t>(kDirection) == 1) {
         set_counter(kKind0Count, counter(kKind0Count) + 1);
-        GuestFrame frame(4);   // pr
         call::gfx_frame_dispatch_step(0u);
     }
     return 0;
@@ -121,7 +119,6 @@ uint32_t gfx_ta_error_bit3() {
     set_counter(kBit3Count, counter(kBit3Count) + 1);
     if (load<int32_t>(kDirection) == 1) {
         set_counter(kKind1Count, counter(kKind1Count) + 1);
-        GuestFrame frame(4);   // pr
         call::gfx_frame_dispatch_step(1u);
     }
     return 0;

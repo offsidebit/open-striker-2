@@ -134,9 +134,7 @@ int32_t player_find_slot_by_probe(uint32_t player, float x, float z, ContextPoin
     constexpr uint32_t kNoneWord = 0xFFFFFFFE;
     constexpr int32_t kAttempts = 2;
     constexpr uint32_t kMode = 1;
-    constexpr uint32_t kFrameBytes = 36;  // r8-r13, fr14, fr15 and pr
     const MatchContext ctx(context);
-    const GuestFrame frame(kFrameBytes);
     const uint32_t ai = load<uint32_t>(player + Player::kTeamPointer);
     uint32_t excluded = kNoneWord;
     for (int32_t attempt = 0; attempt < kAttempts; ++attempt) {

@@ -40,7 +40,6 @@ void init_ai_slots_thunk() { call::util_init_ai_slots.tail(); }
 
 // player_reset_all @0C091C3E: runs player_reset_slot on every record of the pointer table, in order.
 void reset_all_players() {
-    GuestFrame frame(12);  // two saved registers and the return address
     for (uint32_t entry = kPointerTable; entry < kPointerTable + kPointerTableBytes; entry += 4) {
         call::player_reset_slot(load<uint32_t>(entry));
     }
@@ -49,7 +48,6 @@ void reset_all_players() {
 // player_init_table @0C0926A4: points every table entry at its record, numbers the record, resets it, and then
 // clears the secondary table. (The original's multiply saves and restores MACL, so nothing of it is visible.)
 void init_player_table() {
-    GuestFrame frame(32);  // six saved registers, the return address and MACL
     for (int32_t index = 0; index < kRecordCount; ++index) {
         const uint32_t entry = kPointerTable + 4 * static_cast<uint32_t>(index);
         const uint32_t record = kRecordStore + static_cast<uint32_t>(index) * kRecordSize;
@@ -84,10 +82,7 @@ void set_match_slot(uint32_t slot, ContextPointer context) {
     store<int16_t>(match_record(context) + kMatchSlotPrevious, load<int16_t>(match_record(context) + kMatchSlot));
     store<int16_t>(match_record(context) + kMatchSlot, static_cast<int16_t>(slot >= kSlotLimit ? 0 : slot));
     store<int16_t>(match_record(context) + kMatchSlotExtra, 0);
-    {
-        GuestFrame frame(4);  // the return address
-        call::hud_reset_layer_offsets();
-    }
+    call::hud_reset_layer_offsets();
     // Callers ignore r0, which the original leaves as an incidental value of the tail callee.
     call::hud_clear_layer_flags.tail();
 }

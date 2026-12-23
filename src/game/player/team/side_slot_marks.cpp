@@ -17,7 +17,6 @@ namespace vs2::game::player {
 // non-zero mode, the other team's (+9) player nearest to the ball and the one nearest to the point at context +20
 // record +88 (skipping the first) get codes 14 and 10 when their own slot (player byte +13) is marked.
 void mark_side_slots(uint32_t side, uint32_t modeArgument, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 40;   // r8..r13, fr12, pr and 8 bytes of locals
 
     constexpr uint32_t kSideTeam = 8, kSideOtherTeam = 9;    // u8
     constexpr uint32_t kSidePointX = 36, kSidePointZ = 40;
@@ -34,7 +33,6 @@ void mark_side_slots(uint32_t side, uint32_t modeArgument, ContextPointer contex
     constexpr uint32_t kPlayerSlot = 13;                     // s8
     constexpr int32_t kNoPlayer = -2;
 
-    const GuestFrame frame(kFrameBytes);
     const MatchContext match(context);
     const uint32_t mode = modeArgument & 0xFF;
     const auto goal_x = [&] {

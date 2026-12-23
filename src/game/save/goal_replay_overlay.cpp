@@ -86,7 +86,6 @@ float fabs_bits(float value) { return __builtin_bit_cast(float, __builtin_bit_ca
 // frame and jumping to player_init_goal_replay_slot(`player`).
 bool overlay_frame(uint32_t caption, ContextPointer context, uint32_t& player) {
     {
-        GuestFrame frame(68);   // r13..r8, fr15..fr12, pr, macl and 20 bytes of locals
         const uint32_t pressed = context.address + kCtxPressed;
         const uint32_t shift =
             signed_index(load<int8_t>(load<uint32_t>(context.address + kCtxMatchRecord) + kMatchPort)) << 4;

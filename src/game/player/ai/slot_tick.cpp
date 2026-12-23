@@ -52,7 +52,6 @@ void tick_ai_slots(ContextPointer context) {
     constexpr int32_t kSparseFrom = 60;
     constexpr uint32_t kSparseMask = 3;
 
-    GuestFrame frame(32);  // six saved registers, the return address and one local word
     if (load<int16_t>(load<uint32_t>(context.address + kContextMatch) + 4) == kMode1) {
         if (static_cast<int32_t>(load<uint16_t>(kMatchTimer)) >= kMode1Frames) return;
         place_and_steer();

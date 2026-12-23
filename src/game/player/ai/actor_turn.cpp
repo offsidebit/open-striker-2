@@ -104,7 +104,6 @@ void turn_and_move(uint32_t ctx, uint32_t actor, uint32_t player, uint32_t movem
 // the player's, the slot becomes 0. The movement record's state byte +964 is 7 on exit.
 void ai_actor_turn_step(uint32_t actor, ContextPointer context) {
     const uint32_t ctx = context.address;
-    GuestFrame frame(36);  // six saved registers, two saved floats and the return address
     const uint8_t mode = load<uint8_t>(actor + kActorMode);
     const uint32_t player = load<uint32_t>(actor + kActorPlayer);
     const uint32_t movement = load<uint32_t>(actor + kActorMovement);

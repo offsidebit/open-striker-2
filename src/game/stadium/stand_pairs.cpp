@@ -45,8 +45,6 @@ constexpr uint32_t kViewSpan = 36864;
 constexpr uint32_t kHalfTurn = 32768;
 constexpr int32_t kInView = 1;
 
-constexpr uint32_t kFrameBytes = 6 * 4 + 4 + 20;   // r8..r13, pr and 20 bytes of locals
-
 // The section-in-view flags (stadium_state.h).
 void set_flag(uint32_t word, int32_t value) { section_flags("stadium_draw_visible_sections_25862").set(word, value); }
 bool flag_set(uint32_t word) { return section_flags("stadium_draw_visible_sections_25862").in_view(word); }
@@ -106,7 +104,6 @@ constexpr PairedModel kPairedModels[] = {
 // paired models, the scoreboard is updated when word 9 or 10 is in view, and four more models are drawn by section.
 void draw_visible_sections_a(uint32_t object, ContextPointer context) {
     math::require_single_moves("stadium_draw_visible_sections_25862 entered with FPSCR.SZ=1");
-    GuestFrame frame(kFrameBytes);
     const uint16_t heading = view_heading(context);
     const uint32_t stadiumMode = load<uint8_t>(load<uint32_t>(context.address + kCtxStadium) + kStadiumMode);
 

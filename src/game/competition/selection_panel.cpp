@@ -17,7 +17,6 @@ constexpr float kPanelDepth = 0x1.02ddfcp-9f;  // 0.001975 (0x3B016EFE)
 constexpr float kMarkerOffsetX = 292.0f, kMarkerY = 261.0f;
 constexpr float kMarkerDepth = 0x1.023638p-9f;  // 0.00197 (0x3B011B1C)
 constexpr float kMarkerScale = 1.0f, kMarkerAlpha = 1.0f;
-constexpr uint32_t kFrameBytes = 12;  // saved fr14, fr15 and the return address
 
 }  // namespace
 
@@ -27,7 +26,6 @@ void draw_selection_panel(int32_t step) {
     const float left = static_cast<float>(step) * kStepWidth;
     {
         const SavedCalleeSavedFloats savedFloats;
-        const GuestFrame frame(kFrameBytes);
         call::hud_draw_bordered_panel(kPanelCentreSprite, kPanelEdgeSprite, kPanelBorder, left + kPanelOffsetX,
                         kPanelY, kPanelWidth, kPanelHeight, kPanelAlpha, kPanelDepth);
     }

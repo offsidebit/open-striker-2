@@ -68,8 +68,6 @@ int32_t defending_first_player(uint32_t record) { return (1 - scoring_team(recor
 // goal_event_kind_check: loads the ball data of event `index`'s first frame and
 // returns 1 when the event's kind is 18, 10 or 14.
 int32_t goal_event_kind_check(ContextPointer context, uint32_t record, int32_t index) {
-    // Saved r12, r13 and pr.
-    GuestFrame frame(12);
     const uint32_t event = event_at(record, index);
     call::replay_read_player_frame(static_cast<int32_t>(event_frame(event)), 0);
     const uint8_t kind = event_kind(context, event);
@@ -80,8 +78,6 @@ int32_t goal_event_kind_check(ContextPointer context, uint32_t record, int32_t i
 // `first` and `last` - excluding the frame just before `last` - whose state
 // flag is 1.
 int32_t goal_count_flagged_frames(uint32_t record, int32_t first, int32_t last) {
-    // Saved r9..r13 and pr.
-    GuestFrame frame(24);
     const uint32_t lastEvent = event_at(record, last);
     int32_t count = 0;
     int32_t current = event_frame(event_at(record, first));
@@ -116,8 +112,6 @@ int32_t goal_event_stays_low(uint32_t record, int32_t index) {
 // event goal_attack_start picks to the last one: a run ends where the side
 // changes or at the last event (unless it is the run's own start).
 int32_t goal_score_runs(uint32_t record, float factor) {
-    // Saved r10..r13, fr15 and pr.
-    GuestFrame frame(24);
     int32_t total = 0;
     int32_t runStart = call::goal_attack_start(record);
     int32_t side = load<int8_t>(event_at(record, runStart) + kEventSide);
@@ -138,8 +132,6 @@ int32_t goal_score_runs(uint32_t record, float factor) {
 // first event, when it does not score and is of kind 6, 3 or 7 - one if any
 // second frame of it has the owner flag set for the event's side.
 int32_t goal_count_pass_events(ContextPointer context, uint32_t record) {
-    // Saved r8..r13 and pr.
-    GuestFrame frame(28);
     int32_t count = 0;
     for (int32_t i = 0; i < last_event_bound(record); ++i) {
         if (call::goal_event_scores(record, i) == 1) {
@@ -174,8 +166,6 @@ int32_t goal_count_pass_events(ContextPointer context, uint32_t record) {
 int32_t goal_classify_event(ContextPointer context, uint32_t record, int32_t index, int32_t last) {
     constexpr int32_t kNoPlayer = -2;
     constexpr int16_t kMaxKindIndex = 928;
-    // Saved r8..r13, pr and a local.
-    GuestFrame frame(32);
     const uint32_t event = event_at(record, index);
     const uint32_t next = index == last ? 0 : event + kEventSize;
     int32_t nextTeam, nextPlayer;
@@ -248,8 +238,6 @@ int32_t goal_classify_event(ContextPointer context, uint32_t record, int32_t ind
 int32_t goal_attack_start(ContextPointer context, uint32_t record) {
     // The original saves MACL: its own multiply and its callees' leave it as found.
     SavedMacl savedMacl;
-    // Saved r8..r13, pr, MACL and two locals.
-    GuestFrame frame(40);
     for (int32_t index = last_event_bound(record); index >= 0; --index) {
         const uint32_t event = event_at(record, index);
         call::replay_read_player_frame(static_cast<int32_t>(event_frame(event)), 0);
@@ -267,8 +255,6 @@ int32_t goal_attack_start(ContextPointer context, uint32_t record) {
 // goal_first_scorer_event_late: 1 when the first event by the scoring team is
 // not where goal_attack_start puts the start of the attack, else 0.
 int32_t goal_first_scorer_event_late(uint32_t record) {
-    // Saved r8, r12, r13 and pr.
-    GuestFrame frame(16);
     int32_t index = 0;
     while (!(index > last_event_bound(record))) {
         if (team_of(load<int8_t>(event_at(record, index) + kEventSide)) == scoring_team(record)) break;
@@ -298,8 +284,6 @@ int32_t goal_other_team_after_scorer(uint32_t record) {
 // a kind-20 event.
 int32_t goal_event_scores(ContextPointer context, uint32_t record, int32_t index) {
     SavedMacl savedMacl;
-    // Saved r8..r13, pr, MACL and two locals.
-    GuestFrame frame(40);
     const uint32_t event = event_at(record, index);
     const uint32_t next = event + kEventSize;
     const int32_t player = load<int8_t>(event + kEventSide);
@@ -330,8 +314,6 @@ int32_t goal_event_scores(ContextPointer context, uint32_t record, int32_t index
 // goal_event_feeds_scorers: 0 when event `index` is of kind 7, 14 or 18;
 // otherwise 1 when the next event's player is on the scoring team, else 0.
 int32_t goal_event_feeds_scorers(ContextPointer context, uint32_t record, int32_t index) {
-    // Saved r8, r11..r13, pr and a local.
-    GuestFrame frame(24);
     const uint32_t event = event_at(record, index);
     call::replay_read_player_frame(static_cast<int32_t>(event_frame(event)), 0);
     const uint8_t kind = event_kind(context, event);
@@ -344,8 +326,6 @@ int32_t goal_event_feeds_scorers(ContextPointer context, uint32_t record, int32_
 // distance whose square is below 1e-7.
 float goal_shot_distance(ContextPointer context, uint32_t record, int32_t index) {
     constexpr float kMinSquare = 0x1.ad7f28p-24f;     // 1e-7 as the game stores it (0x33D6BF94)
-    // Saved r12, r13, fr13..fr15, pr and two locals.
-    GuestFrame frame(32);
     const uint32_t event = event_at(record, index);
     call::replay_read_player_frame(static_cast<int32_t>(event_frame(event)), 0);
     if (event_kind(context, event) == 4) return 0.0f;
@@ -371,8 +351,6 @@ float goal_entry_offset(uint32_t record) {
     constexpr uint32_t kEntryIgnored = 0x0C2E48AC;         // u32, 1 to ignore it
     constexpr uint32_t kEntryPlayer = 0x0C2E48B0;          // u32 player number it belongs to
     constexpr uint32_t kEntryHeight = 0x0C2E48B4, kEntryLateral = 0x0C2E48B8;   // floats
-    // Saved r13 and pr.
-    GuestFrame frame(8);
     const uint32_t lastEvent = event_at(record, last_event_bound(record) + 1);
     float height, lateral;
     if (load<uint32_t>(kEntryValid) == 1 && load<uint32_t>(kEntryIgnored) != 1 &&
@@ -399,8 +377,6 @@ float goal_entry_offset(uint32_t record) {
 int32_t goal_event_class4_after_kind6(ContextPointer context, uint32_t record, int32_t index) {
     constexpr uint32_t kClassFour = 4;
     constexpr uint8_t kKindSix = 6;
-    // Saved r12, r13, pr and a local.
-    GuestFrame frame(16);
     const int32_t lastEvent = (load<int8_t>(record + 0x0A) & 0x1F) - 1;
     const uint32_t eventClass = static_cast<uint32_t>(call::goal_classify_event(record, index, lastEvent));
     if ((eventClass & 0xFF & kClassFour) == 0) return 0;
@@ -414,8 +390,6 @@ int32_t goal_event_class4_after_kind6(ContextPointer context, uint32_t record, i
 // earlier event by a player of the other team - and returns 1 when that event
 // is of kind 4, 6, 3 or 7, 0 otherwise or when the run reaches the first event.
 int32_t goal_run_start_kind_check(ContextPointer context, uint32_t record, int32_t index) {
-    // Saved r8..r13, pr and a local.
-    GuestFrame frame(32);
     // The original walks event addresses down and stops at the first event
     // (an unsigned address comparison).
     for (uint32_t event = event_at(record, index); event > record + kEvents; event -= kEventSize) {

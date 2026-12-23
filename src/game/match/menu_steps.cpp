@@ -49,49 +49,46 @@ void count_up_s16(uint32_t address) { store<int16_t>(address, static_cast<int16_
 // hud_draw_panel_cells (cursor) unless the page finished.
 void menu_options_step(ContextPointer context) {
     constexpr uint32_t kRepeatMask = 0x00F000F0;
-    {
-        GuestFrame frame(32);   // r8..r13, fr15 and pr
-        if (load<int8_t>(kFadeMode) == 0) {
-            if ((ctx_word(context, kCtxHeld) & kRepeatMask) != 0)
-                store<int8_t>(kOptionsRepeat, static_cast<int8_t>(load<int8_t>(kOptionsRepeat) + 1));
-            else
-                store<uint8_t>(kOptionsRepeat, 0);
-            if ((kRepeatMask & ctx_word(context, kCtxPressed)) != 0) store<uint8_t>(kOptionsRepeat, 0);
-            const int32_t repeat = load<int8_t>(kOptionsRepeat);
-            if (repeat > 8) store<uint8_t>(kOptionsRepeat, static_cast<uint8_t>(((repeat - 8) & 7) + 8));
-            call::menu_cursor_vertical_step(2, 5);
-            int32_t result = call::menu_options_step(2);
-            if (static_cast<uint32_t>(call::input_button_2_free(2)) != 0) result = -1;
-            if (result == 1) {
-                call::snd_play_se_command_2(282);
-                call::snd_play_se_command_2(283);
-            } else if (result == -1) {
-                call::snd_play_se_command_2(290);
-            }
-            if (result == 1 || result == -1) {
-                store<uint8_t>(kFadeMode, 1);
-                store<uint32_t>(kFadeCount, 0);
-            }
-        } else {
-            const int8_t fade = load<int8_t>(kFadeMode);
-            const float part = static_cast<float>(load<int32_t>(kFadeCount)) / 12.0f;
-            const float alpha = fade == 1 ? part : 1.0f - part;
-            call::hud_draw_sprite_alpha(kPanelAsset, -1.0f, -1.0f, 80.0f, 60.0f, 0x1.003ee8p-9f, alpha);
-            const int32_t count = load<int32_t>(kFadeCount) + 1;
-            store<int32_t>(kFadeCount, count);
-            if (count > kFadeFrames) {
-                if (load<int8_t>(kFadeMode) == 1) {
-                    call::sprite_layer_clear_flag0_all(4);
-                    store<int16_t>(match_state(context) + kStateStep, 1);
-                    store<int32_t>(match_state(context) + kStateTimer, 2);
-                    store<uint8_t>(kCursor, 0);
-                    store<uint32_t>(kPanelRepeat, 0);
-                    store<uint8_t>(kFadeMode, 0);
-                    store<uint32_t>(kFadeCount, 2);
-                    return;
-                }
+    if (load<int8_t>(kFadeMode) == 0) {
+        if ((ctx_word(context, kCtxHeld) & kRepeatMask) != 0)
+            store<int8_t>(kOptionsRepeat, static_cast<int8_t>(load<int8_t>(kOptionsRepeat) + 1));
+        else
+            store<uint8_t>(kOptionsRepeat, 0);
+        if ((kRepeatMask & ctx_word(context, kCtxPressed)) != 0) store<uint8_t>(kOptionsRepeat, 0);
+        const int32_t repeat = load<int8_t>(kOptionsRepeat);
+        if (repeat > 8) store<uint8_t>(kOptionsRepeat, static_cast<uint8_t>(((repeat - 8) & 7) + 8));
+        call::menu_cursor_vertical_step(2, 5);
+        int32_t result = call::menu_options_step(2);
+        if (static_cast<uint32_t>(call::input_button_2_free(2)) != 0) result = -1;
+        if (result == 1) {
+            call::snd_play_se_command_2(282);
+            call::snd_play_se_command_2(283);
+        } else if (result == -1) {
+            call::snd_play_se_command_2(290);
+        }
+        if (result == 1 || result == -1) {
+            store<uint8_t>(kFadeMode, 1);
+            store<uint32_t>(kFadeCount, 0);
+        }
+    } else {
+        const int8_t fade = load<int8_t>(kFadeMode);
+        const float part = static_cast<float>(load<int32_t>(kFadeCount)) / 12.0f;
+        const float alpha = fade == 1 ? part : 1.0f - part;
+        call::hud_draw_sprite_alpha(kPanelAsset, -1.0f, -1.0f, 80.0f, 60.0f, 0x1.003ee8p-9f, alpha);
+        const int32_t count = load<int32_t>(kFadeCount) + 1;
+        store<int32_t>(kFadeCount, count);
+        if (count > kFadeFrames) {
+            if (load<int8_t>(kFadeMode) == 1) {
+                call::sprite_layer_clear_flag0_all(4);
+                store<int16_t>(match_state(context) + kStateStep, 1);
+                store<int32_t>(match_state(context) + kStateTimer, 2);
+                store<uint8_t>(kCursor, 0);
+                store<uint32_t>(kPanelRepeat, 0);
                 store<uint8_t>(kFadeMode, 0);
+                store<uint32_t>(kFadeCount, 2);
+                return;
             }
+            store<uint8_t>(kFadeMode, 0);
         }
     }
     call::hud_draw_panel_cells.tail(static_cast<int32_t>(load<int8_t>(kCursor)));

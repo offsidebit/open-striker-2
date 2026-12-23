@@ -23,7 +23,6 @@ bool unit_present(int32_t unit) {
 // For each port whose main device is connected, takes the received frame and lets every
 // connected unit of the port process its reply. Always returns 0.
 int32_t mpdrv_frame_recv_main() {
-    GuestFrame frame(32);  // seven saved registers and pr
     for (int32_t port = 0; port < kPortCount; ++port) {
         if (!unit_present(load<int32_t>(kPortFirstUnit + 4 * port))) continue;
         call::maple_recv_status_byte_edges(port);

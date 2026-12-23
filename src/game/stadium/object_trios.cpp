@@ -40,12 +40,11 @@ void place_lifted(uint32_t record, float lift) {
     math::store_column(m, 3, math::transform(m, {x, y, 0.0f, 1.0f}));
 }
 
-void draw_group(uint32_t section, uint32_t models, float lift, bool lifted, uint32_t savedBytes) {
+void draw_group(uint32_t section, uint32_t models, float lift, bool lifted) {
     math::require_single_moves("stadium draw_group entered with FPSCR.SZ=1");
     const uint32_t index = group_index(section);
     uint32_t record = load<uint32_t>(kObjectTable + 4 * index);
     uint32_t model = models + 2 * index;
-    GuestFrame frame(savedBytes);
     for (int i = 0; i < kObjectsPerGroup; ++i, record += kRecordSize, model += 2) {
         if (lifted)
             place_lifted(record, lift);
@@ -56,8 +55,6 @@ void draw_group(uint32_t section, uint32_t models, float lift, bool lifted, uint
     }
 }
 
-// The saved registers of the two shapes of drawer: r10..r13 and pr, plus fr14/fr15 for the lifted ones.
-constexpr uint32_t kPlainFrame = 20, kLiftedFrame = 28;
 constexpr float kLiftHigh = 0x1.999998p-2f;    // 0.4 (0x3ECCCCCC)
 constexpr float kLiftLow = 0x1.999998p-3f;     // 0.2 (0x3E4CCCCC)
 
@@ -72,16 +69,16 @@ constexpr uint32_t kKind3Models = 0x0C172554;
 
 }  // namespace
 
-void draw_section_kind1(uint32_t section) { draw_group(section, kKind1Models, 0.0f, false, kPlainFrame); }
-void draw_section_kind2(uint32_t section) { draw_group(section, kKind2Models, 0.0f, false, kPlainFrame); }
-void draw_section_kind2_middle(uint32_t section) { draw_group(section, kKind2MiddleModels, 0.0f, false, kPlainFrame); }
-void draw_section_kind2_upper(uint32_t section) { draw_group(section, kKind2UpperModels, 0.0f, false, kPlainFrame); }
-void draw_trio_models(uint32_t section, uint32_t models) { draw_group(section, models, 0.0f, false, kPlainFrame); }
-void draw_section_kind3(uint32_t section) { draw_group(section, kKind3Models, kLiftHigh, true, kLiftedFrame); }
+void draw_section_kind1(uint32_t section) { draw_group(section, kKind1Models, 0.0f, false); }
+void draw_section_kind2(uint32_t section) { draw_group(section, kKind2Models, 0.0f, false); }
+void draw_section_kind2_middle(uint32_t section) { draw_group(section, kKind2MiddleModels, 0.0f, false); }
+void draw_section_kind2_upper(uint32_t section) { draw_group(section, kKind2UpperModels, 0.0f, false); }
+void draw_trio_models(uint32_t section, uint32_t models) { draw_group(section, models, 0.0f, false); }
+void draw_section_kind3(uint32_t section) { draw_group(section, kKind3Models, kLiftHigh, true); }
 void draw_section_kind0_upper(uint32_t section) {
-    draw_group(section, kKind0UpperModels, kLiftLow, true, kLiftedFrame);
+    draw_group(section, kKind0UpperModels, kLiftLow, true);
 }
-void draw_section_kind0(uint32_t section) { draw_group(section, kKind0Models, kLiftLow, true, kLiftedFrame); }
+void draw_section_kind0(uint32_t section) { draw_group(section, kKind0Models, kLiftLow, true); }
 
 }  // namespace vs2::game::stadium
 

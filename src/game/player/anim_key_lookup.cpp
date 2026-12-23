@@ -95,7 +95,6 @@ uint32_t player_anim_pick_random_first_or_next_two(uint32_t /*unused*/, uint32_t
     constexpr int32_t kCounterMin = 60;
     constexpr float kChoices = 5.0f;
     constexpr uint32_t kKeySize = 0x3C;
-    constexpr uint32_t kFrameBytes = 8;  // r13 and pr
     const uint32_t base = load<uint32_t>(load<uint32_t>(record + kKeyTable));
     const uint32_t ai = load<uint32_t>(player + Player::kTeamPointer);
     if (static_cast<int32_t>(load<uint32_t>(load<uint32_t>(context.address + kContextClock) + kClockTicks)) >=
@@ -104,7 +103,6 @@ uint32_t player_anim_pick_random_first_or_next_two(uint32_t /*unused*/, uint32_t
     }
     if (load<uint32_t>(load<uint32_t>(context.address + kContextObject) + kObjectBlock) != 0) return base;
     if (static_cast<int32_t>(load<uint32_t>(ai + kAiCounter)) <= kCounterMin) return base;
-    const GuestFrame frame(kFrameBytes);
     const uint32_t choice = op_ftrc(call::rand_float_abs() * kChoices);
     if (choice == 0) return base + kKeySize;
     if (choice == 1) return base + 2 * kKeySize;

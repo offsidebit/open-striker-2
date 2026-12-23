@@ -32,8 +32,6 @@ constexpr uint32_t kSubstate = 0x0E;                // s16 in the match state
 void mode_substate_prepare(ContextPointer context) {
     const MatchContext match(context);
     {
-        // Saved pr.
-        GuestFrame frame(4);
         call::gfx_set_slot_position(2, 0, 0);
         call::gfx_set_slot_position(3, 0, 0);
         call::scene_fade_hook_noop();

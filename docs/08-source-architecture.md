@@ -89,7 +89,7 @@ Shared building blocks, one copy each:
 * `src/game/last_float.h` - the one hidden value that could not become a parameter: the rate of the actions of kind 24;
 * `src/game/abi.h` - calling the game back by address (`call_game`, `tail_call_game`: function pointers in the game's
   data, and routines that work on the registers themselves),
-  stack depth (`GuestFrame`, `PushedWords` for arguments beyond r4..r7), the
+  stack space for locals whose address a callee gets (`GuestFrame`) and for arguments beyond r4..r7 (`PushedWords`), the
   match context (`ContextPointer`, r14, and `context_angle`, its direction
   routine at word +0) and the multiplications that leave
   their product in MACL (`multiply_s16`, `multiply_u16`, `multiply_32`,

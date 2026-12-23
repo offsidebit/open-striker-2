@@ -140,8 +140,6 @@ void record_session(ContextPointer context, uint32_t side) {
 
     store<uint32_t>(stats.commit_counter(), load<uint32_t>(stats.commit_counter()) - 1);
     store<uint32_t>(stats.seed_copy(), load<uint32_t>(kRandomSeed));
-    // Saved r13 and pr.
-    GuestFrame frame(8);
     store<uint16_t>(stats.image_crc(), static_cast<uint16_t>(call::util_crc16_block(stats.image())));
     copy_words_unrolled(kImageBackup, stats.image(), PlayStats::kImageBytes);  // mem_copy_words_unrolled
     call::util_copy_words_shift16(stats.image(), 0u, kExpandedImageBytes);

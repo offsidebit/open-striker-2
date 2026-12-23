@@ -99,7 +99,6 @@ void choose_code(const TeamAi& ai, uint32_t team, ContextPointer context) {
 // offset); during a pass or a near shot it may raise an alert. Finally the pending word is dropped unless the action
 // still belongs to the team's first player or the world's first byte is 1.
 void update_situation_code(uint32_t address, ContextPointer context) {
-    GuestFrame frame(16);  // two saved registers, the return address and MACL
     const TeamAi ai(address);
     const uint32_t team = ai.team();
     choose_code(ai, team, context);

@@ -55,11 +55,9 @@ void draw_results_page(uint32_t page, int32_t frame) {
     constexpr uint32_t kSideFrame = 20898, kSideX = 7, kSideY = 13;
     constexpr int32_t kBlockShown = 0, kBlockLeaving = -1;
     // Six saved registers, fr15, pr and the frame number.
-    constexpr uint32_t kFrameBytes = 36;
     gfx::vector_unit::require_single_moves("hud_draw_results_page entered with FPSCR.SZ=1");
 
     {
-        const GuestFrame guestFrame(kFrameBytes);
         {
             const PushedWords pushed{7};
             call::sprite_layer_set_words(kGridLayer, 0u, 4u, 10u);

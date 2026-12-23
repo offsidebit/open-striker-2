@@ -82,7 +82,6 @@ void lay_out_buffer(uint32_t parity, uint32_t objectBytes) {
 // second build as in the original.
 void set_list_options() {
     const uint32_t options = stack_argument(0);
-    GuestFrame frame(32);   // r8..r14 and pr
     store<uint32_t>(kListOptions, options);
     const uint32_t order = (options & kSecondaryFlag) == 0 ? 1 : 0;
     store<uint32_t>(kDirection, (options & kDirectionBit) >> kDirectionShift);

@@ -39,7 +39,6 @@ uint32_t subcode_crc16_update(uint32_t crc, uint32_t data, int32_t count) {
 // `check` (its low 16 bits), else -1.
 int32_t subcode_q_crc_check(uint32_t record, uint32_t check) {
     constexpr int32_t kRecordBytes = 10;
-    GuestFrame frame(12);   // saved pr and 8 bytes of locals
     const uint32_t crc = call::engine_crc16_update_bytes(0u, record, kRecordBytes);
     return (check & 0xFFFF) == (~crc & 0xFFFF) ? 0 : -1;
 }
@@ -49,7 +48,6 @@ int32_t subcode_q_crc_check(uint32_t record, uint32_t check) {
 uint32_t bcd_msf_to_frames(uint32_t msf) {
     constexpr uint32_t kSecondsPerMinute = 60, kFramesPerSecond = 75;
     SavedMacl savedMacl;
-    GuestFrame frame(20);   // saved r14, pr, macl and 8 bytes of locals
     const uint32_t minutes = bcd_at(msf);
     const uint32_t seconds = bcd_at(msf + 1);
     const uint32_t frames = bcd_at(msf + 2);

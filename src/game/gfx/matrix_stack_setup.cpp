@@ -13,7 +13,6 @@ namespace vs2::game::gfx {
 uint32_t gfx_alloc_surface(uint32_t stack, uint32_t buffer, int32_t capacity) {
     constexpr uint32_t kAlignment = 32;
     constexpr int32_t kMaxCapacity = 32767;
-    constexpr uint32_t kFrameBytes = 8;             // saved r14 and pr
     const uint32_t base = (buffer + (kAlignment - 1)) & ~(kAlignment - 1);
     if (buffer != base) capacity -= 1;
     if (capacity > kMaxCapacity) capacity = kMaxCapacity;
@@ -22,7 +21,6 @@ uint32_t gfx_alloc_surface(uint32_t stack, uint32_t buffer, int32_t capacity) {
     record.set_depth(0);
     record.set_top(base);
     record.set_base(base);
-    GuestFrame frame(kFrameBytes);
     call::gfx_mtx_load_identity();
     call::gfx_mtx_store_current(record.top());
     return record.base();

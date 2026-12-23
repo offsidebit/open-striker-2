@@ -45,7 +45,6 @@ void update_follow_target(uint32_t camera, ContextPointer context) {
     constexpr uint32_t kFollowPlayers = 0x0C2E4820;  // u32 player numbers
     constexpr float kRaisedHeight = 1.0f, kLowHeight = 1.5f, kFollowRate = 0.5f;
     {
-        GuestFrame frame(8);   // saved r13 and pr
         const uint32_t state = load<uint32_t>(context.address + kCtxState);
         if (load<int16_t>(state + kStateViewMode) != kPlayerView &&
             load<int32_t>(state + 32) > load<int32_t>(kFollowLimit))

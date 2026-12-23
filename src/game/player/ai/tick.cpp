@@ -54,7 +54,6 @@ bool update_request(uint32_t request, uint32_t player, uint32_t ai, TeamRecord t
     constexpr int8_t kModeHold = 1;
     constexpr uint32_t kModeHoldTarget = 1, kModeTarget = 3;
     constexpr uint32_t kHoldValue = 0x7FFF;
-    constexpr uint32_t kSavedBytes = 24;            // five saved registers and the return address
     constexpr uint32_t kPushedFloat = 4;            // the first result, pushed across the second call
 
     const PlayerRecord self(player);
@@ -62,7 +61,6 @@ bool update_request(uint32_t request, uint32_t player, uint32_t ai, TeamRecord t
     store<int8_t>(request + 1, load<int8_t>(request));
     store<int8_t>(request, 0);
 
-    const GuestFrame frame(kSavedBytes);
     if (load<uint32_t>(ai + kAiBusy) == 0 && static_cast<uint32_t>(call::player_can_move(ai)) != 0) {
         call::player_dispatch_action(side_controller(context, self.side()));
     }

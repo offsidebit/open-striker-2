@@ -47,8 +47,6 @@ void menu_fade_out_step(ContextPointer context) {
     // The counter is read again before each test, as the original does.
     const auto frame = [] { return load<int32_t>(kFadeFrame); };
     {
-        // Saved r13, fr15 and pr.
-        GuestFrame guestFrame(12);
         if (frame() == 0) {
             call::asset_slot_update(kAssetGroup);
             call::snd_channel_load_sound(kSoundA, kChannelA, kSoundBank);
@@ -77,8 +75,6 @@ void menu_fade_out_begin(ContextPointer context) {
     constexpr uint32_t kCursor = 0x0C2DB4A0;            // two bytes
     constexpr uint32_t kDisplayFlag = 0x0C345FA4;       // byte
     {
-        // Saved pr.
-        GuestFrame frame(4);
         call::screen_fade_reset();
         store<uint8_t>(kCursor, 0);
         store<uint8_t>(kCursor + 1, 0);
@@ -128,8 +124,6 @@ void menu_draw_main(ContextPointer context) {
     const auto width_of = [](uint32_t entry) { return static_cast<int32_t>(load<uint8_t>(entry + kLayoutWidth)); };
     // (span - width) / 2, rounded toward zero.
     const auto centred = [](int32_t span) { return (span + (0 > span ? 1 : 0)) >> 1; };
-    // Saved r8..r13, fr12..fr15, pr and 20 bytes of locals.
-    GuestFrame frame(64);
 
     float panelAlpha;
     if (!fading_out()) {
@@ -197,7 +191,6 @@ void menu_draw_main(ContextPointer context) {
 // menu_fade_reset_begin @0C0A7F8C: starts the menu's fade-in: resets the screen fade, remembers the current
 // sub-state in 0C25B764 and advances it.
 void menu_fade_reset_begin(ContextPointer context) {
-    GuestFrame frame(4);   // pr
     call::screen_fade_reset();
     store<uint8_t>(kSavedSubstate, static_cast<uint8_t>(load<int16_t>(MatchContext(context).match_state() + kSubstate)));
     advance_substate(context);

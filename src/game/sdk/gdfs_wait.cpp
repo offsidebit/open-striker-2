@@ -36,8 +36,6 @@ constexpr int32_t kResultComplete = 0;
 // Timer counts without progress before the wait gives up (about 20 s at the 1.28 us count of TCNT0).
 constexpr uint32_t kTimeoutCounts = 0x00EE6B28;
 
-constexpr uint32_t kFrameBytes = 28;   // r9..r14 and the return address
-
 }  // namespace
 
 // gdFsWaitCompleteReq: runs the file system's server until request `handle` leaves the busy states. Returns 0 when
@@ -45,7 +43,6 @@ constexpr uint32_t kFrameBytes = 28;   // r9..r14 and the return address
 // state, and -21 when it stayed busy without progress for longer than the time-out. The time-out restarts whenever
 // the request's progress word changes.
 int32_t gd_fs_wait_complete_req(uint32_t handle) {
-    GuestFrame frame(kFrameBytes);
     const GdFsRequest request(handle);
     uint32_t lastProgress = request.progress();
     uint32_t start = call::tmr_read_counter0();

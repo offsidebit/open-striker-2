@@ -87,7 +87,6 @@ void print_note(uint32_t record) {
 // snd_log_ring_dump @0C1243F4
 void log_ring_dump() {
     if (load<uint32_t>(kDebugSwitch) == 0) return;
-    GuestFrame frame(32);  // seven registers and pr
     call::gfx_set_pair(kTextScale, kTextScale);
     call::gfx_update_viewport_from_window(kColumn, kHeaderRow);
     print(kHeader);

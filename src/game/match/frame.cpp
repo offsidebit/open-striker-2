@@ -54,7 +54,6 @@ void update_stadium_objects(ContextPointer context) {
     if (load<uint32_t>(MatchContext(context).match_state() + kStateRunning) == 0) return;
 
     if (load<uint32_t>(context.address + kModePointer) != 0) {
-        GuestFrame frame(32);   // six saved registers, pr and the loop counter
         if (load<uint32_t>(context.address + kBallFlag) != 0) call::player_step_feet_and_particles();
         const uint8_t mode = load<uint8_t>(load<uint32_t>(context.address + kModePointer));
         int32_t count;

@@ -27,7 +27,6 @@ uint32_t device_entry_word32_equals(uint32_t index, uint32_t value) {
 
 // maple_device_entry_byte12_get @0C03D8F4: the byte at +12 of the device entry.
 uint32_t device_entry_byte12_get(uint32_t index) {
-    GuestFrame frame(4);   // pr
     const uint32_t entry = call::maple_get_device_entry(index);
     return load<uint8_t>(entry + kEntryByte12);
 }
@@ -35,7 +34,6 @@ uint32_t device_entry_byte12_get(uint32_t index) {
 // maple_device_entry_byte13_set @0C03D904: sets the byte at +13 of the device entry to 1 (and returns 1, as the
 // original leaves the value in r0).
 uint32_t device_entry_byte13_set(uint32_t index) {
-    GuestFrame frame(4);   // pr
     const uint32_t entry = call::maple_get_device_entry(index);
     store<uint8_t>(entry + kEntryByte13, 1);
     return 1;

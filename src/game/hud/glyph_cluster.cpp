@@ -37,7 +37,6 @@ void draw_row(uint32_t function, uint32_t x, uint32_t y, uint32_t row) {
 // first four rows of the frame table through sprite_layer_free_at_position; any other type draws its own row
 // (table + 6 * type) through sprite_layer_alloc.
 void glyph_cluster(uint32_t x, uint32_t y, uint32_t type) {
-    GuestFrame frame(40);    // six saved registers, pr and 12 bytes of locals
     const uint32_t left = x & 0xFF;
     const uint32_t top = y & 0xFF;
     const uint32_t kind = type & 0xFF;

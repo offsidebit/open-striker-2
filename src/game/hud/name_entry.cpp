@@ -251,7 +251,6 @@ void entry_update(uint32_t table, uint32_t side, ContextPointer context) {
     const auto slot = [&] { return load<uint32_t>(context.address + 0x0C) + 0x24 + 0x24 * side; };
     {
         SavedMacl macl;  // pushed on entry, popped before the tail jump
-        GuestFrame frame(32);  // six saved registers, pr and macl
         const uint32_t otherSide = 1 - side;
         const int32_t current = load<int8_t>(table + kTableCharacters + side);
         const uint32_t shown = current == kCodeB ? load<uint8_t>(load<uint32_t>(context.address + 0x0C) + kMatchByte34)
@@ -400,7 +399,6 @@ void name_entry_frame(uint32_t table, ContextPointer context) {
 void name_entry_auto_side(uint32_t table, ContextPointer context) {
     constexpr float kRandomRange = 32.0f;
     constexpr int32_t kLastValue = 32;
-    GuestFrame frame(32);  // six saved registers, fr15 and pr
     const auto slot = [&](uint32_t side) { return load<uint32_t>(context.address + 0x0C) + 0x24 + 0x24 * side; };
     for (uint32_t side = 0; side < 2; ++side) {
         if (load<int8_t>(slot(side) + kSlotState) != kStateEntering) continue;

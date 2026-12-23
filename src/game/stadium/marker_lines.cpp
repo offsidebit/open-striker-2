@@ -22,10 +22,7 @@ void draw_section_marker_lines(ContextPointer context) {
     for (int i = 0; i < 16; ++i) m[i] = i % 5 == 0 ? 1.0f : 0.0f;
     math::store_column(m, 3, math::transform(m, {0.0f, kLift, 0.0f, 1.0f}));
     const uint8_t kind = load<uint8_t>(load<uint32_t>(context.address + kCtxStadium));
-    {
-        GuestFrame frame(8);    // saved fr15 and pr
-        call::model_draw_index_unit(kind == kKindAlternate ? kModelAlternate : kModelDefault);
-    }
+    call::model_draw_index_unit(kind == kKindAlternate ? kModelAlternate : kModelDefault);
     if (load<int16_t>(load<uint32_t>(context.address + kCtxClock) + kClockMode) == kModeNoLines) return;
     call::stadium_draw_line_segments.tail();
 }

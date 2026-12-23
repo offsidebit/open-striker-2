@@ -17,7 +17,6 @@ namespace vs2::game::player {
 // window's high end when it is above it. The window's low end moves only when a player is below it; its high end only
 // when the same player is not (the game's own order of tests).
 void team_fit_heading_window(uint32_t record, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 36;  // r8..r13, fr14, fr15 and pr
     constexpr uint32_t kRecordTeam = 0x00;
     constexpr uint32_t kRecordX = 0x1C, kRecordZ = 0x20;
     constexpr uint32_t kRecordHeading = 0x3E;    // s16
@@ -31,7 +30,6 @@ void team_fit_heading_window(uint32_t record, ContextPointer context) {
     constexpr int16_t kInitialHalfWidth = 7281;
     constexpr int32_t kMargin = 910;
 
-    const GuestFrame frame(kFrameBytes);
     const MatchContext match(context);
     const uint32_t team = load<uint32_t>(record + kRecordTeam);
     int16_t low = -kInitialHalfWidth;
@@ -70,7 +68,6 @@ void team_fit_heading_window(uint32_t record, ContextPointer context) {
 // is 1 and a record of kind 3 or 4 (+0x48 byte), the lower limit is instead the direction from the point to the
 // origin and the upper limit the record's +0x3C. The two limits are swapped when the lower one is above the upper.
 void team_set_heading_window(uint32_t record, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 52;  // r8..r13, fr12..fr15, pr, MACL and one local
     constexpr uint32_t kRecordTeam = 0x00;
     constexpr uint32_t kRecordX = 0x1C, kRecordZ = 0x20;
     constexpr uint32_t kRecordAim = 0x3C;        // s16
@@ -92,7 +89,6 @@ void team_set_heading_window(uint32_t record, ContextPointer context) {
     constexpr int8_t kBandCircle = 2, kBandLine = 3;
 
     const SavedMacl savedMacl;  // the original saves MACL around its multiplications and calls
-    const GuestFrame frame(kFrameBytes);
     const uint32_t team = load<uint32_t>(record + kRecordTeam);
     const auto band_code = [team, record](float limit) {
         return load<float>(record + kRecordX) > limit ? load<int8_t>(team + kTeamBandBeyond)

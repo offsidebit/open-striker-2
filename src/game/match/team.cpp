@@ -99,8 +99,6 @@ void stat_record_time(ContextPointer context, uint32_t team) {
     const auto record = [&context]() { return load<uint32_t>(context.address + 0x0C); };
     const auto state = [&context]() { return load<uint32_t>(context.address + 0x34); };
 
-    // Saved r12, r13, pr and two locals.
-    GuestFrame frame(20);
     const uint32_t phaseFrames = load<uint32_t>(kPhaseFrames + 4 * (static_cast<uint32_t>(call::match_phase_stat_code()) & 0xFF));
     const auto seconds_with_mode = [&]() {
         const uint32_t setting = static_cast<uint32_t>(call::match_mode_setting_column2()) & 0xFF;
@@ -260,8 +258,6 @@ void play_bracket_round(ContextPointer context, uint32_t recordAddress) {
     using Group = CompetitionRecord::Group;
     const CompetitionRecord record(recordAddress);
 
-    // Saved r8..r13 and pr.
-    GuestFrame frame(28);
     const uint8_t round = load<uint8_t>(load<uint32_t>(context.address + 0x0C) + kRecordRound);
     if (round == 0) {
         for (const Group& group : CompetitionRecord::kGroups) {

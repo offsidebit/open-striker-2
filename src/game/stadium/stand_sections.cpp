@@ -157,8 +157,6 @@ void draw_stand_sections(ContextPointer context, uint32_t object) {
     constexpr int32_t kLayer1Extras[] = {25782, 25789, 25794, 25801};
     constexpr int32_t kLayer2Extras[] = {25828, 25835, 25840, 25847};
 
-    // Saved r8..r13, pr and 32 bytes of locals.
-    GuestFrame frame(60);
     const uint16_t heading = view_heading(context, kHeadingOffset);
     const uint32_t stadiumMode = load<uint8_t>(load<uint32_t>(context.address + kStadiumRecord) + kStadiumMode);
     const uint32_t cameraMode = load<uint8_t>(load<uint32_t>(context.address + kCamera) + kCameraMode);
@@ -209,8 +207,6 @@ void draw_section_row(ContextPointer context, uint32_t object) {
     constexpr uint32_t kSectionModels = 0x0C1725B4;  // 20 (model, section word) pairs
     constexpr uint32_t kStadiumModeAlternate = 2;
 
-    // Saved r8..r13, pr and 24 bytes of locals.
-    GuestFrame frame(52);
     const uint16_t heading = view_heading(context, kHeadingOffset);
     const uint32_t stadiumMode = load<uint8_t>(load<uint32_t>(context.address + kStadiumRecord) + kStadiumMode);
     call::hud_show_msg_6449();
@@ -254,8 +250,6 @@ void draw_kind_sections(ContextPointer context, uint32_t object) {
     constexpr int16_t kEndOfList = -1;
     constexpr uint16_t kAnyHeading = 0xFFFF;
 
-    // Saved r8..r13, pr and 40 bytes of locals.
-    GuestFrame frame(68);
     const uint32_t kindIndex = static_cast<uint32_t>(load<uint8_t>(object)) - kFirstKind;
     const uint32_t parity = load<uint32_t>(match_state(context) + kStateParity) & 1;
     const uint16_t heading = view_heading(context, kHeadingOffset);

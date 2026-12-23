@@ -92,7 +92,6 @@ void restart_ring_weighted(ContextPointer context, uint32_t record, uint32_t obj
 int32_t blend_and_compare_slots(ContextPointer context, uint32_t /*unused*/, uint32_t object) {
     constexpr uint32_t kBlendFlags = 0x2200;
     constexpr uint32_t kSlotHigh = 21, kSlotLow = 20, kSecondFloat = 0x34;
-    GuestFrame frame(12);  // pr and 8 bytes of locals
     const uint32_t source = load<uint32_t>(context.address + kSourcePlayer);
     call::player_probe_pose(object, kBlendFlags, load<float>(object + kBlendSpeed));
     const float high = load<float>(slot_address(source, kSlotHigh) + kSecondFloat);

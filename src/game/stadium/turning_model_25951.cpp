@@ -36,7 +36,6 @@ void draw_unit_25951(uint32_t record, ContextPointer context) {
     constexpr uint32_t kFirstNumber = 0x0C17A644, kSecondNumber = 0x0C17A650, kDigits = 0x0C17A630;
     constexpr float kSpacing = 2.75f;
     math::require_single_moves("stadium_draw_unit_25951 with FPSCR.SZ=1");
-    const GuestFrame frame(36);  // r8 to r13, fr15, pr and macl
     const auto face = [&] {
         gfx::vector_unit::load_identity();
         math::rotate_current_y(load<uint32_t>(record + kRecordFrames) << 3);

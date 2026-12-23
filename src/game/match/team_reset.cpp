@@ -46,8 +46,6 @@ void init_team_side(uint32_t team, uint32_t side, ContextPointer context) {
 
     {
         const SavedMacl savedMacl;
-        // Saved r13, pr and macl.
-        GuestFrame frame(12);
         store<uint8_t>(team + kTeamIndex, static_cast<uint8_t>(side));
         store<uint8_t>(team + kOtherSide, static_cast<uint8_t>((load<int8_t>(team + kTeamIndex) + 1) & 1));
         const int8_t index = load<int8_t>(team + kTeamIndex);
@@ -103,7 +101,6 @@ void reset_team_counters(uint32_t team, ContextPointer context) {
     constexpr uint32_t kActive = 120;                 // s32
     constexpr uint32_t kSlotByte24 = 0x18;
     {
-        GuestFrame frame(8);    // r13 and pr
         const int8_t index = load<int8_t>(team + kTeamIndex);
         const uint32_t slot = MatchRecord(context).slot_at(static_cast<uint32_t>(static_cast<int32_t>(index)));
         store<int32_t>(team + kActive, load<uint8_t>(slot + kSlotByte24) == 1 ? 0 : 1);
@@ -138,7 +135,6 @@ void reset_team_markers(uint32_t team, ContextPointer context) {
     constexpr float kOtherFirst = 0x1.333332p-2f;    // 0.3 as the game stores it (0x3E999999)
     constexpr float kOtherSecond = 6.0f;
     {
-        GuestFrame frame(8);    // r13 and pr
         const uint32_t named = load<uint32_t>(load<uint32_t>(context.address + 8) + 44);
         const int32_t index = load<int8_t>(team + kTeamIndex);
         store<uint8_t>(team + kOtherTeam, static_cast<uint32_t>(index) == named ? 0 : 1);

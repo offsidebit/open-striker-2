@@ -13,9 +13,7 @@ void gfx_refresh_slots() {
     constexpr uint32_t kSlotCount = 16;
     constexpr uint32_t kDirtyShadow = 0x0C1AD1C4, kVectorShadow = 0x0C1AD204, kVectorBytes = 16;
     constexpr uint32_t kDefaultVector = 0x0C18A850, kRefreshPending = 0x0C18A78C;
-    constexpr uint32_t kFrameBytes = 36;            // seven saved registers, pr and MACL
     const SavedMacl saved_macl;
-    GuestFrame frame(kFrameBytes);
     for (uint32_t i = 0; i < kSlotCount; ++i) {
         const TableEntry slot(multiply_32(TableEntry::kBytes, i) + TableEntry::kAddress);
         store<int32_t>(kDirtyShadow + 4 * i, slot.dirty_word());

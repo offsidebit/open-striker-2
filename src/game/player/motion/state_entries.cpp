@@ -22,11 +22,9 @@ void player_enter_state_12(uint32_t player, ContextPointer context) {
     constexpr uint32_t kFirstKind = 50, kSecondKind = 86;
     constexpr uint8_t kPairMode = 2;
     constexpr uint32_t kSpeedA = 84, kSpeedB = 88, kLimitA = 120, kLimitB = 124;
-    constexpr uint32_t kFrameBytes = 8;  // the saved player register and the return address
     const float kSlow = float_from_bits(0x40800000);  // 4
     const float kFast = float_from_bits(0x40C00000);  // 6
     {
-        const GuestFrame frame(kFrameBytes);
         const uint32_t slots = load<uint32_t>(context.address + kCtxSlots);
         if (load<uint8_t>(slots + kSlotsMode) == kPairMode &&
             load<int8_t>(slots + kFirstKind) != load<int8_t>(slots + kSecondKind)) {

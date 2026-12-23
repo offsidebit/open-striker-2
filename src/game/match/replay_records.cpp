@@ -149,8 +149,6 @@ void replay_restore_ball(ContextPointer context, uint32_t new_track) {
     const float z = load<float>(kSavedPosition + 8);
     const float x = load<float>(kSavedPosition);
     {
-        // Saved pr.
-        GuestFrame frame(4);
         const uint32_t world = load<uint32_t>(context.address + 4);
         call_game(new_track != 0 ? kBeginTrack : kSetPosition, world, x, y, z);
     }

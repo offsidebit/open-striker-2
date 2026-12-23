@@ -23,7 +23,6 @@ constexpr uint32_t kTimeOffset = 0x4A0;    // float: current time / progress (11
 // Fills radii[0] (always) and radii[1] (side dependent) from the table row of the player's slot; returns 1 when the
 // player's float at +0x4A0 lies between them (inclusive), else 0. The row index comes from the id at +0x44.
 int32_t collision_radii(uint32_t player, uint32_t outFirst, uint32_t outSecond) {
-    GuestFrame frame(24);  // saved r12, r13, fr15 and pr, two locals
     const uint32_t team = Player(player).team();
     const float value = Player(player).float_0x4a0();
     const uint32_t id = static_cast<uint32_t>(load<int16_t>(player + kIdOffset));
@@ -157,7 +156,6 @@ int32_t zone_limit_reached(uint32_t player, uint32_t out, ContextPointer context
 // the signed amount at descriptor+0x54 (negated when bit 1 of the other record's +0x18 is set), as a 16-bit
 // angle; the same value is stored at +0x7C of the other record's team record.
 void start_formation_step(uint32_t player, uint32_t other) {
-    GuestFrame frame(12);  // saved r12, r13 and pr
     store<uint8_t>(player + 196, 0);
     store<uint8_t>(player + 42, 0);
     if (load<int8_t>(player + 43) == 1) {
@@ -186,7 +184,6 @@ void start_formation_step(uint32_t player, uint32_t other) {
 // field at +0x84 minus the other player's word at +0x2C (entry word +0x24 clear and the player's byte at +0x8A is 75
 // or 76), else the record's field at +0x21C minus its field at +0xCC.
 void zone_cell_pair(uint32_t player, uint32_t other, uint32_t out, ContextPointer context) {
-    GuestFrame frame(12);  // saved r12, r13 and pr
     const int32_t index = load<int8_t>(other + 14);
     const uint32_t entry = load<uint32_t>(context.address + 84 + 4 * static_cast<uint32_t>(index));
     const uint32_t record = load<uint32_t>(entry + 4);
@@ -215,7 +212,6 @@ void zone_cell_pair(uint32_t player, uint32_t other, uint32_t out, ContextPointe
 // writes (x, z) to +0x2FC + 8*i and +0x388 + 8*i; when the lookup
 // finds nothing the x value is set to 1000.0. Finally copies the two player words +0 and +4 to +0x2F8 and +0x384.
 void collect_pair_midpoints(uint32_t player) {
-    GuestFrame frame(32);  // saved r8..r13, fr15 and pr
     constexpr float kNone = 1000.0f;
     constexpr uint32_t kFirstBase = 760;
     constexpr uint32_t kSecondBase = kFirstBase + 144;

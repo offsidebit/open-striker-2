@@ -9,7 +9,6 @@ namespace vs2::game::camera {
 namespace {
 
 constexpr uint32_t kCtxDisplayBlock = 36;
-constexpr uint32_t kSavedBytes = 8;                 // fr15 and pr
 
 // The original writes the identity into XMTRX with paired moves.
 void load_identity() {
@@ -25,12 +24,9 @@ void load_identity() {
 void reset_defaults() {
     constexpr uint32_t kDefaultFov = 6144;
     load_identity();
-    {
-        GuestFrame frame(kSavedBytes);
-        call::gfx_save_matrix_pair();
-        call::camera_set_fov(kDefaultFov);
-        call::gfx_set_offset_vec3(0.0f, 0.0f, 1.0f);
-    }
+    call::gfx_save_matrix_pair();
+    call::camera_set_fov(kDefaultFov);
+    call::gfx_set_offset_vec3(0.0f, 0.0f, 1.0f);
     call::gfx_flush_dirty_state.tail();
 }
 
@@ -39,13 +35,10 @@ void reset_defaults() {
 void reset_for_display_block(ContextPointer context) {
     constexpr uint32_t kFov = 1;
     load_identity();
-    {
-        GuestFrame frame(kSavedBytes);
-        call::gfx_save_matrix_pair();
-        call::camera_set_fov(kFov);
-        call::gfx_set_offset_vec3(1.0f, 0.0f, 0.0f);
-        call::gfx_flush_dirty_state();
-    }
+    call::gfx_save_matrix_pair();
+    call::camera_set_fov(kFov);
+    call::gfx_set_offset_vec3(1.0f, 0.0f, 0.0f);
+    call::gfx_flush_dirty_state();
     call::hud_display_state_step.tail(load<uint32_t>(context.address + kCtxDisplayBlock));
 }
 

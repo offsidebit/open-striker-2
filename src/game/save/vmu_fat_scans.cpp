@@ -33,7 +33,6 @@ int32_t block_count(DriveRecord record) { return static_cast<int32_t>(DriveHeade
 // The first block whose table value is neither free (0xFFFC) nor unusable (0xFFFF), or -1.
 int32_t vmu_first_used_block(uint32_t drive) {
     constexpr uint32_t kLoopHead = 0x0C035734;
-    GuestFrame frame(16);   // r12..r14 and pr
     const DriveRecord record = drive_record(drive);
     for (int32_t block = 0; block < block_count(record); ++block) {
         loop_back_edge(kLoopHead);   // the original enters the loop through its bound check, the back edge
@@ -46,7 +45,6 @@ int32_t vmu_first_used_block(uint32_t drive) {
 // The highest free block (table value 0xFFFC) at or above `lowest`, or -1.
 int32_t vmu_last_free_block(uint32_t drive, int32_t lowest) {
     constexpr uint32_t kLoopHead = 0x0C035792;
-    GuestFrame frame(24);   // r10..r14 and pr
     const DriveRecord record = drive_record(drive);
     int32_t block = block_count(record) - 1;
     if (block < lowest) return -1;
@@ -79,7 +77,6 @@ uint32_t vmu_entry_by_first_block(uint32_t drive, uint32_t firstBlock) {
 // the table limit. Returns 0, or -1 for a bad link.
 int32_t vmu_check_table_links(uint32_t drive) {
     constexpr uint32_t kLoopHead = 0x0C035848;
-    GuestFrame frame(16);   // r12..r14 and pr
     const DriveRecord record = drive_record(drive);
     const auto table_limit = [record] { return DriveHeader(record.header()).table_limit(); };
     for (int32_t block = 0; block < table_limit() + 1; ++block) {
@@ -102,7 +99,6 @@ int32_t vmu_check_table_links(uint32_t drive) {
 int32_t vmu_file_seek_blocks(uint32_t handleAddress, uint32_t count) {
     constexpr uint32_t kLoopHead = 0x0C036C3A;
     constexpr int32_t kMismatch = -65536;
-    GuestFrame frame(20);   // r11..r14 and pr
     const FileHandle handle(handleAddress);
     const uint32_t drive = handle.drive();
     handle.set_block(handle.first_block());

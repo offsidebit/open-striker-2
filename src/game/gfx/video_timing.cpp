@@ -78,9 +78,7 @@ void pvr_set_video_timing() {
     constexpr uint32_t kSpgHblankReg = 0xD4, kSpgLoadReg = 0xD8, kSpgVblankReg = 0xDC, kSpgWidthReg = 0xE0;
     constexpr uint32_t kVoControlReg = 0xE8, kVoStartXReg = 0xEC, kVoStartYReg = 0xF0;
     constexpr uint32_t kSpgStatusReg = reg::kPvrSpgStatus - reg::kPvrId;
-    constexpr uint32_t kFrameBytes = 16;   // r12..r14 and pr
     const VideoTiming timing(g_cpu.r[15]);
-    GuestFrame frame(kFrameBytes);
 
     store<uint32_t>(kStartPixel, timing.start_pixel());
     store<uint32_t>(kField1Start, timing.field1_start_line());

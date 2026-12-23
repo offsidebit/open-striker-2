@@ -156,8 +156,6 @@ void attract_title_step(ContextPointer context) {
     constexpr float kTitleDepth = 0x1.003EE8p-9f;      // 0x3B001F74
     const auto frames = [&] { return load<int32_t>(match_state(context) + kStateFrames); };
     {
-        // Saved r13, fr14, fr15 and pr.
-        GuestFrame frame(16);
         if (frames() == kSetupFrame) {
             call::screen_fade_reset();
             // The original builds the word from zero bytes on both paths of its flag test.

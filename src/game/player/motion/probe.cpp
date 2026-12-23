@@ -135,8 +135,6 @@ void player_probe_run(uint32_t source, uint32_t anim, uint32_t flags, uint32_t m
     // The original saves and reloads its caller's fr12..fr15, but the model drawer it calls uses fr13 as scratch
     // without saving it; this puts the caller's values back on the way out.
     const SavedCalleeSavedFloats savedFloats;
-    constexpr uint32_t kFrameBytes = 60;  // four registers, fr12..fr15, pr and six words of locals
-    const GuestFrame frame(kFrameBytes);
     const uint32_t probe = load<uint32_t>(context.address + kCtxProbe);
 
     if ((mask & kUpperGroups) != 0) {

@@ -123,7 +123,6 @@ void step_follow_cues(uint32_t step, uint32_t player, ContextPointer context) {
     }
 
     {
-        GuestFrame frame(12);  // two saved registers and the return address
         const uint32_t world = load<uint32_t>(ctx + kContextWorld);
         if (load<int8_t>(world + kWorldCueActive) != 0 && load<int8_t>(world + kWorldMode) != 2) {
             const uint32_t owner = load<uint32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldCueOwner);
@@ -171,7 +170,6 @@ int32_t step_action_select(uint32_t selector, ContextPointer context) {
     const uint32_t ownerStep = ctx + kContextSteps + 4 * load<int8_t>(selector + kSelectorStep);
     if (load<int8_t>(load<uint32_t>(ownerStep) + kStepCursor) != kFinished) return 0;
 
-    GuestFrame frame(24);  // five saved registers and the return address
     auto frames = [&] { return load<int32_t>(load<uint32_t>(ctx + kContextClock) + kClockFrames); };
     auto side_mode = [&] {
         return static_cast<int32_t>(load<int8_t>(load<uint32_t>(ctx + kContextMatch) + kMatchSideMode));

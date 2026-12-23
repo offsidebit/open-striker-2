@@ -60,7 +60,6 @@ bool refresh_config(uint32_t out) {
 // handle or a failed refresh give -1.
 int32_t read_config_flag(uint32_t out) {
     constexpr uint32_t kFlag = 0x8C00007E;    // s8
-    GuestFrame frame(8);                      // saved r14, pr
     if (out == 0) return kFailed;
     if (!refresh_config(out)) return kFailed;
     const int8_t flag = load<int8_t>(kFlag);

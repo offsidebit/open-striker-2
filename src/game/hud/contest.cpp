@@ -39,8 +39,6 @@ int32_t play_contest(ContextPointer context, uint32_t owner, uint32_t a, uint32_
     constexpr int32_t kFirstRules = 1, kModeOne = 1, kModeTwo = 2;
     constexpr int32_t kRoundsFirst = 3, kRoundsMode = 5, kRoundsOther = 7;
 
-    // Six saved registers, fr15, pr and 20 bytes of locals.
-    GuestFrame frame(52);
     const uint32_t currentSlot =
         static_cast<uint32_t>(static_cast<int32_t>(match::MatchRecord(context).current_slot()));
     const auto strength = [](uint32_t entry) { return load<float>(kStrengths + 4 * entry); };

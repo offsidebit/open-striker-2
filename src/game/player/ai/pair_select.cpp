@@ -111,9 +111,7 @@ void assign_sides(uint32_t pairs, uint32_t side, ContextPointer context) {
 
 // The body of ai_pair_select_step up to its shared tail: returns the side to assign.
 uint32_t select_side(uint32_t pairs, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 92;  // r8-r13, pr, macl and 60 bytes of locals
     const SavedMacl savedMacl;
-    const GuestFrame frame(kFrameBytes);
     const uint32_t ctx = context.address;
 
     auto player = [&](uint32_t number) { return load<uint32_t>(ctx + kCtxPlayers + 4 * number); };
@@ -374,9 +372,7 @@ void pair_select_step(uint32_t pairs, ContextPointer context) {
 // ai_pair_step_entry(pairs): stores the preferred of the two teams' nearest picks at +24, then runs
 // ai_pair_select_step (the original branches to it after popping its own frame).
 void pair_step_entry(uint32_t pairs, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 20;  // r8, pr and 12 bytes of locals
     {
-        const GuestFrame frame(kFrameBytes);
         const uint32_t first = load<uint32_t>(context.address + kCtxTeams);
         const uint32_t second = load<uint32_t>(context.address + kCtxTeams + 4);
         const uint32_t preferred = call::player_pick_preferred(load<uint32_t>(first + kTeamNearestPick),

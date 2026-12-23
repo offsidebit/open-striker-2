@@ -38,7 +38,6 @@ int32_t memcmp_alt(uint32_t a, uint32_t b, uint32_t count) { return compare_byte
 // sub: a -= b over `count` bytes, from the last byte up with a borrow. Returns -1 when a borrow is left and
 // `allowNegative` is 0, else 0 when the difference is zero and 1 otherwise.
 int32_t sub(uint32_t allowNegative, uint32_t a, uint32_t b, uint32_t count) {
-    GuestFrame frame(20);   // r14, r13, r12, then two words
     uint32_t right = b + count - 1;
     uint32_t out = a + count;
     uint32_t borrow = 0;
@@ -62,7 +61,6 @@ int32_t sub(uint32_t allowNegative, uint32_t a, uint32_t b, uint32_t count) {
 
 // rsft: shifts the `count` bytes at `bytes` right by one bit (count <= 0 does nothing). Returns the bit shifted out.
 uint32_t rsft(uint32_t bytes, int32_t count) {
-    GuestFrame frame(16);   // r14, r13, r12, then the byte pointer
     uint32_t carry = 0;
     for (int32_t i = 0; i < count; ++i) {
         const uint32_t byte = load<uint8_t>(bytes);
@@ -78,7 +76,6 @@ uint32_t rsft(uint32_t bytes, int32_t count) {
 // rsfts: shifts the `count` bytes at `bytes` right by `bits` (1..7). With bits = 8 nothing happens. (The original
 // returns whether any 1 bit was shifted out; its callers do not read it, and with bits = 8 it leaves r0 as it was.)
 void rsfts(uint32_t bytes, int32_t count, uint32_t bits) {
-    GuestFrame frame(12);   // r14, r13, r12
     const uint32_t up = static_cast<uint32_t>(static_cast<int16_t>(8 - bits));   // the carry's shift left
     if (up == 0) return;
     const uint32_t lowMask = op_shad(255, 0 - up);
@@ -119,7 +116,6 @@ void put_word_big_endian(uint32_t dst, uint32_t word) {
 // math_mult_divide_30: dst += src over `count` bytes, from the last byte up; each byte's carry is the sum / 256
 // (math_div_int). The carry out of the first byte is dropped.
 void add_bytes(uint32_t dst, uint32_t src, uint32_t count) {
-    GuestFrame frame(12);   // r14, r13, pr
     uint32_t right = src + count - 1;
     uint32_t carry = 0;
     for (uint32_t left = dst + count - 1; left >= dst; --left, --right) {
@@ -135,7 +131,6 @@ void add_bytes(uint32_t dst, uint32_t src, uint32_t count) {
 // byte): when that bit is clear and any bit below it in the same byte, or any later byte, is set, the bit is set.
 // (C division and remainder by 8 pick the byte and the bit, so a negative `bit` addresses bytes before the number.)
 void round_at_bit(uint32_t bytes, uint32_t count, int32_t bit) {
-    GuestFrame frame(12);   // r14, r13, pr
     const uint32_t at = bytes + static_cast<uint32_t>(game_div(bit, 8));
     const int32_t inByte = bit >= 0 ? (bit & 7) : -((-bit) & 7);
     const uint32_t mask = op_shad(128, static_cast<uint32_t>(-inByte));
@@ -287,7 +282,6 @@ void unpack(uint32_t sign, uint32_t exponent, uint32_t mantissa, float high, flo
 // '4' it becomes '0' and the digit before it goes up by one, carrying ('9' + 1 becomes '0') towards the front; the
 // first digit takes the last carry without a check.
 void round_decimal_digits(uint32_t digits, uint32_t count) {
-    GuestFrame frame(4);   // a word for the digit's address
     const uint32_t at = count + digits;
     if (load<int8_t>(at) <= '4') return;
     uint32_t p = count - 1 + digits;

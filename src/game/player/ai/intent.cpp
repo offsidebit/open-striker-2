@@ -77,7 +77,6 @@ int32_t active_intent(uint32_t player, uint32_t other, ContextPointer context) {
 // it is selected: the rate/end function is called with that value, +0x2B is set to 1 and the entry address is stored
 // at +0x94.
 void select_active_entry(uint32_t player, uint32_t other) {
-    GuestFrame frame(24);  // saved r9..r13 and pr
     constexpr float kOffset = -8.0f;
     if (static_cast<uint32_t>(call::ai_has_active_intent(player, other)) == 0) return;
     uint32_t entry = load<uint32_t>(load<uint32_t>(player) + 8);
@@ -111,7 +110,6 @@ void select_active_entry(uint32_t player, uint32_t other) {
 // Then sets +0x86 and enters state 84 for the partner's team record (+0x274) with the partner and the context
 // table's entry for its byte +0x0C.
 uint32_t start_pair_state(uint32_t player, uint32_t other, ContextPointer context) {
-    GuestFrame frame(20);  // saved r11..r13 and pr, one local
     const uint32_t team = load<uint32_t>(other + kTeamPointer);
     const uint32_t entry =
         load<uint32_t>(load<uint32_t>(context.address + 56) + 4 * static_cast<uint32_t>(load<int16_t>(other + 68)));

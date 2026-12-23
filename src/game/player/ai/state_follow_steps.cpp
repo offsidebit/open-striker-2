@@ -50,7 +50,6 @@ float clamped_ball_x(ContextPointer context) {
 // counted and the player follows the target.
 void state_10_frame_check_target(uint32_t player) {
     {
-        const GuestFrame frame(12);   // r13, r12 and pr
         const uint32_t target = call::player_frame_check_target(player);
         store<uint8_t>(player + kPlayerPlaced, 1);
         const float height = call::player_anim_rate_factor(target, player);
@@ -113,7 +112,6 @@ void state_12_step_toward_limited(uint32_t player, ContextPointer context) {
     const auto side = [&] { return load<int8_t>(options + kOptionsSide); };
     bool step;
     {
-        const GuestFrame frame(8);   // r13 and pr
         store<uint8_t>(player + kPlayerPlaced, 0);
         if (load<uint8_t>(options + kOptionsMode) == 2 &&
             load<int8_t>(options + kOptionsLevelA) != load<int8_t>(options + kOptionsLevelB))
@@ -159,7 +157,6 @@ void state_21_follow_pose(uint32_t player, ContextPointer context) {
     constexpr uint32_t kClockFrames = 32, kPlayerHeight = 40;
     constexpr int32_t kSettleFrames = 300;
     constexpr float kDrift = 0.01f, kSideLimit = 70.0f, kLowLimit = -2.0f, kHighLimit = 15.0f;
-    constexpr uint32_t kFrameBytes = 24;   // r13, fr12-fr15 and pr
     float side = load<float>(player + 0);
     float rise = load<float>(player + 4);
     float sink = load<float>(player + 8);
@@ -167,10 +164,7 @@ void state_21_follow_pose(uint32_t player, ContextPointer context) {
     store<uint8_t>(player + kPlayerPlaced, 0);
     const float x = clamped_ball_x(context);
     if (load<int32_t>(load<uint32_t>(context.address + kCtxClock) + kClockFrames) >= kSettleFrames) {
-        {
-            const GuestFrame frame(kFrameBytes);
-            call::player_set_position(player, x, 0.0f, load<float>(ball(context) + kBallHeight));
-        }
+        call::player_set_position(player, x, 0.0f, load<float>(ball(context) + kBallHeight));
         call::player_follow_target_step.tail(player, kStepLimit);
         return;
     }
@@ -182,7 +176,6 @@ void state_21_follow_pose(uint32_t player, ContextPointer context) {
     if (sink > kLowLimit) sink -= kDrift;
     if (kHighLimit > rise) rise += kDrift;
     if (kHighLimit > height) height += kDrift;
-    const GuestFrame frame(kFrameBytes);
     call::player_set_position(player, x, height, load<float>(ball(context) + kBallHeight));
     call::player_follow_target_step(player, kStepLimit);
     store<float>(player + 0, side);

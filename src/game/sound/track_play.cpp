@@ -26,7 +26,6 @@ void send_command_1() { call::sound_command(kCommand1, load<int8_t>(kCommand1Arg
 
 // Resets the cues, and for a valid track loads its bank and starts it.
 void snd_play_track(int32_t track) {
-    GuestFrame frame(12);  // two saved registers and pr
     call::snd_cue_reset_7();
     if (track >= kTrackCount) return;
     call::sound_command(kCommand4, kCommand4Before);

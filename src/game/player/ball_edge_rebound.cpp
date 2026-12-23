@@ -18,7 +18,6 @@ constexpr float kPitchLimitZ = 0x1.233332p+5f;               // ... or |z| excee
 constexpr float kInnerHeight = 0x1.35c28ep+0f;               // 1.21 (0x3F9AE147)
 constexpr float kInnerDepth = 35.0f;
 constexpr float kOuterHalfWidth = 100.0f, kOuterHeight = 3.0f;
-constexpr uint32_t kFrameBytes = 12;                         // saved register, saved fr15 and the return address
 
 }  // namespace
 
@@ -34,7 +33,6 @@ void ball_rebound_pitch_edges(uint32_t ball) {
         inside = !(std::fabs(load<float>(ball + kBallZ)) > kPitchLimitZ);
     }
     if (!inside) {
-        const GuestFrame frame(kFrameBytes);
         call::ball_rebound_box(ball, kBoxKind, kPitchLimitX, kInnerHeight, kInnerDepth);
     }
     g_cpu.fr.u[15] = savedFr15;

@@ -41,7 +41,6 @@ int32_t message_in_range(uint32_t /*unused*/, uint32_t player, uint32_t point, u
     constexpr float kMinimum = 0x1.999998p-3f;  // game value 0.199999988 (0x3E4CCCCC)
     constexpr float kSpread = 0x1.333332p-1f;  // game value 0.599999964 (0x3F199999)
     const uint32_t ctx = context.address;
-    GuestFrame frame(20);  // two saved registers, one float, the return address and one local word
 
     const uint32_t team = load<uint32_t>(ctx + kContextTeams + 4 * load<int8_t>(player + kPlayerTeam));
     const uint32_t target = load<uint32_t>(ctx + kContextPlayers + 4 * load<uint32_t>(team + kTeamTarget));

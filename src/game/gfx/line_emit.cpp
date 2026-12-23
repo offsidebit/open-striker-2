@@ -50,9 +50,7 @@ int32_t magnitude(int32_t value) { return value < 0 ? static_cast<int32_t>(0u - 
 // reciprocals (except for a zero-length line, emitted as a single point quad at the end with the smaller depth).
 uint32_t emit_line(uint32_t queue, uint32_t start, uint32_t end, uint32_t value) {
     vector_unit::require_single_moves("gfx_emit_line entered with FPSCR.SZ=1");
-    constexpr uint32_t kFrameBytes = 36;   // six saved registers, two saved floats and pr
     constexpr float kHalf = 0.5f;
-    GuestFrame frame(kFrameBytes);
     // gfx_begin_lines puts the screen centre at width/2 and ignores the viewport origin x0 (0 on the Dreamcast); its
     // clip bounds are right, only the final position is off by x0.
     if (display_is_wide()) {

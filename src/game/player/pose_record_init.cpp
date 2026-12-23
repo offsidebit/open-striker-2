@@ -27,7 +27,6 @@ constexpr uint32_t kRecordFlagB = 3772, kRecordFlagC = 3773;     // bytes, clear
 constexpr uint32_t kRecordState = 3774;        // byte: starts at 4
 
 constexpr uint32_t kMatrixBytes = 64;
-constexpr uint32_t kSavedBytes = 12 + 4;       // r11..r13 and the return address the original pushed
 constexpr int32_t kLimitStart = 0x4050;
 constexpr int32_t kBoundStart = -512;
 
@@ -55,10 +54,7 @@ uint32_t pose_record_init(uint32_t record) {
     store<float>(record + kRecordScaleB, 1.0f);
     store<float>(record + kRecordScaleA, 1.0f);
 
-    {
-        GuestFrame frame(kSavedBytes);
-        call::gfx_mtx_push(0u);
-    }
+    call::gfx_mtx_push(0u);
 
     // Build the identity in the hardware matrix (the original loaded it with paired moves) and copy it to every pose
     // slot; the matrix popped below restores the caller's own matrix.

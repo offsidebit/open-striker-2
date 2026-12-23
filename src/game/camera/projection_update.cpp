@@ -14,7 +14,6 @@ void update_projection() {
     constexpr uint32_t kProjectionMatrix = 192;
     constexpr uint32_t kProjectionStack = 3, kViewStack = 1;
     {
-        GuestFrame frame(8);    // saved r13 and pr
         call::gfx_mtx_push(0u);
         call::camera_select_matrix_stack(kProjectionStack);
         math::require_single_moves("camera update_projection with FPSCR.SZ=1");

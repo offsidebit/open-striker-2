@@ -49,8 +49,6 @@ void draw_icon_strip(uint32_t column, uint32_t row, uint32_t kind) {
     constexpr uint32_t kStripTable = 0x0C12E4F8;   // s16 sprite ids, three per kind
     constexpr int32_t kPieces = 3;
     constexpr uint32_t kPieceStep = 24;
-    // Saved r9..r13, fr13..fr15 and pr.
-    GuestFrame frame(36);
     uint32_t sprites = kStripTable + 6 * kind_row(kind);
     const float y = cell_units(row);
     uint32_t xUnits = column << 3;
@@ -84,8 +82,6 @@ void draw_framed_bar(uint32_t column, uint32_t row, uint32_t width, uint32_t fra
     const float middleLeft = static_cast<float>(static_cast<int32_t>(column + 1)) * kCellSize;
     const Pieces pieces = highlighted != 0 ? kHighlighted : kPlain;
 
-    // Saved r12, r13, fr12..fr15, pr and 20 bytes of locals.
-    GuestFrame saved(48);
     call::hud_draw_sprite_alpha(pieces.left, left, top, kFullScale, kFullScale, kBarDepth, kOpaque);
     call::hud_draw_sprite_alpha(pieces.right, right, top, kFullScale, kFullScale, kBarDepth, kOpaque);
     call::hud_draw_sprite_alpha(pieces.middle, middleLeft, middleTop, middleCells, kFullScale, kBarDepth, kOpaque);
@@ -108,8 +104,6 @@ void draw_framed_box(uint32_t content, uint32_t style, float x, float y, float w
     constexpr float kBarDepth = 0x1.0385c4p-9f;       // 0.00198 as the game stores it (0x3B01C2E2)
     constexpr float kContentDepth = 0x1.042d88p-9f;   // 0.001985 (0x3B0216C4)
     constexpr float kContentHeight = 6.0f;
-    // Saved r13, fr12..fr15, pr and 24 bytes of locals.
-    GuestFrame frame(48);
 
     const int16_t contentSprite = static_cast<int16_t>(content);
     const float right = kCellSize * (width + -1.0f) + x;
@@ -135,8 +129,6 @@ int32_t digit_sprite(int32_t digit) {
 // single (negative) remainder digit, as the original does.
 void draw_cell_number(uint32_t column, uint32_t row, int32_t value) {
     constexpr int32_t kLargest = 99, kBase = 10;
-    // Saved r8..r13, fr13..fr15 and pr.
-    GuestFrame frame(40);
     if (value > kLargest) value = kLargest;
     const float y = cell_units(row);
     const int32_t units = game_mod(value, kBase);
@@ -161,8 +153,6 @@ void draw_capped_signed_number(int32_t value, float x, float y) {
     constexpr uint32_t kPlusSprite = 18964, kMinusSprite = 18954;
     constexpr float kSignDrop = 8.0f;
     constexpr float kTwoDigitSign = -24.0f, kTensOffset = -8.0f, kUnitsOffset = 8.0f, kOneDigitSign = -16.0f;
-    // Saved r10..r13, fr12..fr15 and pr.
-    GuestFrame frame(36);
     uint32_t sign = 0;
     if (value > 0) {
         sign = kPlusSprite;

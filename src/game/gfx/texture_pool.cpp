@@ -20,9 +20,7 @@ constexpr int32_t kNone = -1;
 // no owner) and clears the two pool counters.
 void tex_slots_flush() {
     constexpr uint32_t kCounterA = 0x0C1BED3C, kCounterB = 0x0C1BED34;
-    constexpr uint32_t kFrameBytes = 24;         // saved r10-r14 and pr
     {
-        GuestFrame frame(kFrameBytes);
         uint32_t slot = load<uint32_t>(kSlotTable);
         for (int32_t i = 0; i < load<int32_t>(kSlotCount); ++i, slot += kSlotBytes) {
             if (load<uint32_t>(slot + kSlotLoaded) != 0 && load<uint32_t>(slot + kSlotHandle) == 0) {
@@ -45,10 +43,7 @@ void tex_slots_flush() {
 void tex_pool_reset() {
     constexpr uint32_t kEntryCount = 0x0C18A600, kIndexTable = 0x0C1ABFDC, kIndexEntryBytes = 8;
     constexpr uint32_t kBitmapWords = 0x0C18A604, kBitmap = 0x0C1ABFE0;
-    {
-        GuestFrame frame(4);   // saved pr
-        call::tex_slots_flush();
-    }
+    call::tex_slots_flush();
     if (load<int32_t>(kEntryCount) == 0) return;
     for (int32_t i = -1; i < load<int32_t>(kEntryCount); ++i) {
         const uint32_t offset = static_cast<uint32_t>(i) * kIndexEntryBytes;
@@ -66,16 +61,12 @@ void tex_pool_reset() {
 void gfx_tex_header_init(uint32_t header, uint32_t slot) {
     constexpr uint32_t kControlWord = 0xA0000009, kSizeWord = 1216;
     constexpr uint32_t kScaleTable = 0x0C12A240;
-    constexpr uint32_t kFrameBytes = 16;                  // saved pr and three locals
     const TextureHeader record(header);
     record.set_control_word(kControlWord);
     record.set_word_0x04(0);
     record.set_size_word(kSizeWord);
     record.set_format_word(0);
-    {
-        GuestFrame frame(kFrameBytes);
-        call::tex_get_slot_attr(header, slot);
-    }
+    call::tex_get_slot_attr(header, slot);
     const uint32_t format = (record.format_word() >> 27) & 7;
     record.set_alpha_flag(0);
     if (format == 0 || format == 2 || format == 5 || format == 6) record.set_alpha_flag(1);
@@ -116,12 +107,8 @@ void gfx_init_bitmap(uint32_t base, int32_t bits, int32_t entries) {
     constexpr float kWidth = 640.0f, kHeight = 480.0f;
     constexpr int32_t kBitsPerWord = 32;
     constexpr uint32_t kAlignMask = ~3u;
-    constexpr uint32_t kFrameBytes = 20;                // saved pr and four locals
     store<int32_t>(kCurrent, -1);
-    {
-        GuestFrame frame(kFrameBytes);
-        call::gfx_set_scale_inv(kWidth, kHeight);
-    }
+    call::gfx_set_scale_inv(kWidth, kHeight);
     store<int32_t>(kEntryCount, entries);
     store<int32_t>(kBitCount, bits);
     store<uint32_t>(kIndexTable, base);

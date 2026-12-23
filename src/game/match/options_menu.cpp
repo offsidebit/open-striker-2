@@ -47,8 +47,6 @@ int32_t options_menu_step(ContextPointer context, uint32_t pad) {
     constexpr uint8_t kRow1Bit = 0x20;
     constexpr uint32_t kRow3Group = 46;
     constexpr uint32_t kLeaveSoundA = 282, kLeaveSoundB = 283;
-    // Saved r8..r13, pr and two local words (the pad, then the result).
-    GuestFrame frame(36);
     const uint32_t pads = pad + 1;
     const uint32_t right = pad_buttons(pads, kRightBit), left = pad_buttons(pads, kLeftBit);
     const auto pressed = [&context](uint32_t mask) {

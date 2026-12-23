@@ -72,7 +72,6 @@ uint32_t invoke_slot_hook(uint32_t index, uint32_t b, uint32_t c, uint32_t d) {
 
 // Bit i set when port slot i (0-7) reports ready.
 uint32_t ready_port_mask() {
-    GuestFrame frame(24);  // saved r10..r14 and pr
     uint32_t mask = 0;
     for (int slot = 0; slot < kPortSlotCount; ++slot) {
         if (static_cast<uint32_t>(call::io_port_is_ready(static_cast<uint32_t>(slot))) != 0) mask |= 1u << slot;

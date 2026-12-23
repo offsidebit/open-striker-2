@@ -29,12 +29,10 @@ float distance_between(uint32_t from, uint32_t to) {
 // (+0x0C) and `second` is not farther from the owner than `first`; at least 2. The original first compares the owner's
 // AI float +0xFC with the second player's AI float +0xF8, but both of its arms do the same thing.
 float player_owner_distance_value(uint32_t first, uint32_t second, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 32;  // r11..r13, fr12..fr15 and pr
     constexpr uint32_t kStateOwner = 0x50;  // word of the match state: the owning player's number
     constexpr uint32_t kPlayerSlot = 0x0C;  // s8
     constexpr float kMinimum = 2.0f;
 
-    const GuestFrame frame(kFrameBytes);
     const MatchContext match(context);
     const uint32_t owner = match.player(static_cast<int32_t>(load<uint32_t>(match.state() + kStateOwner)));
     const float firstDistance = distance_between(first, owner);

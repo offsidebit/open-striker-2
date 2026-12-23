@@ -77,8 +77,6 @@ void scroll_board_textures(uint32_t object) {
     const float nearEdge = -scroll;
     const float farEdge = -(scroll + kHalf);
 
-    // Saved r8..r13, fr13..fr15 and pr.
-    GuestFrame frame(40);
     for (int32_t g = 0; g < groupCount; ++g, groups += QuadGroup::kSize) {
         const QuadGroup group(groups);
         uint32_t vertex = load<uint32_t>(kModelTable + 4 * static_cast<uint32_t>(group.model())) + kFirstVertex;

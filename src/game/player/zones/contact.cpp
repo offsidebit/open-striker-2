@@ -102,13 +102,11 @@ int32_t player_find_contact_slot(uint32_t record, ContextPointer context) {
 // float +1136 exceeds the entry's float in the +56 table) equal to 2; a smaller difference additionally needs the
 // match owner or the half-time states 6, 7, 0 with the touching team (+14516).
 int32_t player_compare_slot_angle(uint32_t record, uint32_t slot, uint32_t index, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 8;  // r13 and pr
     constexpr uint32_t kSlots = 48, kAngles = 72, kFloats = 56;
     constexpr uint32_t kTeamAngle = 88, kTeamFlagA = 60, kTeamFlagB = 61, kTeamReference = 632, kTeamByte = 14;
     constexpr uint32_t kPosition = 1136, kWorldLastTouch = 14516;
     constexpr int32_t kAngleLimit = 14563;
     const MatchContext ctx(context);
-    const GuestFrame frame(kFrameBytes);
     const uint32_t player = ctx.player(static_cast<int32_t>(slot));
     const uint32_t team = ctx.team(load<int8_t>(player + kTeamByte));
     if (load<uint32_t>(record + kSlots + 4 * index) != slot) return 0;

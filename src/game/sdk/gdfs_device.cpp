@@ -22,7 +22,6 @@ constexpr uint32_t kMethodStatus = 32;               // file system's device: (a
 // word during the call. The four arguments go through to the method (file_ctx_init).
 uint32_t gd_select_default_device_and_init(uint32_t maxOpenFiles, uint32_t block, uint32_t nodeValue, uint32_t node) {
     constexpr uint32_t kReturn = 0x0C021D88;   // after the jsr and its delay slot
-    GuestFrame saved(8);   // r14 and pr
     LentRegister slot(14, kCurrentDevice);
     store<uint32_t>(kCurrentDevice, kDefaultDevice);
     const uint32_t method = load<uint32_t>(kDefaultDevice + kMethodInit);

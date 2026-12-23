@@ -48,7 +48,6 @@ void update_level_meter(ContextPointer context) {
     constexpr uint32_t kStepTable = 0x0C140E54;    // s8[39]
     constexpr int32_t kLastLevel = 38;
     constexpr uint8_t kSpecialMatchByte = 6, kSpecialStep = 8, kSpecialStepShown = 9;
-    GuestFrame frame(12);    // saved r13, pr and a local
     const uint32_t record = match::MatchRecord(context).address();
     const uint32_t level = static_cast<uint32_t>(call::hud_compute_meter_level(static_cast<uint32_t>(load<uint8_t>(record + 11)),
                                                static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(record + 10)))));
@@ -71,12 +70,9 @@ void update_level_meter(ContextPointer context) {
 void refresh_level_meter(ContextPointer context) {
     if (load<uint32_t>(kEnableA) == 0 && load<uint32_t>(kEnableB) == 0) return;
     uint32_t row;
-    {
-        GuestFrame frame(8);    // saved r13 and pr
-        call::hud_update_level_meter();
-        call::hud_level_meter_sound_cue();
-        row = meter_row(context);
-    }
+    call::hud_update_level_meter();
+    call::hud_level_meter_sound_cue();
+    row = meter_row(context);
     call::hud_refresh_level_meter_entry_plus_148_bytes.tail(meter_column(), row,
                                                             static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(kStep))));
 }
@@ -85,11 +81,8 @@ void refresh_level_meter(ContextPointer context) {
 // point, unconditionally.
 void show_level_meter(ContextPointer context) {
     uint32_t row;
-    {
-        GuestFrame frame(8);    // saved r13 and pr
-        call::hud_update_level_meter();
-        row = meter_row(context);
-    }
+    call::hud_update_level_meter();
+    row = meter_row(context);
     call::hud_clear_level_meter.tail(meter_column(), row,
                                      static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(kStep))));
 }

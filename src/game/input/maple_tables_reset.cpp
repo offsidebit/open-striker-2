@@ -19,7 +19,6 @@ constexpr uint32_t kImaskFourteen = 0xE0;        // interrupt level 14
 // maple_tables_reset_masked @0C1232C0: at interrupt level 14, stores `argument` and resets the tables; then lowers
 // the interrupt level to 0 (it does not restore the previous level).
 void tables_reset_masked(uint32_t argument) {
-    GuestFrame frame(20);   // pr and 16 bytes of locals
     const uint32_t masked = (get_sr(&g_cpu) & ~kInterruptMaskBits) | kImaskFourteen;
     store<uint32_t>(kResetArgument, argument);
     set_sr(&g_cpu, masked);

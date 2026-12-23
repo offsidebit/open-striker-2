@@ -56,8 +56,6 @@ void analog_button(Masks& masks, int32_t value, uint32_t bit, uint32_t releaseBi
 // pad_merge_port_states: builds this frame's held / pressed / released masks, stores them (and held | released) in
 // the controller context, then runs the soft-reset and drive checks and, when one asked for it, the match reset.
 void merge_port_states(ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 7 * 4 + 56;   // r8..r13, pr and 56 bytes of locals
-    const GuestFrame frame(kFrameBytes);
     const uint32_t port0 = call::pad_port_get(0u);
     const uint32_t port1 = call::pad_port_get(1u);
     const uint32_t previousHeld = load<uint32_t>(context.address + kCtxHeld);

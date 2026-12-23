@@ -59,7 +59,6 @@ static uint32_t choose_phase(uint32_t player, uint32_t owner, uint32_t statusAdd
 
 // Runs the cross evaluation; when it succeeds, commits phase 2. Returns 1 when it did, else 0.
 int32_t action_after_cross(uint32_t player, uint32_t owner) {
-    GuestFrame frame(20);  // four saved registers and the return address
     const uint32_t ownerRecord = load<uint32_t>(owner + kPlayerActionOwner);  // read before the call (delay slot)
     if (call::ai_evaluate_cross_action(player, owner) == 0) return 0;
     return commit_action(player, owner, ownerRecord, 2);

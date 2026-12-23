@@ -41,7 +41,6 @@ bool reset_forbidden(int16_t value) { return value == 1 || value == 2 || value =
 
 // pad_check_soft_reset @0C115578
 void check_soft_reset(ContextPointer context) {
-    GuestFrame frame(28);   // six registers and pr
     for (int32_t port = 0; port < kPortCount; ++port) {
         const uint32_t pad = call::pad_port_get(port);
         if ((load<uint32_t>(pad + kPortHeld) & kComboButtons) != kComboButtons) continue;

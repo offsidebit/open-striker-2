@@ -35,7 +35,6 @@ constexpr int32_t kResultRequestFailed = -6;
 // True when the NUL-terminated strings have the same length (counted up to
 // 12 characters) and the same characters up to that length.
 uint32_t strings_equal_limited(uint32_t first, uint32_t second) {
-    GuestFrame frame(16);
     const uint32_t length = static_cast<uint32_t>(call::str_length(first));
     if (static_cast<uint32_t>(call::str_length(second)) != length) return 0;
     if (static_cast<int32_t>(length) <= 0) return 1;
@@ -56,7 +55,6 @@ uint32_t strings_equal_limited(uint32_t first, uint32_t second) {
 // block was never written. 0 on success, -4 on CRC mismatch, -6 when the
 // request already carries an error.
 int32_t check_block_crc(uint32_t request) {
-    GuestFrame frame(12);
     if (load<uint16_t>(request + kRequestError) != 0) return kResultRequestFailed;
     const uint32_t block = load<uint32_t>(request + kRequestBlocks) +
                            ((load<uint32_t>(request + kRequestBlockIndex) + 1) << kBlockSizeShift);

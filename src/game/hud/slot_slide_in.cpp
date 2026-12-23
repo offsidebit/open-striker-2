@@ -26,7 +26,6 @@ int32_t centred_on(int32_t span, uint32_t size) {
 // countdown then steps down, stopping at 0.
 void place_slot_for_mode(ContextPointer context) {
     constexpr uint32_t kCountdown = 0x0C2E4730;   // s32
-    GuestFrame frame(16);   // saved r13, r12, r11 and pr
     int32_t start = 0;
     switch (load<int16_t>(match_state(context) + 16)) {
     case 16:

@@ -56,9 +56,7 @@ void player_init_action_state(uint32_t state) {
 // Resets an action state record for `player`: running flags set, counters and vectors cleared, the player's number
 // (+12) and the AI record's +664 value copied in and a fresh speed factor rolled for it.
 void player_reset_action_slot_state(uint32_t state, uint32_t player) {
-    constexpr uint32_t kFrameBytes = 12;  // r13, r12 and pr
     constexpr uint32_t kPlayerNumber = 12, kAiValue = 664;
-    const GuestFrame frame(kFrameBytes);
     const uint32_t ai = load<uint32_t>(player + Player::kTeamPointer);
     store<uint32_t>(state + 4, 1);
     store<uint32_t>(state, 1);

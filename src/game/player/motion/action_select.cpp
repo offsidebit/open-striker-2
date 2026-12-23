@@ -62,7 +62,6 @@ uint32_t choose_action_row(uint32_t record, uint32_t owner, uint32_t source, uin
     constexpr int32_t kNoAnim = -1;
     constexpr uint32_t kSourceTable = 4;  // word in `source`: pointer to the action table pointer
     constexpr uint32_t kRowBytes = 60;
-    constexpr uint32_t kSavedBytes = 20;  // four saved registers and the return address
 
     const int32_t anim = static_cast<int32_t>(load<uint32_t>(record + kAnimId));
     const uint32_t descriptor =
@@ -73,7 +72,6 @@ uint32_t choose_action_row(uint32_t record, uint32_t owner, uint32_t source, uin
     const uint8_t previous = load<uint8_t>(record + kAction);
     const uint8_t eventType = static_cast<uint8_t>(type);
 
-    const GuestFrame frame(kSavedBytes);
     if (eventType == 2) {
         store<uint8_t>(record + kAction, kActionEventA);
     } else if (eventType == 3) {

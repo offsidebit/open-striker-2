@@ -43,8 +43,6 @@ int32_t halve(int32_t value) { return (value + (value < 0 ? 1 : 0)) >> 1; }
 // byte. The side's rating moves by three times the step (on 8 bits), but not further out of -5..30 than it already
 // is. Returns the result byte.
 int32_t update_side_rating(uint32_t side, ContextPointer context) {
-    // Six saved registers, pr and 36 bytes of locals.
-    const GuestFrame frame(64);
     const uint32_t sideSlot = 4 * (side & 0xFF);
     const uint32_t teams = context.address + kContextTeams;
     if (load<uint32_t>(load<uint32_t>(teams + sideSlot) + kTeamWord120) == 0) return 0;

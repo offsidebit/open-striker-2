@@ -13,7 +13,6 @@ namespace {
 
 constexpr uint32_t kLayoutBytes = 6, kLayoutWidth = 4;
 constexpr uint32_t kFrameMask = 0xBFFF;              // bit 14 of a sprite id is not part of its frame number
-constexpr uint32_t kFrameBytes = 36;                 // r11..r13, fr12..fr15, pr and the saved y
 constexpr float kRightEdge = 576.0f;
 constexpr float kUnit = 8.0f;
 constexpr float kScale = 0x1.04d55p-9f;              // 0.00199 as the game stores it (0x3B026AA8)
@@ -45,7 +44,6 @@ private:
 void draw_kind_sprite_21103(int32_t kind, float y, float value) {
     // Read before anything else: for other kinds the original draws whatever sprite id its caller left in r13.
     const uint32_t entrySprite = g_cpu.r[13];
-    const GuestFrame frame(kFrameBytes);
     RightAlignedRow row(y);
     switch (kind) {
         case 0: row.draw(21104, value); break;
@@ -69,7 +67,6 @@ void draw_kind_sprite_21103(int32_t kind, float y, float value) {
 void draw_kind_sprite_21826(int32_t kind, float y, float value) {
     // Read before anything else: for other kinds the original draws whatever sprite id its caller left in r13.
     const uint32_t entrySprite = g_cpu.r[13];
-    const GuestFrame frame(kFrameBytes);
     RightAlignedRow row(y);
     switch (kind) {
         case 2:

@@ -79,10 +79,7 @@ void bump_formation_step() {
 // match_release_assets_and_advance_step @0C0C40C4: releases the match's assets and sets a wait of 300 frames.
 void release_assets_step(ContextPointer context) {
     constexpr uint32_t kWaitFrames = 300;
-    {
-        const GuestFrame frame(4);  // pr
-        call::match_release_assets();
-    }
+    call::match_release_assets();
     store<uint32_t>(match_state(context) + kStateTimer, kWaitFrames);
     next_step(context);
 }
@@ -98,18 +95,15 @@ void close_game_step(ContextPointer context) {
     constexpr uint32_t kCompetitionRecord = 0x0C2E4B74;  // word
     constexpr uint32_t kContextActionRecord = 28;        // word
     constexpr uint32_t kNextSlot = 5;
-    {
-        const GuestFrame frame(4);  // pr
-        call::match_switch_sides();
-        store<uint32_t>(match_state(context) + kStateSwitched, 0);
-        call::competition_store_bracket_entry(load<uint32_t>(kCompetitionRecord));
-        call::match_close_current_side_game(0u);
-        call::asset_group_release_all(kHudAssetGroup);
-        release_stadium_group();
-        call::hud_reset_banners();
-        call::match_select_slot(kNextSlot);
-        store<uint32_t>(match_state(context) + kStateEndTimer, kSlotFrames);
-    }
+    call::match_switch_sides();
+    store<uint32_t>(match_state(context) + kStateSwitched, 0);
+    call::competition_store_bracket_entry(load<uint32_t>(kCompetitionRecord));
+    call::match_close_current_side_game(0u);
+    call::asset_group_release_all(kHudAssetGroup);
+    release_stadium_group();
+    call::hud_reset_banners();
+    call::match_select_slot(kNextSlot);
+    store<uint32_t>(match_state(context) + kStateEndTimer, kSlotFrames);
     call::player_init_state_from_slot_record.tail(load<uint32_t>(context.address + kContextActionRecord));
 }
 
@@ -118,17 +112,14 @@ void close_game_step(ContextPointer context) {
 void switch_sides_step(ContextPointer context) {
     constexpr uint32_t kSwitchRequest = 0x0C25B780;     // word: 1 to switch
     constexpr uint32_t kWaitFrames = 65;
-    {
-        const GuestFrame frame(4);  // pr
-        if (load<uint32_t>(match_state(context) + kStateSwitched) == 1 || load<uint32_t>(kSwitchRequest) == 1) {
-            call::match_switch_sides();
-            store<uint32_t>(match_state(context) + kStateSwitched, 0);
-        }
-        call::match_set_state_bytes(2u, 0u, 0u, 0u);
-        if (load<int16_t>(match_state(context) + kStatePhase) == 9) call::hud_reset_gauge_layers();
-        store<uint32_t>(match_state(context) + kStateTimer, kWaitFrames);
-        next_step(context);
+    if (load<uint32_t>(match_state(context) + kStateSwitched) == 1 || load<uint32_t>(kSwitchRequest) == 1) {
+        call::match_switch_sides();
+        store<uint32_t>(match_state(context) + kStateSwitched, 0);
     }
+    call::match_set_state_bytes(2u, 0u, 0u, 0u);
+    if (load<int16_t>(match_state(context) + kStatePhase) == 9) call::hud_reset_gauge_layers();
+    store<uint32_t>(match_state(context) + kStateTimer, kWaitFrames);
+    next_step(context);
     run_step(context, kResultSteps);
 }
 
@@ -136,7 +127,6 @@ void switch_sides_step(ContextPointer context) {
 // the stadium's assets, updates the panel meter and goes back to slot 0.
 void release_hud_step(ContextPointer context) {
     constexpr uint32_t kBannerWord = 0x0C2E1F88, kPanelRecord = 0x0C2E4974;  // words
-    const GuestFrame frame(8);  // r13 and pr
     if (!timer_ran_out(context)) return;
     call::hud_free_sprite_18403();
     for (uint32_t layer : {0u, 1u, 2u, 3u, 5u}) call::sprite_layer_clear_flag0_all(layer);
@@ -162,7 +152,6 @@ void button_screen_step(ContextPointer context) {
     constexpr uint32_t kAnnounceFrame = 240, kCrowdEffect = 88;
     constexpr uint32_t kFadeKind = 2, kFadeFrames = 30, kAfterFadeFrames = 32;
 
-    const GuestFrame frame(12);  // r12, r13 and pr
     const int32_t buttonSide = load<int8_t>(kScreenSide);
     call::match_anim_frame_wrapper();
     if (load<int16_t>(match_state(context) + kStateMode) != 0) {

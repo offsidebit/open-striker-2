@@ -61,7 +61,6 @@ bool rating_below_limit(uint32_t ai) { return kRatingLimit > load<float>(ai + kA
 //  - his AI stage is 0 or 7, or the AI word +28 is negative, and then the ball is moving at 12.5 km/h or more
 //    (or its speed is NaN). Any other stage with a non-negative +28 returns 1 without the switch.
 int32_t try_fast_ball_stage7(uint32_t /*slot: unused*/, uint32_t player, uint32_t flag, ContextPointer context) {
-    GuestFrame frame(12);  // saved r13, r12 and pr
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     const auto world = [&] { return load<uint32_t>(context.address + kCtxWorld); };
 

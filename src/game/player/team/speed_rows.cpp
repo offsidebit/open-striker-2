@@ -21,7 +21,6 @@ void select_speed_rows(uint32_t team, uint32_t changed, ContextPointer context) 
     constexpr uint32_t kRoleC = 138, kRoleD = 140;
     constexpr uint32_t kAlways = 2, kPartA = 8, kPartB = 16, kPartC = 32;
     constexpr int8_t kNoRole = -2;
-    GuestFrame frame(36);   // saved r8..r13, pr and two locals
 
     // Whether the first entry of the role list [`list`, `end`) naming `role` has differing words; the word offset
     // starts at `offset` and advances by 4 per entry. The loops are entered at their test, so the safe point comes

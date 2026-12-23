@@ -91,7 +91,6 @@ bool step_and_place(ContextPointer context, uint32_t slot) {
     constexpr int16_t kPhaseNoFollow = 2;
 
     const SavedMacl savedMacl;    // the original saves and restores MACL around its multiply
-    GuestFrame frame(36);         // saved r11..r13, fr14, fr15, pr, macl and 8 bytes of locals
     const uint32_t player = holder(context);
 
     if (load<int32_t>(kTurnRate) > 0) {

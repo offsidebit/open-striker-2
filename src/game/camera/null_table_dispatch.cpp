@@ -22,7 +22,6 @@ struct Returns {
 // the first callee sees there, and r5 holds the argument entry for the first call. The fraction goes to that callee as
 // its float argument.
 void dispatch(uint32_t modePointer, float fraction, uint32_t table, const Returns& returns) {
-    GuestFrame frame(8);   // r14 and pr
     const uint32_t mode = load<uint32_t>(modePointer);
     const uint32_t argument = load<uint32_t>(table + kArgumentEntry);
     const LentRegister lent(14, load<uint32_t>(table + kFinalEntry));

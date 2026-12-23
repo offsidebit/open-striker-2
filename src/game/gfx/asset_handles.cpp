@@ -17,21 +17,18 @@ void asset_release_scene_handles() {
     const auto release_if_held = [](uint32_t slot) {
         if (load<uint32_t>(slot) != 0) call::asset_release_entries(load<uint32_t>(slot));
     };
-    {
-        GuestFrame frame(28);   // six saved registers and pr
-        call::tex_refresh_all();
-        for (uint32_t i = 0; i < kPairCount; ++i) {
-            release_if_held(kScene + kPairsA + 4 * i);
-            release_if_held(kScene + kPairsB + 4 * i);
-        }
-        for (uint32_t offset : kSingles) release_if_held(kScene + offset);
-        if (load<uint32_t>(kScene + kLinked) != 0) {
-            call::asset_release_entries(load<uint32_t>(kScene + kLinked));
-            call::asset_release_entries(load<uint32_t>(kLinkedA));
-            call::asset_release_entries(load<uint32_t>(kLinkedB));
-        }
-        call::engine_asset_requery_banks();
+    call::tex_refresh_all();
+    for (uint32_t i = 0; i < kPairCount; ++i) {
+        release_if_held(kScene + kPairsA + 4 * i);
+        release_if_held(kScene + kPairsB + 4 * i);
     }
+    for (uint32_t offset : kSingles) release_if_held(kScene + offset);
+    if (load<uint32_t>(kScene + kLinked) != 0) {
+        call::asset_release_entries(load<uint32_t>(kScene + kLinked));
+        call::asset_release_entries(load<uint32_t>(kLinkedA));
+        call::asset_release_entries(load<uint32_t>(kLinkedB));
+    }
+    call::engine_asset_requery_banks();
     call::gfx_pack_control_word.tail();
 }
 

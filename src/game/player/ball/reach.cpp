@@ -44,7 +44,6 @@ constexpr uint32_t kSampleX = 8, kSampleZ = 16, kSampleValue = 20;     // floats
 //    other kinds take thresholds 1.5, 5 or 10 on the owner's +148 depending on the ball, the owner's +152 and the
 //    world flag.
 int32_t may_go_for_ball(uint32_t player, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 36;  // three saved registers, the return address, MACL and 16 bytes of locals
     constexpr uint32_t kTeamSideAhead = 60, kTeamSideBehind = 61;
     constexpr uint32_t kOwnerHeld = 104, kOwnerSpecial = 556, kOwnerGated = 756, kOwnerGateRecord = 628;
     constexpr uint32_t kOwnerDistance = 148, kOwnerReach = 152;
@@ -58,7 +57,6 @@ int32_t may_go_for_ball(uint32_t player, ContextPointer context) {
     const float kReachNear = 1.5f, kReachClose = 2.0f, kReachMid = 5.0f, kReachFar = 10.0f;
 
     const SavedMacl savedMacl;
-    const GuestFrame frame(kFrameBytes);
     const uint32_t owner = load<uint32_t>(player + Player::kTeamPointer);
     const int32_t objectIndex = load<int16_t>(player + kPlayerObject);
     const uint32_t objects = load<uint32_t>(context.address + kCtxObjects);

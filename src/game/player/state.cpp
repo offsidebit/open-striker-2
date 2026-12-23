@@ -133,10 +133,7 @@ void init_scaled_pair_record(uint32_t record, uint32_t first, uint32_t second, u
     store<uint32_t>(record + 8, 0);
     store<uint16_t>(record + 0xC, static_cast<uint16_t>(tag));
     const uint32_t pairAFirst = stack_argument(0);
-    {
-        GuestFrame frame(8);  // saved register and the return address
-        call::player_init_scaled_pair(record + kPairA, pairAFirst);
-    }
+    call::player_init_scaled_pair(record + kPairA, pairAFirst);
     call::player_init_scaled_pair.tail(record + kPairB, stack_argument(1));
 }
 

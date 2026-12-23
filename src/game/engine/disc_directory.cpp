@@ -51,7 +51,6 @@ int32_t file_load_directory(uint32_t buffer, uint32_t sector, uint32_t table_add
     if (table.loaded_sector() == sector) return 0;
     table.set_loaded_sector(sector);
 
-    GuestFrame frame(44);  // seven saved registers, pr and three locals
     int32_t count = 0;
     const int32_t capacity = table.capacity();
     const uint32_t buffer_end = buffer + kSectorBytes;

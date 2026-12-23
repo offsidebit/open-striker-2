@@ -84,10 +84,7 @@ void reset_motion_block(uint32_t address) {
     block.set(164, 0);
     block.set_byte(156, 0);
     block.set(160, 1);
-    {
-        GuestFrame frame(8);  // one saved register and the return address
-        call::player_init_motion_block(address);
-    }
+    call::player_init_motion_block(address);
     block.set(140, block.get(MotionBlock::kSlotA));
     block.set(144, block.get(MotionBlock::kSlotB));
     block.set_byte(148, block.get_byte(MotionBlock::kFlag));
@@ -119,7 +116,6 @@ int16_t match_phase(ContextPointer context) {
 void start_block_action(uint32_t address, ContextPointer context) {
     constexpr int16_t kFlagClearPhase = 5;
     const MotionBlock block(address);
-    GuestFrame frame(16);  // three saved registers and the return address
     call::player_init_motion_block(address);
     call::player_select_slot_team_0(team_record(context), block.get(MotionBlock::kParamA));
     call::player_select_slot_team_1(team_record(context), block.get(MotionBlock::kParamB));

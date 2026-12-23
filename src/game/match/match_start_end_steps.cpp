@@ -78,7 +78,6 @@ void init_slot_and_clear_flags(uint32_t block, ContextPointer context) {
 void kickoff_pad_check(ContextPointer context) {
     constexpr uint32_t kPadWords = 0x0C25B73C, kModeTwoCount = 0x0C29E19E;
     constexpr uint32_t kStateMode = 4, kStateCount = 14;
-    GuestFrame frame(8);   // r8 and pr
     store<uint32_t>(kPadWords, load<uint32_t>(call::pad_port_get(0)));
     store<uint32_t>(kPadWords + 4, load<uint32_t>(call::pad_port_get(1)));
     call::gd_error_to_status();
@@ -97,7 +96,6 @@ void init_stats_and_time_up(ContextPointer context) {
     constexpr uint32_t kClearedHalf = 0x0C2E46BC, kClearedWord = 0x0C29DD20, kTimeUpFlag = 0x0C25B77C;
     constexpr uint32_t kClearedWords = 0x0C2E4720;
     constexpr int32_t kEffect = 309, kTimer = 490;
-    GuestFrame frame(8);   // r13 and pr
     call::team_init_match_stats(static_cast<uint32_t>(load<uint8_t>(options_record(context) + kOptionsTeam)));
     call::match_set_state_bytes(1, 1, 1, 1);
     call::snd_cue_cmd_8();

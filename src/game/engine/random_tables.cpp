@@ -83,7 +83,6 @@ constexpr uint32_t kRoundsHighMask = 768;
 // Clears the two AI slots (16 bytes apart starting at 0x0C2E6508), recording
 // each slot address in the pointer table first, then resets the counters.
 void init_ai_slots() {
-    GuestFrame frame(16);
     uint32_t slot = kAiSlots;
     for (uint32_t i = 0; i < kAiSlotCount; ++i) {
         store<uint32_t>(kAiSlotPointers + 4 * i, slot);
@@ -98,7 +97,6 @@ void init_ai_slots() {
 // angles/digit, four trail points copying the velocities and zeroed history.
 void init_effect_entry(uint32_t entry_address) {
     const EffectEntry entry(entry_address);
-    GuestFrame frame(20);
     const float velocity_a_bias = float_from_bits(0x3DCCCCCC);  // 0.099999994
     const float velocity_a_scale = float_from_bits(0x40A00000);  // 5
     const float velocity_b_base = float_from_bits(0x41880000);   // 17
@@ -135,7 +133,6 @@ void init_effect_entry(uint32_t entry_address) {
 
 // Fills the whole effect table: entry i points at kEffectEntries + 128 * i.
 void init_effect_table() {
-    GuestFrame frame(20);
     uint32_t entry = kEffectEntries;
     for (uint32_t i = 0; i < kEffectCount; ++i) {
         store<uint32_t>(kEffectPointers + 4 * i, entry);
@@ -150,7 +147,6 @@ void init_effect_table_thunk() { call::rand_init_pos_table.tail(); }
 // When the low two bits of the mode byte are set: re-randomise every effect
 // entry, then refresh it with its index.
 void reinit_effect_entries() {
-    GuestFrame frame(20);
     if ((load<uint8_t>(kEffectModeByte) & 3) == 0) return;
     for (uint32_t i = 0; i < kEffectCount; ++i) {
         const uint32_t entry = load<uint32_t>(kEffectPointers + 4 * i);
@@ -161,7 +157,6 @@ void reinit_effect_entries() {
 
 // Resets the six sprite layers to position zero and clears the layer state word.
 void reset_layers() {
-    GuestFrame frame(16);
     for (uint32_t layer = 0; layer < kLayerCount; ++layer) {
         call::sprite_layer_set_position(layer, 0u, 0u, 0u);
     }
@@ -172,7 +167,6 @@ void reset_layers() {
 // swapped, stored in the object's random block; then the generator is run a
 // number of times given by the low bits of the new state.
 void reseed_random(ContextPointer object, uint32_t seed) {
-    GuestFrame frame(12);
     const uint32_t state = load<uint32_t>(kRandomMultiplierWord) * seed + 1;
     const uint32_t swapped = (state << 16) | (state >> 16);
     RandomStateBlock(RandomObject(object.address).state_block()).set_state(swapped);

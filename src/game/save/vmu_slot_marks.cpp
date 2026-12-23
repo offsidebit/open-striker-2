@@ -28,7 +28,6 @@ constexpr uint32_t kRecordStatus = 58;  // byte: slot status; as a halfword, the
 
 constexpr uint32_t kSaveFileType = 3;  // the file type for which free space makes a slot usable
 
-constexpr uint32_t kConfigFrameBytes = 28;  // r8..r13 and the return address
 constexpr uint32_t kUsableFrameBytes = 36;  // r8..r13, the return address and the two arguments
 
 // The slot's bit in a mask (shad: the count is taken modulo 32).
@@ -46,7 +45,6 @@ uint32_t scan_index() { return load<uint8_t>(kScanIndex); }
 // Marks the slots holding a config file that passes the check: a slot whose device does not answer, or whose file
 // fails, loses its bit in the config-file mask; one that passes gets it.
 void mark_config_file_slots() {
-    GuestFrame frame(kConfigFrameBytes);
     for (uint32_t slot = 0;;) {
         const uint32_t record = call::vmu_get_slot_record(slot);
         const uint32_t bit = slot_bit(slot);

@@ -38,7 +38,6 @@ constexpr uint8_t kActionState4Value = 4, kMode85Excluded = 4;
 // +19 is clear and its +24 is 1. Going ahead: when the control's side is the player's own, the three deciders are
 // tried in order, otherwise only the first; the result is 1 when a decider acted.
 int32_t ai_try_actions(uint32_t record, uint32_t player, ContextPointer context) {
-    GuestFrame frame(16);  // three saved registers and the return address
     const uint32_t ctx = context.address;
 
     const int32_t controlIndex = load<int8_t>(player + kPlayerControl);

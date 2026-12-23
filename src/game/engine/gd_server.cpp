@@ -32,11 +32,8 @@ GdServer server() { return GdServer(load<uint32_t>(kServerPointer)); }
 // Returns what the last game function called returned.
 uint32_t gdfs_server_poll() {
     uint32_t result;
-    {
-        GuestFrame frame(4);  // pr
-        // The handler gets the caller's arguments untouched (the original passes them through).
-        result = call_game<uint32_t>(load<uint32_t>(server().device() + kDevicePollHandler));
-    }
+    // The handler gets the caller's arguments untouched (the original passes them through).
+    result = call_game<uint32_t>(load<uint32_t>(server().device() + kDevicePollHandler));
     // The server pointer is read again: the device handler may have started a request.
     if (server().current_request() != 0) return static_cast<uint32_t>(call::gdfs_request_state_machine_step.tail());
     return result;

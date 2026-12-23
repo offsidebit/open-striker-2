@@ -82,8 +82,6 @@ void code_entry_sequence3(ContextPointer context, uint32_t entry, uint32_t side)
     constexpr uint32_t kCursor = 0x1C, kDone = 0x10;
     constexpr uint32_t kSound = 273;
     const SavedMacl savedMacl;
-    // Saved r12, r13, pr and MACL.
-    GuestFrame frame(16);
     if (call::hud_entry_needs_display(entry, side) != 0) return;
     if (!side_entering(context, side)) return;
     if (feed_token(3, entry + kCursor + side, entry, side) != kSequenceComplete) return;
@@ -101,8 +99,6 @@ uint32_t place_entry_label(uint32_t indexArgument) {
     constexpr int32_t kMarkerFrame = 21199;
     const uint32_t label = kLabels + kLabelSize * (indexArgument & 0xFF);
     {
-        // Saved r13, pr and two locals.
-        GuestFrame frame(16);
         const uint32_t x = load<uint16_t>(label + 2), y = load<uint16_t>(label + 4);
         call::sprite_layer_alloc(0u, x, y, static_cast<int32_t>(load<int16_t>(label)));
     }

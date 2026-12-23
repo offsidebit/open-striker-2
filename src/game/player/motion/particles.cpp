@@ -59,7 +59,6 @@ void spawn_motion_particles(uint32_t player, float x, float height, float z, flo
     constexpr float kStartHeight = 0x1.333332p-2f;  // game value 0.299999982 (0x3E999999)
     constexpr int16_t kNewLife = 1;
 
-    GuestFrame frame(68);  // six saved registers, four float registers, return address, MACL, five local words
     if (load<int8_t>(kSlowFrame) == 0) return;
 
     const float offset = kSlowSpeed > load<float>(player + kPlayerSpeed) ? kSlowOffset : kFastOffset;
@@ -144,7 +143,6 @@ void step_feet_and_particles(ContextPointer context) {
     constexpr int8_t kMaxTrackedPosture = 2;
 
     if (load<uint32_t>(kFrameStep) == 0) return;
-    GuestFrame frame(48);  // six saved registers, three float registers, return address, MACL, one local word
     const float scale = static_cast<float>(load<int32_t>(kFrameStep)) * kStepScale;
 
     for (int32_t i = 0; i < kTrackedPlayers; ++i) {

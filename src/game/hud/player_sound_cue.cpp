@@ -29,36 +29,33 @@ void play_slot_sound_cue(uint32_t record, uint32_t slot, ContextPointer context)
     constexpr uint32_t kSoundA = 151, kSoundB = 94, kSoundC = 120, kSoundD = 150, kSoundE = 285, kSoundF = 286;
     uint32_t sound = 0;
     bool command3 = false;
-    {
-        GuestFrame frame(8);   // saved r13 and pr
-        if (load<int8_t>(slot_entry(context, slot) + 8) == kStateCued && load<uint32_t>(kSlotWords + 4 * slot) == 1) {
-            sound = kSoundA;
-            command3 = true;
-        } else {
-            if (load<int8_t>(slot + record + 30) == kRecordCued) {
-                if ((load<uint32_t>(slot_entry(context, slot) + 28) & kFlagA) != 0) {
-                    sound = kSoundB;
-                    command3 = true;
-                } else if (load<int8_t>(slot + record + 30) == kRecordCued &&
-                           (load<uint32_t>(slot_entry(context, slot) + 28) & kFlagB) != 0) {
-                    sound = kSoundC;
-                    command3 = true;
-                }
-            }
-            if (!command3) {
-                const uint32_t entry = slot_entry(context, slot);
-                if (load<int8_t>(entry + 8) != kStateCued && load<uint32_t>(entry + 20) == 1) {
-                    sound = kSoundD;
-                    command3 = true;
-                }
+    if (load<int8_t>(slot_entry(context, slot) + 8) == kStateCued && load<uint32_t>(kSlotWords + 4 * slot) == 1) {
+        sound = kSoundA;
+        command3 = true;
+    } else {
+        if (load<int8_t>(slot + record + 30) == kRecordCued) {
+            if ((load<uint32_t>(slot_entry(context, slot) + 28) & kFlagA) != 0) {
+                sound = kSoundB;
+                command3 = true;
+            } else if (load<int8_t>(slot + record + 30) == kRecordCued &&
+                       (load<uint32_t>(slot_entry(context, slot) + 28) & kFlagB) != 0) {
+                sound = kSoundC;
+                command3 = true;
             }
         }
-        if (command3) {
-            call::snd_play_se_command_3(sound);
-            return;
+        if (!command3) {
+            const uint32_t entry = slot_entry(context, slot);
+            if (load<int8_t>(entry + 8) != kStateCued && load<uint32_t>(entry + 20) == 1) {
+                sound = kSoundD;
+                command3 = true;
+            }
         }
-        call::snd_play_se_command_2(kSoundE);
     }
+    if (command3) {
+        call::snd_play_se_command_3(sound);
+        return;
+    }
+    call::snd_play_se_command_2(kSoundE);
     call::snd_play_se_command_2.tail(kSoundF);
 }
 

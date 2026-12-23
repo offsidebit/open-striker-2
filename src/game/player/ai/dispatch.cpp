@@ -13,7 +13,6 @@ namespace vs2::game::player {
 // score function's result is stored as the float at +0xA8, and the byte +0xC5 is cleared when it equals the byte at
 // +0x13 of the record at +4. What the individual values mean has not been established.
 void refresh_from_entry(uint32_t player, uint32_t other) {
-    GuestFrame frame(16);  // saved r12, r13 and pr, one local
     const uint32_t prepared = call::ai_build_entry_flag_word(player, other);
     call::player_anim_switch(other, static_cast<uint32_t>(load<uint16_t>(player + 210)), prepared,
                     load<float>(player + 212), load<float>(player + 216), load<float>(other + 1188));

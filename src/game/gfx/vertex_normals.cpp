@@ -44,8 +44,6 @@ void store_normal(uint32_t vertex, uint32_t first, uint32_t second) {
 // Row 0 uses the edges to the next vertex and to the one below, row 1 the edges to the one above and to the next;
 // the last column uses the previous vertex instead of the next one.
 void strip_compute_normals(uint32_t strip) {
-    constexpr uint32_t kFrameBytes = 56;   // six saved registers, pr and 28 bytes of edge vectors
-    GuestFrame frame(kFrameBytes);
     const uint32_t row0_last = strip + kLastColumn * kVertexBytes;
     const uint32_t row1 = strip + kRowBytes;
     const uint32_t row1_last = row1 + kLastColumn * kVertexBytes;

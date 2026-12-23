@@ -42,11 +42,8 @@ void save_menu_phase_dispatch(ContextPointer context) {
 // scene_asset_slot_refresh_step @0C0A77D8 (step 0): takes the settings' language as the loaded one and updates its
 // asset slot, then goes to step 1 with the bytes 0C349F1F / 0C349F1E set to 1 and 20.
 void save_menu_load_language(ContextPointer context) {
-    {
-        const GuestFrame frame(4);   // the saved return address
-        store<uint8_t>(kLoadedLanguage, load<uint8_t>(kSettingsLanguage));
-        call::asset_slot_update(language_group(load<uint8_t>(kLoadedLanguage)));
-    }
+    store<uint8_t>(kLoadedLanguage, load<uint8_t>(kSettingsLanguage));
+    call::asset_slot_update(language_group(load<uint8_t>(kLoadedLanguage)));
     store<int16_t>(MatchContext(context).match_state() + kPhaseStep, 1);
     store<uint8_t>(kFlagByte, 1);
     store<uint8_t>(kTimerByte, 20);
@@ -56,7 +53,6 @@ void save_menu_load_language(ContextPointer context) {
 // Returns what the original leaves in r0 (the screen's result, 2 after the switch).
 int32_t save_menu_poll(ContextPointer context) {
     constexpr int16_t kReleaseStep = 2;
-    const GuestFrame frame(4);   // the saved return address
     const int32_t result = call::save_menu_screen_step();
     if (result != 1) return result;
     store<int16_t>(MatchContext(context).match_state() + kPhaseStep, kReleaseStep);
@@ -70,7 +66,6 @@ void save_menu_release_assets(ContextPointer context) {
     constexpr uint32_t kSaveMenuPhase = 9, kCueArgument = 64;
     (void)context;   // match_set_phase reads it from r14
     {
-        const GuestFrame frame(8);   // r13 and pr
         call::match_set_phase(kSaveMenuPhase);
         call::snd_cue_cmd_12(kCueArgument);
         call::asset_group_release_all(language_group(load<uint8_t>(kLoadedLanguage)));

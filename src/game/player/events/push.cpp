@@ -17,8 +17,6 @@ constexpr uint32_t kEntryValueA = 0x0C, kEntryValueB = 0x10;  // floats, start a
 constexpr uint32_t kNoneWord = 0xFFFFFFFE;
 
 constexpr uint32_t kAiEventCode = 0x78;  // byte in the player's AI record
-constexpr uint32_t kFrameSmall = 16;     // r13, pr and 8 bytes of locals
-constexpr uint32_t kFrameLarge = 20;     // r13, pr and 12 bytes of locals
 
 // The entry the next push fills. The game recomputes it from the count before every field it writes.
 uint32_t next_entry(uint32_t list) { return list + kEventListEntries + kEventEntrySize * load<uint8_t>(list); }
@@ -35,7 +33,6 @@ void finish_push(uint32_t list, uint32_t player, uint8_t code, ContextPointer co
 
 // Pushes (code, player) on list B.
 void player_event_queue_push(uint32_t player, uint32_t code, ContextPointer context) {
-    const GuestFrame frame(kFrameSmall);
     call::player_event_queue_clamp(static_cast<uint32_t>(load<uint8_t>(kEventListB)));
     store<uint32_t>(next_entry(kEventListB) + kEntryPlayer, player);
     store<uint8_t>(next_entry(kEventListB) + kEntryCode, static_cast<uint8_t>(code));
@@ -47,7 +44,6 @@ void player_event_queue_push(uint32_t player, uint32_t code, ContextPointer cont
 
 // Pushes (code, player, word) on list B.
 void player_event_queue_push_ex(uint32_t player, uint32_t code, uint32_t word, ContextPointer context) {
-    const GuestFrame frame(kFrameLarge);
     call::player_event_queue_clamp(static_cast<uint32_t>(load<uint8_t>(kEventListB)));
     store<uint32_t>(next_entry(kEventListB) + kEntryPlayer, player);
     store<uint8_t>(next_entry(kEventListB) + kEntryCode, static_cast<uint8_t>(code));
@@ -59,7 +55,6 @@ void player_event_queue_push_ex(uint32_t player, uint32_t code, uint32_t word, C
 
 // Pushes (code, player) on list A. This one writes the unused word after the two floats.
 void player_event_queue2_push(uint32_t player, uint32_t code, ContextPointer context) {
-    const GuestFrame frame(kFrameSmall);
     call::player_event_queue2_clamp(static_cast<uint32_t>(load<uint8_t>(kEventListA)));
     store<uint32_t>(next_entry(kEventListA) + kEntryPlayer, player);
     store<uint8_t>(next_entry(kEventListA) + kEntryCode, static_cast<uint8_t>(code));
@@ -72,8 +67,6 @@ void player_event_queue2_push(uint32_t player, uint32_t code, ContextPointer con
 // Pushes (code, player) on list A with the two entry floats given.
 void player_event_queue2_push_values(uint32_t player, uint32_t code, float valueA, float valueB,
                                      ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 24;  // r13, pr and 16 bytes of locals
-    const GuestFrame frame(kFrameBytes);
     call::player_event_queue2_clamp(static_cast<uint32_t>(load<uint8_t>(kEventListA)));
     store<uint32_t>(next_entry(kEventListA) + kEntryPlayer, player);
     store<uint8_t>(next_entry(kEventListA) + kEntryCode, static_cast<uint8_t>(code));
@@ -85,7 +78,6 @@ void player_event_queue2_push_values(uint32_t player, uint32_t code, float value
 
 // Pushes (code, player, word) on list A.
 void player_event_queue2_push_ex(uint32_t player, uint32_t code, uint32_t word, ContextPointer context) {
-    const GuestFrame frame(kFrameLarge);
     call::player_event_queue2_clamp(static_cast<uint32_t>(load<uint8_t>(kEventListA)));
     store<uint32_t>(next_entry(kEventListA) + kEntryPlayer, player);
     store<uint8_t>(next_entry(kEventListA) + kEntryCode, static_cast<uint8_t>(code));
@@ -119,14 +111,10 @@ void player_queue_state_event(uint32_t player, int32_t mode, ContextPointer cont
     constexpr uint32_t kRecordTeam = 0x0E;  // s8 in the player's record
     constexpr uint32_t kAiPending = 0x7B;   // s8
     constexpr uint32_t kEventJoin = 9, kEventPending = 4, kEventOwner = 5, kEventOther = 7;
-    constexpr uint32_t kFrameBytes = 8;     // r13 and pr
     const MatchContext ctx(context);
     const uint32_t record = ctx.player(static_cast<int32_t>(player));
     if (mode == 1) {
-        {
-            const GuestFrame frame(kFrameBytes);
-            call::player_list_insert_unique(ctx.team(load<int8_t>(record + kRecordTeam)), player);
-        }
+        call::player_list_insert_unique(ctx.team(load<int8_t>(record + kRecordTeam)), player);
         call::player_event_queue_push(player, kEventJoin);  // the pushes are tail jumps in the original
         return;
     }
@@ -135,10 +123,7 @@ void player_queue_state_event(uint32_t player, int32_t mode, ContextPointer cont
         return;
     }
     int32_t owner;
-    {
-        const GuestFrame frame(kFrameBytes);
-        owner = call::player_check_match_owner();
-    }
+    owner = call::player_check_match_owner();
     call::player_event_queue_push.tail(player, owner == 1 ? kEventOwner : kEventOther);
 }
 

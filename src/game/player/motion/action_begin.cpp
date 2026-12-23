@@ -25,11 +25,9 @@ void reset_and_pair_all(uint32_t player, ContextPointer context) {
     constexpr uint32_t kTeamMembers = 4;  // 11 words: player indices
     constexpr uint32_t kTeamMembersEnd = 48;
     constexpr int32_t kTeams = 2;
-    constexpr uint32_t kFrameBytes = 32;  // r8..r13, fr15 and pr
 
     const MatchContext ctx(context);
     {
-        const GuestFrame frame(kFrameBytes);
         store<uint8_t>(player + kActionFlag, 1);
         store<uint32_t>(player + kWord76, 0);
         call::player_store_pos_xy(player, 0.0f, 0.0f);

@@ -30,7 +30,6 @@ constexpr uint32_t kFadeBlock = 0x0C361F3C;       // word flags (+0), word +8
 // match_attract_interrupt_reset: returns 1 when the demo ends this frame (broken off, or its timer ran out and the
 // attract scene was entered), else 0.
 int32_t attract_interrupt_reset(ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 12;  // r13, r12 and pr
     constexpr int16_t kStateRunning = 1, kStateBrokenOff = 7;
     constexpr uint8_t kBreakOff = 6;
     constexpr uint32_t kFadeFlagBit = 2;
@@ -39,7 +38,6 @@ int32_t attract_interrupt_reset(ContextPointer context) {
     constexpr int16_t kPhase12 = 12;
     constexpr int32_t kTimerFadeOut = 33, kTimerStop = 13, kTimerEnd = 11;
     constexpr uint32_t kFadeMode = 2, kFadeFrames = 20;
-    const GuestFrame frame(kFrameBytes);
     const auto clock = [&]() { return load<uint32_t>(context.address + kCtxClock); };
 
     if (load<int16_t>(clock() + kClockState) == kStateRunning && load<uint8_t>(kInterruptByte) == kBreakOff) {

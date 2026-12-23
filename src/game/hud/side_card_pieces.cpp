@@ -30,8 +30,6 @@ uint32_t height(uint32_t sprite) { return load<uint8_t>(layout_entry(sprite) + k
 
 // The shared body: (full, x, y, side), all bytes. `full` = 1 adds the four pieces 18426, 18428, 18429 and 18431.
 void draw_card_pieces(uint32_t full, uint32_t x, uint32_t y, uint32_t sideArgument) {
-    constexpr uint32_t kFrameBytes = 48;   // r8..r13, pr and 20 bytes of locals
-    const GuestFrame frame(kFrameBytes);
     const uint32_t side = sideArgument & 0xFF;
     // Side 0's bar is moved right by the width difference of the two bars, kept as a byte.
     const uint32_t barOffset = side == 0 ? (width(kWideBar) - width(kBar)) & 0xFF : 0;

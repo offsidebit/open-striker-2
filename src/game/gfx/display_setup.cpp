@@ -78,8 +78,6 @@ void gfx_set_pvr_uncached_address(uint32_t address) {
 // Computes the viewport with the pending-configuration variant or the live one; the arguments pass through.
 void gfx_viewport_setup(uint32_t first, uint32_t second, uint32_t third, uint32_t fourth) {
     constexpr uint32_t kViewportCalcPending = 0x0C026520, kViewportCalcLive = 0x0C025CA0;
-    constexpr uint32_t kFrameBytes = 8;   // saved r14 and pr
-    GuestFrame frame(kFrameBytes);
     call_game(configuration_pending() ? kViewportCalcPending : kViewportCalcLive, first, second, third, fourth);
 }
 
@@ -103,14 +101,10 @@ void gfx_configure_render_hook(uint32_t first, uint32_t second) {
 void gfx_init_regs() {
     const RegisterShadow control_block(RegisterShadow::kAddress);
     constexpr uint32_t kDefaultWord0 = 0xA2000009, kDefaultWord1 = 0x80000000, kDefaultWord2 = 0x949004C7;
-    constexpr uint32_t kFrameBytes = 8;   // saved r14 and pr
     control_block.set_word_0x00(kDefaultWord0);
     control_block.set_word_0x04(kDefaultWord1);
     control_block.set_word_0x08(kDefaultWord2);
-    {
-        GuestFrame frame(kFrameBytes);
-        call::gfx_pack_control_word();
-    }
+    call::gfx_pack_control_word();
     control_block.set_word_0x10(-1);
     control_block.set_control_argument(0);
 }
@@ -118,11 +112,8 @@ void gfx_init_regs() {
 // Display-mode defaults: the register-0x74 setter gets the caller's argument, then both mode setters get 1.
 void gfx_init_modes(uint32_t argument) {
     constexpr uint32_t kEnabled = 1;
-    {
-        GuestFrame frame(4);   // saved pr
-        call::pvr_set_reg_0x74_sign(argument);
-        call::gfx_set_draw_source_mode_bits(kEnabled);
-    }
+    call::pvr_set_reg_0x74_sign(argument);
+    call::gfx_set_draw_source_mode_bits(kEnabled);
     call::gfx_set_draw_emit_sign(kEnabled);   // a tail call in the original
 }
 
@@ -131,11 +122,9 @@ void gfx_init_modes(uint32_t argument) {
 int32_t pvr_set_reg_0x74_sign(int32_t value) {
     constexpr uint32_t kNegativeFlag = 0x0C18ABFC;
     constexpr uint32_t kRegister = 0x74;
-    constexpr uint32_t kFrameBytes = 4;   // saved pr
     store<uint32_t>(kNegativeFlag, value >= 0 ? 0u : 1u);
     const uint32_t nonNegative = 1 - load<uint32_t>(kNegativeFlag);
     const uint32_t word = nonNegative << 8 | (static_cast<uint32_t>(value) & 0xFF);
-    GuestFrame frame(kFrameBytes);
     call::pvr_write_reg(kRegister, word);
     return 0;
 }
@@ -144,8 +133,6 @@ int32_t pvr_set_reg_0x74_sign(int32_t value) {
 int32_t pvr_set_reg_0x78(float value) {
     constexpr uint32_t kRegister = 0x78;
     constexpr uint32_t kClearSign = 0x7FFFFFFF;
-    constexpr uint32_t kFrameBytes = 8;   // saved pr and the float's stack copy
-    GuestFrame frame(kFrameBytes);
     call::pvr_write_reg(kRegister, float_bits(value) & kClearSign);
     return 0;
 }
@@ -157,8 +144,6 @@ int32_t gfx_init_kamui_mode(int32_t mode) {
     constexpr uint32_t kHardwareOption = 0x0C23A678;
     constexpr int32_t kLastMode = 2;
     constexpr uint32_t kModeMask = 3;
-    constexpr uint32_t kFrameBytes = 8;   // saved r14 and pr
-    GuestFrame frame(kFrameBytes);
     call::kamui_prepare_state();
     if (mode > kLastMode || mode < 0) return 2;
     const uint32_t option =
@@ -175,7 +160,6 @@ int32_t gfx_init_kamui_mode(int32_t mode) {
 uint32_t gfx_float_pack(float density) {
     constexpr int32_t kExponentBias = 127;
     constexpr uint32_t kImplicitOne = 0x80;
-    constexpr uint32_t kFrameBytes = 12;   // saved r14, pr and the float's stack copy
     const uint32_t bits = float_bits(density);
     int32_t exponent = (static_cast<int32_t>(bits) >> 23) - kExponentBias;
     uint32_t mantissa = static_cast<uint8_t>(static_cast<uint32_t>(static_cast<int16_t>(bits >> 16)) | kImplicitOne);
@@ -184,7 +168,6 @@ uint32_t gfx_float_pack(float density) {
         exponent = 0;
     }
     const uint32_t word = mantissa << 8 | static_cast<uint8_t>(exponent);
-    GuestFrame frame(kFrameBytes);
     call::pvr_set_reg_0xb8(word);
     return word;
 }
@@ -201,8 +184,6 @@ void ta_config_pvr_regs() {
     };
     constexpr uint32_t kRegister0x44 = 0x44, kSource0x44 = 0x0C23A924, kClearBit0 = ~1u;
     constexpr uint32_t kRegister0xE8 = 0xE8, kSource0xE8 = 0x0C23A960, kSetBit3 = 0x08;
-    constexpr uint32_t kFrameBytes = 8;   // saved r14 and pr
-    GuestFrame frame(kFrameBytes);
     for (const RegisterWord& reg : kPlain) call::pvr_write_reg(reg.offset, load<uint32_t>(reg.source));
     call::pvr_write_reg(kRegister0x44, load<uint32_t>(kSource0x44) & kClearBit0);
     call::pvr_write_reg(kRegister0xE8, load<uint32_t>(kSource0xE8) | kSetBit3);

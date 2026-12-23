@@ -81,115 +81,111 @@ uint32_t rect_width(uint32_t offset) { return load<uint8_t>(kSpriteRects + offse
 void draw_slot_panel(uint32_t slot, uint32_t selectedRow, ContextPointer context) {
     const int32_t selected = static_cast<int8_t>(selectedRow);   // kept as a byte in the frame (mov.b)
     const float top = static_cast<float>(static_cast<int32_t>(slot)) * kSlotHeight;
-    {
-        // r8..r13, fr12..fr15, pr and 44 bytes of locals.
-        GuestFrame frame(88);
-        if (load<int8_t>(kSlotHidden + slot) == 0) {
-            const uint32_t port = call::pad_port_get(slot);
-            const uint32_t options = kSlotOptions + slot * 8;
-            const uint32_t state = kSlotState + slot;
-            float x = 224.0f;
-            float y = top + 72.0f;
-            // The six option rows: the label (its x shifted by the label's width on the first row) and the value.
-            for (int32_t row = 0;; ) {
-                const uint32_t indices = load<uint32_t>(port) == kWideStateWord ? kRowValueIndexWide : kRowValueIndex;
-                const uint32_t option = signed_index(load<int8_t>(indices + row));
-                const uint32_t value = signed_index(load<int8_t>(options + option));
-                float alpha = 1.0f;
-                uint32_t sprite;
-                if (load<int8_t>(state) == 1) {
-                    if (row == selected) {
-                        sprite = sprite_at(kValueSpritesPulse, value);
-                        alpha = pulse(context, kPulseMiddle);
-                    } else {
-                        sprite = sprite_at(kValueSpritesEdit, value);
-                    }
+    if (load<int8_t>(kSlotHidden + slot) == 0) {
+        const uint32_t port = call::pad_port_get(slot);
+        const uint32_t options = kSlotOptions + slot * 8;
+        const uint32_t state = kSlotState + slot;
+        float x = 224.0f;
+        float y = top + 72.0f;
+        // The six option rows: the label (its x shifted by the label's width on the first row) and the value.
+        for (int32_t row = 0;; ) {
+            const uint32_t indices = load<uint32_t>(port) == kWideStateWord ? kRowValueIndexWide : kRowValueIndex;
+            const uint32_t option = signed_index(load<int8_t>(indices + row));
+            const uint32_t value = signed_index(load<int8_t>(options + option));
+            float alpha = 1.0f;
+            uint32_t sprite;
+            if (load<int8_t>(state) == 1) {
+                if (row == selected) {
+                    sprite = sprite_at(kValueSpritesPulse, value);
+                    alpha = pulse(context, kPulseMiddle);
                 } else {
-                    sprite = sprite_at(kValueSprites, value);
+                    sprite = sprite_at(kValueSpritesEdit, value);
                 }
-                float labelX;
+            } else {
+                sprite = sprite_at(kValueSprites, value);
+            }
+            float labelX;
+            if (row == 0) {
+                const uint32_t rect = (static_cast<uint16_t>(sprite) & kSpriteIdMask) * kRectBytes;
+                x -= static_cast<float>(static_cast<int32_t>(rect_width(rect) + 1)) * kCell;
+                labelX = x;
+                switch (static_cast<int32_t>(value)) {
+                case 0: x -= 1.0f; break;
+                case 1: x -= 5.0f; break;
+                case 3: x += 4.0f; break;
+                case 4: x -= 4.0f; break;
+                default: break;
+                }
+            } else {
+                labelX = x;
+                switch (static_cast<int32_t>(value)) {
+                case 1: x += 1.0f + 1.0f; break;
+                case 4: x += 5.0f; break;
+                default: break;
+                }
+            }
+            call::hud_draw_sprite_scaled(sprite, x, y, kRowZ, alpha);
+            if (row == selected && load<int8_t>(state) == 1) {
                 if (row == 0) {
-                    const uint32_t rect = (static_cast<uint16_t>(sprite) & kSpriteIdMask) * kRectBytes;
-                    x -= static_cast<float>(static_cast<int32_t>(rect_width(rect) + 1)) * kCell;
-                    labelX = x;
-                    switch (static_cast<int32_t>(value)) {
-                    case 0: x -= 1.0f; break;
-                    case 1: x -= 5.0f; break;
-                    case 3: x += 4.0f; break;
-                    case 4: x -= 4.0f; break;
-                    default: break;
-                    }
+                    const int32_t cells = static_cast<int32_t>(rect_width(kRectA) + rect_width(kRectB) * 2 - 1);
+                    labelX = -(static_cast<float>(cells) * kCell) + 224.0f;
                 } else {
-                    labelX = x;
-                    switch (static_cast<int32_t>(value)) {
-                    case 1: x += 1.0f + 1.0f; break;
-                    case 4: x += 5.0f; break;
-                    default: break;
-                    }
+                    labelX -= static_cast<float>(static_cast<int32_t>(rect_width(kRectB))) * kCell;
                 }
-                call::hud_draw_sprite_scaled(sprite, x, y, kRowZ, alpha);
-                if (row == selected && load<int8_t>(state) == 1) {
-                    if (row == 0) {
-                        const int32_t cells = static_cast<int32_t>(rect_width(kRectA) + rect_width(kRectB) * 2 - 1);
-                        labelX = -(static_cast<float>(cells) * kCell) + 224.0f;
-                    } else {
-                        labelX -= static_cast<float>(static_cast<int32_t>(rect_width(kRectB))) * kCell;
-                    }
-                    call::hud_draw_sprite_scaled(kSelectedSprite, labelX, y, kSelectedZ, alpha);
-                    const int32_t cells = static_cast<int32_t>(rect_width(kRectA) + rect_width(kRectB));
-                    labelX = kCell * static_cast<float>(cells) + labelX;
-                    call::hud_draw_sprite_scaled(kSelectedSprite + 1, labelX, y, kSelectedZ, alpha);
-                }
-                x = 424.0f;
-                if (row != 0) y = y + (row == 1 ? 48.0f : 32.0f);
-                if (++row >= kRows) break;
-                loop_back_edge(kRowLoop);
+                call::hud_draw_sprite_scaled(kSelectedSprite, labelX, y, kSelectedZ, alpha);
+                const int32_t cells = static_cast<int32_t>(rect_width(kRectA) + rect_width(kRectB));
+                labelX = kCell * static_cast<float>(cells) + labelX;
+                call::hud_draw_sprite_scaled(kSelectedSprite + 1, labelX, y, kSelectedZ, alpha);
             }
-
-            // The slot's title and the three choice rows (the selected one pulses while the slot is idle).
-            constexpr float kChoiceX = 72.0f;
-            float choiceY = top + 104.0f;
-            call::hud_draw_unit_sprite(slot == 0 ? kSlotTitleFirst : kSlotTitleOther, 64.0f, choiceY, kRowZ);
-            for (int32_t row = 0;; ) {
-                choiceY = choiceY + 32.0f;
-                float alpha = 1.0f;
-                uint32_t sprite;
-                if (row == selected && load<int8_t>(state) == 0 && load<int8_t>(kSlotBusy + slot) == 0) {
-                    sprite = sprite_at(kChoiceSpritesPulse, static_cast<uint32_t>(row));
-                    alpha = pulse(context, 0);
-                } else {
-                    sprite = sprite_at(kChoiceSprites, static_cast<uint32_t>(row));
-                }
-                call::hud_draw_sprite_scaled(sprite, kChoiceX, choiceY, kRowZ, alpha);
-                if (++row >= kChoiceRows) break;
-                loop_back_edge(kChoiceLoop);
-            }
-
-            // The slot's information lines: seven sprites from the slot's list.
-            uint32_t list = load<uint32_t>(kInfoSpriteLists + slot * 4);
-            const auto next = [&] {
-                const uint32_t sprite = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(list)));
-                list += 2;
-                return sprite;
-            };
-            float infoX = kCell * static_cast<float>(static_cast<int32_t>(rect_width(kRectC) - 1)) + 72.0f;
-            const float infoY = top + 128.0f;
-            float lineY = infoY;
-            call::hud_draw_sprite_alpha(next(), infoX, infoY, 7.0f, 1.0f, kRowZ, 1.0f);
-            infoX = infoX + 56.0f;
-            call::hud_draw_unit_sprite(next(), infoX, lineY, kRowZ);
-            lineY = lineY + kCell;
-            call::hud_draw_sprite_alpha(next(), infoX, lineY, 1.0f, 11.0f, kRowZ, 1.0f);
-            lineY = lineY + 88.0f;
-            call::hud_draw_unit_sprite(next(), infoX, lineY, kRowZ);
-            call::hud_draw_sprite_alpha(next(), 72.0f, lineY,
-                      static_cast<float>(static_cast<int32_t>(rect_width(kRectD))), 1.0f, kRowZ, 1.0f);
-            call::hud_draw_unit_sprite(next(), 64.0f, lineY, kRowZ);
-            call::hud_draw_sprite_alpha(static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(list))), 64.0f, infoY,
-                      1.0f, 12.0f, kRowZ, 1.0f);
+            x = 424.0f;
+            if (row != 0) y = y + (row == 1 ? 48.0f : 32.0f);
+            if (++row >= kRows) break;
+            loop_back_edge(kRowLoop);
         }
-        if (load<int8_t>(kSlotBusy + slot) == 0 && load<int8_t>(kSlotState + slot) != 1) return;
+
+        // The slot's title and the three choice rows (the selected one pulses while the slot is idle).
+        constexpr float kChoiceX = 72.0f;
+        float choiceY = top + 104.0f;
+        call::hud_draw_unit_sprite(slot == 0 ? kSlotTitleFirst : kSlotTitleOther, 64.0f, choiceY, kRowZ);
+        for (int32_t row = 0;; ) {
+            choiceY = choiceY + 32.0f;
+            float alpha = 1.0f;
+            uint32_t sprite;
+            if (row == selected && load<int8_t>(state) == 0 && load<int8_t>(kSlotBusy + slot) == 0) {
+                sprite = sprite_at(kChoiceSpritesPulse, static_cast<uint32_t>(row));
+                alpha = pulse(context, 0);
+            } else {
+                sprite = sprite_at(kChoiceSprites, static_cast<uint32_t>(row));
+            }
+            call::hud_draw_sprite_scaled(sprite, kChoiceX, choiceY, kRowZ, alpha);
+            if (++row >= kChoiceRows) break;
+            loop_back_edge(kChoiceLoop);
+        }
+
+        // The slot's information lines: seven sprites from the slot's list.
+        uint32_t list = load<uint32_t>(kInfoSpriteLists + slot * 4);
+        const auto next = [&] {
+            const uint32_t sprite = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(list)));
+            list += 2;
+            return sprite;
+        };
+        float infoX = kCell * static_cast<float>(static_cast<int32_t>(rect_width(kRectC) - 1)) + 72.0f;
+        const float infoY = top + 128.0f;
+        float lineY = infoY;
+        call::hud_draw_sprite_alpha(next(), infoX, infoY, 7.0f, 1.0f, kRowZ, 1.0f);
+        infoX = infoX + 56.0f;
+        call::hud_draw_unit_sprite(next(), infoX, lineY, kRowZ);
+        lineY = lineY + kCell;
+        call::hud_draw_sprite_alpha(next(), infoX, lineY, 1.0f, 11.0f, kRowZ, 1.0f);
+        lineY = lineY + 88.0f;
+        call::hud_draw_unit_sprite(next(), infoX, lineY, kRowZ);
+        call::hud_draw_sprite_alpha(next(), 72.0f, lineY,
+                  static_cast<float>(static_cast<int32_t>(rect_width(kRectD))), 1.0f, kRowZ, 1.0f);
+        call::hud_draw_unit_sprite(next(), 64.0f, lineY, kRowZ);
+        call::hud_draw_sprite_alpha(static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(list))), 64.0f, infoY,
+                  1.0f, 12.0f, kRowZ, 1.0f);
     }
+    if (load<int8_t>(kSlotBusy + slot) == 0 && load<int8_t>(kSlotState + slot) != 1) return;
     if (load<int8_t>(kSlotBusy + slot) != 0) {
         call::hud_draw_sprite_alpha.tail(kFrameSprite, 24.0f, top + 64.0f, 74.0f, 23.0f, kBusyZ, kFrameAlpha);
         return;

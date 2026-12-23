@@ -49,7 +49,6 @@ constexpr uint32_t kFirstEntryOffset = 16;
 // file, NUL-terminated; "." and ".." names are normalised) and its hash. Returns the record's length, or 0
 // when the record is too short to be valid.
 uint32_t parse_directory_record(uint32_t raw_address, uint32_t entry_address) {
-    GuestFrame frame(16);  // three saved registers and the return address
     const RawRecord raw(raw_address);
     const Entry entry(entry_address);
     if (raw.length() < kMinRecordLength) return 0;

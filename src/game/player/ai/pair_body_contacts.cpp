@@ -125,9 +125,7 @@ void pair_prepare_heading_distances(uint32_t pair, ContextPointer context) {
 // ai_pair_step_a_separation_scan(pair): the body-part contacts of the excluded pair, the scan of all player pairs,
 // then the separation itself (a tail jump: it returns to this function's caller).
 void pair_step_a_separation_scan(uint32_t pair) {
-    constexpr uint32_t kSavedBytes = 8;   // r13, pr
     {
-        GuestFrame frame(kSavedBytes);
         call::ai_pair_prepare_heading_distances(pair);
         call::ai_pair_scan_team_rows(pair);
     }

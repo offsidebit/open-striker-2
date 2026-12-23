@@ -33,15 +33,11 @@
 namespace vs2::game::player {
 namespace {
 
-// The frames of the eight parts: saved registers, pr and MACL, then the locals.
-constexpr uint32_t kDispatchFrame = 6 * 4 + 8 + 4;
 constexpr uint32_t kMarkFrame = 5 * 4 + 8 + 8;
 constexpr uint32_t kArcFrame = 3 * 4 + 8 + 12;
 constexpr uint32_t kHoldFrame = 5 * 4 + 4 + 8 + 16;
-constexpr uint32_t kNarrowFrame = 3 * 4 + 8;
 constexpr uint32_t kGoalFrame = 5 * 4 + 16 + 8 + 32;
 constexpr uint32_t kFocusFrame = 6 * 4 + 4 + 8 + 28;
-constexpr uint32_t kReachFrame = 6 * 4 + 16 + 8 + 24;
 
 // The action profiles: 96-byte records, numbered from the table's start.
 constexpr uint32_t kProfileTable = 0x0C135AE4, kProfileSize = 96;
@@ -329,7 +325,6 @@ void target_narrow(uint32_t record, uint32_t player) {
     uint32_t entry;
     {
         const SavedMacl savedMacl;
-        const GuestFrame frame(kNarrowFrame);
         entry = current_entry(record);
         const uint32_t code = static_cast<uint32_t>(call::player_action_code_from_angle(static_cast<uint32_t>(side_of(player)),
                                                   load<uint32_t>(record + kRecordHeading)));
@@ -652,7 +647,6 @@ bool reach_toward_goal(uint32_t record, uint32_t player, uint32_t team, uint32_t
 
 void target_reach(uint32_t record, uint32_t player, ContextPointer context) {
     const SavedMacl savedMacl;
-    const GuestFrame frame(kReachFrame);
     constexpr uint8_t kStyleOpen = 2;
     constexpr int8_t kSideCodeOpen = 2, kTrimMode = 3;
     constexpr uint32_t kProfileTrimmed = kProfileReachIn;
@@ -693,7 +687,6 @@ Fallback choose_fallback(uint32_t record, uint32_t player, ContextPointer contex
     constexpr uint8_t kClassGoal = 1;
 
     const SavedMacl savedMacl;
-    const GuestFrame frame(kDispatchFrame);
     const uint32_t entry = current_entry(record);
     const uint8_t kindOnEntry = load<uint8_t>(entry + kEntryKind);
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);

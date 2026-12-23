@@ -12,7 +12,6 @@ namespace vs2::game::player {
 // the second callee the word it reads back from there.
 void pair_step_shift_separate(uint32_t pairs) {
     {
-        GuestFrame frame(4);   // pr
         PushedWords saved{pairs};
         call::ai_pair_push_apart_midpoints(pairs);
         call::player_separate_overlapping(load<uint32_t>(saved[0]));

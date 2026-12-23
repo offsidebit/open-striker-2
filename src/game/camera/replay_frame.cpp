@@ -414,8 +414,6 @@ Next place_camera(uint32_t camera, ContextPointer context, int32_t rate) {
 
 // player_update_movement_frame @0C0D20A0 (state 11 of the camera record): see the file comment.
 void replay_frame(uint32_t camera, ContextPointer context) {
-    // r8..r13, fr12..fr15, the return address, MACL and 64 bytes of locals.
-    const GuestFrame frame(112);
     if (load<int8_t>(camera + kShot) != load<int8_t>(camera + kPreviousShot)) {
         store<int8_t>(camera + kPreviousShot, load<int8_t>(camera + kShot));
     }

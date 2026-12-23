@@ -37,7 +37,6 @@ int32_t check_facing(uint32_t first, uint32_t second, ContextPointer context) {
     constexpr int32_t kQuarter = 24575;
     constexpr int32_t kEighth = 8191;
 
-    GuestFrame frame(52);  // six saved registers, the return address and six local words
     const uint32_t team_first = load<uint32_t>(first + Player::kTeamPointer);
     const uint32_t team_second = load<uint32_t>(second + Player::kTeamPointer);
     const uint32_t code = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(second + kPlayerCode)));

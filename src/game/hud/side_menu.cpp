@@ -70,7 +70,6 @@ void draw_team_cell_row(ContextPointer context, uint32_t record, int32_t cellBas
     const uint32_t topRow = stack_argument<uint32_t>(0);
 
     const SavedMacl savedMacl;  // the original saves MACL on entry and restores it on exit
-    GuestFrame frame(160);  // r8..r13, fr12..fr15, pr, MACL and 112 bytes of locals
     const auto cursor = [record](uint32_t field) { return static_cast<int32_t>(load<int8_t>(record + field)); };
 
     // The row's four cells: icon kind (first byte) and second kind byte.
@@ -187,7 +186,6 @@ int32_t draw_side_menu_rows(ContextPointer context, uint32_t record) {
     constexpr float kPanelDepth = 0x1.04d55p-9f;  // 0.00199 (0x3B026AA8)
     constexpr float kFadeDepth = 0x1.003ee8p-9f;  // 0.001955 (0x3B001F74)
 
-    GuestFrame frame(68);  // r8..r13, fr12..fr15, pr and 24 bytes of locals
     const auto byte = [record](uint32_t field) { return load<int8_t>(record + field); };
     const auto set_byte = [record](uint32_t field, int32_t value) {
         store<int8_t>(record + field, static_cast<int8_t>(value));

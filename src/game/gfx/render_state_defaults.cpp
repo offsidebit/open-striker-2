@@ -32,10 +32,7 @@ template <size_t N>
 void fill_and_apply(uint32_t state, const StateWord (&words)[N], uint32_t apply) {
     for (const StateWord& word : words) store<uint32_t>(state + word.offset, word.value);
     for (uint32_t i = 0; i < kFloatCount; ++i) store<uint32_t>(state + kFirstFloat + 4 * i, kOneFloatBits);
-    {
-        GuestFrame frame(8);  // saved register and pr
-        call::pvr_pack_polygon_header(state);
-    }
+    call::pvr_pack_polygon_header(state);
     tail_call_game(apply, state);
 }
 

@@ -16,7 +16,6 @@ void draw_group_models_scaled(uint32_t group, ContextPointer context) {
     constexpr uint32_t kGroupCounts = 0x0C17AAD8;     // s8 per group
     constexpr uint32_t kGroupEntries = 0x0C19A26C;    // word per group: entry list
     constexpr float kScale = 0x1.666666p-1f;          // 0.7 (0x3F333333)
-    GuestFrame frame(32);   // saved r8..r13, fr15 and pr
     const uint32_t parity = load<uint32_t>(load<uint32_t>(context.address + 52) + 44) & 1;
     const uint32_t number = load<uint8_t>(group);
     const int32_t count = load<int8_t>(kGroupCounts + number);

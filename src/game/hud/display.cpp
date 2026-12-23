@@ -158,7 +158,6 @@ void display_load_variant(ContextPointer context, uint32_t recordAddress, uint32
 // bytes +2/+1 come from the next variant once p reaches 128, else from the current one. Then the mode overrides
 // of hud_display_load_variant (apply_mode_overrides).
 void display_compute_fields(ContextPointer context, uint32_t recordAddress, uint32_t variant) {
-    constexpr uint32_t kFrameBytes = 40;   // r8..r13, fr14, fr15, pr and a 4-byte local
     constexpr uint32_t kProgress = 0x04;   // u16
     constexpr uint32_t kVariantMask = 3, kWrappedVariant = 1;
     constexpr uint32_t kOffsetVariant = 3, kOffsetStart = 0x4000;
@@ -176,7 +175,6 @@ void display_compute_fields(ContextPointer context, uint32_t recordAddress, uint
     };
     const auto halfword_row = [&](uint32_t table) { return table + 8 * load<uint8_t>(record + kRowIndex); };
     {
-        GuestFrame frame(kFrameBytes);
         uint32_t blended;
         if (current == kOffsetVariant) {
             const uint32_t value = halfword(halfword_row(kHalfA) + 2 * next);
@@ -213,13 +211,9 @@ void display_compute_fields(ContextPointer context, uint32_t recordAddress, uint
 int32_t display_reset(uint32_t recordAddress) {
     constexpr uint8_t kNoMode = 0xFF;
     const DisplayRecord record(recordAddress);
-    {
-        // Saved r13 and pr.
-        GuestFrame frame(8);
-        call::hud_clear_fields(recordAddress);
-        record.set_mode(kNoMode);
-        call::hud_display_read_clock(recordAddress);
-    }
+    call::hud_clear_fields(recordAddress);
+    record.set_mode(kNoMode);
+    call::hud_display_read_clock(recordAddress);
     return call::hud_display_state_step.tail(recordAddress);
 }
 
@@ -227,11 +221,7 @@ int32_t display_reset(uint32_t recordAddress) {
 // hud_display_apply_clock (a tail call). No caller reads a result.
 void display_read_clock(uint32_t recordAddress) {
     const DisplayRecord record(recordAddress);
-    {
-        // Saved r13 and pr.
-        GuestFrame frame(8);
-        call::hud_read_clock_word(record.clock_address());
-    }
+    call::hud_read_clock_word(record.clock_address());
     call::hud_display_apply_clock.tail(recordAddress, load<uint32_t>(record.clock_address()));
 }
 
@@ -313,11 +303,7 @@ void display_apply_clock(uint32_t recordAddress, uint32_t clockWord) {
             break;
         case 2: {
             int32_t minutes;
-            {
-                // Saved r12, r13 and pr.
-                GuestFrame frame(12);
-                minutes = static_cast<int32_t>(call::util_bcd_to_int((static_cast<uint32_t>(time) >> 8) & 0xFF));
-            }
+            minutes = static_cast<int32_t>(call::util_bcd_to_int((static_cast<uint32_t>(time) >> 8) & 0xFF));
             const uint32_t pastHalfHour = (static_cast<uint32_t>(minutes) - kHalfHourMinutes) & 0xFFFF;
             record.set_transition(
                 static_cast<uint32_t>(game_div(static_cast<int32_t>(pastHalfHour << 8), kHalfHourMinutes)) & 0xFF);
@@ -347,8 +333,6 @@ int32_t display_state_step(uint32_t recordAddress) {
     const DisplayRecord record(recordAddress);
     int8_t modeBefore;
     {
-        // Saved r13, pr and the mode byte.
-        GuestFrame frame(12);
         modeBefore = record.mode();
         const uint8_t state = record.state();
         for (const Transition& transition : kTransitions) {

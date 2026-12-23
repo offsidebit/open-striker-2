@@ -146,7 +146,6 @@ int32_t bracket_draw_marker_panel_step(uint32_t record, ContextPointer context) 
     constexpr uint32_t kNoPhase = 0, kHalfPhase = 30;
     math::require_single_moves("bracket_draw_marker_panel entered with FPSCR.SZ=1");
     const SavedCalleeSavedFloats savedFloats;   // the original saves and restores fr12..fr15
-    const GuestFrame frame(148);                // r8..r13, fr12..fr15, pr and 104 bytes of locals
     const uint32_t ctx = context.address;
 
     int32_t side = s8(load<uint32_t>(ctx + kCtxControl) + kControlSide);

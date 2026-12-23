@@ -83,7 +83,6 @@ void start_sequence(ContextPointer context, uint32_t table, const StartSteps& st
     constexpr uint32_t kModeRecord = 0x08;         // context: record whose +28 / +36 words go to the dispatchers
     constexpr uint32_t kTeam = 44, kPlayer = 48;   // context: the records the dispatchers work on
     {
-        GuestFrame frame(4);    // pr
         call::match_set_state_bytes(1, 1, 1, 1);
         if (steps.matchInfo && load<int16_t>(match_state(context) + kStage) == kStageWithInfo) {
             call::hud_draw_match_info();
@@ -179,7 +178,6 @@ void sequence_e_start(ContextPointer context) {
     constexpr uint32_t kSideCounter = 956, kPlayerCounter = 260;
     constexpr uint8_t kPlayerState = 9;
     {
-        GuestFrame frame(8);    // r13 and pr
         const uint32_t side = load<uint32_t>(load<uint32_t>(context.address + kModeRecord) + kSide);
         call::match_set_state_bytes(1, 1, 1, 1);
         call::player_set_state(focus_record(context), kPlayerState);
@@ -208,7 +206,6 @@ void phase_start(ContextPointer context) {
     constexpr uint32_t kNumberRecord = 0x24, kFlag = 173, kByte = 172, kNumber = 168;
     constexpr uint32_t kStateWord40 = 40;
     {
-        GuestFrame frame(8);    // pr and the record
         if (load<int8_t>(load<uint32_t>(context.address + kNumberRecord) + kFlag) == 0) {
             store<int8_t>(load<uint32_t>(context.address + kNumberRecord) + kByte, 0);
             const uint32_t record = load<uint32_t>(context.address + kNumberRecord);
@@ -233,7 +230,6 @@ void sequence_a_wait(ContextPointer context) {
     constexpr uint32_t kActionSlot = 1;
     uint32_t team;
     {
-        GuestFrame frame(16);    // r13, r12, pr and the event
         const uint32_t sideData = side_data(context);
         const uint32_t player = active_player(context, sideData);
         const uint32_t event = current_event(context, player);
@@ -258,7 +254,6 @@ void sequence_b_wait(ContextPointer context) {
     constexpr uint32_t kFocus = 4, kActionSlot = 4;
     uint32_t team;
     {
-        GuestFrame frame(16);    // r13, r12, r11 and pr
         const uint32_t sideData = side_data(context);
         const uint32_t player = active_player(context, sideData);
         const uint32_t event = current_event(context, player);
@@ -291,7 +286,6 @@ void sequence_c_wait(ContextPointer context) {
     constexpr int32_t kFirstSlot = 7, kLastSlot = 18;
     uint32_t team, slot;
     {
-        GuestFrame frame(16);    // r13, r12, r11 and pr
         const uint32_t sideData = side_data(context);
         const uint32_t player = active_player(context, sideData);
         const uint32_t event = current_event(context, player);
@@ -347,7 +341,6 @@ void resume_check(ContextPointer context) {
     constexpr uint8_t kKindNormal = 2;
     constexpr int16_t kStagePlayerReset = 10;
     {
-        GuestFrame frame(8);    // r13 and pr
         const uint32_t timer = match_state(context) + kStepTimer;
         store<int32_t>(timer, static_cast<int32_t>(load<uint32_t>(timer) - 1));
         if (load<int8_t>(kPending) == 0 && call::replay_playback_step() == 0) {
@@ -400,7 +393,6 @@ void set_mode(ContextPointer context, uint32_t mode) {
     constexpr uint32_t kSavedScene = 0x0C25B764, kWord25b770 = 0x0C25B770;
     constexpr int16_t kKeepWord8A = 10, kKeepWord8B = 3, kReleaseMode = 7;
     {
-        GuestFrame frame(8);    // r13 and pr
         store<int16_t>(match_state(context) + kMode, static_cast<int16_t>(mode >= kModeCount ? 0 : mode));
         store<int16_t>(match_state(context) + kScene, 0);
         store<int8_t>(kSavedScene, 0);

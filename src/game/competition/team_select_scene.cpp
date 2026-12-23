@@ -72,7 +72,6 @@ int32_t team_select_begin(ContextPointer context) { return advance_substate(cont
 // track 43 for the group stage, 481 and 29 otherwise), updates the screen's assets and group 29, resets the
 // session record and sets its step (3) and selection bytes by the match mode. Returns the new sub-state.
 int32_t team_select_set_up(ContextPointer context) {
-    const GuestFrame frame(8);   // r13 and the return address
     call::sprite_layer_clear_flags_all_thunk();
     call::util_init_six_slots();
     if (match_mode(context) == 1) {
@@ -119,7 +118,6 @@ int32_t team_select_set_up(ContextPointer context) {
 // 28 (a tail call).
 void team_select_run_screen(ContextPointer context) {
     {
-        const GuestFrame frame(12);   // r12, r13 and the return address
         call::sprite_layer_clear_flags_all();
         call::hud_place_panel_cells(4u);
         place_title_sprites(match_mode(context));
@@ -167,7 +165,6 @@ void team_select_run_screen(ContextPointer context) {
 void team_select_start_match(ContextPointer context) {
     uint32_t slot;
     {
-        const GuestFrame frame(12);   // r12, r13 and the return address
         call::sprite_layer_clear_flags_all();
         call::asset_group_release_all(team_select_asset_group(match_mode(context)));
         call::asset_group_release_all(29u);

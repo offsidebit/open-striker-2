@@ -81,8 +81,6 @@ int32_t option_gate(ContextPointer context, uint32_t slot, uint32_t player, uint
     const uint32_t code = stack_argument<uint8_t>(0);
     const uint32_t time = stack_argument<uint32_t>(1);
     SavedMacl savedMacl;
-    // r8-r13, pr, macl and 12 bytes of locals.
-    GuestFrame frame(44);
 
     const auto context_word = [&](uint32_t offset) { return load<uint32_t>(context.address + offset); };
     const auto world = [&]() { return context_word(kContextWorld); };

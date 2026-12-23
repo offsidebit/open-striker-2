@@ -60,8 +60,6 @@ void setup_restart(ContextPointer context) {
     const auto substate = [&] { return load<int16_t>(match.match_state() + kStateSubstate); };
 
     {
-        // Saved r8..r13 and pr.
-        GuestFrame frame(28);
         store<uint32_t>(record(kContextRecord8) + kRecord8Word112, 2);
         store<int32_t>(record(kContextRecord8) + kRecord8Word120, -2);
         call::replay_begin();

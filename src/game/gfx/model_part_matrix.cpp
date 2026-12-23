@@ -115,7 +115,6 @@ void model_part_points_to_view(uint32_t record) {
     constexpr uint32_t kAnchorX = 1136, kAnchorY = 3484, kAnchorZ = 1144;
     constexpr uint32_t kPoints = 188, kResults = 740, kPointBytes = 12;
     constexpr int kPointCount = 2;
-    GuestFrame frame(48);   // r11-r13, fr14, fr15, pr and 24 bytes of locals
     const float referenceX = load<float>(record + kReferenceX);
     const float referenceZ = load<float>(record + kReferenceZ);
     call::gfx_mtx_push(0);

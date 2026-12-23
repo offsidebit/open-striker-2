@@ -13,7 +13,6 @@ namespace vs2::game::player {
 // (+16 of the clock record), the team's markers (+776/+792/+796), the state record's flags and the record's own
 // bytes decides. A last check asks the field-0x78 helper for the player's marker, 10 and 18 passing.
 int32_t player_mode_gate_check(uint32_t record, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 4;  // pr
     constexpr uint32_t kRecordSide = 12, kRecordOwner = 4, kRecordFlag185 = 185, kRecordMode = 23, kRecordFlag65 = 65;
     constexpr uint32_t kRecordFloat = 148, kRecordCounter = 76;
     constexpr uint32_t kTeamMarkerFirst = 776, kTeamMarkerA = 792, kTeamMarkerB = 796;
@@ -24,7 +23,6 @@ int32_t player_mode_gate_check(uint32_t record, ContextPointer context) {
     constexpr uint32_t kNone = 0xFFFFFFFE;
     const float kFloatLimit = float_from_bits(0x40A00000);  // 5.0
     const MatchContext ctx(context);
-    const GuestFrame frame(kFrameBytes);
     const uint32_t team = ctx.team(load<int8_t>(record + kRecordSide));
     const uint32_t phase = load<uint32_t>(ctx.state());
     auto clock_mode = [&]() {

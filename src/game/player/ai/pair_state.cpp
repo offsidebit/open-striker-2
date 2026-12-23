@@ -59,7 +59,6 @@ Outcome kind_two_outcome(uint32_t player, uint32_t profile, Outcome onMatch) {
 }
 
 Outcome decide(uint32_t player, uint32_t other, uint32_t ctx) {
-    GuestFrame frame(28);  // five saved registers, the return address and one local word
     const uint32_t profile = load<uint32_t>(other + kOtherProfile);
 
     if (load<int8_t>(player + kPlayerActive) == 1) {

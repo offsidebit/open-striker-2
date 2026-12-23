@@ -72,9 +72,6 @@ constexpr float kSecondLayerScale = 0x1.555554p-1f;    // 0.666666627 (0x3F2AAAA
 constexpr float kOverviewAlpha = 0.5f;
 constexpr float kMarkX = 120.0f, kCpuMarkX = 108.0f;
 
-// r8..r13, fr12..fr15, pr, macl and 20 bytes of locals.
-constexpr uint32_t kFrameBytes = 68;
-
 int32_t byte_at(uint32_t record, uint32_t offset) { return load<int8_t>(record + offset); }
 uint32_t word_index(int32_t index, uint32_t size) { return size * static_cast<uint32_t>(index); }
 int32_t team_of(uint32_t record, int32_t entrant) { return load<int8_t>(record + kCells + word_index(entrant, 2) + 1); }
@@ -312,7 +309,6 @@ void draw_overview(uint32_t record) {
 // Draws everything up to the remaining-entrants numbers; true when the second of them is still due (the original
 // draws it with a tail jump after popping its frame).
 bool draw_grid(uint32_t record, uint32_t context) {
-    const GuestFrame frame(kFrameBytes);
     const int32_t screen = byte_at(record, kState);
     if (screen == kChoosing || screen == kLeaving || screen == kConfirmYes || screen == kConfirmNo) {
         int32_t shownTeam = load<int8_t>(group_list(record) + 1 + static_cast<uint32_t>(byte_at(record, kCursorItem)));

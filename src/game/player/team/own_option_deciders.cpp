@@ -211,8 +211,6 @@ void own_option_decider(uint32_t side, ContextPointer context) {
 // record get, by the mode, the indexed action (no choice, or mode 2), the idle request (mode 0) or by their number
 // mod 3 the request (0, 24, 3) or one of the third tables (mode 1).
 void own_option_decider_phase9(uint32_t side, ContextPointer context) {
-    // r8..r13 and pr.
-    const GuestFrame frame(28);
     const MatchContext ctx(context);
     const uint32_t team = ctx.team(static_cast<int32_t>(side & 0xFF));
     const uint8_t choice = load<uint8_t>(context_word(context, kCtxControl) + kControlChoice);

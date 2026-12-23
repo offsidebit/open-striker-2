@@ -20,8 +20,6 @@ constexpr uint32_t kAllLists = 15;
 // with parameter 0, then flushes the lists of mask 15 with the four values (the mask as the stacked fifth argument).
 void open_list_window(uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
     constexpr uint32_t kOpenParam = 0;
-    // Saved pr and 20 bytes of locals (the four values and the mask).
-    GuestFrame frame(24);
     call::ta_write_header_word(kHeaderUnused, kOpenParam);
     PushedWords mask{kAllLists};
     call::ta_flush_lists_by_mask(a, b, c, d);
@@ -53,8 +51,6 @@ void draw_list_header(uint32_t row) {
         {40.0f, 26.0f, 20585, 120.0f}, {264.0f, 14.0f, 20586, 272.0f}, {392.0f, 7.0f, 20587, 392.0f},
         {456.0f, 8.0f, 20588, 472.0f}, {528.0f, 8.0f, 20584, 528.0f},
     };
-    // Saved r11..r13, fr12..fr15, pr and a local (the row).
-    GuestFrame frame(36);
     const auto scaled_depth = [&](float factor) { return call::sprite_layer_get_scale(kHeaderLayer) * factor; };
     // float(row) as the original converts it: signed, then 2^32 added for a negative word.
     float rowValue = static_cast<float>(static_cast<int32_t>(row));

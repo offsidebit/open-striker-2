@@ -14,12 +14,9 @@ void draw_line_segments() {
     constexpr uint32_t kLineList = 0x0C199F78;
     constexpr float kLineWidth = 2.0f, kSegmentLength = 64.0f;
     gfx::vector_unit::require_single_moves("stadium_draw_line_segments with FPSCR.SZ=1");
-    {
-        GuestFrame frame(4);   // pr
-        gfx::vector_unit::load_matrix(call::gfx_get_matrix_block());
-        call::gfx_set_line_width(kLineWidth);
-        call::gfx_set_line_segment_length(kSegmentLength);
-    }
+    gfx::vector_unit::load_matrix(call::gfx_get_matrix_block());
+    call::gfx_set_line_width(kLineWidth);
+    call::gfx_set_line_segment_length(kSegmentLength);
     call::gfx_draw_line_list_mod.tail(kLineList);
 }
 

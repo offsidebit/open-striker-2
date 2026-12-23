@@ -22,7 +22,6 @@ constexpr uint32_t kStateRankLevel = 1;       // AI state: u8, the team's aggres
 void ai_player_tick(uint32_t controller, ContextPointer context) {
     const uint32_t player = load<uint32_t>(controller + kControllerPlayer);
     {
-        GuestFrame frame(16);   // three saved registers and the return address
         if (call::ai_step_select_refresh(controller) != 0) return;
         const int32_t stepIndex = load<int8_t>(controller + kControllerStep);
         const uint32_t step = load<uint32_t>(context.address + kContextSteps + 4 * static_cast<uint32_t>(stepIndex));

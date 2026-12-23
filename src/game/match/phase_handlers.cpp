@@ -480,7 +480,6 @@ uint32_t goal_records_step(ContextPointer context) {
     constexpr uint8_t kRecordCount = 13;
     uint32_t index;
     {
-        GuestFrame frame(8);  // saved register and pr
         store<int16_t>(kFrameCounter, static_cast<int16_t>(load<int16_t>(kFrameCounter) + 1));
         if (static_cast<uint16_t>(load<int16_t>(kFrameCounter)) == kClearFrame) {
             uint32_t entry = kPlayerPointers;
@@ -526,7 +525,6 @@ void timed_restart_step(ContextPointer context) {
     constexpr int32_t kTimer = 360;
     uint32_t next;
     {
-        GuestFrame frame(4);  // saved pr
         call::match_set_state_bytes(1, 1, 1, 1);
         if (load<int16_t>(match_state(context) + kStateMode) == kMainMode) {
             call::hud_update_panel(load<uint32_t>(kPanelValue));
@@ -569,8 +567,6 @@ void timed_restart_wait_step(ContextPointer context) {
     };
     uint32_t slot;
     {
-        // Saved r13, pr and a local (the kind record).
-        GuestFrame frame(12);
         const int32_t kind = load<int16_t>(player_object() + kObjectKind);
         const uint32_t kindRecord = load<uint32_t>(load<uint32_t>(context.address + kKindTable) + 4 * kind);
         if (load<uint32_t>(holder + kMarkerHidden) == 0) {

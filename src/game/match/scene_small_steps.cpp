@@ -30,10 +30,7 @@ void count_up_state_field(ContextPointer context, uint32_t offset) {
 // 0C25B764, then counts the counter up.
 void scene_setup_counter(ContextPointer context) {
     constexpr uint32_t kRecordedStep = 0x0C25B764;
-    {
-        GuestFrame frame(4);   // saved pr
-        call::match_setup();
-    }
+    call::match_setup();
     const uint32_t state = MatchContext(context).match_state();
     store<uint8_t>(kRecordedStep, static_cast<uint8_t>(load<int16_t>(state + kStateStepCounter)));
     count_up_state_field(context, kStateStepCounter);
@@ -43,11 +40,8 @@ void scene_setup_counter(ContextPointer context) {
 // (a tail jump) when the word at 0C2DCEBC is set.
 void scene_pick_active_slot() {
     constexpr uint32_t kUndoRequest = 0x0C2DCEBC;
-    {
-        GuestFrame frame(4);   // saved pr
-        call::match_pick_active_slot();
-        call::match_dispatch_state();
-    }
+    call::match_pick_active_slot();
+    call::match_dispatch_state();
     if (load<uint32_t>(kUndoRequest) != 0) call::match_undo_setup.tail();
 }
 
@@ -58,16 +52,13 @@ void reset_vars_release_slots(ContextPointer context) {
     constexpr uint32_t kSettingsByte = 0x0C2DB4B4, kChosenByte = 0x0C349F2A, kSlotTable = 0x0C1A191C;
     constexpr uint32_t kTimerByte = 0x0C349F1E, kFlagByte = 0x0C349F1F;
     constexpr uint32_t kAssetGroup = 25;
-    {
-        GuestFrame frame(4);   // saved pr
-        call::match_reset_vars(0u);
-        call::sprite_layer_clear_flags_all();
-        call::asset_group_release_all(kAssetGroup);
-        store<uint8_t>(kChosenByte, load<uint8_t>(kSettingsByte));
-        call::asset_slot_update(static_cast<uint32_t>(load<uint8_t>(kSlotTable + load<uint8_t>(kChosenByte))));
-        store<uint8_t>(kTimerByte, 20);
-        store<uint8_t>(kFlagByte, 1);
-    }
+    call::match_reset_vars(0u);
+    call::sprite_layer_clear_flags_all();
+    call::asset_group_release_all(kAssetGroup);
+    store<uint8_t>(kChosenByte, load<uint8_t>(kSettingsByte));
+    call::asset_slot_update(static_cast<uint32_t>(load<uint8_t>(kSlotTable + load<uint8_t>(kChosenByte))));
+    store<uint8_t>(kTimerByte, 20);
+    store<uint8_t>(kFlagByte, 1);
     count_up_state_field(context, kStateStepCounter);
 }
 
@@ -76,7 +67,6 @@ void reset_vars_release_slots(ContextPointer context) {
 void reset_requested_slots() {
     constexpr uint32_t kRequests = 0x0C25B768;
     constexpr uint32_t kSides = 2;
-    GuestFrame frame(20);   // saved r10..r13 and pr
     for (uint32_t side = 0;;) {
         if (load<uint32_t>(kRequests + 4 * side) == 1) call::player_reset_slot_request(side);
         if (++side >= kSides) break;
@@ -87,10 +77,7 @@ void reset_requested_slots() {
 // match_play_phase_after_cue_127 @0C0C4936: sound cue 12 with argument 127, then match_set_play_phase(0) (a tail
 // jump).
 void play_phase_after_cue() {
-    {
-        GuestFrame frame(4);   // saved pr
-        call::snd_cue_cmd_12(127u);
-    }
+    call::snd_cue_cmd_12(127u);
     call::match_set_play_phase.tail(0u);
 }
 
@@ -106,10 +93,7 @@ void advance_step_and_dispatch(ContextPointer context) {
 // match_snd_channel_release_step @0C0C59BE: releases sound channels 10 down to 5, then goes on with
 // match_release_assets_and_switch (a tail jump).
 void release_channels_and_switch() {
-    {
-        GuestFrame frame(8);   // saved r13 and pr
-        for (uint32_t channel = 10; channel >= 5; --channel) call::snd_channel_release(channel);
-    }
+    for (uint32_t channel = 10; channel >= 5; --channel) call::snd_channel_release(channel);
     call::match_release_assets_and_switch.tail();
 }
 

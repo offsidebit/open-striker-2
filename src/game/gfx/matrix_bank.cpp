@@ -108,14 +108,11 @@ uint32_t gfx_save_matrix_pair() {
 // matrix is pushed first and restored at the end (the original pops by tail call).
 void gfx_reset_model_matrix() {
     vector_unit::require_single_moves("gfx_reset_model_matrix entered with FPSCR.SZ=1");
-    {
-        GuestFrame frame(4);   // pr
-        call::gfx_mtx_push(0);
-        call::camera_select_matrix_stack(1);
-        vector_unit::load_identity();
-        vector_unit::store_matrix(kModelMatrix);
-        call::camera_select_matrix_stack(1);
-    }
+    call::gfx_mtx_push(0);
+    call::camera_select_matrix_stack(1);
+    vector_unit::load_identity();
+    vector_unit::store_matrix(kModelMatrix);
+    call::camera_select_matrix_stack(1);
     call::gfx_mtx_pop.tail(1);
 }
 
@@ -125,10 +122,7 @@ void gfx_camera_look_at_obj_save(uint32_t object) {
     vector_unit::require_single_moves("gfx_camera_look_at_obj_save entered with FPSCR.SZ=1");
     constexpr uint32_t kTarget = 24;
     vector_unit::load_identity();
-    {
-        GuestFrame frame(8);   // pr and the argument
-        call::camera_look_at(object, object + kTarget, 0);
-    }
+    call::camera_look_at(object, object + kTarget, 0);
     call::gfx_save_matrix_pair.tail();
 }
 

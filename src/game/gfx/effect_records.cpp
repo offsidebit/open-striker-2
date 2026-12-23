@@ -15,8 +15,6 @@ constexpr uint32_t kRecordTypeTag = 0x70AE;   // stored at +4
 // Resets an effect record: runs the two (empty) hooks around setting its type tag, then 0C0CBF40 on it, and
 // clears the state bytes at +9 and +8. Returns 0.
 int32_t effect_record_reset(uint32_t record) {
-    constexpr uint32_t kFrameBytes = 8;   // saved r13 and pr
-    GuestFrame frame(kFrameBytes);
     call::effect_record_reset_before_hook_noop();
     const EffectRecord effect(record);
     effect.set_type_tag(kRecordTypeTag);
@@ -30,9 +28,7 @@ int32_t effect_record_reset(uint32_t record) {
 // Points the current-effect global (0C2E1F50) at the record at 0C2E1DC4 and resets it (through the global).
 void effect_record_init() {
     constexpr uint32_t kCurrentEffect = 0x0C2E1F50, kEffectRecord = 0x0C2E1DC4;
-    constexpr uint32_t kFrameBytes = 8;       // saved pr and a local
     store<uint32_t>(kCurrentEffect, kEffectRecord);
-    GuestFrame frame(kFrameBytes);
     call::effect_record_reset(load<uint32_t>(kCurrentEffect));
 }
 

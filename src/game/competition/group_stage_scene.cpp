@@ -50,7 +50,6 @@ void clear_view_state() {
 // Sub-state 0: normally moves on with the resume flag cleared, returning 0; with the resume flag set it clears it,
 // resets the match variables and jumps to sub-state 6, returning that (what the original leaves in r0).
 int32_t group_stage_begin(ContextPointer context) {
-    const GuestFrame frame(4);   // the saved return address
     const uint32_t group = group_record();
     if (load<uint8_t>(group + kGroupResume) == 1) {
         store<uint8_t>(group + kGroupResume, 0);
@@ -68,51 +67,48 @@ int32_t group_stage_begin(ContextPointer context) {
 // and shows the cursor's group. Then it plays the stage's music (first pass: assets 43, track 32; later: assets
 // 42, track 32 and effect 207), moves on and ranks the tables, and places the panel cells (a tail call).
 void group_stage_advance(ContextPointer context) {
-    {
-        const GuestFrame frame(16);   // r11..r13 and the return address
-        call::screen_fade_reset();
-        call::player_advance_wrapping_counter(group_record());
-        clear_view_state();
-        store<uint8_t>(group_byte(kGroupShown), 0);
-        for (int32_t cell = 0;;) {
-            if (load<int8_t>(group_byte(kGroupCells + 2 * static_cast<uint32_t>(cell))) != kUnattendedMark) {
-                // math_div_int; the original then leaves the loop (its counter becomes the cell count).
-                store<uint8_t>(group_byte(kGroupShown), static_cast<uint8_t>(game_div(cell, kCellsPerGroup)));
-                break;
-            }
-            if (++cell >= kCellCount) break;
-            loop_back_edge(0x0C0992F4);
+    call::screen_fade_reset();
+    call::player_advance_wrapping_counter(group_record());
+    clear_view_state();
+    store<uint8_t>(group_byte(kGroupShown), 0);
+    for (int32_t cell = 0;;) {
+        if (load<int8_t>(group_byte(kGroupCells + 2 * static_cast<uint32_t>(cell))) != kUnattendedMark) {
+            // math_div_int; the original then leaves the loop (its counter becomes the cell count).
+            store<uint8_t>(group_byte(kGroupShown), static_cast<uint8_t>(game_div(cell, kCellsPerGroup)));
+            break;
+        }
+        if (++cell >= kCellCount) break;
+        loop_back_edge(0x0C0992F4);
+    }
+    if (load<int8_t>(group_byte(kGroupRound)) < kRounds) {
+        if (load<int8_t>(group_byte(kGroupMatch)) == 0 || call::group_advance_cursor(group_record()) == 0) {
+            call::group_simulate_marked(group_record());
+            call::group_advance_cursor(group_record());
         }
         if (load<int8_t>(group_byte(kGroupRound)) < kRounds) {
-            if (load<int8_t>(group_byte(kGroupMatch)) == 0 || call::group_advance_cursor(group_record()) == 0) {
-                call::group_simulate_marked(group_record());
-                call::group_advance_cursor(group_record());
-            }
-            if (load<int8_t>(group_byte(kGroupRound)) < kRounds) {
-                const uint32_t group = group_record();
-                store<uint8_t>(group + kGroupShown, static_cast<uint8_t>(load<int8_t>(group + kGroupNext)));
-            }
+            const uint32_t group = group_record();
+            store<uint8_t>(group + kGroupShown, static_cast<uint8_t>(load<int8_t>(group + kGroupNext)));
         }
-        switch (load<int8_t>(group_byte(kGroupMusic))) {
-            case 0:
-                call::asset_slot_update(43u);
-                call::snd_channel_load_sound(512u, kChannelB, 32u);
-                call::snd_channel_load_sound(484u, kChannelA, 4u);
-                call::snd_play_track(32);
-                break;
-            case 2: store<uint8_t>(group_byte(kGroupMusic), 1); [[fallthrough]];
-            case 1:
-                call::asset_slot_update(42u);
-                call::snd_channel_load_sound(514u, kChannelA, 32u);
-                call::snd_channel_load_sound(484u, kChannelB, 4u);
-                call::snd_play_track(32);
-                call::snd_play_se_command_3(207u);
-                break;
-            default: break;
-        }
-        advance_substate(context, 1);
-        call::hud_rank_three_stat_columns(group_record());
     }
+    switch (load<int8_t>(group_byte(kGroupMusic))) {
+        case 0:
+            call::asset_slot_update(43u);
+            call::snd_channel_load_sound(512u, kChannelB, 32u);
+            call::snd_channel_load_sound(484u, kChannelA, 4u);
+            call::snd_play_track(32);
+            break;
+        case 2: store<uint8_t>(group_byte(kGroupMusic), 1); [[fallthrough]];
+        case 1:
+            call::asset_slot_update(42u);
+            call::snd_channel_load_sound(514u, kChannelA, 32u);
+            call::snd_channel_load_sound(484u, kChannelB, 4u);
+            call::snd_play_track(32);
+            call::snd_play_se_command_3(207u);
+            break;
+        default: break;
+    }
+    advance_substate(context, 1);
+    call::hud_rank_three_stat_columns(group_record());
     call::hud_place_panel_cells.tail(4u);
 }
 
@@ -121,33 +117,29 @@ void group_stage_advance(ContextPointer context) {
 // the view state and the resume flag, skips sub-state 3, starts the final tables' assets and music (sound 485,
 // track 33) and plays effect 197 (a tail call).
 void group_stage_side_menu(ContextPointer context) {
-    {
-        const GuestFrame frame(12);   // r12, r13 and the return address
-        if (call::hud_draw_side_menu_rows(group_record()) == 0) return;
-        call::asset_group_release_all(43u);
-        call::asset_group_release_all(42u);
-        if (load<int8_t>(group_byte(kGroupRound)) < kRounds) {
-            call::snd_channel_release(kChannelA);
-            call::snd_channel_release(kChannelB);
-            advance_substate(context, 1);
-            return;
-        }
-        call::hud_rank_three_stat_columns(group_record());
-        clear_view_state();
-        store<uint8_t>(group_byte(kGroupResume), 0);
-        advance_substate(context, 2);
-        call::asset_slot_update(43u);
+    if (call::hud_draw_side_menu_rows(group_record()) == 0) return;
+    call::asset_group_release_all(43u);
+    call::asset_group_release_all(42u);
+    if (load<int8_t>(group_byte(kGroupRound)) < kRounds) {
+        call::snd_channel_release(kChannelA);
         call::snd_channel_release(kChannelB);
-        call::snd_channel_load_sound(485u, kChannelB, 4u);
-        call::snd_play_track(33);
+        advance_substate(context, 1);
+        return;
     }
+    call::hud_rank_three_stat_columns(group_record());
+    clear_view_state();
+    store<uint8_t>(group_byte(kGroupResume), 0);
+    advance_substate(context, 2);
+    call::asset_slot_update(43u);
+    call::snd_channel_release(kChannelB);
+    call::snd_channel_load_sound(485u, kChannelB, 4u);
+    call::snd_play_track(33);
     call::snd_play_se_command_3.tail(197u);
 }
 
 // Sub-state 3: prepares the next group match and puts up its stadium board: board 4 with the round (1-based) for
 // the first two rounds, then board 2 or 3 at random (20%), and ends the match setup as usual.
 void group_stage_prepare_match(ContextPointer context) {
-    const GuestFrame frame(12);   // r12, r13 and the return address
     call::group_prepare_match(group_record());
     if (load<int8_t>(group_byte(kGroupRound)) < 2)
         show_stadium_board(context, 4, load<int8_t>(group_byte(kGroupRound)) + 1);

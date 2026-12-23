@@ -57,7 +57,6 @@ bool drive_usable(uint32_t drive, const DriveRecord& record) {
 int32_t transfer_whole_card(uint32_t drive, uint32_t buffer, uint32_t stepsField, uint32_t transfer,
                             uint32_t loopHead) {
     const DriveRecord record = drive_record(drive);
-    GuestFrame frame(28);  // six saved registers and pr
     record.set_steps_done(1);
     record.set_steps_total(kind_steps(record, stepsField));
     for (int32_t block = 0; block < DriveHeader(record.header()).table_limit() + 1; ++block, buffer += kBlockBytes) {
@@ -111,7 +110,6 @@ int32_t vmu_find_spare_block(uint32_t drive, uint32_t value) {
 // (its FAT block count), among the spare blocks after the user blocks: the highest free block is taken as the run's
 // end and the run checked downwards; a block in use moves the search below it. -1 when no run fits.
 int32_t vmu_find_spare_fat_run(uint32_t drive) {
-    GuestFrame frame(32);  // seven saved registers and pr
     const DriveRecord record = drive_record(drive);
     const uint32_t header = record.header();
     const int32_t low = load<int32_t>(header + kHeaderUserBlocks);

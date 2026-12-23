@@ -46,8 +46,6 @@ uint32_t image_crc(uint32_t image) {
 // step (a tail jump in the original).
 void image_reset() {
     {
-        constexpr uint32_t kSavedBytes = 8;
-        GuestFrame frame(kSavedBytes);
         store<uint32_t>(kRandomSeed, 0);
         const uint32_t image = kStatsBlock + kImageOffset;
         call::mem_fill_u32(image, 0u, kImageBytes);

@@ -146,10 +146,8 @@ void ball_rt_struct_copy_request(uint32_t side, ContextPointer context) {
 // while a hold is pending (0C25B77C) 0x0C139F00 16/1 when the team flag +192 is 1, else 0x0C139ED0 15/1; otherwise
 // 0x0C139EA0 15/1 when the flag is 1, else 0x0C139E70 13/1.
 void ball_set_action_request_block(uint32_t side, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 28;  // six registers and pr
     constexpr uint32_t kHoldFlagTable = 0x0C139F00, kHoldTable = 0x0C139ED0;
     constexpr uint32_t kFlagTable = 0x0C139EA0, kPlainTable = 0x0C139E70;
-    const GuestFrame frame(kFrameBytes);
     const uint32_t team = team_of(context, side);
     for (int32_t number = load<int32_t>(team + kTeamFirst); !(number > load<int32_t>(team + kTeamLast)); ++number) {
         loop_back_edge(0x0C0B876C);
@@ -169,11 +167,9 @@ void ball_set_action_request_block(uint32_t side, ContextPointer context) {
 // 0..10 (rand_float_abs * 11, truncated): 0..2 0x0C1396C0 0/6, 3..6 0x0C1396E0 0/6, 7..8 0x0C139CF0 15/5 when the
 // team flag +192 is 1 (else 13/5), and 9..10 0x0C139740 0/6.
 void ball_rand_action_request(uint32_t side, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 32;  // six registers, fr15 and pr
     constexpr uint32_t kListBytes = 44;
     constexpr uint32_t kTableLow = 0x0C1396C0, kTableMid = 0x0C1396E0, kTableFlag = 0x0C139CF0, kTableHigh = 0x0C139740;
     const float kPicks = 11.0f;  // 0x41300000
-    const GuestFrame frame(kFrameBytes);
     for (uint32_t offset = 0;;) {
         const uint32_t number = load<uint32_t>(team_of(context, side) + kTeamFirst + offset);
         const uint32_t ai = ai_of_player(context, number);

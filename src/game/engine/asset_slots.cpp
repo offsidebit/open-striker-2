@@ -20,8 +20,6 @@ int32_t asset_slot_update(uint32_t group) {
     constexpr uint32_t kEntryIndex = 4, kEntryOffset = 8, kEntryExtra = 12, kEntryExtraData = 16;
     constexpr uint32_t kExtraHeaderA = 4, kExtraHeaderB = 8;
     constexpr uint32_t kBindBase = 0x0C2D8268;            // word passed to the loader and to every bind
-    constexpr uint32_t kFrameBytes = 28 + 12;             // six saved registers, the return address and locals
-    GuestFrame frame(kFrameBytes);
 
     const uint32_t record = kGroupTable + group * kGroupStride;
     call::gfx_set_mode(load<uint32_t>(record + kGroupModeWord));

@@ -48,7 +48,6 @@ constexpr uint32_t kCloseSoundA = 286, kCloseSoundB = 285;
 
 constexpr uint32_t kStepFrameBytes = 32;  // r8..r13, the return address and one local word
 constexpr uint32_t kLayoutLocal = 0;  // that local: the default layout (see below)
-constexpr uint32_t kScreenFrameBytes = 12;  // r13, fr15 and the return address
 
 // The fade at the end of the screen.
 constexpr uint32_t kFadeSprite = 17856;
@@ -172,7 +171,6 @@ void step_bracket_screen(uint32_t record, ContextPointer context) {
 int32_t run_bracket_screen(uint32_t record) {
     {
         const SavedCalleeSavedFloats savedFloats;  // the original saves and restores fr15
-        const GuestFrame frame(kScreenFrameBytes);
         call::sprite_layer_clear_flags_all();
         call::hud_place_panel_cells(4u);
         const int32_t step = s8(record + kStep);

@@ -35,7 +35,6 @@ void pick_choice_table(uint32_t record, ContextPointer context) {
     constexpr float kKeepChance = 0x1.666666p-1f;  // game value 0.699999988 (0x3F333333)
     constexpr int8_t kRefused = -2;
 
-    GuestFrame frame(20);  // three saved registers, saved fr15 and the return address
     const uint32_t side = load<uint32_t>(context.address + kContextSides + 4 * load<uint8_t>(record + kRecordSide));
     if (load<uint32_t>(side + kSideReady) == 0) return;
 
@@ -88,7 +87,6 @@ void pick_pass_code(uint32_t table_owner, uint32_t player, uint32_t result, Cont
     constexpr uint8_t kStoredSpecial = 5;
     constexpr int16_t kPhaseTwo = 2;
 
-    GuestFrame frame(20);  // four saved registers and the return address
     const int32_t slot = load<int8_t>(player + kPlayerSlot);
     const uint32_t side = load<uint32_t>(context.address + kContextSides + 4 * static_cast<uint32_t>(slot));
     const auto put = [&](int8_t code, int8_t flag) {

@@ -28,7 +28,6 @@ SpriteLayerEntry sprite_entry(uint32_t index) {
 
 // Sends the view/projection state to the hardware when its dirty bits are set, then clears those bits (0x70).
 void gfx_flush_dirty_state() {
-    GuestFrame frame(8);  // saved r13 and pr
     constexpr uint32_t kDirtyProjection = 0x40, kDirtyView = 0x30;
     const uint32_t flags = render_state.flags();
     if (flags & kDirtyProjection) call::camera_update_projection();
@@ -38,7 +37,6 @@ void gfx_flush_dirty_state() {
 
 // Flushes the dirty state, then the fade/scale update when its bit (0x08) is set.
 void gfx_flush_dirty_state_and_scale() {
-    GuestFrame frame(4);  // pr
     constexpr uint32_t kDirtyScale = 0x08;
     gfx_flush_dirty_state();
     if (render_state.flags() & kDirtyScale) call::gfx_update_fog_table();
@@ -49,10 +47,7 @@ void gfx_flush_dirty_state_and_scale() {
 void gfx_flush_frame() {
     constexpr uint32_t kFlushing = 0x0C1BAF1C;
     store<uint32_t>(kFlushing, 1);
-    {
-        GuestFrame frame(4);  // pr
-        call::ta_queue_frame_lists();
-    }
+    call::ta_queue_frame_lists();
     store<uint32_t>(kFlushing, 0);
     call::pvr_flip_wait.tail();
 }
@@ -90,7 +85,6 @@ void gfx_mtx_copy16(uint32_t destination, uint32_t source) {
 
 // Applies the per-layer offset to every sprite layer. The count is re-read each time round.
 void sprite_layer_draw_all() {
-    GuestFrame frame(12);  // saved r13, r14 and pr
     for (int32_t index = 0; index < load<int32_t>(kSpriteLayerCount); ++index) call::sprite_layer_draw_with_offset(index);
 }
 
@@ -146,7 +140,6 @@ void gfx_set_color_u8x3(int32_t red, int32_t green, int32_t blue) {
 
 // 0 when the VMU/TA slot flag is clear, else -1.
 int32_t ta_check_idle(uint32_t slot) {
-    GuestFrame frame(4);  // pr
     return call::vmu_get_slot_flag(slot) == 0 ? 0 : -1;
 }
 
@@ -154,7 +147,6 @@ int32_t ta_check_idle(uint32_t slot) {
 // (consecutive across the four) and the same word pair (value at `valueAddress`, zero) twice. The first three
 // vertices are flagged 0xE0000000, the last 0xF0000000 (end of strip). The empty hook is told where each ends.
 void ta_write_strip_vertex(uint32_t destination, uint32_t source, uint32_t valueAddress) {
-    GuestFrame frame(32);  // saved r8..r14 and pr
     constexpr uint32_t kHook = 0x0C0375AA;
     constexpr uint32_t kStripFlag = 0xE0000000, kEndFlag = 0xF0000000;
     constexpr uint32_t kVertexCount = 4;
@@ -335,7 +327,6 @@ void gfx_set_slot_position(uint32_t index, int32_t x, int32_t y) {
 // Clips the segment (a, b) against the near plane at the shared near distance (z at +8 of each point), moving the
 // end point that lies behind it onto the plane. Returns 0 when both points are behind it, else 1.
 int32_t gfx_clip_line_near(uint32_t a, uint32_t b) {
-    GuestFrame frame(12);  // saved r13, r14 and pr
     constexpr uint32_t kNearPlane = 0x0C20E19C;
     const float near = load<float>(kNearPlane);
     if (near > Float3(a).z()) {
@@ -371,7 +362,6 @@ void effect_draw_model(uint32_t effect) {
 // Applies pending render-state changes: bit 0 fog (density, table and colour), bit 1 a default state table,
 // bit 7 the palette. Each bit is cleared as it is handled.
 void gfx_apply_dirty_render_state() {
-    GuestFrame frame(8);  // saved r13 and pr
     constexpr uint32_t kDirtyFog = 0x01, kDirtyDefaults = 0x02, kDirtyPalette = 0x80;
     constexpr uint32_t kOpaqueAlpha = 0xFF000000;
     auto clear = [](uint32_t bit) { render_state.set_flags(render_state.flags() & ~bit); };
@@ -399,14 +389,11 @@ void gfx_compose_view_matrices() {
     constexpr uint32_t kViewBuffer = 0x0C1AD650;
     constexpr uint32_t kScreenMatrix = 0x0C1AD538;
     constexpr uint32_t kBufferB = 0x0C1AD5D0, kBufferC = 0x0C1AD610;
-    {
-        GuestFrame frame(12);  // saved r13, r14 and pr
-        call::gfx_mtx_store_current_xd(kViewBuffer);
-        call::gfx_mtx_load_rotated_neg(kScreenMatrix);
-        call::gfx_mtx_post_multiply(kViewBuffer);
-        call::gfx_mtx_store_current_xd(kBufferB);
-        call::gfx_mtx_store_current_xd(kBufferC);
-    }
+    call::gfx_mtx_store_current_xd(kViewBuffer);
+    call::gfx_mtx_load_rotated_neg(kScreenMatrix);
+    call::gfx_mtx_post_multiply(kViewBuffer);
+    call::gfx_mtx_store_current_xd(kBufferB);
+    call::gfx_mtx_store_current_xd(kBufferC);
     call::gfx_mtx_load_current_xd.tail(kViewBuffer);
 }
 
@@ -427,12 +414,9 @@ void sprite_layer_set_position(int32_t index, int32_t first, int32_t second, int
 // Stores `value` at +20 of the layer's record (when non-zero and the layer has a second word), then hands the
 // value on to the next stage.
 void sprite_layer_set_handler(int32_t index, uint32_t value) {
-    {
-        GuestFrame frame(12);  // saved r13, r14 and pr
-        if (index >= load<int32_t>(kSpriteLayerCount)) return;
-        if (sprite_layer_get_checked(index) == 0) return;
-        if (value != 0) SpriteLayerRecord(sprite_entry(index).layer()).set_handler(value);
-    }
+    if (index >= load<int32_t>(kSpriteLayerCount)) return;
+    if (sprite_layer_get_checked(index) == 0) return;
+    if (value != 0) SpriteLayerRecord(sprite_entry(index).layer()).set_handler(value);
     call::gfx_set_two_bit_mode_word_1_maps_to_0.tail(value);
 }
 

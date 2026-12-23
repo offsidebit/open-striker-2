@@ -34,7 +34,6 @@ void slot_cursor_sync(uint32_t cursor, ContextPointer context) {
     const int32_t side = load<int8_t>(record + kRecordCurrentSide);
     const uint32_t otherSide = side == 0 ? 1 : 0;
     {
-        GuestFrame frame(16);    // three saved registers and pr
         const int8_t state = load<int8_t>(record + 0x24 + 0x24 * static_cast<uint32_t>(side) + kSlotState);
         const uint8_t layout = load<uint8_t>(record + kRecordLayout);
         if (layout <= 3) {

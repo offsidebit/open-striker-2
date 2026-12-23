@@ -63,7 +63,6 @@ uint32_t player_at(ContextPointer context, uint32_t index) {
 // player_request_action_pair_step @0C0B6518: the taker's request, then parameter 27 for every other neighbour.
 void request_pair(uint32_t team, uint32_t player, uint32_t record, ContextPointer context) {
     {
-        const GuestFrame frame(40);  // six registers, fr15, pr and 8 bytes of locals
         const int32_t count = mates_to_ask(context, team);
         call::player_request_action_with_bit(record, kRequestPair, 32u, 0u);
         call::player_set_pending_action(0u, 120u, 0.0f, 0.0f);
@@ -79,10 +78,7 @@ void request_pair(uint32_t team, uint32_t player, uint32_t record, ContextPointe
 
 // player_request_action_flag_step @0C0B65E6: the taker's request with the pending action turned half a circle.
 void request_turned(uint32_t /*team*/, uint32_t /*player*/, uint32_t record) {
-    {
-        const GuestFrame frame(12);  // fr15, pr and the record
-        call::player_request_action_with_bit(record, kRequestTurned, 0u, 6u);
-    }
+    call::player_request_action_with_bit(record, kRequestTurned, 0u, 6u);
     call::player_set_pending_action.tail(32768u, 10u, 0.0f, 0.0f);
 }
 
@@ -105,7 +101,6 @@ void request_rotation(uint32_t /*team*/, uint32_t player, uint32_t record, Conte
 // each a step to the side of the one before and 2 units further out.
 void request_line_up(uint32_t team, uint32_t player, uint32_t record, ContextPointer context) {
     constexpr float kLineZ = 0x1.419998p+4f;  // game value 20.0999985 (0x41A0CCCC)
-    const GuestFrame frame(56);               // six registers, fr12..fr15, pr and 12 bytes of locals
     float x = load<float>(player + kPlayerX);
     const int32_t count = mates_to_ask(context, team);
     call::player_request_action_with_bit(record, kRequestLineUp, 26u, 6u);
@@ -126,11 +121,8 @@ void request_line_up(uint32_t team, uint32_t player, uint32_t record, ContextPoi
 // player_request_table_value_8 @0C0B6F60: the taker's request, pending near the touch line of the side it attacks.
 void request_near_touch(uint32_t team, uint32_t /*player*/, uint32_t record, ContextPointer context) {
     float x;
-    {
-        const GuestFrame frame(12);  // pr and 8 bytes of locals
-        call::player_request_action_with_bit(record, kRequestNearTouch, 26u, 8u);
-        x = load<float>(team_record(context, team) + kTeamDirection) * 52.0f;
-    }
+    call::player_request_action_with_bit(record, kRequestNearTouch, 26u, 8u);
+    x = load<float>(team_record(context, team) + kTeamDirection) * 52.0f;
     call::player_set_pending_action.tail(0u, 0u, x, 33.5f);
 }
 

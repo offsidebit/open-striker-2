@@ -51,7 +51,6 @@ uint32_t player_of(ContextPointer context, int32_t number) {
 // ai_choose_slot_target @0C096AA2: chooses the target of a slot for the given action code (23..27 have their own rules).
 // Returns 1 when a target was stored in the output's per-slot table, 0 otherwise.
 int32_t choose_slot_target(uint32_t out, uint32_t slotIndex, int32_t code, ContextPointer context) {
-    GuestFrame frame(36);  // six saved registers, the return address and two local words
     const Slot slot(load<uint32_t>(context.address + kContextSlots + 4 * slotIndex));
     const uint32_t world = load<uint32_t>(context.address + kContextWorld);
     const int32_t current = slot.current();
@@ -160,7 +159,6 @@ void update_group_flags(uint32_t request, ContextPointer context) {
     constexpr float kRangeArg0 = 0.0f, kRangeArg1 = 10.0f, kRangeArg2 = 5.0f;
     constexpr uint8_t kCodeA = 10, kCodeB = 8;
 
-    GuestFrame frame(32);  // six saved registers, one float register and the return address
     if (load<int16_t>(load<uint32_t>(context.address + kContextMatch) + 16) == kModeAllClear) {
         for (uint32_t offset = 0; offset < kFirstTwoSlotsBytes; offset += 4) {
             clear_group_flags(slot_record(context, offset), context);

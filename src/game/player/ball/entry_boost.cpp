@@ -67,7 +67,6 @@ void boost_speed(uint32_t entry, float factor) {
 void boost_entry_speed(uint32_t record, uint32_t player, ContextPointer context) {
     const uint32_t ctx = context.address;
     const SavedMacl savedMacl;
-    GuestFrame frame(28);  // five saved registers, the return address and MACL
     const uint32_t entry = record + kEntrySize * load<uint8_t>(record + kEntryIndex);
     const bool anyCode = load<uint8_t>(load<uint32_t>(ctx + kContextOptions) + kOptionsMode) == kOptionsModeAny;
     const bool open = (!anyCode && load<int8_t>(entry + kEntryCode) == 0) || load<uint32_t>(record + kWaiting) == 1;

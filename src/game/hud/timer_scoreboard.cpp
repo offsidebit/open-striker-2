@@ -34,9 +34,7 @@ void show_timer(uint32_t digits, uint32_t vertical, float first, float second, f
     constexpr uint32_t kClockMode = 0x0C2DB4C6;
     constexpr uint32_t kClockTime = 168;
     constexpr uint32_t kScaleMode0 = 12, kScaleMode1 = 6, kHourShift = 5;
-    constexpr uint32_t kSavedBytes = 40;    // r9..r13, fr12..fr15, pr
     math::require_single_moves("hud_show_timer entered with FPSCR.SZ=1");
-    GuestFrame frame(kSavedBytes);
 
     const uint8_t mode = load<uint8_t>(kClockMode);
     uint32_t time;
@@ -90,10 +88,8 @@ void update_scoreboard(ContextPointer context) {
     constexpr float kScrollPhase = 0x1.712dccp-2f;         // 0.3605 (0x3EB896E6)
     constexpr uint32_t kScrollFirst = 136, kScrollStride = 32;
     constexpr float kBandScale = 0x1.33a62cp+0f;           // 1.2018 (0x3F99D316)
-    constexpr uint32_t kSavedBytes = 24;                   // r11..r13, fr14, fr15, pr
     math::require_single_moves("hud_update_scoreboard entered with FPSCR.SZ=1");
     {
-        GuestFrame frame(kSavedBytes);
         call::model_draw_index_saved_mtx(kBoardModel);
 
         const bool swapped = load<uint32_t>(load<uint32_t>(context.address + kCtxClock) + kClockSwap) == 1;
