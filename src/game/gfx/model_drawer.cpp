@@ -337,12 +337,11 @@ private:
         else
             ta_native_run_vertex(ta_list_destination(listWrite_), vertex);
     }
-    void submit_vertices(const std::vector<TaVertex>& vertices) const {
-        const uint32_t count = static_cast<uint32_t>(vertices.size());
+    void submit_vertices(const TaVertex* vertices, uint32_t count) const {
         if (fifo_)
-            ta_native_vertices_direct(vertices.data(), count);
+            ta_native_vertices_direct(vertices, count);
         else
-            ta_native_run_vertices(ta_list_destination(listWrite_), vertices.data(), count);
+            ta_native_run_vertices(ta_list_destination(listWrite_), vertices, count);
     }
     // A block submitted as values advances the list and the queue as a written block does, without the write.
     void skip_block() {
@@ -359,6 +358,7 @@ private:
         return (colourSource_ & 1) ? Shading::Constant : Shading::Highlight;
     }
     void emit_vertices(bool triangles);
+    bool emit_vertices_packed(bool triangles);
     bool emit_vertices_gpu(uint32_t flags);   // --gpu-transform (render/gpu_models.h)
 
     // Near-plane clipping.
@@ -881,7 +881,155 @@ void ModelDrawer::emit_colour_vertices(bool triangles) {
 // The original pipelines two vertices at a time; its PCW is a store-queue address (only the top bits matter to the
 // TA: vertex, not end of strip), and which address it has at hand differs per variant - those low bits are kept.
 // For the strip's last vertex it is 0xFFFFFFFF (end of strip).
+// The usual case of emit_vertices, four vertices at a time: a block submitted as values whose records are all in main
+// RAM. Every lane computes what the loop of emit_vertices does, in the same order. Returns false, with nothing
+// changed, when the block needs that loop.
+bool ModelDrawer::emit_vertices_packed(bool triangles) {
+    constexpr uint32_t kRamBytes = 0x1000000, kRamMask = kRamBytes - 1;
+    static std::vector<const uint8_t*> records;   // the vertices' data (storage reused, here and below)
+    static std::vector<uint32_t> lastOfStrip;     // positions of the vertices that end a strip
+    static std::vector<TaVertex> out;
+    records.clear();
+    lastOfStrip.clear();
+
+    // Where every vertex is, and which ones end a strip.
+    uint32_t cursor = cursor_, triangleCount = 0, remaining = 0;
+    const auto word_at = [](uint32_t address) {
+        uint32_t w;
+        std::memcpy(&w, g_ram + (address & kRamMask), 4);
+        return w;
+    };
+    const auto in_ram = [](uint32_t address) { return is_ram(address) && (address & kRamMask) <= kRamBytes - 64; };
+    if (!in_ram(cursor)) return false;
+    if (triangles) {
+        triangleCount = word_at(cursor);
+        remaining = kTriangleVertices;
+    } else {
+        remaining = word_at(cursor);
+    }
+    cursor += 4;
+    for (bool done = false; !done;) {
+        if (!in_ram(cursor)) return false;
+        uint32_t data = cursor;
+        if (word_at(cursor) & kInlineVertex) {
+            cursor += kInlineVertexBytes;
+        } else {
+            data = cursor + kSharedVertexBytes + word_at(cursor + 4);
+            cursor += kSharedVertexBytes;
+            if (!in_ram(data)) return false;
+        }
+        records.push_back(g_ram + (data & kRamMask));
+        const bool stripEnds = --remaining == 0;
+        if (!stripEnds) continue;
+        lastOfStrip.push_back(static_cast<uint32_t>(records.size() - 1));
+        if (triangles) {
+            remaining = kTriangleVertices;
+            done = --triangleCount == 0;
+        } else {
+            if (!in_ram(cursor)) return false;
+            const uint32_t following = word_at(cursor);
+            if (static_cast<int32_t>(following) > 0 && (following & kBlockContinues)) {
+                remaining = word_at(cursor + 4);
+                cursor += 8;
+            } else {
+                done = true;
+            }
+        }
+    }
+
+    const Shading mode = shading();
+    const size_t count = records.size();
+    if (out.size() < count) out.resize(count);
+    const float* const m = g_cpu.xf.f;
+    // Row `row` of XMTRX times (x, y, z, 1).
+    const auto row = [m](int r, __m128 x, __m128 y, __m128 z) {
+        __m128 sum = _mm_add_ps(_mm_mul_ps(_mm_set1_ps(m[r]), x), _mm_mul_ps(_mm_set1_ps(m[r + 4]), y));
+        sum = _mm_add_ps(sum, _mm_mul_ps(_mm_set1_ps(m[r + 8]), z));
+        return _mm_add_ps(sum, _mm_mul_ps(_mm_set1_ps(m[r + 12]), _mm_set1_ps(1.0f)));
+    };
+    const __m128 zero = _mm_setzero_ps(), one = _mm_set1_ps(1.0f);
+    const __m128 lightX = _mm_set1_ps(light_.x), lightY = _mm_set1_ps(light_.y), lightZ = _mm_set1_ps(light_.z),
+                 lightTail = _mm_mul_ps(zero, _mm_set1_ps(light_.w)), ambient = _mm_set1_ps(light_.w);
+    const __m128 highX = _mm_set1_ps(highlight_.x), highY = _mm_set1_ps(highlight_.y), highZ = _mm_set1_ps(highlight_.z);
+    for (size_t first = 0; first < count; first += 4) {
+        const size_t lanes = std::min<size_t>(4, count - first);
+        __m128 a[4], b[4];   // each record: (x, y, z, n0) and (n1, n2, u, v); missing lanes repeat the last vertex
+        for (size_t i = 0; i < 4; ++i) {
+            const float* record = reinterpret_cast<const float*>(records[first + std::min(i, lanes - 1)]);
+            a[i] = _mm_loadu_ps(record);
+            b[i] = _mm_loadu_ps(record + 4);
+        }
+        _MM_TRANSPOSE4_PS(a[0], a[1], a[2], a[3]);
+        _MM_TRANSPOSE4_PS(b[0], b[1], b[2], b[3]);
+        __m128 inverseW = _mm_div_ps(one, row(0, a[0], a[1], a[2]));
+        __m128 x = _mm_mul_ps(row(1, a[0], a[1], a[2]), inverseW), y = _mm_mul_ps(row(2, a[0], a[1], a[2]), inverseW);
+        __m128 intensity = one, offset = zero;
+        if (mode != Shading::Constant) {
+            const __m128 n0 = a[3], n1 = b[0], n2 = b[1];
+            const __m128 diffuse = _mm_add_ps(
+                _mm_add_ps(_mm_add_ps(_mm_mul_ps(lightX, n1), _mm_mul_ps(lightY, n2)), _mm_mul_ps(lightZ, n0)), lightTail);
+            const __m128 facing = _mm_cmpgt_ps(diffuse, zero);
+            intensity = _mm_or_ps(_mm_and_ps(facing, _mm_add_ps(ambient, diffuse)), _mm_andnot_ps(facing, ambient));
+            // The lit loop adds (previous intensity - itself) to n0: nothing, unless an intensity is not finite.
+            const __m128 difference = _mm_sub_ps(intensity, intensity);
+            if (_mm_movemask_ps(_mm_cmpneq_ps(difference, zero)) != 0) return false;
+            if (mode == Shading::Highlight && _mm_movemask_ps(facing) != 0) {
+                const __m128 product = _mm_add_ps(
+                    _mm_add_ps(_mm_add_ps(_mm_mul_ps(n1, highX), _mm_mul_ps(n2, highY)), _mm_mul_ps(n0, highZ)),
+                    _mm_mul_ps(diffuse, zero));
+                alignas(16) float products[4], offsets[4] = {};
+                _mm_store_ps(products, product);
+                const int facingLanes = _mm_movemask_ps(facing);
+                for (size_t i = 0; i < lanes; ++i) {
+                    if (!(facingLanes & (1 << i))) continue;
+                    const int32_t index = static_cast<int32_t>(op_ftrc(products[i]));
+                    if (index > kHighlightThreshold)
+                        offsets[i] = load<float>(colourSource_ + (static_cast<uint32_t>(index) << 2));
+                }
+                offset = _mm_load_ps(offsets);
+            }
+        }
+        __m128 u = b[2], v = b[3], unused = zero;
+        _MM_TRANSPOSE4_PS(x, y, inverseW, u);              // each is now a vertex's (x, y, 1/w, u)
+        _MM_TRANSPOSE4_PS(v, intensity, offset, unused);   // and its (v, intensity, offset)
+        const __m128 head[4] = {x, y, inverseW, u}, tail[4] = {v, intensity, offset, unused};
+        for (size_t i = 0; i < lanes; ++i) {
+            TaVertex& vertex = out[first + i];
+            _mm_storeu_ps(&vertex.x, head[i]);
+            _mm_storel_epi64(reinterpret_cast<__m128i*>(&vertex.v), _mm_castps_si128(tail[i]));
+            _mm_store_ss(reinterpret_cast<float*>(&vertex.word7), _mm_movehl_ps(tail[i], tail[i]));
+            vertex.stripEnd = false;
+        }
+    }
+    for (const uint32_t i : lastOfStrip) out[i].stripEnd = true;
+
+    // What the original's registers hold afterwards (see the end of the loop in emit_vertices).
+    if (mode != Shading::Highlight) {
+        const MatrixColumns matrix;
+        const auto transformed = [&](size_t i) {
+            const float* v = reinterpret_cast<const float*>(records[i]);
+            return matrix.transform(v[0], v[1], v[2]);
+        };
+        const float u = float_from(out[count - 1].u);
+        if (count % 2 == 0) {
+            const Vec4 t = transformed(count - 1);
+            highlight_ = {t.x, t.y, mode == Shading::Lit ? u : t.z};
+        } else {
+            if (count > 1) highlight_ = {transformed(count - 2).x, out[count - 2].x, out[count - 2].y};
+            if (mode == Shading::Lit) highlight_.z = u;
+        }
+    }
+    cursor_ = cursor;
+    submit_vertices(out.data(), static_cast<uint32_t>(count));
+    listWrite_ += static_cast<uint32_t>(count) * kBlockBytes;
+    queue_ += static_cast<uint32_t>(count) * kBlockBytes;
+    return true;
+}
+
 void ModelDrawer::emit_vertices(bool triangles) {
+    // A list that goes straight to the TA takes the vertices as values; the store queues are not written.
+    const bool direct = direct_;
+    if (direct && emit_vertices_packed(triangles)) return;
     const Shading mode = shading();
     uint32_t triangleCount = 0, remaining;
     if (triangles) {
@@ -890,8 +1038,6 @@ void ModelDrawer::emit_vertices(bool triangles) {
     } else {
         remaining = next_word();
     }
-    // A list that goes straight to the TA takes the vertices as values; the store queues are not written.
-    const bool direct = direct_;
     if (mode == Shading::Constant && !direct) {
         put_pair(queue_ - 8, 1.0f, 0.0f);
         put_pair(queue_ + 24, 1.0f, 0.0f);
@@ -975,7 +1121,7 @@ void ModelDrawer::emit_vertices(bool triangles) {
         }
         if (done) {
             if (direct) {
-                submit_vertices(blockVertices);
+                submit_vertices(blockVertices.data(), static_cast<uint32_t>(blockVertices.size()));
                 listWrite_ += static_cast<uint32_t>(blockVertices.size()) * kBlockBytes;
             }
             return;

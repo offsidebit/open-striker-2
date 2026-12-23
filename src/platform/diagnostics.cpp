@@ -1,14 +1,19 @@
 // Development measurements of the frontend: CPU per frame over frame windows
 // (VS2_BENCH), per-frame timing log (VS2_FRAMETIMES) and a sampling profiler of
 // host program counters (VS2_PROFILE, symbolised by tools/prof_report.py).
+#include <dirent.h>
 #include <signal.h>
-#include <sys/time.h>
+#include <sys/syscall.h>
 #include <ucontext.h>
+#include <unistd.h>
 
+#include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
+#include <iterator>
 #include <vector>
 
 #include "dc.h"
@@ -16,10 +21,20 @@
 
 namespace vs2 {
 namespace {
-uintptr_t g_profBuf[1 << 20];
-volatile size_t g_profN = 0;
+// Samples of each thread's CPU time (in practice one per scheduler tick): the program counter and the thread.
+struct ProfileSample {
+    uintptr_t pc;
+    uintptr_t top;   // the word on top of the stack: the caller, in a leaf function such as memcpy
+    int thread;
+};
+ProfileSample g_profile[1 << 18];
+std::atomic<uint32_t> g_profileCount{0};
+std::vector<timer_t> g_profileTimers;
 void prof_sig(int, siginfo_t*, void* uc) {
-    if (g_profN < (1 << 20)) g_profBuf[g_profN++] = (uintptr_t)((ucontext_t*)uc)->uc_mcontext.gregs[REG_RIP];
+    const uint32_t i = g_profileCount.fetch_add(1, std::memory_order_relaxed);
+    if (i >= std::size(g_profile)) return;
+    const auto& registers = ((ucontext_t*)uc)->uc_mcontext.gregs;
+    g_profile[i] = {(uintptr_t)registers[REG_RIP], *(const uintptr_t*)registers[REG_RSP], (int)syscall(SYS_gettid)};
 }
 }  // namespace
 
@@ -28,23 +43,77 @@ void profiler_start() {
     sa.sa_sigaction = prof_sig;
     sa.sa_flags = SA_SIGINFO | SA_RESTART;
     sigaction(SIGPROF, &sa, nullptr);
-    itimerval tv{{0, 1000}, {0, 1000}};
-    setitimer(ITIMER_PROF, &tv, nullptr);
+    // One timer per thread on its own CPU clock, its signal sent to that thread: a process-wide timer would interrupt
+    // the main thread for the time the others spend.
+    DIR* tasks = opendir("/proc/self/task");
+    if (!tasks) return;
+    while (const dirent* entry = readdir(tasks)) {
+        const int tid = atoi(entry->d_name);
+        if (tid <= 0) continue;
+        // The kernel's id for a thread's CPU clock.
+        const clockid_t clock = static_cast<clockid_t>((~static_cast<unsigned>(tid) << 3) | 6);
+        sigevent event{};
+        event.sigev_notify = SIGEV_THREAD_ID;
+        event.sigev_signo = SIGPROF;
+        event._sigev_un._tid = tid;
+        timer_t timer;
+        const itimerspec every{{0, 1000000}, {0, 1000000}};
+        if (timer_create(clock, &event, &timer) == 0) {
+            timer_settime(timer, 0, &every, nullptr);
+            g_profileTimers.push_back(timer);
+        }
+    }
+    closedir(tasks);
 }
+// The file (tools/prof_report.py, tools/prof_hot.py): where the program is loaded, the main thread, the executable
+// mappings (to name the library of a sample outside the program), then the samples.
 void profiler_dump() {
     const char* p = getenv("VS2_PROFILE");
     if (!p) return;
-    itimerval tv{};
-    setitimer(ITIMER_PROF, &tv, nullptr);
+    for (const timer_t timer : g_profileTimers) timer_delete(timer);
     FILE* f = fopen(p, "w");
     if (!f) return;
-    // record the load bias so samples can be matched against `nm` output
-    fprintf(f, "base %lx\n", (unsigned long)(uintptr_t)&profiler_start);
-    for (size_t i = 0; i < g_profN; ++i) fprintf(f, "%lx\n", (unsigned long)g_profBuf[i]);
+    fprintf(f, "base %lx\nmain %d\n", (unsigned long)(uintptr_t)&profiler_start, (int)getpid());
+    if (FILE* maps = fopen("/proc/self/maps", "r")) {
+        char line[1024], flags[8], path[1024];
+        unsigned long from, to, offset;
+        while (fgets(line, sizeof line, maps)) {
+            path[0] = 0;
+            if (sscanf(line, "%lx-%lx %7s %lx %*s %*s %1023[^\n]", &from, &to, flags, &offset, path) >= 4 &&
+                flags[2] == 'x')
+                fprintf(f, "map %lx %lx %lx %s\n", from, to, offset, path[0] ? path : "-");
+        }
+        fclose(maps);
+    }
+    if (DIR* tasks = opendir("/proc/self/task")) {
+        while (const dirent* entry = readdir(tasks)) {
+            const int tid = atoi(entry->d_name);
+            if (tid <= 0) continue;
+            char path[64], name[64] = "?";
+            unsigned long long ns = 0;
+            snprintf(path, sizeof path, "/proc/self/task/%d/comm", tid);
+            if (FILE* comm = fopen(path, "r")) {
+                if (fscanf(comm, "%63[^\n]", name) != 1) name[0] = 0;
+                fclose(comm);
+            }
+            snprintf(path, sizeof path, "/proc/self/task/%d/schedstat", tid);
+            if (FILE* stat = fopen(path, "r")) {
+                if (fscanf(stat, "%llu", &ns) != 1) ns = 0;
+                fclose(stat);
+            }
+            fprintf(f, "thread %d %.3f %s\n", tid, ns / 1e9, name);
+        }
+        closedir(tasks);
+    }
+    const uint32_t n = std::min<uint32_t>(g_profileCount, (uint32_t)std::size(g_profile));
+    for (uint32_t i = 0; i < n; ++i) 
+        fprintf(f, "%lx %d %lx\n", (unsigned long)g_profile[i].pc, g_profile[i].thread, (unsigned long)g_profile[i].top);
     fclose(f);
 }
 
 void bench_frame() {
+    static const char* const profileFrom = getenv("VS2_PROFILE") ? getenv("VS2_PROFILE_FROM") : nullptr;
+    if (profileFrom && g_frames == strtoull(profileFrom, nullptr, 10)) profiler_start();
     if (const char* b = getenv("VS2_BENCH")) {        // "from:to,..." - CPU and wall ms per frame per window
         struct Win {
             uint64_t from, to;

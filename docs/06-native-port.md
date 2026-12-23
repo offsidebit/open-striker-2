@@ -170,7 +170,7 @@ Environment variables of `build/vs2` :
 | `VS2_PRESS="frame:bit,..."`, `VS2_PRESS_P2` (same, plugs in and drives port B), `VS2_RANDOM_INPUT=seed`, `VS2_RANDOM_POOL=...` | scripted input |
 | `VS2_BENCH=from:to,...` | CPU ms per frame over frame windows |
 | `VS2_FRAMETIMES=file` | per frame: interval, work, texture uploads, disc reads, render time |
-| `VS2_PROFILE=file` | sampling profile (`tools/prof_report.py`) |
+| `VS2_PROFILE=file`, `VS2_PROFILE_FROM=frame` | sampling profile, from that frame on (`tools/prof_report.py`: by thread, library and function; `tools/prof_hot.py`: by instruction) |
 | `VS2_CALLLOG=file` (`VS2_CALLLOG_FROM=frame`), `VS2_CALLCOUNT=file` | every call / calls per game function |
 | `VS2_SPIN_LIMIT=n`, `VS2_SPIN_TRACE=1` | timing: find unlisted wait loops (above) |
 | `VS2_CHECK_REWRITES=1` / `abort` | compare every hand-written rewrite with its original (`docs/08`) |

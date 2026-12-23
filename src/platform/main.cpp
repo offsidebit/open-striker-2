@@ -387,7 +387,7 @@ int main(int argc, char** argv) {
     }
     uint32_t entry;
     if (!boot_from_disc(disc, &entry)) return 1;
-    if (getenv("VS2_PROFILE")) profiler_start();
+    if (getenv("VS2_PROFILE") && !getenv("VS2_PROFILE_FROM")) profiler_start();
     rc_run(entry);
     frontend_shutdown();
     return 0;
