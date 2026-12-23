@@ -23,6 +23,7 @@ tools/bench.sh bench   <cdi>          # ms/frame in a menu window and a match wi
 tools/bench.sh ab      <cdi>          # A/B two binaries (VS2_BIN_A/B) or env sets (VS2_A/B), best of N
 tools/bench.sh oracle  <cdi> <dir>    # screenshots + raw audio, sha256 in <dir>/hashes.txt
 tools/bench.sh profile <cdi>          # sampling profile (tools/prof_report.py)
+tools/ab_frames.sh     <cdi> <rounds> <ref> <new>...   # least CPU time of every frame over the rounds
 ```
 
 Every optimization below that must not change behaviour was checked against
@@ -40,8 +41,9 @@ and audio, not pixels. The screenshot baseline was rasterised by llvmpipe, so
 `VS2_ORACLE_EGL_DEVICE=0`). Timings taken on llvmpipe are not representative:
 in a match it spent ~1 s of CPU per frame across all cores against ~20 ms on
 the GPU path. Under heavy machine load this laptop caps CPU and iGPU clocks
-(1.4 GHz cores, 200 MHz GPU), so compare builds with paired runs (both builds
-at the same time) rather than sequential ones.
+(1.4 GHz cores, 200 MHz GPU), so compare builds with `tools/ab_frames.sh`: frame N is
+the same work in every run, and counts with the least time it took. A build against
+itself came out within 0.2% (main thread) on a machine where whole runs scattered by 50%.
 
 ## Changes and measured effect
 
@@ -57,6 +59,9 @@ Main-thread CPU per frame during a match (unthrottled, 16:9, MSAA off):
 | texture cache validated by a global VRAM/palette epoch | `src/platform/gl_renderer.cpp`, `src/hw/mem.cpp` | ~1% |
 | environment lookups hoisted out of per-batch / per-interrupt paths | renderer, interrupt path | −3% |
 | GL: sampler objects instead of 5 texture-parameter calls per batch; redundant-state filter | `src/platform/gl_renderer.cpp` | −2.6% (plus driver-thread time) |
+| the wait for the renderer jumps to the vertical blank instead of stepping through the scanlines: 501 steps per frame → 6 (2026-12-23) | `src/hw/holly.cpp`, `src/port/idle.cpp` | about −3.5% of the main thread |
+| game memory in static, 2 MB aligned arrays: constant addresses instead of a pointer load (2026-12-23) | `src/hw/mem.cpp`, `src/cpu/sh4ctx.h` | about −3% |
+| latest answers of the texture store in a small direct table (2026-12-23) | `src/render/texture_uploads.cpp` | about −1.5% |
 
 **Real-time play** (60 fps, 16:9, 4x MSAA, 40 s from boot into a match):
 CPU time went from 16.8 s (42% of one core) to 9.2 s (23%), with identical
@@ -67,6 +72,7 @@ Tried, measured, reverted (each slower, so not kept):
 
 | experiment | result |
 |---|---|
+| model vertices built and strips culled a block at a time (2026-12-23) | +2.4% main thread, +4% process: strips are short, about three to a block |
 | branch-free DSP (selects instead of branches) | +2.6%: the branch predictor handles the fixed 88-step program well |
 | per-function specialization of the five model drawers (entry mode SZ=0 known: FPU registers in locals, mode branches resolved at compile time, generic copy behind a guard) | −1%, within noise: confirms the drawers are bound by their ~18 memory accesses per vertex, not by FPU emulation; not kept |
 
