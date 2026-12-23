@@ -121,12 +121,15 @@ void FrameBuilder::finish_strip() {
         emit_flat_strip(count);
 }
 
-// --widescreen: 2D layers arrive in 4:3 screen coordinates and are centred (pillarboxed); full-screen 2D layers
-// (fades, pause dimming) are stretched to cover the whole frame.
+// --widescreen: 2D layers arrive in 4:3 screen coordinates and are centred (pillarboxed). The ones meant to reach the
+// sides of the screen are stretched to cover the whole frame: full-screen layers (fades, pause dimming) and bands drawn
+// with a margin past both sides (the black bars of the replays).
 static bool stretched_layer(const Vertex& a, const Vertex& b, const Vertex& c) {
     if (!g_widescreen || !is_overlay_triangle(a, b, c)) return false;
-    return covers_view(std::min(a.x, std::min(b.x, c.x)), std::max(a.x, std::max(b.x, c.x)),
-                       std::min(a.y, std::min(b.y, c.y)), std::max(a.y, std::max(b.y, c.y)));
+    constexpr float kMargin = 16.0f;
+    const float minX = std::min(a.x, std::min(b.x, c.x)), maxX = std::max(a.x, std::max(b.x, c.x));
+    if (minX <= -kMargin && maxX >= 640.0f + kMargin) return true;
+    return covers_view(minX, maxX, std::min(a.y, std::min(b.y, c.y)), std::max(a.y, std::max(b.y, c.y)));
 }
 
 // The strip's vertices stay where they are and its triangles refer to them.
