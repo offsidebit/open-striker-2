@@ -1,5 +1,5 @@
 // Development measurements of the frontend: CPU per frame over frame windows
-// (VS2_BENCH), per-frame timing log (VS2_FRAMETIMES) and a sampling profiler of
+// (VS2_BENCH), per-frame timing logs (VS2_FRAMETIMES, VS2_CPU_TIMES) and a sampling profiler of
 // host program counters (VS2_PROFILE, symbolised by tools/prof_report.py).
 #include <dirent.h>
 #include <signal.h>
@@ -163,6 +163,14 @@ void bench_frame() {
 }
 
 void frametimes_frame(std::chrono::steady_clock::time_point swapStart) {
+    if (const char* path = getenv("VS2_CPU_TIMES")) {   // "frame main process" for each frame: CPU time so far (us)
+        static FILE* const out = std::fopen(path, "w");
+        timespec thread, process;
+        clock_gettime(CLOCK_THREAD_CPUTIME_ID, &thread);
+        clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &process);
+        const auto us = [](const timespec& t) { return t.tv_sec * 1e6 + t.tv_nsec / 1e3; };
+        if (out) std::fprintf(out, "%llu %.1f %.1f\n", (unsigned long long)g_frames, us(thread), us(process));
+    }
     if (const char* pl = getenv("VS2_FRAMETIMES")) {   // present-to-present intervals, one per line (us)
         static FILE* ft = fopen(pl, "w");
         static auto tp = std::chrono::steady_clock::now();
