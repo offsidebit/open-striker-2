@@ -2,7 +2,10 @@
 // headers become render::Polygon (the ISP/TSP/TCW words translated into materials in one place), vertices in the
 // fifteen TA formats become render::Vertex, sprites and modifier-volume triangles go to the FrameBuilder. One
 // frame is kept per TA context (the parameter base the game renders from).
+#include <emmintrin.h>
+
 #include <cmath>
+#include <cstddef>
 #include <cstring>
 #include <map>
 #include <memory>
@@ -178,9 +181,9 @@ public:
     ContextDecoder() { reset(); }
 
     void reset() {
-        frame.clear();
         header_ = Header();
         builder.reset(polygon_of(header_, 0));   // vertices before any header: list 0 with all-zero words
+        frame.clear();
         list_ = -1;
         sprite_ = false;
         spriteBase_ = 0xFFFFFFFF;
@@ -246,6 +249,44 @@ public:
         Vertex out;
         decode_vertex(header_, reinterpret_cast<const uint8_t*>(words), out);
         builder.strip_vertex(out, v.stripEnd);
+    }
+    // Consecutive vertices. The usual kind (floating texture coordinates, an intensity and an offset intensity scaling
+    // the polygon's face colours) is converted here, a strip at a time, into the frame's own storage.
+    void native_vertices(const TaVertex* v, uint32_t count) {
+        if (list_ == 1 || list_ == 3 || sprite_ || (header_.vtype != 7 && header_.vtype != 13)) {
+            for (uint32_t i = 0; i < count; ++i) native_vertex(v[i]);
+            return;
+        }
+        const __m128 face = _mm_setr_ps(header_.face[1], header_.face[2], header_.face[3], 0.0f);
+        const __m128 offset = _mm_setr_ps(header_.faceOffs[1], header_.faceOffs[2], header_.faceOffs[3], 0.0f);
+        const __m128i alpha = _mm_setr_epi8(0, 0, 0, static_cast<char>(header_.alpha), 0, 0, 0,
+                                            static_cast<char>(header_.offsetAlpha), 0, 0, 0, 0, 0, 0, 0, 0);
+        // f2b on four lanes: clamped to 0..1 (not a number: 0), scaled to 0..255, rounded.
+        const auto bytes = [](__m128 colour, float scale) {
+            __m128 c = _mm_mul_ps(colour, _mm_set1_ps(scale));
+            c = _mm_min_ps(_mm_max_ps(c, _mm_setzero_ps()), _mm_set1_ps(1.0f));
+            return _mm_cvttps_epi32(_mm_add_ps(_mm_mul_ps(c, _mm_set1_ps(255.0f)), _mm_set1_ps(0.5f)));
+        };
+        while (count != 0) {
+            uint32_t length = 1;
+            while (length < count && !v[length - 1].stripEnd) ++length;
+            Vertex* out = builder.strip_space(length);
+            for (uint32_t i = 0; i < length; ++i) {
+                static_assert(offsetof(TaVertex, v) == 16 && offsetof(Vertex, v) == 16 && offsetof(Vertex, base) == 20 &&
+                              offsetof(Vertex, offset) == 24);
+                std::memcpy(&out[i].x, &v[i].x, 20);   // x, y, 1/w, u, v
+                float intensity, offsetIntensity;
+                std::memcpy(&intensity, &v[i].word6, 4);
+                std::memcpy(&offsetIntensity, &v[i].word7, 4);
+                const __m128i words = _mm_packs_epi32(bytes(face, intensity), bytes(offset, offsetIntensity));
+                _mm_storel_epi64(reinterpret_cast<__m128i*>(out[i].base),
+                                 _mm_or_si128(_mm_packus_epi16(words, words), alpha));
+            }
+            const bool ended = v[length - 1].stripEnd;
+            v += length;
+            count -= length;
+            if (ended) builder.finish_strip();
+        }
     }
     // --gpu-transform (render/gpu_models.h): a mesh block for the polygon the last header opened, with its colours.
     void native_gpu_draw(render::GpuDraw& d) {
@@ -478,6 +519,10 @@ void ta_stream_native_triangle(uint32_t key, const TaTriangle& triangle) { conte
 void ta_stream_native_header(uint32_t key, const TaHeader& header) { context_for(key).native_header(header); }
 
 void ta_stream_native_vertex(uint32_t key, const TaVertex& vertex) { context_for(key).native_vertex(vertex); }
+
+void ta_stream_native_vertices(uint32_t key, const TaVertex* vertices, uint32_t count) {
+    context_for(key).native_vertices(vertices, count);
+}
 
 void ta_stream_native_sprite(uint32_t key, const TaSprite& sprite) { context_for(key).native_sprite(sprite); }
 

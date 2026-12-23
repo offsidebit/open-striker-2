@@ -83,8 +83,9 @@ uint64_t hash_frame(const Frame& frame) {
         h.u32(d.first);
         h.u32(d.count);
     }
-    h.u32(static_cast<uint32_t>(frame.vertices.size()));
-    for (const Vertex& v : frame.vertices) hash_vertex(h, v);
+    // The triangles' corners, not the shared vertices: the hash says what is drawn, however it is stored.
+    h.u32(static_cast<uint32_t>(frame.indices.size()));
+    for (const uint32_t i : frame.indices) hash_vertex(h, frame.vertices[i]);
     h.u32(static_cast<uint32_t>(frame.shadowVolumes.size()));
     for (const Vertex& v : frame.shadowVolumes) hash_vertex(h, v);
     return h.h;
@@ -111,8 +112,8 @@ void dump_frame(const Frame& frame, std::FILE* out) {
                      static_cast<unsigned>(d.material.wrapU), static_cast<unsigned>(d.material.wrapV),
                      d.material.texture.control, d.material.texture.sizeBits);
     }
-    for (size_t i = 0; i < frame.vertices.size(); ++i) {
-        const Vertex& v = frame.vertices[i];
+    for (size_t i = 0; i < frame.indices.size(); ++i) {
+        const Vertex& v = frame.vertices[frame.indices[i]];
         uint32_t b[5];
         std::memcpy(b, &v.x, 4);
         std::memcpy(b + 1, &v.y, 4);

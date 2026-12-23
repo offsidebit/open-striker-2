@@ -105,6 +105,12 @@ void ta_native_vertex_direct(const TaVertex& vertex) {
     ++g_nativeStats.vertices;
 }
 
+void ta_native_vertices_direct(const TaVertex* vertices, uint32_t count) {
+    if (!g_open) ta_list_init(pvr_reg(reg::kPvrTaIspBase), 0);
+    ta_stream_native_vertices(g_key, vertices, count);
+    g_nativeStats.vertices += count;
+}
+
 void ta_native_sprite_direct(const TaSprite& sprite) {
     if (!g_open) ta_list_init(pvr_reg(reg::kPvrTaIspBase), 0);
     // What ta_write_block makes of a sprite header followed by its vertex.
@@ -260,6 +266,17 @@ void ta_native_run_vertex(uint32_t address, const TaVertex& vertex) {
     ++g_nativeStats.vertices;
 }
 
+void ta_native_run_vertices(uint32_t address, const TaVertex* vertices, uint32_t count) {
+    address &= kPhysicalMask;
+    OpenRun* open = nullptr;
+    NativeRun& run = run_for(address, open);
+    run.kinds.insert(run.kinds.end(), count, Kind::Vertex);
+    run.vertices.insert(run.vertices.end(), vertices, vertices + count);
+    run.blocks += count;
+    open->end = address + count * 32;
+    g_nativeStats.vertices += count;
+}
+
 void ta_native_run_sprite(uint32_t address, const TaSprite& sprite) {
     append(address & kPhysicalMask, Kind::Sprite, &NativeRun::sprites, sprite, kTaSpriteBlocks);
     ++g_nativeStats.buffered;
@@ -366,8 +383,8 @@ uint32_t ta_dma_block(uint32_t address, const uint8_t* block) {
         const NativeRun& run = it->second;
         if (!g_open) ta_list_init(pvr_reg(reg::kPvrTaIspBase), 0);
         size_t header = 0, vertex = 0, triangle = 0, sprite = 0, vertex64 = 0;
-        for (const Kind kind : run.kinds) {
-            switch (kind) {
+        for (size_t i = 0; i < run.kinds.size(); ++i) {
+            switch (run.kinds[i]) {
                 case Kind::Sprite: {
                     const TaSprite& s = run.sprites[sprite++];
                     if (listType < 0) listType = (s.control >> 24) & 7;
@@ -384,7 +401,14 @@ uint32_t ta_dma_block(uint32_t address, const uint8_t* block) {
                 case Kind::Ignored: break;
                 case Kind::Triangle: ta_stream_native_triangle(g_key, run.triangles[triangle++]); break;
                 case Kind::Vertex64: ta_stream_native_vertex64(g_key, run.vertices64[vertex64++]); break;
-                case Kind::Vertex: ta_stream_native_vertex(g_key, run.vertices[vertex++]); break;
+                case Kind::Vertex: {   // with the vertices that follow it
+                    const size_t first = i;
+                    while (i + 1 < run.kinds.size() && run.kinds[i + 1] == Kind::Vertex) ++i;
+                    const uint32_t count = static_cast<uint32_t>(i + 1 - first);
+                    ta_stream_native_vertices(g_key, &run.vertices[vertex], count);
+                    vertex += count;
+                    break;
+                }
                 case Kind::Header: {
                     const TaHeader& h = run.headers[header++];
                     if (listType < 0) listType = (h.control >> 24) & 7;

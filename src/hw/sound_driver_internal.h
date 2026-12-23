@@ -40,7 +40,8 @@ inline bool aram_direct(uint32_t a) {
 // True when [a, a + len) is sound RAM entirely outside the DSP window (so it may be read through g_aram directly).
 inline bool aram_span_direct(uint32_t a, uint32_t len) {
     if (a + len > 0x200000) return false;
-    return g_aramWinBytes == 0 || ((g_aramWinBase - a) & 0x1FFFFF) >= len && ((a - g_aramWinBase) & 0x1FFFFF) >= g_aramWinBytes;
+    return g_aramWinBytes == 0 ||
+           (((g_aramWinBase - a) & 0x1FFFFF) >= len && ((a - g_aramWinBase) & 0x1FFFFF) >= g_aramWinBytes);
 }
 }  // namespace vs2
 namespace vs2::snd {

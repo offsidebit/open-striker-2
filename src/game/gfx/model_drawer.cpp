@@ -337,6 +337,13 @@ private:
         else
             ta_native_run_vertex(ta_list_destination(listWrite_), vertex);
     }
+    void submit_vertices(const std::vector<TaVertex>& vertices) const {
+        const uint32_t count = static_cast<uint32_t>(vertices.size());
+        if (fifo_)
+            ta_native_vertices_direct(vertices.data(), count);
+        else
+            ta_native_run_vertices(ta_list_destination(listWrite_), vertices.data(), count);
+    }
     // A block submitted as values advances the list and the queue as a written block does, without the write.
     void skip_block() {
         listWrite_ += kBlockBytes;
@@ -891,6 +898,8 @@ void ModelDrawer::emit_vertices(bool triangles) {
     }
     float carry = 0.0f;  // lit: the previous intensity minus itself, added to n0 (0 or NaN)
     uint32_t number = 0;
+    static std::vector<TaVertex> blockVertices;   // direct: the block, submitted at its end (storage reused)
+    blockVertices.clear();
     const MatrixColumns matrix;   // nothing in the loop touches the FPU registers
     for (;;) {
         const VertexRecord record = locate_vertex(cursor_);
@@ -944,8 +953,8 @@ void ModelDrawer::emit_vertices(bool triangles) {
             if (!direct) put_pair(block + 24, intensity, offset);
         }
         if (direct) {
-            submit_vertex({x, y, inverseW, vertex.u, vertex.v, float_bits(intensity), float_bits(offset), stripEnds});
-            listWrite_ += kBlockBytes;
+            blockVertices.push_back(
+                {x, y, inverseW, vertex.u, vertex.v, float_bits(intensity), float_bits(offset), stripEnds});
             queue_ += kBlockBytes;
         } else {
             put_word_pair(block + 16, vertex.u, vertex.v);
@@ -964,7 +973,13 @@ void ModelDrawer::emit_vertices(bool triangles) {
             else if (done && mode == Shading::Lit)
                 highlight_.z = u;
         }
-        if (done) return;
+        if (done) {
+            if (direct) {
+                submit_vertices(blockVertices);
+                listWrite_ += static_cast<uint32_t>(blockVertices.size()) * kBlockBytes;
+            }
+            return;
+        }
     }
 }
 

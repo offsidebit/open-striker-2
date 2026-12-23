@@ -29,7 +29,7 @@ bool g_drawEnabled = true;   // VS2_DRAW_ONLY_SHOTS: see renderer.h
 
 // ---------------------------------------------------------------------------
 // GL objects
-static GLuint g_prog = 0, g_vao = 0, g_vbo = 0, g_fbo = 0, g_fbTex = 0, g_fbDepth = 0;
+static GLuint g_prog = 0, g_vao = 0, g_vbo = 0, g_ibo = 0, g_fbo = 0, g_fbTex = 0, g_fbDepth = 0;
 // Multisampled render target (when g_msaa > 1), resolved into g_fbo.
 static GLuint g_msFbo = 0, g_msColor = 0, g_msDepth = 0;
 static int g_msSamples = 1;   // kept so render_resize can re-specify the MSAA storage
@@ -178,6 +178,8 @@ void init() {
     glBindVertexArray(g_vao);
     glGenBuffers(1, &g_vbo);
     glBindBuffer(GL_ARRAY_BUFFER, g_vbo);
+    glGenBuffers(1, &g_ibo);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, g_ibo);
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)0);
     glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)12);
     glVertexAttribPointer(2, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(Vertex), (void*)20);
@@ -471,6 +473,8 @@ void draw_frame(Frame& frame) {
         frame.vertices.insert(frame.vertices.end(), quad, quad + 6);
     }
     glBufferData(GL_ARRAY_BUFFER, frame.vertices.size() * sizeof(Vertex), frame.vertices.data(), GL_STREAM_DRAW);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, frame.indices.size() * sizeof(uint32_t), frame.indices.data(),
+                 GL_STREAM_DRAW);   // bound with the vertex array
     glEnable(GL_STENCIL_TEST);
 
     if (!frame.gpuDraws.empty()) gpu_models_begin_frame(frame);   // --gpu-transform
@@ -515,7 +519,8 @@ void draw_frame(Frame& frame) {
                 });
                 continue;
             }
-            glDrawArrays(GL_TRIANGLES, (GLint)draw.first, (GLsizei)draw.count);
+            glDrawElements(GL_TRIANGLES, (GLsizei)draw.count, GL_UNSIGNED_INT,
+                           reinterpret_cast<const void*>(draw.first * sizeof(uint32_t)));
             triangles += draw.count / 3;
         }
         if (alphaCoverage) glDisable(GL_SAMPLE_ALPHA_TO_COVERAGE);

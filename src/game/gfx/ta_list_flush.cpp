@@ -83,8 +83,8 @@ int32_t ta_list_flush_via_sq(uint32_t bank, int32_t list, uint32_t first, uint32
             // Even lists: a sprite header, and two sprite vertices far off screen (a dummy sprite drawn twice).
             send(kHeaderTemplate, kHeaderBytes, [](uint32_t, bool, uint32_t) {});
             for (int i = 0; i < kPaddingBlocks; ++i) {
-                const bool first = i == 0;
-                send(kPaddingBlock, kPaddingBytes, first ? Submit([](uint32_t destination, bool fifo, uint32_t vertex) {
+                const bool opening = i == 0;
+                send(kPaddingBlock, kPaddingBytes, opening ? Submit([](uint32_t destination, bool fifo, uint32_t vertex) {
                     const TaSprite sprite = dummy_sprite(kHeaderTemplate, vertex);
                     if (fifo)
                         ta_native_sprite_direct(sprite);

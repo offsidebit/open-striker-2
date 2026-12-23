@@ -97,7 +97,7 @@ void pvr_start_render() {
         if (frame_hash_enabled()) {
             static uint64_t renders = 0;
             std::fprintf(stderr, "[framehash] %llu ctx=%06x verts=%zu draws=%zu shadows=%zu hash=%016llx\n",
-                         (unsigned long long)renders++, ta_context_key(paramBase), frame->vertices.size(),
+                         (unsigned long long)renders++, ta_context_key(paramBase), frame->indices.size(),
                          frame->draws.size(), frame->shadowVolumes.size(),
                          (unsigned long long)render::hash_frame(*frame));
         }
@@ -105,7 +105,7 @@ void pvr_start_render() {
         state_hash_frame();   // VS2_STATE_HASH (state_hash.cpp)
         // Sorting appends the reordered translucent triangles; the context's frame is put back afterwards, since
         // the game may render the same context again.
-        const size_t vertices = frame->vertices.size();
+        const size_t indices = frame->indices.size();
         static std::vector<render::Draw> draws;   // the unsorted draws while sorted ones are drawn (storage reused)
         if (frame->setup.sortTranslucent) {
             draws.assign(frame->draws.begin(), frame->draws.end());
@@ -113,7 +113,7 @@ void pvr_start_render() {
         }
         if (render::g_drawEnabled) render::draw_frame(*frame);
         if (frame->setup.sortTranslucent) {
-            frame->vertices.resize(vertices);
+            frame->indices.resize(indices);
             frame->draws.swap(draws);
         }
     }

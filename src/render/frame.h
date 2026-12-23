@@ -90,7 +90,7 @@ struct GpuDraw {
     uint8_t cull = 0;                // render::Cull of the polygon
 };
 
-// `count` vertices from `first` in Frame::vertices: count / 3 triangles. `gpu` >= 0: the draw is
+// `count` entries from `first` in Frame::indices: count / 3 triangles. `gpu` >= 0: the draw is
 // Frame::gpuDraws[gpu] instead (first and count unused).
 struct Draw {
     Material material;
@@ -112,12 +112,14 @@ struct FrameSetup {
 struct Frame {
     FrameSetup setup;
     std::vector<Vertex> vertices;
+    std::vector<uint32_t> indices;       // triangles, as indices into `vertices`: a strip's triangles share its vertices
     std::vector<Draw> draws;
     std::vector<Vertex> shadowVolumes;   // closed volumes as triangles; only their positions matter
     std::vector<GpuDraw> gpuDraws;       // --gpu-transform
 
     void clear() {
         vertices.clear();
+        indices.clear();
         draws.clear();
         shadowVolumes.clear();
         gpuDraws.clear();

@@ -61,6 +61,7 @@ void ta_native_run_header(uint32_t address, const TaHeader& header);
 // (kmiCopyDummyGlobalData): the DMA applies it each time it passes the block, until the game overwrites it.
 void ta_native_static_header(uint32_t address, const TaHeader& header);
 void ta_native_run_vertex(uint32_t address, const TaVertex& vertex);
+void ta_native_run_vertices(uint32_t address, const TaVertex* vertices, uint32_t count);   // consecutive blocks
 
 // One vertex of a polygon as the model drawer computed it: the TA vertex parameter's words after the parameter
 // control word (x, y, 1/w, u, v and two colour words, whose meaning depends on the polygon header).
@@ -76,6 +77,9 @@ struct TaHeader {
     bool hasFace;
     float face[8];
 };
+// A block of vertices at once: one or more strips, the last one possibly still open.
+void ta_stream_native_vertices(uint32_t key, const TaVertex* vertices, uint32_t count);
+void ta_native_vertices_direct(const TaVertex* vertices, uint32_t count);
 void ta_stream_native_header(uint32_t key, const TaHeader& header);
 // The header goes to the TA FIFO now; the TA's list and parameter-size tracking sees it as if its blocks had passed.
 void ta_native_header_direct(const TaHeader& header);

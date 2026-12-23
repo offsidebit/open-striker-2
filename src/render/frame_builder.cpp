@@ -72,13 +72,6 @@ void widen_backdrop(const Material& material, Vertex q[4]) {
 
 }  // namespace
 
-void FrameBuilder::begin_polygon(const Polygon& polygon) {
-    emit_strip(strip_);
-    polygon_ = polygon;
-}
-
-void FrameBuilder::finish_strip() { emit_strip(strip_); }
-
 void FrameBuilder::shadow_triangle(const Vertex triangle[3]) {
     frame_.shadowVolumes.insert(frame_.shadowVolumes.end(), triangle, triangle + 3);
 }
@@ -86,57 +79,105 @@ void FrameBuilder::shadow_triangle(const Vertex triangle[3]) {
 void FrameBuilder::sprite(Vertex corners[4]) {
     if (g_widescreen) widen_backdrop(polygon_.material, corners);
     // A quad as a four-vertex strip A, B, D, C, always Gouraud shaded.
-    const Polygon outer = polygon_;
+    const bool gouraud = polygon_.gouraud;
     polygon_.gouraud = true;
-    static std::vector<Vertex> quad;   // storage reused between sprites (frames are built on one thread)
-    quad.assign({corners[0], corners[1], corners[3], corners[2]});
-    emit_strip(quad);
-    polygon_ = outer;
+    finish_strip();
+    Vertex* strip = strip_space(4);
+    strip[0] = corners[0];
+    strip[1] = corners[1];
+    strip[2] = corners[3];
+    strip[3] = corners[2];
+    finish_strip();
+    polygon_.gouraud = gouraud;
 }
 
-void FrameBuilder::emit_strip(std::vector<Vertex>& strip) {
-    if (strip.size() < 3 || !polygon_.drawn) {
-        strip.clear();
-        return;
-    }
+Draw& FrameBuilder::current_draw() {
     std::vector<Draw>& draws = frame_.draws;
+    if (!draws.empty() && draw_ == draws.size() - 1) return draws.back();
     if (draws.empty() || draws.back().pass != polygon_.pass || draws.back().material != polygon_.material ||
         draws.back().gpu >= 0)
-        draws.push_back({polygon_.material, polygon_.pass, static_cast<uint32_t>(frame_.vertices.size()), 0});
-    Draw& draw = draws.back();
+        draws.push_back({polygon_.material, polygon_.pass, static_cast<uint32_t>(frame_.indices.size()), 0});
+    draw_ = static_cast<uint32_t>(draws.size() - 1);
+    return draws.back();
+}
+
+void FrameBuilder::finish_strip() {
+    const uint32_t count = stripLength_;
+    if (count == 0) return;
+    stripLength_ = 0;
+    if (count < 3 || !polygon_.drawn) {
+        frame_.vertices.resize(stripFirst_);
+        return;
+    }
     // The offset colour only matters when it is added after texturing or carries the per-vertex fog factor. Where
     // it is unused the game leaves whatever the store queue held (a sprite's header takes its sixth word from it), so
     // it is zeroed: the frame then does not depend on the queue's history.
-    const bool offsetUsed = polygon_.material.offsetColour || polygon_.material.fog == Fog::PerVertex;
-    for (size_t i = 2; i < strip.size(); ++i) {
+    if (!polygon_.material.offsetColour && polygon_.material.fog != Fog::PerVertex)
+        for (uint32_t i = 0; i < count; ++i) std::memset(frame_.vertices[stripFirst_ + i].offset, 0, 4);
+    if (polygon_.gouraud)
+        emit_shared_strip(count);
+    else
+        emit_flat_strip(count);
+}
+
+// --widescreen: 2D layers arrive in 4:3 screen coordinates and are centred (pillarboxed); full-screen 2D layers
+// (fades, pause dimming) are stretched to cover the whole frame.
+static bool stretched_layer(const Vertex& a, const Vertex& b, const Vertex& c) {
+    if (!g_widescreen || !is_overlay_triangle(a, b, c)) return false;
+    return covers_view(std::min(a.x, std::min(b.x, c.x)), std::max(a.x, std::max(b.x, c.x)),
+                       std::min(a.y, std::min(b.y, c.y)), std::max(a.y, std::max(b.y, c.y)));
+}
+
+// The strip's vertices stay where they are and its triangles refer to them.
+void FrameBuilder::emit_shared_strip(uint32_t count) {
+    Draw& draw = current_draw();
+    std::vector<Vertex>& vertices = frame_.vertices;
+    const size_t before = frame_.indices.size();
+    frame_.indices.resize(before + (count - 2) * 3);
+    uint32_t* index = frame_.indices.data() + before;
+    for (uint32_t i = 2; i < count; ++i) {
+        const uint32_t at = stripFirst_ + i;
+        const Vertex &a = vertices[at - 2], &b = vertices[at - 1], &c = vertices[at];
+        if (culled(polygon_.cull, a, b, c, (i & 1) != 0)) continue;
+        if (stretched_layer(a, b, c)) {   // marked per triangle: its own vertices
+            Vertex own[3] = {a, b, c};
+            for (Vertex& v : own) {
+                v.fullScreen2d = 1.0f;
+                *index++ = static_cast<uint32_t>(vertices.size());
+                vertices.push_back(v);
+            }
+            continue;
+        }
+        index[0] = at - 2;
+        index[1] = at - 1;
+        index[2] = at;
+        index += 3;
+    }
+    const size_t added = static_cast<size_t>(index - (frame_.indices.data() + before));
+    frame_.indices.resize(before + added);
+    draw.count += static_cast<uint32_t>(added);
+    if (added == 0) vertices.resize(stripFirst_);
+}
+
+// Flat shading: each triangle has the colours of its last vertex, so none is shared.
+void FrameBuilder::emit_flat_strip(uint32_t count) {
+    static std::vector<Vertex> strip;   // storage reused (frames are built on one thread)
+    strip.assign(frame_.vertices.end() - count, frame_.vertices.end());
+    frame_.vertices.resize(stripFirst_);
+    Draw& draw = current_draw();
+    for (uint32_t i = 2; i < count; ++i) {
         Vertex t[3] = {strip[i - 2], strip[i - 1], strip[i]};
         if (culled(polygon_.cull, t[0], t[1], t[2], (i & 1) != 0)) continue;
-        if (!polygon_.gouraud) {   // flat: the colours of the last vertex
-            for (int k = 0; k < 2; ++k) {
-                std::memcpy(t[k].base, t[2].base, 4);
-                std::memcpy(t[k].offset, t[2].offset, 4);
-            }
+        const float fullScreen = stretched_layer(t[0], t[1], t[2]) ? 1.0f : 0.0f;
+        for (Vertex& v : t) {
+            std::memcpy(v.base, t[2].base, 4);
+            std::memcpy(v.offset, t[2].offset, 4);
+            v.fullScreen2d = fullScreen;
+            frame_.indices.push_back(static_cast<uint32_t>(frame_.vertices.size()));
+            frame_.vertices.push_back(v);
         }
-        if (!offsetUsed) {
-            std::memset(t[0].offset, 0, 4);
-            std::memset(t[1].offset, 0, 4);
-            std::memset(t[2].offset, 0, 4);
-        }
-        // --widescreen: 2D layers arrive in 4:3 screen coordinates and are centred (pillarboxed); full-screen 2D
-        // layers (fades, pause dimming) are stretched to cover the whole frame.
-        float fullScreen = 0.0f;
-        if (g_widescreen && is_overlay_triangle(t[0], t[1], t[2])) {
-            const float minX = std::min(t[0].x, std::min(t[1].x, t[2].x)),
-                        maxX = std::max(t[0].x, std::max(t[1].x, t[2].x));
-            const float minY = std::min(t[0].y, std::min(t[1].y, t[2].y)),
-                        maxY = std::max(t[0].y, std::max(t[1].y, t[2].y));
-            if (covers_view(minX, maxX, minY, maxY)) fullScreen = 1.0f;
-        }
-        t[0].fullScreen2d = t[1].fullScreen2d = t[2].fullScreen2d = fullScreen;
-        frame_.vertices.insert(frame_.vertices.end(), t, t + 3);
         draw.count += 3;
     }
-    strip.clear();
 }
 
 }  // namespace vs2::render
