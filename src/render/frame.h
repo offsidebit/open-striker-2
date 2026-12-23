@@ -3,6 +3,9 @@
 // a frame describes what to draw in these terms, and render::draw_frame (gl_renderer.cpp) draws it.
 #pragma once
 #include <cstdint>
+#include <memory>
+#include <new>
+#include <utility>
 #include <vector>
 
 namespace vs2::render {
@@ -109,10 +112,29 @@ struct FrameSetup {
     bool sortTranslucent = true;       // order translucent triangles back to front before drawing
 };
 
+// A vector whose resize leaves new elements uninitialised: the frame is written straight after it grows.
+template <typename T>
+struct UninitializedAllocator : std::allocator<T> {
+    template <typename U>
+    struct rebind {
+        using other = UninitializedAllocator<U>;
+    };
+    template <typename U>
+    void construct(U* p) {
+        ::new (static_cast<void*>(p)) U;
+    }
+    template <typename U, typename... Args>
+    void construct(U* p, Args&&... args) {
+        ::new (static_cast<void*>(p)) U(std::forward<Args>(args)...);
+    }
+};
+template <typename T>
+using FrameVector = std::vector<T, UninitializedAllocator<T>>;
+
 struct Frame {
     FrameSetup setup;
-    std::vector<Vertex> vertices;
-    std::vector<uint32_t> indices;       // triangles, as indices into `vertices`: a strip's triangles share its vertices
+    FrameVector<Vertex> vertices;
+    FrameVector<uint32_t> indices;       // triangles, as indices into `vertices`: a strip's triangles share its vertices
     std::vector<Draw> draws;
     std::vector<Vertex> shadowVolumes;   // closed volumes as triangles; only their positions matter
     std::vector<GpuDraw> gpuDraws;       // --gpu-transform

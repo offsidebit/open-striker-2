@@ -15,8 +15,9 @@ namespace {
 // The game's 2D overlay layer (HUD, menus, banners) is drawn screen-parallel at a fixed depth (1/w ~ 500). A
 // triangle belongs to it only if all three vertices share that depth; 3D geometry near the camera can reach large
 // 1/w too, but never with equal depth on all corners of a ground or wall triangle.
+constexpr float kOverlayDepth = 256.0f;   // no overlay vertex has a smaller 1/w
 bool is_overlay_triangle(const Vertex& a, const Vertex& b, const Vertex& c) {
-    if (a.z < 256.0f || b.z < 256.0f || c.z < 256.0f) return false;
+    if (a.z < kOverlayDepth || b.z < kOverlayDepth || c.z < kOverlayDepth) return false;
     if (std::fabs(a.z - 500.0f) < 0.5f) return false;   // vertices the game clipped at its near plane
     const float tolerance = a.z * 1e-4f;
     return std::fabs(a.z - b.z) <= tolerance && std::fabs(a.z - c.z) <= tolerance;
@@ -131,10 +132,29 @@ static bool stretched_layer(const Vertex& a, const Vertex& b, const Vertex& c) {
 // The strip's vertices stay where they are and its triangles refer to them.
 void FrameBuilder::emit_shared_strip(uint32_t count) {
     Draw& draw = current_draw();
-    std::vector<Vertex>& vertices = frame_.vertices;
+    FrameVector<Vertex>& vertices = frame_.vertices;
     const size_t before = frame_.indices.size();
     frame_.indices.resize(before + (count - 2) * 3);
     uint32_t* index = frame_.indices.data() + before;
+    float nearest = 0.0f;
+    const Vertex* const strip = &vertices[stripFirst_];
+    if (g_widescreen)
+        for (uint32_t i = 0; i < count; ++i) nearest = std::max(nearest, strip[i].z);
+    if (nearest < kOverlayDepth) {
+        // The usual strip, with no overlay triangle in it. Which triangles face the camera follows no pattern, so each
+        // is written and then kept or not, without a branch.
+        const float keepSign = polygon_.cull == Cull::None ? 0.0f : polygon_.cull == Cull::NegativeArea ? 1.0f : -1.0f;
+        const float signs[2] = {keepSign, -keepSign};   // every other triangle of a strip is wound the other way
+        for (uint32_t i = 2; i < count; ++i) {
+            index[0] = stripFirst_ + i - 2;
+            index[1] = stripFirst_ + i - 1;
+            index[2] = stripFirst_ + i;
+            const Vertex &a = strip[i - 2], &b = strip[i - 1], &c = strip[i];
+            const float area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
+            index += area * signs[i & 1] < 0.0f ? 0 : 3;
+        }
+        count = 0;   // done
+    }
     for (uint32_t i = 2; i < count; ++i) {
         const uint32_t at = stripFirst_ + i;
         const Vertex &a = vertices[at - 2], &b = vertices[at - 1], &c = vertices[at];
