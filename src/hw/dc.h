@@ -65,6 +65,7 @@ void ta_texture_write(uint32_t addr, const uint8_t* p, uint32_t len);
 uint32_t aica_read(uint32_t a, int size);
 double aica_rtc_base();   // Unix seconds of the RTC at cycle 0 (see aica.cpp)
 void aica_advance();
+void aica_aram_written(uint32_t address);  // before the game writes sound RAM
 void aica_aram_access(uint32_t address);   // before a sound RAM access: mixes the samples that wait if it is in the effects memory
 void aica_write(uint32_t a, uint32_t v, int size);
 void maple_dma(uint32_t table);

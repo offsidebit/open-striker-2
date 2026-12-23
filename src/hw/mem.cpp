@@ -440,7 +440,7 @@ static void write_device(uint32_t a, uint32_t v, int size) {
         return;
     }
     if (p >= 0x00800000 && p < 0x00A00000) {
-        aica_aram_access(p & 0x1FFFFF);
+        aica_aram_written(p & 0x1FFFFF);
         put(g_aram + (p & 0x1FFFFF));
         return;
     }

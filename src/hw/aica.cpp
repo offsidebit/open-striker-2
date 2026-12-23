@@ -31,7 +31,8 @@ static uint32_t SCIEB, SCIPD, MCIEB, MCIPD;
 // ARM7 (reference traces), N = the native sound driver, S = the SH-4), register offset, size, value. The reference a native sound driver is compared with.
 static FILE* g_aicaTrace = nullptr;
 static uint64_t g_traceSample = 0;
-static void dsp_sync();   // mix the samples that wait for the effects processor
+static void voices_sync();   // play the voices up to the sample that is due
+static void dsp_sync();      // mix the samples that wait for the effects processor
 static bool g_traceFromDriver = false;   // the write comes from the native sound driver
 static bool g_armReleased = false;   // the SH-4 has released the sound CPU from reset
 static uint32_t g_fiqLevel = 0;
@@ -184,7 +185,6 @@ static int32_t fetch(Voice& v, uint32_t pos) {
     return v.adp;
 }
 
-extern int32_t g_mixsFwd[16];
 static const std::array<double, 64> kPerAR = [] {
     std::array<double, 64> out{};
     for (int i = 0; i < 64; ++i) out[i] = kAR[i] <= 0 ? 1024.0 : 1024.0 / (kAR[i] * 44.1);
@@ -223,68 +223,85 @@ static void voice_decode(int ch, Voice& v) {
     v.attOff = (15 - v.disdl) * 32;
 }
 
-static void voice_step(int ch, int32_t& outL, int32_t& outR) {
+// The wave of a low frequency oscillator, -1..1, by its shape.
+static float lfo_wave(const Voice& v, uint32_t shape) {
+    switch (shape) {
+        case 0: return v.lfoPhase * 2.0f - 1.0f;
+        case 1: return v.lfoPhase < 0.5f ? 1.0f : -1.0f;
+        case 2: return v.lfoPhase < 0.5f ? v.lfoPhase * 4.0f - 1.0f : 3.0f - v.lfoPhase * 4.0f;
+        default: return (float)((v.noise >> 16) & 0xFFFF) / 32768.0f - 1.0f;
+    }
+}
+
+static void voice_end(int ch) {
+    g_v[ch].active = false;
+    g_activeMask &= ~(1ull << ch);
+}
+
+// Plays `count` samples of a voice into the sums outL, outR and, when it has an effect send, sends[..][mixIdx].
+static void voice_run(int ch, int count, int32_t* outL, int32_t* outR, int32_t (*sends)[16]) {
+    if (g_v[ch].cfgGen != g_regGen[ch]) voice_decode(ch, g_v[ch]);
     Voice& v = g_v[ch];
-    if (v.cfgGen != g_regGen[ch]) voice_decode(ch, v);
-    const uint32_t r0 = v.r0;
+    const uint32_t lsa = v.lsa, lea = v.lea, lfo = v.lfo;
     const int fmt = v.fmt;
-    const uint32_t lsa = v.lsa, lea = v.lea;
-    // envelope
-    v.egFrac += v.perSample[v.egState];
-    const int d = (int)v.egFrac;
-    v.egFrac -= d;
-    if (v.egState == 0) {
-        v.eg -= d;
-        if (v.eg <= 0) {
-            v.eg = 0;
-            v.egState = 1;
+    const int panAtt = (v.dipan & 0xF) * 32;
+    // Attenuation of each output before the envelope's and the oscillator's. DIPAN 0x01-0x0F leans left (right
+    // attenuated), 0x11-0x1F leans right.
+    const int sendOff = v.baseOff + v.sendOff;
+    const int leftOff = v.baseOff + v.attOff + ((v.dipan & 0x10) ? panAtt : 0);
+    const int rightOff = v.baseOff + v.attOff + ((v.dipan & 0x10) ? 0 : panAtt);
+    const bool toSend = v.imxl != 0, toOutput = v.disdl != 0;
+    const auto level = [](int32_t s, int attenuation) {
+        return (int32_t)(s * g_gain[attenuation < 0x1FFF ? attenuation : 0x1FFF]);
+    };
+    for (int at = 0; at < count; ++at) {
+        // envelope
+        v.egFrac += v.perSample[v.egState];
+        const int d = (int)v.egFrac;
+        if (d != 0) {
+            v.egFrac -= d;
+            if (v.egState == 0) v.eg -= d;
+            else v.eg += d;
         }
-    } else {
-        v.eg += d;
-        if (v.egState == 1 && v.eg >= (int)v.dl) v.egState = 2;
-        if (v.eg >= 0x3FF) {
-            v.eg = 0x3FF;
-            if (v.egState == 3) {
-                v.active = false;
-                g_activeMask &= ~(1ull << ch);
-                return;
+        if (v.egState == 0) {
+            if (v.eg <= 0) {
+                v.eg = 0;
+                v.egState = 1;
+            }
+        } else {
+            if (v.egState == 1 && v.eg >= (int)v.dl) v.egState = 2;
+            if (v.eg >= 0x3FF) {
+                v.eg = 0x3FF;
+                if (v.egState == 3) return voice_end(ch);
             }
         }
-    }
-    // sample + pitch
-    const uint32_t pos = (uint32_t)(v.posfp >> 18);
-    int32_t s = fetch(v, pos);
-    uint64_t step = v.stepBase;
-    // LFO
-    const uint32_t lfo = v.lfo;
-    float lfoBi = 0, lfoUni = 0;
-    if (lfo & 0xE7) {
-        if (lfo & 0x8000) v.lfoPhase = 0;
-        v.lfoPhase += kLfoHz[(lfo >> 10) & 0x1F] / 44100.0f;
-        if (v.lfoPhase >= 1.0f) {
-            v.lfoPhase -= 1.0f;
-            v.noise = v.noise * 1103515245u + 12345u;
-        }
-        auto wave = [&](int ws) -> float {   // bipolar -1..1
-            switch (ws) {
-                case 0: return v.lfoPhase * 2.0f - 1.0f;
-                case 1: return v.lfoPhase < 0.5f ? 1.0f : -1.0f;
-                case 2: return v.lfoPhase < 0.5f ? v.lfoPhase * 4.0f - 1.0f : 3.0f - v.lfoPhase * 4.0f;
-                default: return (float)((v.noise >> 16) & 0xFFFF) / 32768.0f - 1.0f;
+        // sample + pitch
+        const int32_t s = fetch(v, (uint32_t)(v.posfp >> 18));
+        uint64_t step = v.stepBase;
+        int tremolo = 0;
+        if (lfo & 0xE7) {
+            if (lfo & 0x8000) v.lfoPhase = 0;
+            v.lfoPhase += kLfoHz[(lfo >> 10) & 0x1F] / 44100.0f;
+            if (v.lfoPhase >= 1.0f) {
+                v.lfoPhase -= 1.0f;
+                v.noise = v.noise * 1103515245u + 12345u;
             }
-        };
-        const int plfos = (lfo >> 5) & 7, alfos = lfo & 7;
-        if (plfos) step = (uint64_t)((double)step * std::pow(2.0, kPlfoCents[plfos] * wave((lfo >> 8) & 3) / 1200.0));
-        if (alfos) lfoUni = (wave((lfo >> 3) & 3) + 1.0f) * 0.5f * kAlfoDb[alfos] / 0.09375f;
-        (void)lfoBi;
-    }
-    v.posfp += step;
-    uint32_t np = (uint32_t)(v.posfp >> 18);
-    if (np >= lea && lea > 0) {
-        v.lpFlag = true;
-        if (r0 & 0x200) {   // loop
-            np = lsa + (np - lea) % (lea > lsa ? lea - lsa : 1);
-            v.posfp = ((uint64_t)np << 18) | (v.posfp & 0x3FFFF);
+            const uint32_t plfos = (lfo >> 5) & 7, alfos = lfo & 7;
+            if (plfos)
+                step = (uint64_t)((double)step *
+                                  std::pow(2.0, kPlfoCents[plfos] * lfo_wave(v, (lfo >> 8) & 3) / 1200.0));
+            if (alfos) tremolo = (int)((lfo_wave(v, (lfo >> 3) & 3) + 1.0f) * 0.5f * kAlfoDb[alfos] / 0.09375f);
+        }
+        v.posfp += step;
+        const uint32_t next = (uint32_t)(v.posfp >> 18);
+        if (next >= lea && lea > 0) {
+            v.lpFlag = true;
+            if (!(v.r0 & 0x200)) {   // no loop
+                v.eg = 0x3FF;
+                return voice_end(ch);
+            }
+            const uint32_t looped = lsa + (next - lea) % (lea > lsa ? lea - lsa : 1);
+            v.posfp = ((uint64_t)looped << 18) | (v.posfp & 0x3FFFF);
             if (fmt >= 2) {
                 v.cur = lsa;
                 if (v.loopSaved && fmt == 2) {
@@ -292,32 +309,15 @@ static void voice_step(int ch, int32_t& outL, int32_t& outR) {
                     v.adp = v.loopp;
                 }
             }
-        } else {
-            v.active = false;
-            g_activeMask &= ~(1ull << ch);
-            v.eg = 0x3FF;
-            return;
+        }
+        const int base = v.eg + tremolo;
+        if (toSend) sends[at][v.mixIdx] += level(s, base + sendOff) << 4;   // effects processor input, 20 bits
+        if (toOutput) {
+            outL[at] += level(s, base + leftOff);
+            outR[at] += level(s, base + rightOff);
         }
     }
-    // levels
-    const int disdl = v.disdl, dipan = v.dipan;
-    const int base = v.eg + v.baseOff + (int)lfoUni;
-    // effect send (DSP MIXS input, 20-bit)
-    if (v.imxl) {
-        const int ea = base + v.sendOff;
-        g_mixsFwd[v.mixIdx] += (int32_t)(s * g_gain[ea < 0x1FFF ? ea : 0x1FFF]) << 4;
-    }
-    if (disdl == 0) return;
-    const int att = base + v.attOff;
-    const int panAtt = (dipan & 0xF) * 32;
-    // DIPAN 0x01-0x0F leans left (right attenuated), 0x11-0x1F leans right.
-    const int attL = att + ((dipan & 0x10) ? panAtt : 0);
-    const int attR = att + ((dipan & 0x10) ? 0 : panAtt);
-    outL += (int32_t)(s * g_gain[attL < 0x1FFF ? attL : 0x1FFF]);
-    outR += (int32_t)(s * g_gain[attR < 0x1FFF ? attR : 0x1FFF]);
 }
-
-int32_t g_mixsFwd[16];   // the voices' effect sends of the sample being mixed
 
 // ---------------------------------------------------------------------------
 // output ring (consumer: SDL audio callback in the frontend)
@@ -383,13 +383,16 @@ static void push_sample(int32_t l, int32_t r) {
 // ---------------------------------------------------------------------------
 // The effects processor and the final mix.
 //
-// A sample's voices are mixed as soon as it is due (their envelope and position state is what the sound driver
-// reads); what is left - the effects processor over the voices' sends, its outputs' levels and pans, the master
+// The sound driver runs at every sample, the voices behind it: the samples that are due without their voices wait until
+// something would notice - a voice register written, a voice's state read, sound RAM written by the game (voices_sync;
+// the driver's own writes go to its records, never to samples) - or there is a block of them, and then each voice plays
+// them in one go. What is left - the effects processor over the voices' sends, its outputs' levels and pans, the master
 // volume, the output - needs only that sample's sends and the registers and sound RAM the effects processor reads. So
 // samples wait here until there is a block of them (aica_dsp.cpp is much faster at a block than at single samples), and
 // every write to something it reads (dsp_sync, aica_aram_access) first mixes the ones that wait.
 struct WaitingSamples {
-    int count = 0;
+    int count = 0;    // samples due
+    int voiced = 0;   // of them, the ones that have their voices
     int32_t l[dsp::kBlock], r[dsp::kBlock];
     int32_t sends[dsp::kBlock][16];
     float master[dsp::kBlock];
@@ -414,9 +417,19 @@ static void eff_decode() {
     g_effDirty = false;
 }
 
+static void voices_sync() {
+    WaitingSamples& w = g_waiting;
+    const int from = w.voiced, count = w.count - from;
+    if (count == 0) return;
+    w.voiced = w.count;
+    for (uint64_t m = g_activeMask; m; m &= m - 1)
+        voice_run(__builtin_ctzll(m), count, w.l + from, w.r + from, w.sends + from);
+}
+
 static void dsp_sync() {
     WaitingSamples& w = g_waiting;
     if (w.count == 0) return;
+    voices_sync();
     alignas(32) static int32_t effects[16][dsp::kBlock];
     dsp::run_block(g_regs, g_aram, w.sends, w.count, effects);
     if (g_effDirty) eff_decode();
@@ -430,7 +443,7 @@ static void dsp_sync() {
     }
     for (int at = 0; at < w.count; ++at)
         push_sample((int32_t)(w.l[at] * w.master[at] * 0.5f), (int32_t)(w.r[at] * w.master[at] * 0.5f));
-    w.count = 0;
+    w.count = w.voiced = 0;
 }
 
 // The part of sound RAM the DSP reads and writes: from RBP (the ring buffer register's pointer), as far as the
@@ -456,6 +469,11 @@ static void refresh_ring_window() {
 
 void aica_aram_access(uint32_t address) {
     if ((((address & 0x1FFFFF) - g_aramWinBase) & 0x1FFFFF) < g_aramWinBytes) dsp_sync();
+}
+
+void aica_aram_written(uint32_t address) {
+    voices_sync();   // it may be a sample that is playing
+    aica_aram_access(address);
 }
 
 // ---------------------------------------------------------------------------
@@ -550,13 +568,17 @@ uint32_t aica_reg_read(uint32_t off, int size) {
     uint32_t v;
     switch (off & ~3u) {
         case 0x2810: {
+            voices_sync();
             const int s = (reg16(0x280C) >> 8) & 0x3F;
             Voice& vc = g_v[s];
             v = (vc.lpFlag ? 0x8000 : 0) | ((uint32_t)(vc.active ? vc.egState : 3) << 13) | (uint32_t)(vc.eg & 0x1FFF);
             vc.lpFlag = false;
             break;
         }
-        case 0x2814: v = (uint32_t)(g_v[(reg16(0x280C) >> 8) & 0x3F].posfp >> 18) & 0xFFFF; break;
+        case 0x2814:
+            voices_sync();
+            v = (uint32_t)(g_v[(reg16(0x280C) >> 8) & 0x3F].posfp >> 18) & 0xFFFF;
+            break;
         case 0x289C: v = SCIEB; break;
         case 0x28A0: v = SCIPD; break;
         case 0x28B4: v = MCIEB; break;
@@ -583,6 +605,7 @@ void aica_reg_write(uint32_t off, uint32_t v, int size) {
     else
         nv = (uint16_t)v;
     if (ro < 0x2000) {                 // voice registers
+        voices_sync();
         ++g_regGen[ro >> 7];
         if ((ro & 0x7F) == 0) {
             set16(ro, nv & 0x7FFF);
@@ -716,9 +739,7 @@ void aica_advance() {
         WaitingSamples& w = g_waiting;
         const int at = w.count;
         w.l[at] = w.r[at] = 0;
-        for (uint64_t m = g_activeMask; m; m &= m - 1) voice_step(__builtin_ctzll(m), w.l[at], w.r[at]);
-        std::memcpy(w.sends[at], g_mixsFwd, sizeof g_mixsFwd);
-        std::memset(g_mixsFwd, 0, sizeof g_mixsFwd);
+        std::memset(w.sends[at], 0, sizeof w.sends[at]);
         w.master[at] = master;
         if (++w.count == dsp::kBlock) dsp_sync();
     }
