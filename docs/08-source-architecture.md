@@ -1,24 +1,23 @@
 # Source architecture and the readable rewrite
 
-The game's code reaches us as 2.1 MB of SH-4 machine code. This document
-describes how the source is organised, how that code becomes readable C++ in
-two tiers, how every step is proven not to change the game, and how far the
-work has come.
+The game's code reaches us as 2.1 MB of SH-4 machine code. This document describes how the source that replaces it is
+organised, how a rewrite is written, and how each one is proven not to change the game.
 
 ## Layout
 
 ```
 src/cpu/        SH-4 context and helpers (sh4ctx.h), CPU services (sh4core.cpp),
-                the runtime recompiled code runs on (rc_runtime.*), interpreter
+                calls by address and interrupts (rc_runtime.*), the runner for
+                original code (original.cpp, sh4_instructions.inc)
 src/hw/         Dreamcast hardware: memory map (mem.cpp), Holly system bus,
                 video registers, maple, GD-ROM (holly.cpp), tile accelerator
-                (ta.cpp), sound chip (aica.cpp), BIOS (bios.cpp), boot (boot.cpp)
+                (ta.cpp), sound chip (aica.cpp, aica_dsp.cpp), BIOS (bios.cpp), boot (boot.cpp)
 src/platform/   the host: SDL main loop and pacing (main.cpp), input, diagnostics,
                 display list -> triangles, texture cache,
                 OpenGL renderer (gl_renderer.cpp), PNG
 src/port/       what this port changes in the game: widescreen, idle waits,
                 native coroutines for the game's task scheduler
-src/game/       game functions rewritten by hand (tier 2), by subsystem;
+src/game/       game functions rewritten by hand, by subsystem;
                 abi.h binds them to the game's calling convention, guest.h
                 reads and writes game memory, libc/runtime.h holds the
                 compiler's runtime helpers
@@ -39,45 +38,15 @@ src/game/       game functions rewritten by hand (tier 2), by subsystem;
                 peripherals, flash and backup memory
   match/ hud/ camera/ stadium/ gfx/ math/ input/ save/ sound/
                 one directory per game subsystem
-src/devtools/   headless runner on the interpreter (boot trace for build.sh); fpscr_audit.cpp (VS2_FPSCR_AUDIT builds)
-tools/recomp/   recompiler (recomp.py), instruction semantics
-                (sem.py) and their data: names.txt, subsystems.txt,
-                idle_loops.txt, notes.txt (why the remaining functions stay
-                generated), vs2_flow.txt
-gen/            generated from the user's disc, never committed
+tools/sh4/      disassembler (disasm.py) and what is known about the original:
+                names.txt, globals.txt, notes.txt
+gen/            the program image from the user's disc, never committed
 ```
 
-Dependencies point one way: `platform` → `hw`, `cpu`; `port`, `game` and the
-generated code → `cpu` runtime (memory accessors, `Sh4Ctx`). Nothing in `hw`
+Dependencies point one way: `platform` → `hw`, `cpu`; `port` and `game` → `cpu` runtime (memory accessors, `Sh4Ctx`). Nothing in `hw`
 knows about the game.
 
-## Tier 1: generated code, organised and named
-
-`tools/recomp/recomp.py` translates every function (6048, of which 2410 run
-in play) into structured C++ - loops, if/else, register locals, the original
-instruction as a comment on every line. It is organised for reading:
-
-* **one file per subsystem**, `gen/recomp/<subsystem>_NN.cpp`, split by size
-  for parallel compilation. Subsystems and the prefixes that select them are
-  data (`tools/recomp/subsystems.txt`). Unnamed functions follow the nearest
-  named function before them: the linker keeps a source file's functions
-  together, so neighbours share a module. Sega's Katana SDK (`sdk`) is kept
-  apart. The scan stops at the end of the code (`CODE_END`, 0C129B60): the
-  data after it - starting with the SDK's version strings - was once decoded
-  as 844 bogus functions;
-* **names** for functions from `tools/recomp/names.txt` (2687 real names;
-  1 is still `sub_` with a tentative description; `docs/06`);
-* a header comment per function with its name, address and description, and
-  for the functions that stay generated a note saying why and what they do
-  (`tools/recomp/notes.txt`: exception vectors, position-independent boot code,
-  hand-written assembly with private register protocols, idle loops);
-* the **value of every literal-pool constant** next to the instruction that
-  loads it (`mova @(0x0c02704c),r0  ; = @ 6.28318501f (0x40C90FDA)`), with the
-  name of the global or function when the constant is an address
-  (`tools/recomp/globals.txt`), and a note on the words `--widescreen`
-  patches at boot.
-
-## Tier 2: hand-written rewrites
+## Rewrites
 
 A rewrite is ordinary typed C++ in `src/game/<subsystem>/`:
 
@@ -93,9 +62,7 @@ float sin(BinaryAngle angle) {
 VS2_GAME_FUNCTION(0x0C0276B0, math_sin_u16, game::math::sin)
 ```
 
-The last line is all the plumbing: the generator finds it, emits the
-original as `math_sin_u16_orig`, and routes every call of 0C0276B0 - direct,
-indirect, or a branch into the function from another one - to the rewrite.
+The last line is all the plumbing: it binds the address, and every call of 0C0276B0 reaches the rewrite.
 `call_native<>` (`src/game/abi.h`) reads the arguments from the SH-4
 registers by C++ type (integers and pointers r4..r7, floats fr4..fr11) and
 stores the result in r0 or fr0. Two other signatures cover what the C
@@ -138,9 +105,7 @@ Shared building blocks, one copy each:
   math_mod_int), `logical_shift` (shld), the bitfield extracts and store;
   `libc/runtime_calls.cpp` binds the helpers themselves at register level.
 
-All hand-written code (`src/`) builds warning-free with `-Wall -Wextra`; the
-generated files opt out with `-w`, and `tools/rewrite_syntax.sh` treats
-warnings as errors, so an unused helper is caught when it is written. Dead
+All code builds warning-free with `-Wall -Wextra -Wshadow`. Dead
 code is found with a `-O0 -fno-inline -ffunction-sections` build linked with
 `--gc-sections --print-gc-sections`: a function the linker drops that is also
 absent from the final binary (`nm`) is unreferenced everywhere.
@@ -181,6 +146,11 @@ Rules that keep a rewrite exact:
   called from inside another one's replay is checked as well, with its own
   snapshots (up to four levels): round 7's relocation of the asset table ran
   only inside the checked loader, so until then it was never compared.
+* **Scripted calls.** Some functions run only in a rare stadium or on a screen
+  a session hardly ever shows. `VS2_CHECK_CALLS=<file>` with the checker calls
+  them in the middle of a match with chosen arguments and pokes, compares, and
+  puts everything back; the file's format is described in
+  `src/game/rewrite_check.cpp`.
 * **Bisection.** Sampling can miss a rare divergent call; the oracle then
   differs. `VS2_DISABLE_REWRITES=name,name,...` (or `all`) runs those
   functions' originals at run time, so the oracle alone (3 minutes, four in
@@ -194,68 +164,21 @@ Rules that keep a rewrite exact:
   rely on (result, callee-saved, MACL, SR, FPU mode), not the scratch
   registers a function leaves behind. Generated code that reads a scratch
   value an earlier callee left is covered by the oracle only - which is why
-  the compiler's own helpers (whose scratch leftovers generated code may
-  read) stay generated, and why such callers are left generated too.
-* **Static review aids** catch the two most common defects before a run:
-  `tools/reg_liveness.py <address>` lists the registers a callee reads
-  without writing first (a rewrite must set them as the original left them),
-  and `tools/frame_lint.py [files]` compares the stack depth of each
-  rewrite at its first game call with the original's (pushes and stack
-  arguments). Both list candidates, not proof: frames that differ but whose
-  callees never read stale stack words pass the checker and the oracle.
-* **One command** runs all of it for a batch: `tools/verify_rewrites.sh <cdi>`
-  merges verified names, regenerates, builds, runs the differential check over
-  four full sessions and the oracle, and summarises. Seeds 77 and 51 are the
-  short sessions; seeds 303 and 13 run 40,000 frames, long enough to finish
-  matches and reach the result and tournament screens
-  (`VS2_VERIFY_SESSIONS="77:12001"` for a quick check).
-* **Static aids.** `tools/reg_liveness.py <address>` lists a function's
-  register inputs (it follows `frchg` / `fschg`, so XMTRX reads are not
-  mistaken for front-bank reads); `tools/rewrite_draft.py <address>` prints
-  a structured, unverified draft of a function - frame layout, resolved
-  constants, loops and switches, typed loads and stores - to start a
-  rewrite from.
+  the compiler's own helpers are bound at register level, where every
+  register is compared.
+* **One command:** `tools/check.sh <cdi>` runs the checker over five long sessions in parallel and summarises
+  (`tools/check.sh <cdi> 77:12001` for a quick look). Every binary can check itself.
+* **Reading an original:** `python3 tools/sh4/disasm.py <address>`; `tools/reg_liveness.py <address>` lists its register
+  inputs (it follows `frchg` / `fschg`, so XMTRX reads are not mistaken for front-bank reads).
 * **Oracle.** `tools/bench.sh oracle` - eight screenshots across boot, menus
   and a match plus the raw audio of a 12,000-frame scripted run - must stay
   byte-identical to `work/out/oracle_sync/hashes.txt`.
 
 ## Progress
 
-`tools/rewrite_progress.py <callcount file> --markdown` (call counts from
-`VS2_CALLCOUNT` runs):
-
-| subsystem | functions | run in play | named | rewritten |
-|---|---:|---:|---:|---:|
-| camera | 50 | 23 | 50 | 26 |
-| engine | 505 | 229 | 505 | 228 |
-| gfx | 1141 | 383 | 1141 | 367 |
-| hud | 342 | 210 | 342 | 211 |
-| input | 190 | 69 | 190 | 72 |
-| match | 887 | 466 | 887 | 466 |
-| math | 167 | 59 | 167 | 63 |
-| player | 1391 | 880 | 1391 | 880 |
-| save | 291 | 121 | 291 | 120 |
-| sdk | 98 | 29 | 98 | 30 |
-| sound | 83 | 56 | 83 | 56 |
-| stadium | 55 | 30 | 55 | 30 |
-| startup | 4 | 3 | 4 | 3 |
-| total | 5204 | 2558 | 5204 | 2552 |
-
-("rewritten" counts every bound function, live or not; "named" counts the
-generated functions with a real name.) Of the 2558 functions that run in play,
-2526 are rewritten and the other 32 stay generated, each with the reason in
-`tools/recomp/notes.txt`: position-independent boot code that runs from the
-P2 mirror, the exception dispatcher and the task context switch, the start-up
-chain that reaches `c_setjmp` (which saves its caller's return address), the
-stages of the hand-written model drawer and modifier-volume emitter (private
-register protocols, FPU pair moves), idle loops the timing model needs, and a
-few routines that jump into code shared with their neighbours with a frame
-still open. Every function has a real name and a one-line description, including the
-2511 that the recorded sessions never reach: those stay generated (the
-differential check cannot prove a rewrite of code that never runs), and their
-names and descriptions, made from their code, callees and callers, appear as
-comments above the generated functions. Names of copies and alternate entries
-say so (`_duplicate`, `_entry_plus_<n>_bytes`).
+Every function that runs in any recorded session is rewritten (about 2,580). The other functions of the program were
+never seen running; if one is ever called it runs from the original code and is reported (docs/06). `tools/sh4/notes.txt`
+explains the originals with unusual control flow.
 
 Two longer scripted sessions (seeds 7 and 145, 60,000 frames each) reach ten functions the
 recorded sessions above never do. Six of them are rewritten and verified; four stages of the model
@@ -310,19 +233,3 @@ the grab-bag files into topical ones, replaced the remaining placeholder
 names, and applied `clang-format` over `src/game`. The final full check: five
 scripted sessions (seeds 77, 51, 303, 13, 17), about 762,000 compared calls,
 zero mismatches, and an identical sync oracle.
-
-## Plan and finish line
-
-Order of work, by value: math → graphics library (matrices, transforms,
-camera projection) → camera → goal scoring → the hottest player, AI and match
-functions → the rest of the live set by subsystem. Each step: read the
-generated code, write the typed rewrite, run the differential check over a
-full scripted session with zero mismatches, and keep the sync oracle
-identical.
-
-The work is finished when (1) every function that runs in play is either
-rewritten in `src/game` or deliberately left generated with a reason
-(Sega's SDK, compiler runtime helpers with private calling conventions,
-machine-specific code such as the store-queue vertex streamers), (2) every
-remaining generated function has a real name, and (3) both proofs above
-hold.

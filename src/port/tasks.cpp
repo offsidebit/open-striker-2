@@ -1,7 +1,7 @@
 // Native cooperative tasks.
 //
 // The game engine multiplexes "tasks" on a scheduler using setjmp/longjmp with
-// a separate SH-4 stack per task. Recompiled code keeps the SH-4 call stack on
+// a separate SH-4 stack per task. Native code keeps the SH-4 call stack on
 // the host stack, so each task gets a host coroutine (own host stack + own
 // saved SH-4 register file) and the three task primitives are native:
 //   0x0C0439EA sleep(n)          suspend the current task for n frames
@@ -16,17 +16,15 @@
 #include <ucontext.h>
 #include <unordered_map>
 #include "rc_runtime.h"
-#include "rc_funcs.h"   // generated: function names + F_<address> aliases
 
 namespace vs2 {
 
 uint64_t g_taskSwitches = 0;     // read by the rewrite checker
 
-void F_0c043892(Sh4Ctx* c);   // task cleanup (state=0, destructor callback)
-void F_0c0437b6_orig(Sh4Ctx* c);
 
 namespace {
 
+constexpr uint32_t kTaskCreate = 0x0C0437B6, kTaskCleanup = 0x0C043892;   // cleanup: state = 0, destructor callback
 constexpr uint32_t kCurSched = 0x0C1C1E98, kPrevSched = 0x0C1C1E9C;
 constexpr size_t kHostStack = 1u << 20;
 
@@ -129,7 +127,7 @@ void resume_task(uint32_t task) {
 }  // namespace
 
 // sleep(n): n<0 sleeps forever.
-void F_0c0439ea(Sh4Ctx* c) {
+void task_sleep(Sh4Ctx* c) {
     const uint32_t sched = R32(kCurSched);
     const uint32_t task = R32(sched + 0xD78);
     const int32_t n = (int32_t)c->r[4];
@@ -146,7 +144,7 @@ void F_0c0439ea(Sh4Ctx* c) {
 }
 
 // tick(sched): run one scheduler frame.
-void F_0c043a2c(Sh4Ctx* c) {
+void task_manager_tick(Sh4Ctx* c) {
     const uint32_t sched = c->r[4], ret = c->pr;
     W32(kPrevSched, R32(kCurSched));
     W32(kCurSched, sched);
@@ -168,7 +166,7 @@ void F_0c043a2c(Sh4Ctx* c) {
             c->r[4] = sched;
             c->r[5] = t;
             c->pr = 0xFFFFFFF0u;
-            F_0c043892(c);
+            rc_call(c, kTaskCleanup, c->pr);
             const uint64_t cyc = c->cycles;
             g_cpu = saved;
             g_cpu.cycles = cyc;
@@ -180,11 +178,15 @@ void F_0c043a2c(Sh4Ctx* c) {
 }
 
 // create(sched, entry, stack, size): original body, then give the slot a fresh coroutine.
-void F_0c0437b6(Sh4Ctx* c) {
+void task_create(Sh4Ctx* c) {
     const uint32_t sched = c->r[4];
-    F_0c0437b6_orig(c);
+    run_original(c, kTaskCreate);
     const int32_t idx = (int32_t)c->r[0];
     if (idx >= 0) ++g_taskGen[sched + 0x210 + (uint32_t)idx * 0x124];
 }
+
+VS2_NATIVE_ENTRY(0x0C0439EA, task_sleep)
+VS2_NATIVE_ENTRY(0x0C043A2C, task_manager_tick)
+VS2_NATIVE_ENTRY(0x0C0437B6, task_create)
 
 }  // namespace vs2

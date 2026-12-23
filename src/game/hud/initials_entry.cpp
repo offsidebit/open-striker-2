@@ -304,6 +304,40 @@ uint32_t slot_sprite_index(uint32_t table) {
     return load<uint32_t>(table + kRow) * 10 + load<uint32_t>(table + kColumn);
 }
 
+// hud_slot_sprite_alloc_rows @0C0AB9F2: draws up to four entered characters ('A' to 'Z', '.' and '!') on sprite layer
+// 0 from (x, y), each as far right of the one before as that glyph is wide; any other character ends the line.
+void slot_sprite_alloc_rows(uint32_t x, uint32_t y, uint32_t characters) {
+    constexpr uint32_t kGlyphWidths = 0x0C1A2A9C;  // s8 every 6 bytes, by sprite id without bit 14
+    constexpr int32_t kLetterSprites = 19784, kDotSprite = 19875, kExclamationSprite = 19876;
+    constexpr uint32_t kSpriteBank = 0x4000, kGlyphBytes = 6;
+    constexpr uint32_t kMaximumCharacters = 4;
+    GuestFrame frame(36);   // saved r8 to r13 and pr, 8 bytes of locals
+    for (uint32_t index = 0; index < kMaximumCharacters; ++index) {
+        const int32_t character = load<int8_t>(characters + index);
+        int32_t sprite;
+        if (character >= 'A' && character <= 'Z') {
+            sprite = character + kLetterSprites;
+        } else if (character == '.') {
+            sprite = kDotSprite;
+        } else if (character == '!') {
+            sprite = kExclamationSprite;
+        } else {
+            return;   // the end of the line, too
+        }
+        call_game(kSpriteLayerAlloc, 0u, static_cast<uint32_t>(static_cast<uint8_t>(x)),
+                  static_cast<uint32_t>(static_cast<uint8_t>(y)), sprite);
+        const uint32_t glyph = static_cast<uint16_t>(sprite) & ~kSpriteBank;
+        x += static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(kGlyphWidths + kGlyphBytes * glyph)));
+    }
+}
+
+// mem_copy_words_then_low_bytes_thunk @0C0AB93E: copies the default characters at 0C13534C into the entered ones (a
+// tail jump).
+void slot_copy_default(uint32_t table) {
+    constexpr uint32_t kDefaultCharacters = 0x0C13534C;
+    tail_call_game(kCopyWordsThenLowBytes, table + kEntered, kDefaultCharacters, 4u);
+}
+
 // hud_slot_sprite_draw_by_flags @0C0AB8C2: clears the area of the entered characters and draws them again
 // (hud_slot_sprite_alloc_rows at (39, 32), a tail jump).
 void slot_sprite_draw_by_flags(uint32_t table) {
@@ -347,3 +381,5 @@ VS2_GAME_FUNCTION(0x0C0AB866, hud_slot_sprite_index_helper, game::hud::slot_spri
 VS2_GAME_FUNCTION(0x0C0AB8C2, hud_slot_sprite_draw_by_flags, game::hud::slot_sprite_draw_by_flags)
 VS2_GAME_FUNCTION(0x0C0AB94C, match_slot_copy_by_index, game::hud::slot_copy_by_index)
 VS2_GAME_FUNCTION(0x0C0AB96A, hud_sprite_alloc_from_table, game::hud::sprite_alloc_from_table)
+VS2_GAME_FUNCTION(0x0C0AB9F2, hud_slot_sprite_alloc_rows, game::hud::slot_sprite_alloc_rows)
+VS2_GAME_FUNCTION(0x0C0AB93E, mem_copy_words_then_low_bytes_thunk, game::hud::slot_copy_default)

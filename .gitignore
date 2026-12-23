@@ -12,10 +12,8 @@ IP.BIN
 SNDDRV.BIN
 
 # --- Everything generated from the user's disc ---------------------------------------------------------------------
-# (embedded program image, recompiled game and sound driver, asset database, interpreter tables)
+# (embedded program image, asset database)
 gen/
-gen-check/
-build-check/
 
 # --- Build trees, scratch space -----------------------------------------------------------------------------------
 build*/

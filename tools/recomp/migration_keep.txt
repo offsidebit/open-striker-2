@@ -1,5 +1,0 @@
-# The migration backlog: SH-4 functions that still run as generated code (gen/). Any other generated function that
-# runs is reported once per run ("[migrate] not migrated: <address>", also appended to $VS2_MIGRATE_LOG or
-# ~/.local/share/vs2-native/not_migrated.txt; VS2_MIGRATE_STRICT=1 stops there): migrate those in batches.
-# Remove a line when its function is rewritten in src/game. Done when this file is empty.
-# Format: <address> <name>  # description

@@ -1,4 +1,4 @@
-"""Pull the two executables the recompilers need out of the user's disc image.
+"""Pull the two executables the build needs out of the user's disc image.
 
 usage: disc_extract.py <disc.cdi> <outdir>
 writes <outdir>/IP.BIN (boot sector block), <outdir>/1ST_READ.BIN and
@@ -49,7 +49,7 @@ def main():
         print(f"{name}: {len(data)} bytes sha1={h}")
         if EXPECTED[name] and h != EXPECTED[name]:
             print(f"warning: {name} differs from the supported release ({EXPECTED[name]}); "
-                  "the recompiled build may not work", file=sys.stderr)
+                  "the build may not work", file=sys.stderr)
 
 
 if __name__ == "__main__":

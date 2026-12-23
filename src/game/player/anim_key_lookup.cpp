@@ -41,6 +41,27 @@ uint32_t player_anim_key_2(uint32_t passthrough, uint32_t player, uint32_t recor
     return find_key(passthrough, player, record, 2, 2);
 }
 
+// The current key of the record's fifth, sixth and seventh animation (entries 4 to 6, modes 4, 7 and 8).
+uint32_t player_anim_key_4(uint32_t passthrough, uint32_t player, uint32_t record) {
+    return find_key(passthrough, player, record, 4, 4);
+}
+uint32_t player_anim_key_5(uint32_t passthrough, uint32_t player, uint32_t record) {
+    return find_key(passthrough, player, record, 5, 7);
+}
+uint32_t player_anim_key_6(uint32_t passthrough, uint32_t player, uint32_t record) {
+    return find_key(passthrough, player, record, 6, 8);
+}
+
+// player_anim_kind_dispatch @0C0ED7DE: the first key of the record's sixth animation, or one of the four keys after
+// it for the AI action codes 97 to 100.
+uint32_t player_anim_key_5_by_action(uint32_t ai, uint32_t /*player*/, uint32_t record) {
+    constexpr uint32_t kAiAction = 0xC7;  // u8
+    constexpr uint32_t kEntry = 5, kFirstAction = 97, kLastAction = 100, kKeySize = 0x3C;
+    const uint32_t key = load<uint32_t>(load<uint32_t>(record + kKeyTable) + 4 * kEntry);
+    const uint32_t action = load<uint8_t>(ai + kAiAction);
+    return action >= kFirstAction && action <= kLastAction ? key + kKeySize * (action - kFirstAction + 1) : key;
+}
+
 // The current key of the record's second animation (entry 1, mode 1), started one or two whole animations on (key
 // count x 0x3C bytes) for the AI action codes 105 and 106.
 uint32_t player_anim_seek_entry1_mode1(uint32_t ai, uint32_t player, uint32_t record) {
@@ -98,3 +119,7 @@ VS2_GAME_FUNCTION(0x0C0ED86A, player_anim_key_2, game::player::player_anim_key_2
 VS2_GAME_FUNCTION(0x0C0EE72A, player_anim_seek_entry1_mode1, game::player::player_anim_seek_entry1_mode1)
 VS2_GAME_FUNCTION(0x0C0EDBE4, player_anim_pick_random_first_or_next_two,
                   game::player::player_anim_pick_random_first_or_next_two)
+VS2_GAME_FUNCTION(0x0C0ED896, player_anim_advance_mode_4, game::player::player_anim_key_4)
+VS2_GAME_FUNCTION(0x0C0ED8C2, player_anim_advance_mode_7, game::player::player_anim_key_5)
+VS2_GAME_FUNCTION(0x0C0ED8EE, player_anim_advance_mode_8, game::player::player_anim_key_6)
+VS2_GAME_FUNCTION(0x0C0ED7DE, player_anim_kind_dispatch, game::player::player_anim_key_5_by_action)

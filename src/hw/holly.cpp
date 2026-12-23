@@ -121,10 +121,8 @@ void hw_idle() {
     for (const Ev& e : g_events) next = std::min(next, e.at);
     if (next > g_cpu.cycles) g_cpu.cycles = next;
     hw_advance(0);
-#ifdef VS2_TIMING_SYNC
     g_irqWindow = true;
     g_cpu.pendingIrq = 1;
-#endif
 }
 
 // ---------------------------------------------------------------------------
@@ -558,10 +556,8 @@ uint32_t pvr_read(uint32_t a) {
                 const uint64_t next = frameStart + (inFrame / lineCycles + 1) * lineCycles;
                 if (next > g_cpu.cycles) g_cpu.cycles = next;
                 hw_advance(0);
-#ifdef VS2_TIMING_SYNC
                 g_irqWindow = true;
                 g_cpu.pendingIrq = 1;
-#endif
             }
             lastPoll = g_cpu.cycles;
             uint32_t line = cur_line();

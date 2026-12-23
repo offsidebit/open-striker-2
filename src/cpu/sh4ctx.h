@@ -25,18 +25,14 @@ struct Sh4Ctx {
 
 extern Sh4Ctx g_cpu;
 
-#ifdef VS2_TIMING_SYNC
 extern bool g_irqWindow;        // see rc_runtime.h: interrupts are taken only inside a window
-#endif
 // The program changed something that decides whether an interrupt can be
 // taken (SR, an interrupt mask or priority): re-evaluate at the next safe
 // point. This is a point in program order, so it also opens the interrupt
 // window of the synchronous timing model.
 inline void irq_recheck() {
     g_cpu.pendingIrq = 1;
-#ifdef VS2_TIMING_SYNC
     g_irqWindow = true;
-#endif
 }
 
 constexpr uint32_t SR_T = 1u, SR_S = 2u, SR_Q = 1u << 8, SR_M = 1u << 9;

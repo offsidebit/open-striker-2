@@ -236,9 +236,9 @@ real boundary between "native renderer" and "native game".
 
 ## Progress (2026-11-23)
 
-Development loop: `tools/gate.sh` (34 s: bit-exact hash of every decoded frame + audio), `tools/quick_check.sh`
+Development loop: `tools/gate.sh` (34 s: bit-exact hash of every decoded frame + audio), `tools/check.sh <cdi> 77:12001`
 (about 10 min: build, gate, one checked session), `tools/bench.sh oracle` (about 45 s, pixels) at stage boundaries,
-the full `tools/verify_rewrites.sh` once per commit batch. `gen/` is regenerated incrementally.
+the full `tools/check.sh` once per commit batch.
 
 ### Native submission (done for the model drawer and sprites)
 

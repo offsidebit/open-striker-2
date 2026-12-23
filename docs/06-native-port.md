@@ -1,74 +1,49 @@
 # Native port: architecture
 
 Virtua Striker 2 runs on Linux as a native executable. The game's own code is
-**statically recompiled** to C++ ahead of time (no emulator, no JIT); the
-Dreamcast hardware it talks to is **replaced by native implementations**.
+**rewritten by hand in C++** (`src/game`, docs/08); the Dreamcast hardware it
+talks to is **replaced by native implementations**.
 
 ```
  your disc (.cdi) ──► build.sh ──► build/vs2
                          │
-   1ST_READ.BIN (SH-4) ──┼─► tools/recomp/recomp.py    ─► gen/recomp/*.cpp   (game, ~6000 functions)
+   1ST_READ.BIN (SH-4) ──┼─► gen/image/game_image.cpp   (the game's data tables, embedded)
    SNDDRV.BIN  (ARM7) is not run: src/hw/sound_driver*.cpp is its native C++ replacement (docs/10)
-                                                      + src/*            (hand-written runtime)
+                         + src/*
 ```
 
 ## Build
 
 ```bash
-./build.sh "/path/to/Virtua Striker 2 (USA).cdi"     # ~3 minutes on 16 cores
+./build.sh "/path/to/Virtua Striker 2 (USA).cdi"     # a few minutes on 16 cores
 build/vs2 "/path/to/Virtua Striker 2 (USA).cdi"
 build/vs2 --help                               # scale, MSAA, fullscreen, texture dump, ...
 ```
 
-Generated code is derived from Sega's binaries: it is produced on your machine
-from your disc and must not be redistributed (`gen/` is git-ignored).
+The program image comes from Sega's disc: it is extracted on your machine and
+must not be redistributed (`gen/` is git-ignored).
 The program image is embedded in `vs2` (`gen/image/`); at run time the
 disc only supplies the game's assets. See `docs/07-optimization.md` for the
 fully-native criteria, the benchmark/oracle tools and measured optimizations.
 
-## The recompilers
+## Code that is not rewritten
 
-| | SH-4 game (`tools/recomp/recomp.py`) | (ARM7 sound driver: replaced by native code, no recompiler) |
-|---|---|---|
-| unit | one C++ function per game function | one block function per word address |
-| control flow | structured `if`/`else`/`for(;;)`, `goto` only where needed | each block returns the next PC; tiny dispatch loop |
-| registers | C locals `r0..r15`, synced with `SPILL`/`RELOAD` | `Arm` struct with mode banking |
-| semantics | `tools/recomp/sem.py` (shared with the debug interpreter) | in the generator |
+Until 2026-12-23 every function was also recompiled statically from SH-4 to C++ (73 MB of generated source), as the
+original the rewrites were checked against and the fallback for functions nobody had rewritten. That is gone. The
+program image is in memory anyway, and `src/cpu/original.cpp` runs a function of it instruction by instruction
+(`run_original`). It is used in two cases only:
 
-**Instruction semantics are written once** (`tools/recomp/sem.py`). The same table
-generates the reference interpreter (`gen/interp/interp_gen.inc`), which exists
-only in the development tools (`vs2_headless`, `vs2_interp`), never in `vs2`:
-`VS2_CALLLOG` makes both record every call, and the recompiled build is checked
-call-for-call against it. The recompiler emits single-precision FPU code only
-(the game never enables double precision; `set_fpscr` enforces it).
+* a function without a rewrite is called. No recorded session does that any more; if one does, the game goes on,
+  slower for that call, and the address is reported once and appended to `~/.local/share/vs2-native/not_migrated.txt`
+  (`VS2_MIGRATE_STRICT=1` stops instead);
+* the rewrite checker and `VS2_DISABLE_REWRITES` run the original of a function that has a rewrite.
 
-**Function discovery** combines: static call targets, PC-relative literal
-targets, pointer literals that decode as code, `bra;mov #k` stub tables,
-masked `braf` jump tables, the boot trace, and `tools/recomp/vs2_flow.txt` (an
-address-only knowledge file). The game executable contains no interpreter:
-anything still missed at run time stops the game with `[rc] MISS`, and the
-address is appended to `~/.local/share/vs2-native/seeds.txt`; the next
-`./build.sh` compiles it.
-Validation so far: ~300k frames (attract, menus, full matches, random-input
-exploration) with zero misses.
+With `VS2_DISABLE_REWRITES=all` the whole game runs from the original code: slowly, with the same audio, sample for
+sample, over the 12,001 frames of the gate session. To read an original: `python3 tools/sh4/disasm.py <address>`.
 
-**Readability.** Every generated statement carries the original SH-4 instruction:
-
-```cpp
-// task_sleep @ 0c0439ea: suspend the current task for N frames (native coroutine)
-  if (c->t) {
-    r0 = SX16(R16(0x0c043a6au));        // 0c0439fa  mov.w @(0x0c043a6a),r0
-    r1 = R32(r14);                      // 0c0439fc  mov.l @r14,r1
-    ...
-  } else {
-    r1 = R32(0x0c043a74u);              // 0c043a04  mov.l @(0x0c043a74),r1
-  }
-```
-
-Function names come from `tools/recomp/names.txt` (`<address> <identifier>
-<description>`); everything else is `sub_<address>`. Naming a function there
-renames it everywhere on the next build, and the description becomes the
-comment above the generated function.
+Function names come from `tools/sh4/names.txt` (`<address> <identifier>
+<description>`); everything else is `sub_<address>`. The
+disassembler (`tools/sh4/disasm.py`) shows them.
 
 How the table was built:
 
@@ -88,25 +63,12 @@ keeps `sub_<address>` and the guess is recorded in its description as
 "tentative: <name> - ...", so a wrong guess never reads as fact in the code.
 Promote a guess by giving it a real identifier once verified.
 
-Tools: `tools/names_check.py` validates the table (identifiers, duplicates,
-addresses that exist); `tools/names_merge.py` merges reviewed proposals
-(`--dry-run` to preview).
+`tools/names_check.py` validates the table (identifiers, duplicates).
 
-**Native overrides.** `OVERRIDES` in `recomp.py` replaces a game function by a
-hand-written one (the original stays available as `<name>_orig`). Used for the
-port's own changes (`src/port/`): the engine's cooperative task scheduler,
-which switched SH-4 stacks with setjmp/longjmp, runs each task on a host
-coroutine (`src/port/tasks.cpp`); widescreen; idle waits. Hand-written
-rewrites of game functions (`src/game/`) declare themselves with
-`VS2_GAME_FUNCTION` and are found automatically - see
-`docs/08-source-architecture.md`.
-
-**Generated files.** The recompiled code is split by subsystem
-(`gen/recomp/<subsystem>_NN.cpp`: sdk, startup, engine, math, gfx, sound,
-input, save, match, player, camera, hud, stadium). A function
-belongs to the subsystem of its name; unnamed functions follow the nearest
-named one before them, because the linker keeps a source file's functions
-together. The rules are data: `tools/recomp/subsystems.txt`.
+**Functions the port changes** (`src/port/`): the engine's cooperative task scheduler, which switched SH-4 stacks with
+setjmp/longjmp, runs each task on a host coroutine (`tasks.cpp`), and the wait for the end of a render lets time pass
+(`idle.cpp`). They are bound to their addresses with `VS2_NATIVE_ENTRY`; the rewrites of `src/game` with
+`VS2_GAME_FUNCTION`, which adds the checker (`docs/08-source-architecture.md`).
 
 ## Runtime (`src/`, hand-written)
 
@@ -117,8 +79,8 @@ together. The rules are data: `tools/recomp/subsystems.txt`.
 | `hw/bios.cpp`, `hw/boot.cpp` | Dreamcast BIOS syscalls, GD-ROM reads straight from the `.cdi`, flash settings, boot |
 | `hw/ta.cpp`, `platform/display_list.cpp`, `platform/texture_cache.cpp`, `platform/gl_renderer.cpp` | PowerVR2 tile accelerator: TA command stream → triangles and batches, texture decoding and cache, OpenGL 3.3 drawing |
 | `hw/registers.h` | named addresses of the Holly, PowerVR2, AICA and SH-4 peripheral registers |
-| `hw/aica.cpp`, `hw/sound_driver*.cpp` | AICA sound chip: 64 voices, ADPCM, envelopes, LFO, DSP reverb; the native sound driver |
-| `cpu/rc_runtime.cpp` | dispatch of indirect calls, interrupt delivery at safe points, idle points |
+| `hw/aica.cpp`, `hw/aica_dsp.cpp`, `hw/sound_driver*.cpp` | AICA sound chip: 64 voices, ADPCM, envelopes, LFO; its effects processor (reverb), a block of samples at a time; the native sound driver |
+| `cpu/rc_runtime.cpp`, `cpu/original.cpp` | calls by address, the runner for original code, interrupt delivery at safe points, idle points |
 | `cpu/sh4core.cpp` | CPU services: fatal errors, interrupt acceptance, SLEEP, TRAPA |
 | `port/tasks.cpp` | engine task scheduler (native coroutines) |
 | `platform/main.cpp`, `platform/input.cpp`, `platform/diagnostics.cpp` | options, window, frame loop and pacing; keyboard/controller and scripted input; benchmark, frame-time log and sampling profiler |
@@ -131,7 +93,7 @@ video interrupts, timers, DMA completion, the sound chip's sample clock.
 * **Synchronous model** (the game). Game code runs in zero emulated time. Time passes only
   where the game waits: at idle points (`hw_idle()`: the render-done wait in
   `src/port/idle.cpp`, the video-status poll, SLEEP, and the loops listed in
-  `tools/recomp/idle_loops.txt`) and by a fixed 64 cycles per access to
+  `src/cpu/original.cpp`) and by a fixed 64 cycles per access to
   hardware (anything outside main RAM), so polling loops progress.
   Interrupts are taken only inside a *window*, opened by an idle point or by
   a program-order change of the interrupt state (writes to SR, the interrupt
@@ -140,10 +102,10 @@ video interrupts, timers, DMA completion, the sound chip's sample clock.
   the same memory and hardware effects leaves images and audio byte-identical
   (verified: the `memset` rewrite changes the exact-timing oracle and leaves
   the sync oracle identical).
-* **Instruction-count model** (retired for the game on 2026-11-20; still the
-  clock of the reference interpreter in `vs2_headless` / `vs2_interp`). Time
+* **Instruction-count model** (retired for the game on 2026-11-20; removed
+  since). Time
   was the count of retired SH-4 instructions, charged per basic block by an
-  `RC_COST(n)` line in every block of the generated code. Any change in
+  `RC_COST(n)` line in every block of the recompiled code of that time. Any change in
   instruction count shifted interrupts and with them the game's course, so no
   function could be rewritten under it. Switching models changes the
   scripted oracle run from frame 900 on (same game, different moments of
@@ -197,8 +159,7 @@ sampling profile.
 
 ## Development switches
 
-Environment variables of `build/vs2` (`build/vs2_headless`, the interpreter
-used by `build.sh`, has its own: `VS2_TRACE_OUT`, `VS2_PROF`, `VS2_BREAK`):
+Environment variables of `build/vs2` :
 
 | variable | effect |
 |---|---|
@@ -214,9 +175,10 @@ used by `build.sh`, has its own: `VS2_TRACE_OUT`, `VS2_PROF`, `VS2_BREAK`):
 | `VS2_SPIN_LIMIT=n`, `VS2_SPIN_TRACE=1` | timing: find unlisted wait loops (above) |
 | `VS2_CHECK_REWRITES=1` / `abort` | compare every hand-written rewrite with its original (`docs/08`) |
 | `VS2_DISABLE_REWRITES=name,...` / `all` | run those functions' originals instead (bisection, `docs/08`) |
+| `VS2_CHECK_CALLS=file` | with the checker: also check these calls, made in the middle of play (`docs/08`) |
 | `VS2_TRACE_HW_IN=name` | with the checker: log every hardware access of that rewrite's replays |
 | `VS2_LOG=0..3` | log level |
-| `VS2_VMU=file`, `VS2_SEEDS=file` | memory card image, recompiler-miss record (default: `~/.local/share/vs2-native/`) |
+| `VS2_VMU=file`, `VS2_MIGRATE_LOG=file` | memory card image, record of functions without a rewrite that ran (default: `~/.local/share/vs2-native/`) |
 | `VS2_WINSIZE=WxH`, `VS2_LANG=n` | window size, game language (also `--lang`) |
 
 `SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy` run it headless.

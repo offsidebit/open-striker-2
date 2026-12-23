@@ -32,8 +32,8 @@ namespace vs2::snd {
 namespace vs2 {
 extern uint8_t* g_aram;
 extern uint32_t g_aramWinBase, g_aramWinBytes;
-// Sound RAM outside the window the DSP thread works in needs no synchronisation: access it directly (what
-// aica_mem_* does after aica_aram_access finds nothing to wait for).
+// Sound RAM outside the effects memory: access it directly (what
+// aica_mem_* does after aica_aram_access finds nothing to do).
 inline bool aram_direct(uint32_t a) {
     return a < 0x800000 && (((a & 0x1FFFFF) - g_aramWinBase) & 0x1FFFFF) >= g_aramWinBytes;
 }

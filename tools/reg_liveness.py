@@ -17,12 +17,12 @@ import os
 import re
 import sys
 
-sys.path.insert(0, "tools/recomp")
+sys.path.insert(0, "tools/sh4")
 import sh4dis as d  # noqa: E402
 
 IMG = d.vs2_image("work/build/1ST_READ.BIN")
 NAMES = {}
-for line in open("tools/recomp/names.txt"):
+for line in open("tools/sh4/names.txt"):
     p = line.split(None, 2)
     if len(p) >= 2:
         try:

@@ -60,19 +60,11 @@ uint64_t g_hwAccesses = 0;
 // Whether a device write just made an interrupt deliverable (the synchronised timing model's interrupt window
 // opened, or a request is pending): such a write cannot be withheld in a replay.
 static bool raises_interrupt(bool windowBefore, uint32_t pendingBefore) {
-#ifdef VS2_TIMING_SYNC
     if (g_irqWindow != windowBefore) return true;
-#else
-    (void)windowBefore;
-#endif
     return g_cpu.pendingIrq != pendingBefore;
 }
 static bool interrupt_window() {
-#ifdef VS2_TIMING_SYNC
     return g_irqWindow;
-#else
-    return false;
-#endif
 }
 
 // Support for the rewrite checker (src/game/rewrite_check.cpp), which runs a function twice. Hardware writes are
@@ -334,14 +326,10 @@ static inline void wr(uint8_t* p, T v) {
     std::memcpy(p, &v, sizeof v);
 }
 
-#ifdef VS2_TIMING_SYNC
 // Synchronised timing: every access to hardware (anything outside main RAM)
 // costs a fixed amount of emulated time, so polling loops make progress.
 constexpr uint64_t kHwAccessCycles = 64;
 #define HW_ACCESS_COST() (++g_hwAccesses, g_cpu.cycles += kHwAccessCycles)
-#else
-#define HW_ACCESS_COST() (++g_hwAccesses)
-#endif
 // Set by the rewrite checker (VS2_TRACE_HW_IN): log every hardware access while a rewrite is replayed.
 bool g_traceHw = false;
 static uint32_t read_any(uint32_t a, int size) {

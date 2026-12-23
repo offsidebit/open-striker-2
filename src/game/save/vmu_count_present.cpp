@@ -1,5 +1,5 @@
 // Counting the memory cards that hold the game's file: a scan of the eight card slots that is also an idle loop
-// (tools/recomp/idle_loops.txt): a slot whose record is not filled in yet is examined again, without moving on, until
+// (src/cpu/original.cpp): a slot whose record is not filled in yet is examined again, without moving on, until
 // the maple service fills it in - emulated time passes at the loop's back-edge.
 #include <cstdint>
 

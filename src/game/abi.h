@@ -1,4 +1,4 @@
-// How a hand-written game function replaces its recompiled original.
+// How a hand-written game function replaces its original.
 //
 // A rewrite is ordinary typed C++:
 //
@@ -9,13 +9,12 @@
 //
 //     VS2_GAME_FUNCTION(0x0C03CE68, mem_set_bytes, libc::memset)
 //
-// The generator (tools/recomp/recomp.py) finds these lines, emits the
-// original as `mem_set_bytes_orig`, and routes every call of 0C03CE68 to the
-// binding. With VS2_CHECK_REWRITES set, each binding also runs the original
-// on the same state and compares (src/game/rewrite_check.cpp).
+// Every call of 0C03CE68 then reaches the binding (VS2_NATIVE_ENTRY). With
+// VS2_CHECK_REWRITES set, each binding also runs the original code on the same
+// state and compares (src/game/rewrite_check.cpp, src/cpu/original.cpp).
 //
 // Guest pointers are plain 32-bit SH-4 addresses (uint32_t); memory is read
-// and written through R8/R16/R32/W8/W16/W32 like the recompiled code does.
+// and written through R8/R16/R32/W8/W16/W32 like the original does.
 #pragma once
 #include <cstddef>
 #include <initializer_list>
@@ -23,7 +22,6 @@
 #include <utility>
 #include "rc_runtime.h"
 #include "guest.h"
-#include "rc_funcs.h"   // generated: every game function and its <name>_orig
 
 namespace vs2::game {
 
@@ -390,7 +388,7 @@ constexpr ResultRegister result_register(R (*)(A...)) {
 }
 
 // Runs a rewrite in place of its original (and, when checking, compares them).
-void run_rewrite(Sh4Ctx* c, uint32_t address, RcFunc original, RcFunc rewrite, const char* name, ResultRegister result);
+void run_rewrite(Sh4Ctx* c, uint32_t address, RcFunc rewrite, const char* name, ResultRegister result);
 
 // Set during start-up (rewrite_check.cpp) when neither VS2_CHECK_REWRITES nor VS2_DISABLE_REWRITES asks for
 // anything: every rewrite then simply runs in place of its original, so the call does that inline instead of going
@@ -412,18 +410,19 @@ extern BallWatch g_ballWatch;
 
 // The body of every bound function: the interrupt safe point the original starts with, then the rewrite.
 template <auto native>
-inline void dispatch_rewrite(Sh4Ctx* c, uint32_t address, RcFunc original, const char* name) {
+inline void dispatch_rewrite(Sh4Ctx* c, uint32_t address, const char* name) {
     if (__builtin_expect(g_rewritesRunDirectly, 1)) {
         RC_CHECK(c, address);
         call_native<native>(c);
         return;
     }
-    run_rewrite(c, address, original, call_native<native>, name, result_register(native));
+    run_rewrite(c, address, call_native<native>, name, result_register(native));
 }
 
 }  // namespace vs2::game
 
-#define VS2_GAME_FUNCTION(address, symbol, native)                                                        \
-    namespace vs2 {                                                                                       \
-    void symbol(Sh4Ctx* c) { ::vs2::game::dispatch_rewrite<native>(c, address, symbol##_orig, #symbol); } \
+#define VS2_GAME_FUNCTION(address, symbol, native)                                                                     \
+    namespace vs2 {                                                                                                    \
+    void symbol(Sh4Ctx* c) { ::vs2::game::dispatch_rewrite<native>(c, address, #symbol); }                             \
+    VS2_NATIVE_ENTRY(address, symbol)                                                                                  \
     }

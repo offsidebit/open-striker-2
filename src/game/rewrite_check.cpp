@@ -2,7 +2,7 @@
 //
 // Normally run_rewrite() just calls the rewrite. With VS2_CHECK_REWRITES=1
 // it samples calls (the first 64 of every function, then one in 4096): it
-// saves the machine state, runs the recompiled original, saves the result,
+// saves the machine state, runs the original, saves the result,
 // restores the state, runs the rewrite and compares the two results:
 //
 //   * main memory, byte for byte (except the stack below
@@ -30,8 +30,10 @@
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
 #include <map>
 #include <set>
+#include <sstream>
 #include <string>
 #include <vector>
 #include "abi.h"
@@ -258,16 +260,91 @@ void print_summary() {
 
 }  // namespace
 
-static void run_rewrite_checked(Sh4Ctx* c, uint32_t address, RcFunc original, RcFunc rewrite, const char* name,
+static void run_rewrite_checked(Sh4Ctx* c, uint32_t address, RcFunc rewrite, const char* name,
                                 ResultRegister result);
 
-void run_rewrite(Sh4Ctx* c, uint32_t address, RcFunc original, RcFunc rewrite, const char* name,
+// VS2_CHECK_CALLS=<file> (a development aid, with VS2_CHECK_REWRITES): checks functions that ordinary play hardly ever
+// reaches. Each line is
+//     <function> <call> <address> [r4 [r5 [r6 [r7]]]] [b|h|w:<place>=<value> ...]
+// - when the rewrite named <function> is called for the <call>-th time, the function at <address> is called there (so
+// with that moment's memory, context and stack) with these arguments, after the listed bytes, halfwords or words are
+// stored; it is checked like any other call and then everything is put back. A value is a hexadecimal number, or a
+// chain of loads from the match context in r14: @34 is the word at r14 + 34, @c4@d00 the word at d00 beyond the word
+// at c4. A place is a value with an optional +<hex>. Hardware writes of these calls are withheld.
+struct ScriptedCall {
+    std::string trigger;
+    unsigned long long call = 0;
+    uint32_t address = 0;
+    std::vector<std::string> arguments, stores;
+};
+
+static uint32_t scripted_value(const std::string& text) {
+    if (text.empty() || text[0] != '@') return static_cast<uint32_t>(std::strtoul(text.c_str(), nullptr, 16));
+    uint32_t value = g_cpu.r[14];
+    for (size_t at = 0; at != std::string::npos; at = text.find('@', at + 1)) {
+        value = load<uint32_t>(value + static_cast<uint32_t>(std::strtoul(text.c_str() + at + 1, nullptr, 16)));
+    }
+    return value;
+}
+
+static std::vector<ScriptedCall> read_scripted_calls() {
+    std::vector<ScriptedCall> calls;
+    const char* path = std::getenv("VS2_CHECK_CALLS");
+    if (!path) return calls;
+    std::ifstream file(path);
+    for (std::string line; std::getline(file, line);) {
+        std::istringstream words(line.substr(0, line.find('#')));
+        ScriptedCall call;
+        std::string word;
+        if (!(words >> call.trigger >> call.call >> word)) continue;
+        call.address = scripted_value(word);
+        while (words >> word) (word.find('=') == std::string::npos ? call.arguments : call.stores).push_back(word);
+        calls.push_back(call);
+    }
+    return calls;
+}
+
+static void run_scripted_calls(const char* name, uint32_t address) {
+    static const std::vector<ScriptedCall> calls = read_scripted_calls();
+    static std::map<std::string, unsigned long long> seen;
+    static bool running = false;
+    if (calls.empty() || running) return;
+    const unsigned long long count = ++seen[name];
+    for (const ScriptedCall& call : calls) {
+        if (call.call != count || call.trigger != name) continue;
+        static MachineState before;
+        before.capture();
+        running = true;
+        const bool suppressed = g_hwWritesSuppressed;
+        g_hwWritesSuppressed = true;
+        for (const std::string& text : call.stores) {
+            const size_t equals = text.find('='), plus = text.find('+');
+            uint32_t place = scripted_value(text.substr(2, std::min(equals, plus) - 2));
+            if (plus != std::string::npos) place += scripted_value(text.substr(plus + 1, equals - plus - 1));
+            const uint32_t value = scripted_value(text.substr(equals + 1));
+            if (text[0] == 'b') store<uint8_t>(place, static_cast<uint8_t>(value));
+            if (text[0] == 'h') store<uint16_t>(place, static_cast<uint16_t>(value));
+            if (text[0] == 'w') store<uint32_t>(place, value);
+        }
+        for (size_t i = 0; i < call.arguments.size() && i < 4; ++i) g_cpu.r[4 + i] = scripted_value(call.arguments[i]);
+        std::fprintf(stderr, "[rewrite] scripted call of %08x (r4=%08x r5=%08x r6=%08x r7=%08x)\n", call.address,
+                     g_cpu.r[4], g_cpu.r[5], g_cpu.r[6], g_cpu.r[7]);
+        g_cpu.pr = address;
+        rc_call(&g_cpu, call.address, address);
+        std::fprintf(stderr, "[rewrite] scripted call of %08x done, r0=%08x\n", call.address, g_cpu.r[0]);
+        g_hwWritesSuppressed = suppressed;
+        running = false;
+        before.restore();
+    }
+}
+
+void run_rewrite(Sh4Ctx* c, uint32_t address, RcFunc rewrite, const char* name,
                  ResultRegister result) {
-    if (g_ballWatch.size == 0) return run_rewrite_checked(c, address, original, rewrite, name, result);
+    if (g_ballWatch.size == 0) return run_rewrite_checked(c, address, rewrite, name, result);
     uint8_t before[BallWatch::kMaxSize];
     const uint32_t base = g_ballWatch.base, size = g_ballWatch.size;
     for (uint32_t i = 0; i < size; ++i) before[i] = load<uint8_t>(base + i);
-    run_rewrite_checked(c, address, original, rewrite, name, result);
+    run_rewrite_checked(c, address, rewrite, name, result);
     if (g_ballWatch.base != base) return;
     for (uint32_t i = 0; i < size; ++i)
         if (load<uint8_t>(base + i) != before[i]) {
@@ -276,9 +353,9 @@ void run_rewrite(Sh4Ctx* c, uint32_t address, RcFunc original, RcFunc rewrite, c
         }
 }
 
-static void run_rewrite_checked(Sh4Ctx* c, uint32_t address, RcFunc original, RcFunc rewrite, const char* name,
+static void run_rewrite_checked(Sh4Ctx* c, uint32_t address, RcFunc rewrite, const char* name,
                                 ResultRegister result) {
-    // Every recompiled function starts with a safe point where a pending
+    // Every function starts with a safe point where a pending
     // interrupt is taken; keep it so the rewrite takes interrupts at the
     // same moment the original did.
     RC_CHECK(c, address);
@@ -295,7 +372,7 @@ static void run_rewrite_checked(Sh4Ctx* c, uint32_t address, RcFunc original, Rc
     static int depth = 0;
     static uint64_t switchesAtOutermostCheck = 0;
     if (g_disabled.contains(name)) {
-        original(c);
+        run_original(c, address);
         return;
     }
     if (g_mode == CheckMode::Off || result == ResultRegister::Never || depth == kMaxDepth ||
@@ -303,6 +380,7 @@ static void run_rewrite_checked(Sh4Ctx* c, uint32_t address, RcFunc original, Rc
         rewrite(c);
         return;
     }
+    if (depth == 0) run_scripted_calls(name, address);
     if (!g_stats) {
         g_stats = new std::map<std::string, FunctionStats>;
         std::atexit(print_summary);
@@ -331,7 +409,7 @@ static void run_rewrite_checked(Sh4Ctx* c, uint32_t address, RcFunc original, Rc
     originalWrites.clear();
     g_hwWriteLog = &originalWrites;
     ++depth;
-    original(c);
+    run_original(c, address);
     --depth;
     g_hwWriteLog = enclosingLog;
     if (enclosingLog) enclosingLog->insert(enclosingLog->end(), originalWrites.begin(), originalWrites.end());

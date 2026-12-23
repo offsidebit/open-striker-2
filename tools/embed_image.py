@@ -3,7 +3,7 @@
 
 usage: embed_image.py <IP.BIN> <1ST_READ.BIN> <out.cpp>
 
-The recompiled code still reads the program's data (tables, constants, initial
+The code still reads the program's data (tables, constants, initial
 values of variables) from the image in RAM, exactly as on the Dreamcast; this
 file carries that image inside `vs2`, so at run time the disc only provides the
 game's assets. Generated from the user's own disc: do not redistribute.

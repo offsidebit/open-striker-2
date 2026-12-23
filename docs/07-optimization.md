@@ -4,12 +4,12 @@
 
 | criterion | status |
 |---|---|
-| All game code runs as compiled C++ (no interpreter, no JIT, no CPU emulation) | done: `vs2` contains no interpreter (`nm` shows no `interp_*` symbols); a code path the recompiler missed stops with a clear message and is recorded for the next `./build.sh` |
-| The disc supplies only assets | done: the boot block (`IP.BIN`) and the program image (`1ST_READ.BIN`) are embedded in `vs2` at build time (`tools/embed_image.py` → `gen/image/`). The sound driver runs as recompiled native code; the game still uploads `SNDDRV.BIN` from the disc into sound RAM like any other data file, and the runtime starts the native driver once that upload matches the built-in copy |
+| All game code runs as compiled C++ | done: rewritten by hand in `src/game`; a function no session has reached would run from the original program image and be reported (docs/06) |
+| The disc supplies only assets | done: the boot block (`IP.BIN`) and the program image (`1ST_READ.BIN`) are embedded in `vs2` at build time (`tools/embed_image.py` → `gen/image/`). The sound driver is native code; the game still uploads `SNDDRV.BIN` from the disc into sound RAM like any other data file, and the runtime starts the native driver once that upload matches the built-in copy |
 | Hardware the game talks to is native code | done: video (TA → OpenGL), sound chip and its DSP, BIOS, GD-ROM, controller/VMU are hand-written C++ |
-| Interpreter kept only as a development oracle | `vs2_headless` (boot trace during `./build.sh`) and `vs2_interp` |
+| No generated code | everything that runs is C++ in `src/`; `src/cpu/original.cpp` runs original code only for the checker and for functions no session has reached |
 
-The recompiled code still reads the program's own data (tables, constants,
+The code still reads the program's own data (tables, constants,
 initial values) from the program image in RAM, exactly as on the Dreamcast —
 that is data, not code being executed.
 
@@ -51,13 +51,11 @@ Main-thread CPU per frame during a match (unthrottled, 16:9, MSAA off):
 |---|---|---|
 | render-done wait no longer spins: the clock jumps to the next scanline/event | `src/port/idle.cpp`, `hw_idle()` | real-time CPU 42% → 30% of one core |
 | DSP (reverb) microprogram decoded once, re-decoded only when rewritten | `src/hw/aica.cpp` | menus −17% |
-| DSP normalization via count-leading-zeros (exhaustively verified) | `src/hw/aica.cpp` | small |
+| effects processor run a block of 64 samples at a time, step by step instead of sample by sample; no thread of its own any more (2026-12-23) | `src/hw/aica_dsp.cpp` | 5x faster than the per-sample interpreter |
 | envelope rates from precomputed tables instead of a division per voice per sample | `src/hw/aica.cpp` | small |
 | store-queue writes and `pref` inline (vertex data path to the TA) | `src/cpu/sh4ctx.h`, `src/hw/mem.cpp` | `write_any` 5% → 0 |
 | texture cache validated by a global VRAM/palette epoch | `src/platform/gl_renderer.cpp`, `src/hw/mem.cpp` | ~1% |
 | environment lookups hoisted out of per-batch / per-interrupt paths | renderer, interrupt path | −3% |
-| static FPU mode in generated code: single precision only (enforced at the one place PR can change) and a register-resident FPSCR.SZ mirror | `tools/recomp/sem.py`, `tools/recomp/recomp.py`, `set_fpscr` | −6.5% |
-| generated code at `-O2` (was `-O1`) | `CMakeLists.txt` | ~1% (build ~4 min) |
 | GL: sampler objects instead of 5 texture-parameter calls per batch; redundant-state filter | `src/platform/gl_renderer.cpp` | −2.6% (plus driver-thread time) |
 
 **Real-time play** (60 fps, 16:9, 4x MSAA, 40 s from boot into a match):
@@ -70,8 +68,6 @@ Tried, measured, reverted (each slower, so not kept):
 | experiment | result |
 |---|---|
 | branch-free DSP (selects instead of branches) | +2.6%: the branch predictor handles the fixed 88-step program well |
-| force-inlining the memory accessors into generated code | +3%, binary 37 → 49 MB, build time doubled: instruction-cache pressure |
-| FPU registers held in C locals in generated code | +2.4%: the compiler already keeps these values well; the transform loop is bound by its memory accesses |
 | per-function specialization of the five model drawers (entry mode SZ=0 known: FPU registers in locals, mode branches resolved at compile time, generic copy behind a guard) | −1%, within noise: confirms the drawers are bound by their ~18 memory accesses per vertex, not by FPU emulation; not kept |
 
 ## Smoothness (frame pacing)

@@ -82,6 +82,66 @@ int32_t match_end_marker_panel(ContextPointer context) {
     return substate;
 }
 
+// scene_match_end_sides_release @0C09A0B8: waits for the memory card while its request is outstanding. Then fades the
+// sound, releases channel 10 and asset block 28695 and either sets up the final that follows the bracket's last round
+// (the bracket's open cell against the cell of the session's round 16), as match mode 15, or releases the scene and
+// goes on to phase 7.
+void match_end_release_sides(ContextPointer context) {
+    constexpr uint32_t kCardSyncStep = 0x0C11E920;    // vmu_card_sync_step(6) -> done
+    constexpr uint32_t kSoundFade = 0x0C115F88;       // snd_cue_cmd_12(frames)
+    constexpr uint32_t kReleaseTable = 0x0C116AA2;    // slot_table_release(0, block)
+    constexpr uint32_t kSetUpSides = 0x0C0855FA;      // match_set_up_sides(first cell, second cell, swap flag, mode)
+    constexpr uint32_t kStoreByteIfChanged = 0x0C0F9532;    // util_store_byte_if_changed(state record, value)
+    constexpr uint32_t kReleaseSceneHandles = 0x0C0A85F0;   // asset_release_scene_handles()
+    constexpr uint32_t kSetPhase = 0x0C0A4A48;        // match_set_phase(phase)
+    constexpr uint32_t kUndoRequest = 0x0C2DCEBC;     // word
+    constexpr uint32_t kSessionRound = 1;             // s8 of the session record
+    constexpr uint32_t kKnockoutByte73 = 73;          // s8 of the knockout record: the open cell's team
+    constexpr int8_t kOpenCell = 112, kFinalRound = 16;
+    constexpr uint32_t kContextMatchRecord = 12, kRecordCurrentSlot = 10;
+    constexpr int16_t kFinalMode = 15;
+
+    GuestFrame frame(20);  // r12, r13, pr, the swap flag at 0 and the second cell at 4
+    if (load<int8_t>(kPendingRequest) != 0) {
+        if (call_game<uint32_t>(kCardSyncStep, 6u) != 0) store<uint8_t>(kPendingRequest, 0);
+        return;
+    }
+    call_game(kSoundFade, 127u);
+    call_game(kReleaseChannel, 10u);
+    call_game(kReleaseTable, 0u, 28695u);
+    const uint32_t knockout = knockout_record();
+    if (load<int8_t>(knockout + kKnockoutByte72) != kOpenCell &&
+        load<int8_t>(session_record() + kSessionRound) == kFinalRound) {
+        // Only the cell's team is set; its mark (the byte before) is whatever the stack holds, as in the original.
+        store<uint8_t>(frame[5], load<int8_t>(knockout + kKnockoutByte73) == 0 ? 1 : 0);
+        store<uint8_t>(load<uint32_t>(context.address + kContextMatchRecord) + kRecordCurrentSlot, 0);
+        store<uint8_t>(knockout_record() + kKnockoutByte72, 0);
+        call_game(kSetUpSides, knockout_record() + kKnockoutByte72, frame[4], frame[0], 0u);
+        store<uint32_t>(kUndoRequest, 0);
+        call_game(kStoreByteIfChanged, state_record(context), 2u);
+        call_game(kReadStateBytes, state_record(context));
+        call_game(kSelectSlot, 2u);
+        store<int16_t>(match_state(context) + kStateMode, kFinalMode);
+        set_state_timer(context, 45);
+        return;
+    }
+    call_game(kReleaseSceneHandles);
+    call_game(kAssetSlotUpdate, 25u);
+    store<uint32_t>(kUndoRequest, 1);
+    call_game(kSetPhase, 7u);
+}
+
+// engine_slot_pair_tail @0C09A95C: hud_sprite_layer_alloc_pair(side, 0), then hud_sprite_layer_alloc_slot(side, 0) as
+// a tail call.
+void match_kickoff_slot_sprites(uint32_t side) {
+    constexpr uint32_t kAllocPair = 0x0C08C6EA, kAllocSlot = 0x0C08C646;
+    {
+        GuestFrame frame(8);   // pr and the side
+        call_game(kAllocPair, side, 0u);
+    }
+    tail_call_game(kAllocSlot, side, 0u);
+}
+
 // Kickoff: clears the side's slot request, plays effects 282 and 283, begins the side's turn and continues into
 // engine_slot_pair_tail(side) as a tail call.
 void match_kickoff_side_turn(uint32_t side) {
@@ -106,3 +166,5 @@ VS2_GAME_FUNCTION(0x0C099F0E, scene_match_end_counter_bump, game::competition::m
 VS2_GAME_FUNCTION(0x0C099F60, scene_match_end_clock_play, game::competition::match_end_clock_play)
 VS2_GAME_FUNCTION(0x0C099FF0, scene_match_end_marker_panel, game::competition::match_end_marker_panel)
 VS2_GAME_FUNCTION(0x0C09A71C, scene_match_kickoff_side_turn, game::competition::match_kickoff_side_turn)
+VS2_GAME_FUNCTION(0x0C09A0B8, scene_match_end_sides_release, game::competition::match_end_release_sides)
+VS2_GAME_FUNCTION(0x0C09A95C, engine_slot_pair_tail, game::competition::match_kickoff_slot_sprites)

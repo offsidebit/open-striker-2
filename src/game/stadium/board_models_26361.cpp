@@ -1,4 +1,4 @@
-// The stadium board drawn with the models 26361 and 26362: its models and the two sides' team numbers.
+// The stadium boards drawn with the models 26361/26362 and 26170/26171: their models and the two sides' team numbers.
 #include <cstring>
 
 #include "abi.h"
@@ -30,35 +30,54 @@ uint32_t side_team_number(ContextPointer context, uint32_t side) {
 
 }  // namespace
 
-// stadium_draw_models_26361_26362(board) (context in r14): when the board is shown (word +28 or +32 of 0C2E4508 is
-// 1) draws model 26361, the board's model 26362 (offset 0, not reversed) and models 26734 and 26740, then the two
-// sides' team numbers (option side byte +18; side 1 first when the clock record's word +84 is 1) at 0C177B80 and
-// 0C177B8C with the digit models 0C177B6A, laid out along axis 1 and spaced 1.06; the second is a tail call.
-void draw_models_26361_26362(uint32_t board, ContextPointer context) {
+// A board of this kind: its four models, where its two numbers go and how they are laid out.
+struct Board {
+    uint32_t firstModel, boardModel, thirdModel, fourthModel;
+    uint32_t leftPosition, rightPosition, digits;
+    uint32_t layout;
+    float spacing;
+};
+
+// When the board is shown (word +28 or +32 of 0C2E4508 is 1) draws its models - the second at the board record,
+// offset 0, not reversed -, then the two sides' team numbers (option side byte +18; side 1 first when the clock
+// record's word +84 is 1), laid out along axis 1; the second number is a tail call.
+static void draw_board(const Board& board, uint32_t record, ContextPointer context) {
     constexpr uint32_t kBoardShown = 0x0C2E4508;
-    constexpr uint32_t kFirstModel = 26361, kBoardModel = 26362, kThirdModel = 26734, kFourthModel = 26740;
-    constexpr uint32_t kLeftPosition = 0x0C177B80, kRightPosition = 0x0C177B8C, kDigits = 0x0C177B6A;
-    constexpr float kSpacing = 0x1.0F5C28p+0f;   // 1.06 (0x3F87AE14)
     uint32_t rightSide;
     {
         GuestFrame frame(20);   // r13, r12, fr15, pr and the board word
-        store<uint32_t>(frame[0], board);
+        store<uint32_t>(frame[0], record);
         if (load<uint32_t>(kBoardShown + 28) != 1 && load<uint32_t>(kBoardShown + 32) != 1) return;
-        call_game(kDrawSavedModel, kFirstModel);
-        call_game(kDrawBoardModel, load<uint32_t>(frame[0]), kBoardModel, 0u, 0u);
-        call_game(kDrawSavedModel, kThirdModel);
-        call_game(kDrawSavedModel, kFourthModel);
+        call_game(kDrawSavedModel, board.firstModel);
+        call_game(kDrawBoardModel, load<uint32_t>(frame[0]), board.boardModel, 0u, 0u);
+        call_game(kDrawSavedModel, board.thirdModel);
+        call_game(kDrawSavedModel, board.fourthModel);
         const bool sideOneFirst = load<uint32_t>(load<uint32_t>(context.address + kCtxClock) + 84) == 1;
         const uint32_t leftSide = sideOneFirst ? 1 : 0;
         rightSide = sideOneFirst ? 0 : 1;
-        math::require_single_moves("stadium_draw_models_26361_26362 with FPSCR.SZ=1");
-        place_at(kLeftPosition);
-        call_game(kShowNumber, side_team_number(context, leftSide), 0u, 1u, kDigits, kSpacing);
-        place_at(kRightPosition);
+        math::require_single_moves("stadium board models with FPSCR.SZ=1");
+        place_at(board.leftPosition);
+        call_game(kShowNumber, side_team_number(context, leftSide), board.layout, 1u, board.digits, board.spacing);
+        place_at(board.rightPosition);
     }
-    tail_call_game(kShowNumber, side_team_number(context, rightSide), 0u, 1u, kDigits, kSpacing);
+    tail_call_game(kShowNumber, side_team_number(context, rightSide), board.layout, 1u, board.digits, board.spacing);
+}
+
+// stadium_draw_models_26361_26362 @0C0FC7C4
+void draw_models_26361_26362(uint32_t record, ContextPointer context) {
+    constexpr Board kBoard{26361,      26362,      26734,      26740, 0x0C177B80,
+                           0x0C177B8C, 0x0C177B6A, 0,          0x1.0F5C28p+0f};   // 1.06 (0x3F87AE14)
+    draw_board(kBoard, record, context);
+}
+
+// stadium_draw_models_26170_26171 @0C0FC4E2
+void draw_models_26170_26171(uint32_t record, ContextPointer context) {
+    constexpr Board kBoard{26170,      26171,      26713,      26714, 0x0C1758BC,
+                           0x0C1758C8, 0x0C1758A6, 1,          0x1.1E1DA8p+0f};   // 1.11764 (0x3F8F0ED4)
+    draw_board(kBoard, record, context);
 }
 
 }  // namespace vs2::game::stadium
 
 VS2_GAME_FUNCTION(0x0C0FC7C4, stadium_draw_models_26361_26362, game::stadium::draw_models_26361_26362)
+VS2_GAME_FUNCTION(0x0C0FC4E2, stadium_draw_models_26170_26171, game::stadium::draw_models_26170_26171)

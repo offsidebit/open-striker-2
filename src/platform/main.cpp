@@ -45,7 +45,6 @@ namespace vs2 {
 
 static bool g_nativeRes = false;   // --native-res: render at the window's resolution
 bool boot_from_disc(const std::string& discPath, uint32_t* entry);
-uint64_t interp_run(uint64_t maxInstr);
 extern std::string g_vmuPath;
 extern int g_language;
 void vmu_flush();
@@ -389,11 +388,7 @@ int main(int argc, char** argv) {
     uint32_t entry;
     if (!boot_from_disc(disc, &entry)) return 1;
     if (getenv("VS2_PROFILE")) profiler_start();
-#ifdef VS2_RECOMP
-    rc_run(entry);              // the whole game runs as native code
-#else
-    while (!g_quit) interp_run(50000000);
-#endif
+    rc_run(entry);
     frontend_shutdown();
     return 0;
 }

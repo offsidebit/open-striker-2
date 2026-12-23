@@ -76,6 +76,54 @@ uint32_t km_set_vertex(uint32_t strip, uint32_t source, uint32_t owner, uint32_t
     return 0;
 }
 
+// tex_get_free_memory_list @0C055500(firstBank, secondBank, inBlocks, largest): adds up what is left of the texture
+// memory. Each of the two banks has a list of free pieces and one of used pieces, of which those without flag 4 can
+// be taken back; the third list holds the blocks shared by small textures, whose empty cells count by the block's
+// kind. *largest is the biggest piece of either bank. Returns 0.
+uint32_t tex_free_memory_list(uint32_t firstBank, uint32_t secondBank, uint32_t inBlocks, uint32_t largest) {
+    constexpr uint32_t kFirstBank = 0x0C18AE1C, kSecondBank = kFirstBank + 20;  // used list, ..., free list at +8
+    constexpr uint32_t kBlockList = 0x0C18AE44;                 // word: first shared block
+    constexpr uint32_t kBankFreeList = 8;
+    constexpr uint32_t kPieceNext = 8, kPieceSize = 16;         // of a piece; its flags are the u16 at +0
+    constexpr uint32_t kPieceKept = 4;
+    constexpr uint32_t kBlockNext = 4, kBlockCells = 12;        // of a shared block; its kind is in the u16 at +0
+    struct CellKind {
+        uint32_t count, bytes;
+    };
+    constexpr CellKind kCells[9] = {{0, 0},   {16, 144}, {16, 160}, {16, 192}, {16, 224},
+                                    {8, 512}, {4, 864},  {2, 2048}, {1, 3424}};
+    struct Bank {
+        uint32_t free = 0, reclaimable = 0;
+        int32_t largest = 0;
+    };
+    const auto walk = [](uint32_t bank) {
+        Bank total;
+        const auto add = [&](uint32_t piece, uint32_t& sum) {
+            const uint32_t size = load<uint32_t>(piece + kPieceSize);
+            if (static_cast<int32_t>(size) > total.largest) total.largest = static_cast<int32_t>(size);
+            sum += size;
+        };
+        for (uint32_t piece = load<uint32_t>(bank + kBankFreeList); piece != 0; piece = load<uint32_t>(piece + kPieceNext))
+            add(piece, total.free);
+        for (uint32_t piece = load<uint32_t>(bank); piece != 0; piece = load<uint32_t>(piece + kPieceNext))
+            if ((load<uint16_t>(piece) & kPieceKept) == 0) add(piece, total.reclaimable);
+        return total;
+    };
+    const Bank first = walk(kFirstBank), second = walk(kSecondBank);
+    uint32_t emptyCells = 0;
+    for (uint32_t block = load<uint32_t>(kBlockList); block != 0; block = load<uint32_t>(block + kBlockNext)) {
+        const uint32_t kind = load<uint16_t>(block) >> 12;
+        const CellKind cells = kind < 9 ? kCells[kind] : kCells[0];
+        for (uint32_t cell = 0; cell < cells.count; ++cell)
+            if (load<uint32_t>(block + kBlockCells + 4 * cell) == 0) emptyCells += cells.bytes;
+    }
+    store<uint32_t>(firstBank, first.free + first.reclaimable);
+    store<uint32_t>(secondBank, second.free + second.reclaimable);
+    store<uint32_t>(inBlocks, emptyCells);
+    store<int32_t>(largest, first.largest >= second.largest ? first.largest : second.largest);
+    return 0;
+}
+
 // kmGetFreeTextureMem @0C04D960(total, second): asks the texture bank list for four words; *total gets the first
 // three added up and *second the fourth. Returns the list walk's result.
 uint32_t km_get_free_texture_mem(uint32_t total, uint32_t second) {
@@ -114,3 +162,4 @@ VS2_GAME_FUNCTION(0x0C0515E0, kmStartVertexStrip, game::sdk::km_start_vertex_str
 VS2_GAME_FUNCTION(0x0C051644, kmSetVertex, game::sdk::km_set_vertex)
 VS2_GAME_FUNCTION(0x0C04D960, kmGetFreeTextureMem, game::sdk::km_get_free_texture_mem)
 VS2_GAME_FUNCTION(0x0C04A700, kmStopDisplayFrameBuffer, game::sdk::km_stop_display_frame_buffer)
+VS2_GAME_FUNCTION(0x0C055500, tex_get_free_memory_list, game::sdk::tex_free_memory_list)

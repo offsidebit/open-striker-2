@@ -1,6 +1,6 @@
-# Named global variables and tables of the game, for the generated code's
-# comments (a literal-pool load of one of these addresses is annotated with
-# its name). Format: <address> <identifier> <description>.
+# Named global variables and tables of the game, for the disassembler's
+# comments (tools/sh4/disasm.py annotates a literal-pool load of one of these
+# addresses with its name). Format: <address> <identifier> <description>.
 0c18a8b4 gfx_viewport_width graphics library: viewport width (float; 640 on the Dreamcast)
 0c18a8bc gfx_viewport_x0 graphics library: viewport left edge (float)
 0c18b100 math_arctan_table atan(i / 15000) as 16-bit binary angles, i = 0..15000

@@ -1,17 +1,12 @@
-// SH-4 CPU services shared by the native game and the development interpreter:
-// fatal errors, interrupt acceptance, SLEEP and TRAPA.
+// SH-4 CPU services: fatal errors, interrupt acceptance, SLEEP and TRAPA.
 #include <cstdlib>
 #include "dc.h"
 #include "registers.h"
 
 namespace vs2 {
 
-// Control-flow trace for the recompiler's discovery pass: 'C' call, 'J' jump.
-void (*g_flowHook)(char kind, uint32_t site, uint32_t target) = nullptr;
 
-#ifdef VS2_TIMING_SYNC
 bool g_irqWindow = false;       // interrupts may be taken (see rc_runtime.h)
-#endif
 
 [[noreturn]] void sh4_fatal(const char* why, uint32_t pc) {
     std::fprintf(stderr, "FATAL: %s at pc=%08x (op=%04x)\n", why, pc, R16(pc));
@@ -32,7 +27,6 @@ void sh4_check_irq(Sh4Ctx* c) {
         return;
     }
     sh4_raise_exception(c, 0x600, ev, c->pc);
-    if (g_flowHook) g_flowHook('C', 0, c->pc);
 }
 
 static bool irq_deliverable(Sh4Ctx* c) {
@@ -48,9 +42,7 @@ void sh4_sleep(Sh4Ctx* c) {
         hw_advance(0);
         if (irq_deliverable(c)) break;
     }
-#ifdef VS2_TIMING_SYNC
     g_irqWindow = true;
-#endif
     c->pendingIrq = 1;
 }
 

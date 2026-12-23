@@ -23,7 +23,7 @@ enum JumpBufferOffset : uint32_t {
 // reloaded from +4. With FPSCR.SZ set its float stores would be pair moves; that form is left to the original.
 void save_context(Sh4Ctx& cpu) {
     if (cpu.fpscr & FPSCR_SZ) {
-        c_setjmp_orig(&cpu);
+        run_original(&cpu, 0x0C044774);
         return;
     }
     const uint32_t buffer = cpu.r[4];

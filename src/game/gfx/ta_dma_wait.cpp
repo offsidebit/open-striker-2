@@ -1,4 +1,4 @@
-// Waiting for a TA/texture DMA to complete: an idle loop (tools/recomp/idle_loops.txt), where emulated time passes.
+// Waiting for a TA/texture DMA to complete: an idle loop (src/cpu/original.cpp), where emulated time passes.
 #include "abi.h"
 
 namespace vs2::game::gfx {

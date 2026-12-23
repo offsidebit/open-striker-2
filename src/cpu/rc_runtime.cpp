@@ -1,81 +1,51 @@
-// Runtime for recompiled code: dispatch, interrupt delivery, fallbacks.
-#include <unordered_set>
+// Control flow of the game's code: which native function stands for an address, interrupt delivery, and what happens
+// when a function nobody has rewritten is reached.
 #include <algorithm>
 #include <cstdlib>
-#include <map>
-#include <string>
-#include <set>
 #include <dlfcn.h>
 #include <execinfo.h>
+#include <map>
+#include <set>
+#include <string>
+#include <unordered_set>
 #include "rc_runtime.h"
-#include "rc_funcs.h"   // generated: function names + F_<address> aliases
+
+// Every VS2_GAME_FUNCTION and VS2_NATIVE_ENTRY leaves one RcEntry in this section; the linker names its two ends.
+extern "C" const vs2::RcEntry __start_vs2_native[], __stop_vs2_native[];
 
 namespace vs2 {
 
 uint64_t g_rcNextEvent = 0;
 int irq_pending_level(uint32_t* intevt);
-uint64_t g_rcMisses = 0;
-
-static FILE* g_seeds = nullptr;
 
 // O(1) dispatch: a flat table over the code range, indexed by halfword address.
 constexpr uint32_t kCodeLo = 0x0C000000, kCodeHi = 0x0C240000;
-static RcFunc* g_dispatch = nullptr;
-static void build_dispatch() {
-    g_dispatch = new RcFunc[(kCodeHi - kCodeLo) / 2]();
-    for (unsigned i = 0; i < g_rcTableSize; ++i) {
-        const uint32_t a = g_rcTable[i].addr;
-        if (a >= kCodeLo && a < kCodeHi) g_dispatch[(a - kCodeLo) / 2] = g_rcTable[i].fn;
+
+static RcFunc* build_dispatch() {
+    RcFunc* const table = new RcFunc[(kCodeHi - kCodeLo) / 2]();
+    for (const RcEntry* entry = __start_vs2_native; entry != __stop_vs2_native; ++entry) {
+        const uint32_t address = entry->addr & 0x1FFFFFFF;
+        if (address < kCodeLo || address >= kCodeHi) sh4_fatal("native function outside the code range", address);
+        RcFunc& slot = table[(address - kCodeLo) / 2];
+        if (slot) sh4_fatal("two native functions for one address", address);
+        slot = entry->fn;
     }
-}
-static RcFunc lookup(uint32_t a) {
-    a &= 0x1FFFFFFF;
-    if (a >= kCodeLo && a < kCodeHi) {
-        if (!g_dispatch) build_dispatch();
-        return g_dispatch[(a - kCodeLo) / 2];
-    }
-    size_t lo = 0, hi = g_rcTableSize;
-    while (lo < hi) {
-        size_t mid = (lo + hi) / 2;
-        if (g_rcTable[mid].addr < a)
-            lo = mid + 1;
-        else
-            hi = mid;
-    }
-    return (lo < g_rcTableSize && g_rcTable[lo].addr == a) ? g_rcTable[lo].fn : nullptr;
+    return table;
 }
 
-// Code the recompiler did not see. The game executable contains no
-// interpreter: record the address as a seed for the next ./build.sh and stop.
-[[noreturn]] static void fallback(Sh4Ctx* c, uint32_t target, uint32_t ret) {
-    (void)c;
-    std::fprintf(stderr, "[rc] MISS %08x (ret %08x): not recompiled\n", target, ret);
-    if (!g_seeds) {
-        std::string p = getenv("VS2_SEEDS")
-                            ? getenv("VS2_SEEDS")
-                            : std::string(getenv("XDG_DATA_HOME")
-                                              ? getenv("XDG_DATA_HOME")
-                                              : std::string(getenv("HOME") ? getenv("HOME") : ".") + "/.local/share") +
-                                  "/vs2-native/seeds.txt";
-        g_seeds = std::fopen(p.c_str(), "a");
-    }
-    if (g_seeds) {
-        std::fprintf(g_seeds, "%08x\n", target & 0x1FFFFFFF);
-        std::fflush(g_seeds);
-    }
-    std::fprintf(
-        stderr,
-        "\nThis code path was not recompiled yet. It has been recorded in ~/.local/share/vs2-native/seeds.txt;\n"
-        "run ./build.sh again to include it.\n");
-    sh4_fatal("recompiler coverage miss", target);
+RcFunc rc_native(uint32_t address) {
+    static RcFunc* const table = build_dispatch();
+    address &= 0x1FFFFFFF;
+    return address >= kCodeLo && address < kCodeHi ? table[(address - kCodeLo) / 2] : nullptr;
 }
 
-void rc_not_migrated(Sh4Ctx* c, uint32_t fn, const char* name) {
+// A function without a rewrite is about to run from the original code: say so once, and record its address.
+static void not_migrated(uint32_t address, uint32_t caller) {
     static std::unordered_set<uint32_t> seen;
-    fn &= 0x1FFFFFFF;
-    if (!seen.insert(fn).second) return;   // each function is recorded once per run
+    address &= 0x1FFFFFFF;
+    if (!seen.insert(address).second) return;
     static const bool strict = getenv("VS2_MIGRATE_STRICT") != nullptr;
-    std::fprintf(stderr, "[migrate] not migrated: %08x %s (called from %08x)\n", fn, name, c->pr);
+    std::fprintf(stderr, "[migrate] not migrated: %08x (called from %08x)\n", address, caller);
     std::string path = getenv("VS2_MIGRATE_LOG")
                            ? getenv("VS2_MIGRATE_LOG")
                            : std::string(getenv("XDG_DATA_HOME")
@@ -83,7 +53,7 @@ void rc_not_migrated(Sh4Ctx* c, uint32_t fn, const char* name) {
                                              : std::string(getenv("HOME") ? getenv("HOME") : ".") + "/.local/share") +
                                  "/vs2-native/not_migrated.txt";
     if (FILE* f = std::fopen(path.c_str(), "a")) {
-        std::fprintf(f, "%08x %s called-from %08x\n", fn, name, c->pr);
+        std::fprintf(f, "%08x called-from %08x\n", address, caller);
         std::fclose(f);
     }
     if (strict) {
@@ -92,7 +62,12 @@ void rc_not_migrated(Sh4Ctx* c, uint32_t fn, const char* name) {
     }
 }
 
-[[noreturn]] void rc_pruned(Sh4Ctx* c, uint32_t fn) { fallback(c, fn, c->pr); }
+// Runs the function at `address`: its rewrite or, where there is none, the original.
+static void run_function(Sh4Ctx* c, uint32_t address) {
+    if (const RcFunc native = rc_native(address)) return native(c);
+    not_migrated(address, c->pr);
+    run_original(c, address);
+}
 
 void rc_call(Sh4Ctx* c, uint32_t target, uint32_t ret) {
     if (bios_is_hle(target)) {
@@ -100,26 +75,17 @@ void rc_call(Sh4Ctx* c, uint32_t target, uint32_t ret) {
         c->pc = c->pr;
         return;
     }
-    if (RcFunc f = lookup(target)) {
-        f(c);
-        RC_RET(c, ret, target);
-        return;
-    }
-    fallback(c, target, ret);
+    run_function(c, target);
+    RC_RET(c, ret, target);
 }
 
 void rc_jump(Sh4Ctx* c, uint32_t target) {
-    const uint32_t ret = c->pr;
     if (bios_is_hle(target)) {
         bios_call(c, target);
         c->pc = c->pr;
         return;
     }
-    if (RcFunc f = lookup(target)) {
-        f(c);
-        return;
-    }
-    fallback(c, target, ret);
+    run_function(c, target);
 }
 
 // Control "returned" somewhere other than the call site (e.g. `lds rX,pr; rts`
@@ -141,15 +107,9 @@ void rc_ret_mismatch(Sh4Ctx* c, uint32_t ret, uint32_t site) {
             c->pc = c->pr;
             continue;
         }
-        if (RcFunc f = lookup(t))
-            f(c);
-        else
-            fallback(c, t, ret);
+        run_function(c, t);
     }
 }
-void rc_fell_off_end(Sh4Ctx*, uint32_t fn) { sh4_fatal("control reached the end of a recompiled function", fn); }
-void rc_bad_slot(Sh4Ctx*, uint32_t pc) { sh4_fatal("illegal delay slot", pc); }
-void rc_bad_op(Sh4Ctx*, uint32_t pc) { sh4_fatal("undecodable instruction reached", pc); }
 
 uint32_t g_rcSpin = 0;
 uint32_t g_rcSpinLimit =
@@ -222,10 +182,7 @@ void rc_events(Sh4Ctx* c, uint32_t resumePc) {
     ++g_interruptsTaken;
     sh4_raise_exception(c, 0x600, ev, resumePc);
     const uint32_t vec = c->pc;
-    if (RcFunc f = lookup(vec))
-        f(c);
-    else
-        fallback(c, vec, resumePc);
+    run_function(c, vec);
     if ((c->pc & 0x1FFFFFFF) != (resumePc & 0x1FFFFFFF)) rc_ret_mismatch(c, resumePc, vec);
 }
 
@@ -236,11 +193,7 @@ void rc_idle_point(Sh4Ctx* c, uint32_t resumePc) {
 
 void rc_trapa(Sh4Ctx* c, uint32_t imm, uint32_t pc) {
     sh4_trapa(c, imm, pc);
-    const uint32_t vec = c->pc;
-    if (RcFunc f = lookup(vec))
-        f(c);
-    else
-        fallback(c, vec, pc + 2);
+    run_function(c, c->pc);
 }
 
 void rc_run(uint32_t entry) {

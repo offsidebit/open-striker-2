@@ -1,8 +1,8 @@
 # Virtua Striker 2 (USA) — native Linux port
 
-**Status: playable.** The game is statically recompiled from its SH-4
-machine code into C++ and runs natively on Linux with hand-written replacements
-for the Dreamcast hardware (graphics, sound, input, saves, disc). No emulator.
+**Status: playable.** The game's code is rewritten by hand in C++ and
+runs natively on Linux, with native replacements for the Dreamcast hardware
+(graphics, sound, input, saves, disc). No emulator.
 
 ```bash
 ./build.sh "/path/to/Virtua Striker 2 (USA).cdi"      # needs: cmake, g++, python3, SDL2, zlib, OpenGL 3.3
@@ -23,24 +23,20 @@ controls from that file whether or not it was started from the launcher.
 
 ```
 src/
-  cpu/        SH-4 context, CPU services (interrupts, SLEEP, TRAPA), the runtime
-              the recompiled code runs on, and the reference interpreter
+  cpu/        SH-4 context, CPU services (interrupts, SLEEP, TRAPA), calls by address,
+              and the runner for original code (the rewrite checker's reference)
   hw/         the Dreamcast hardware: memory map, system bus + video registers +
               controller/VMU + GD-ROM (holly), tile accelerator, sound chip, BIOS
   platform/   the host side: SDL window and frame loop (main.cpp), input, diagnostics,
               display-list conversion, texture cache, OpenGL renderer, PNG
-  port/       changes this port makes to the game: widescreen, idle waits,
+  port/       changes this port makes to the game: idle waits,
               native coroutines for the game's task system
-  game/       game functions rewritten by hand as readable C++ (they replace the
-              recompiled originals, which stay available as <name>_orig)
-  devtools/   headless runner on the interpreter (boot trace used by build.sh), FPU-mode audit
+  game/       game functions rewritten by hand as readable C++
 tools/
-  recomp/     the SH-4 recompiler, instruction semantics, and the
-              knowledge they use: names.txt (function names), idle_loops.txt
+  sh4/        disassembler for the original code, and its function names
   vs2tool/    asset inspection tool (C++)
   *.py *.sh   disc extraction, asset decoders, benchmark/oracle, naming checks
-gen/          generated from YOUR disc by build.sh (program image, recompiled
-              code, asset table) - never committed
+gen/          generated from YOUR disc by build.sh (program image) - never committed
 docs/         how everything works, 01 to 08 (source architecture)
 build/        CMake build tree
 work/         scratch space, never committed
@@ -53,7 +49,7 @@ work/         scratch space, never committed
 | [01](docs/01-disc-image.md) | the GD-ROM image and its extraction |
 | [02](docs/02-executable-and-engine.md) | the executable, the engine, the SDK inside it |
 | [03](docs/03-asset-formats.md) | models, textures, sound banks |
-| [06](docs/06-native-port.md) | the native port: recompiler, runtime, hardware, timing, naming |
+| [06](docs/06-native-port.md) | the native port: runtime, hardware, timing, naming |
 | [07](docs/07-optimization.md) | performance work and how it was measured |
 | [08](docs/08-source-architecture.md) | source architecture, readable code, hand rewrites |
 | [09](docs/09-renderer-migration.md) | plan: renderer from PowerVR command emulation to native scene submission |

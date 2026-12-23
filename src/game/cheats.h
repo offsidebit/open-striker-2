@@ -8,7 +8,7 @@
 namespace vs2::game {
 
 // Goals still to be added to the first side (the player) of the running match. F9 adds 4.
-// Inline: the frontend (which also builds without the game sources, vs2_interp) sets
+// Inline: the frontend sets
 // them, so the definition has to exist in every build that includes this header.
 inline std::atomic<int> g_cheatGoalsPending{0};
 

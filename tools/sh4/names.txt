@@ -650,7 +650,7 @@
 0c0546a0 ta_dma_send_block (destination, source, length, burst, [&status]): sends a block over the channel-2 DMA (DMAC 0xFFA00020.. and the SB_C2DST registers 0xA05F6800..) to the TA FIFO or video memory; returns 256 when the transfer cannot be started
 0c0548c0 ta_dma_start_next retire the running TA DMA queue entry and start the next ready one (DMAC channel 2 + SB channel-2 DMA); 1 if started
 0c0549f8 ta_dma_key_idle 1 when no TA DMA queue entry tagged with the key is still ready or running
-0c054a80 ta_dma_wait_key_idle repeats ta_dma_key_idle(key) until it reports 1 (an idle loop, tools/recomp/idle_loops.txt 0c054a86); returns 1
+0c054a80 ta_dma_wait_key_idle repeats ta_dma_key_idle(key) until it reports 1 (an idle loop, 0c054a86: src/cpu/original.cpp); returns 1
 0c054b20 tex_banks_reset release every block of both texture banks, clear the block pool and bank headers and the list at 0C18AE44
 0c054be0 gfx_init_hardware_config init hardware options (16MB texture mode) and clear state
 0c054f40 tex_alloc_bank_pair round a size up to 32 bytes, allocate twice that in video memory (0c055df2) and return the two bank addresses (tex_encode_addr of block and block+4)
