@@ -31,6 +31,18 @@ registers as well.
 
 A/B every step (`tools/bench.sh ab`), oracle and gate identical; keep a step only if it is not slower.
 
+## The game's stack (2026-12-23)
+
+`GuestFrame` objects that only kept the stack as deep as the original's are gone (1,188 of 2,189); the rest hold locals
+whose address goes to other functions, or that were simply written that way. To turn a frame into C++ variables one has
+to know whether something reads a word of it that was never written. Test: a build whose `GuestFrame` fills its words
+with garbage. Both gates and nine of ten 25,000-frame sessions do not notice; the tenth (seed 1) differs in 175 frames
+from render 6304 on. Filling a single frame is enough for that, and there are three of them, all in the AI's choice of
+an action: `attempt_general_action` (player/motion/action_attempts.cpp), `try_partner_action`
+(player/ai/partner_action.cpp) and `select_and_run_action` (player/ai/option_search.cpp). One of them, or something they
+call, uses a word the others left there. Which one is still open: find it before these three are converted, because
+the game's behaviour depends on it.
+
 ## Checker findings on new seeds (2026-12-13)
 
 Seeds 12, 16 and 17 (20,001 frames, 64 calls per function compared) found:
