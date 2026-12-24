@@ -65,7 +65,7 @@ static void not_migrated(uint32_t address, uint32_t caller) {
 // Runs the function at `address`: its rewrite or, where there is none, the original.
 static void run_function(Sh4Ctx* c, uint32_t address) {
     if (const RcFunc native = rc_native(address)) return native(c);
-    not_migrated(address, c->pr);
+    if (!g_trialCall) not_migrated(address, c->pr);
     run_original(c, address);
 }
 
@@ -92,6 +92,7 @@ void rc_jump(Sh4Ctx* c, uint32_t target) {
 // used as a jump). Trampoline: keep running from wherever control went until it
 // comes back to the expected return address.
 void rc_ret_mismatch(Sh4Ctx* c, uint32_t ret, uint32_t site) {
+    trial_must_not("returns elsewhere");
     static std::set<uint64_t> logged;
     while ((c->pc & 0x1FFFFFFF) != (ret & 0x1FFFFFFF) && !g_quit) {
         const uint32_t t = c->pc;
@@ -144,6 +145,12 @@ uint64_t g_interruptsTaken = 0;     // read by the rewrite checker
 extern uint64_t g_hwOpaqueAccesses;   // src/hw/mem.cpp
 
 void rc_events(Sh4Ctx* c, uint32_t resumePc) {
+    if (g_trialCall) {   // no time passes and nothing interrupts it
+        if (g_rcSpin >= g_rcSpinLimit) trial_must_not("loops");
+        c->pendingIrq = 0;
+        g_rcNextEvent = ~0ull;
+        return;
+    }
     if (g_quit) {
         frontend_shutdown();
         std::exit(0);
@@ -192,6 +199,7 @@ void rc_idle_point(Sh4Ctx* c, uint32_t resumePc) {
 }
 
 void rc_trapa(Sh4Ctx* c, uint32_t imm, uint32_t pc) {
+    trial_must_not("traps");
     sh4_trapa(c, imm, pc);
     run_function(c, c->pc);
 }

@@ -330,6 +330,7 @@ static void hle_misc(Sh4Ctx* c) {
 }
 
 void bios_call(Sh4Ctx* c, uint32_t pc) {
+    trial_must_not("calls the BIOS");
     ++g_hwAccesses;
     ++g_hwOpaqueAccesses;   // BIOS state lives outside game memory: not replayable by the rewrite checker
     const int id = (int)(((pc - kHleBase) & 0x1FFFFFFF) / 16);

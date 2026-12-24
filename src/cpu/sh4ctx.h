@@ -325,6 +325,16 @@ inline uint32_t op_ftrc_d(double f) {
 
 // ---- exceptional control (runtime.cpp) ----
 [[noreturn]] void sh4_fatal(const char* why, uint32_t pc);
+
+// A call the checker makes on its own (src/game/rewrite_fuzz.cpp), with arguments the function may not survive: where
+// the game would stop, wait or switch tasks it is abandoned instead.
+extern bool g_trialCall;
+struct TrialAbandoned {
+    const char* why;
+};
+inline void trial_must_not(const char* why) {
+    if (__builtin_expect(g_trialCall, 0)) throw TrialAbandoned{why};
+}
 void sh4_trapa(Sh4Ctx* c, uint32_t imm, uint32_t pc);
 void sh4_sleep(Sh4Ctx* c);
 void sh4_check_irq(Sh4Ctx* c);    // deliver a pending interrupt if allowed

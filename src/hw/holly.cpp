@@ -118,6 +118,7 @@ void hw_advance(uint64_t) {
 // all but the vertical blank's start and end, unless a request is already
 // waiting or another device could make one.
 void hw_idle(bool interruptsOnly) {
+    trial_must_not("waits");
     const uint64_t lpf = lines_per_frame();
     const uint64_t line = (g_cpu.cycles - frameStart) * lpf / kCyclesPerFrame;
     uint64_t nextLine = line + 1;

@@ -150,10 +150,10 @@ void input_update() {
     pressed |= card_autopilot_buttons();
     game::rewrite_check_frame(g_frames);
     // VS2_CHEAT_WIN=1 (testing): four goals every 30 seconds and a fast match clock, so that automated sessions win
-    // their matches and reach the final, the ending and the credits
-    static const bool win = getenv("VS2_CHEAT_WIN") != nullptr;
+    // their matches and reach the final, the ending and the credits; =2: only the clock (ties, golden goals, shoot-outs)
+    static const int win = getenv("VS2_CHEAT_WIN") ? atoi(getenv("VS2_CHEAT_WIN")) : 0;
     if (win && g_frames % 300 == 0) {
-        if (g_frames % 1800 == 0) game::g_cheatGoalsPending = 4;
+        if (win == 1 && g_frames % 1800 == 0) game::g_cheatGoalsPending = 4;
         game::g_cheatClockPending = 1200;
     }
     // automated exploration (testing): deterministic pseudo-random button presses

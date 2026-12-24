@@ -5,10 +5,11 @@
 
 namespace vs2 {
 
-
+bool g_trialCall = false;
 bool g_irqWindow = false;       // interrupts may be taken (see rc_runtime.h)
 
 [[noreturn]] void sh4_fatal(const char* why, uint32_t pc) {
+    trial_must_not(why);
     std::fprintf(stderr, "FATAL: %s at pc=%08x (op=%04x)\n", why, pc, R16(pc));
     for (int i = 0; i < 16; ++i) std::fprintf(stderr, " r%-2d=%08x%s", i, g_cpu.r[i], (i % 4 == 3) ? "\n" : "");
     std::fprintf(stderr, " pr=%08x sr=%08x vbr=%08x\n", g_cpu.pr, get_sr(&g_cpu), g_cpu.vbr);
@@ -57,6 +58,7 @@ void sh4_trapa(Sh4Ctx* c, uint32_t imm, uint32_t pc) {
 }
 
 void rc_fpu_pr_unsupported(Sh4Ctx* c, uint32_t v) {
+    trial_must_not("double precision");
     std::fprintf(stderr,
                  "fatal: the game enabled double-precision FPU mode (FPSCR=%08x, pc=%08x, pr=%08x);\n"
                  "the static recompiler assumes single precision. Please report this.\n",

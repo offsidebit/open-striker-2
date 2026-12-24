@@ -12,7 +12,7 @@ constexpr uint32_t kHeapCursor = 0x0C1A2788;       // word: rounded up to the ne
 constexpr uint32_t kHeapAlignment = 2048;
 
 // Words cleared in this order: the one at +212 first, then the two runs +128..+140 and +188..+204, the run
-// +144..+180 and finally +256..+272.
+// +144..+180 and finally +256..+276.
 constexpr uint32_t kClearedFirst = 212;
 constexpr uint32_t kCopiedWord = 208;              // takes the word at 0x0C1A27D4
 constexpr uint32_t kCopiedWordSource = 0x0C1A27D4;
@@ -47,7 +47,7 @@ void init_work_globals() {
     for (const HalfwordCopy& copy : kHalfwordCopies) {
         store<uint16_t>(kWorkRecord + copy.offset, load<uint16_t>(copy.source));
     }
-    clear_words(256, 5);    // +256 .. +272
+    clear_words(256, 6);    // +256 .. +276
 }
 
 }  // namespace vs2::game::engine

@@ -101,6 +101,7 @@ void load_regs(Coro* k) {
 }
 
 void switch_to(Coro* to) {
+    trial_must_not("switches tasks");
     ++g_taskSwitches;
     Coro* from = g_cur;
     save_regs(from);
@@ -169,6 +170,7 @@ void resume_task(uint32_t task) {
 
 // sleep(n): n<0 sleeps forever.
 void task_sleep(Sh4Ctx* c) {
+    trial_must_not("sleeps");
     const uint32_t sched = R32(kCurSched);
     const uint32_t task = R32(sched + 0xD78);
     const int32_t n = (int32_t)c->r[4];

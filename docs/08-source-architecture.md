@@ -160,6 +160,11 @@ Rules that keep a rewrite exact:
   them in the middle of a match with chosen arguments and pokes, compares, and
   puts everything back; the file's format is described in
   `src/game/rewrite_check.cpp`.
+* **Fuzzed calls.** `tools/fuzz_signatures.py > list` and `VS2_CHECK_FUZZ=list` with the checker call every rewrite
+  every few frames, with arguments seen in play and small changes in the structures they point to, and compare each
+  call with the original (`src/game/rewrite_fuzz.cpp`). `VS2_CHECK_FIRST=0` leaves only these comparisons. A reported
+  difference needs reading: values the game never passes (80 players from a list of 12, an address inside a device)
+  make the original overrun its own variables, where the rewrite does not.
 * **Bisection.** Sampling can miss a rare divergent call; the oracle then
   differs. `VS2_DISABLE_REWRITES=name,name,...` (or `all`) runs those
   functions' originals at run time, so the oracle alone (3 minutes, four in

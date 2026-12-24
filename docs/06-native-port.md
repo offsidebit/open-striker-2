@@ -169,7 +169,7 @@ Environment variables of `build/vs2` :
 | `VS2_SHOTS=f1,f2,...`, `VS2_SHOTDIR=dir` | PNG screenshots of the rendered frame |
 | `VS2_WAV=file` | raw audio capture (s16 stereo 44.1 kHz) |
 | `VS2_PRESS="frame:bit,..."`, `VS2_PRESS_P2` (same, plugs in and drives port B), `VS2_RANDOM_INPUT=seed` from frame 1500 or `VS2_RANDOM_FROM`, `VS2_RANDOM_POOL=...` | scripted input |
-| `VS2_CHEAT_WIN=1` | four goals every 30 seconds and a fast match clock: automated sessions win, up to the ending and the credits (random input with `VS2_RANDOM_POOL=2,2,2,2,6,7`) |
+| `VS2_CHEAT_WIN=1` | four goals every 30 seconds and a fast match clock: automated sessions win, up to the ending and the credits (random input with `VS2_RANDOM_POOL=2,2,2,2,6,7`); `=2`: only the clock, for ties, golden goals and shoot-outs |
 | `VS2_BENCH=from:to,...` | CPU ms per frame over frame windows |
 | `VS2_GPU_TIME=1` | adds the GPU time per frame (a timer query) to the `VS2_BENCH` lines |
 | `VS2_SHADER_DEPTH=1` | depth written by the fragment shader as a logarithm, as on drivers without OpenGL 4.5, instead of by the rasteriser |
@@ -180,6 +180,7 @@ Environment variables of `build/vs2` :
 | `VS2_CHECK_REWRITES=1` / `abort` | compare every hand-written rewrite with its original (`docs/08`) |
 | `VS2_DISABLE_REWRITES=name,...` / `all` | run those functions' originals instead (bisection, `docs/08`) |
 | `VS2_CHECK_CALLS=file` | with the checker: also check these calls, made in the middle of play (`docs/08`) |
+| `VS2_CHECK_FUZZ=file` (`VS2_FUZZ_ONLY`, `_SEED`, `_EVERY`, `_CALLS`) | with the checker: call every function with varied arguments and compare (`docs/08`) |
 | `VS2_TRACE_HW_IN=name` | with the checker: log every hardware access of that rewrite's replays |
 | `VS2_LOG=0..3` | log level |
 | `VS2_VMU=file`, `VS2_MIGRATE_LOG=file` | memory card image, record of functions without a rewrite that ran (default: `~/.local/share/vs2-native/`) |

@@ -27,6 +27,8 @@
 // the rest of the game's work undone by the restore. Such a function is
 // reported once, keeps the original's result, and from then on runs unchecked
 // - the image/audio oracle covers it.
+#include <setjmp.h>
+
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
@@ -40,6 +42,7 @@
 #include "abi.h"
 #include "cheats.h"
 #include "last_float.h"
+#include "rewrite_trial.h"
 
 namespace vs2 {
 extern uint64_t g_hwAccesses, g_hwOpaqueAccesses;
@@ -152,6 +155,15 @@ struct MachineState {
         g_irqWindow = irqWindow;
     }
 };
+
+// The trial call that is running (try_call), as run_rewrite_checked finds and leaves it.
+struct RunningTrial {
+    bool compared = false, inRewrite = false, usedDevices = false;
+    std::string difference;
+};
+RunningTrial g_trial;
+
+int g_checkDepth = 0;   // comparisons inside comparisons
 
 // The first calls of each function are checked, then one in 4096. VS2_CHECK_FIRST (default 64) lowers the first
 // count for quick check runs; the full verification keeps the default.
@@ -380,7 +392,7 @@ static std::vector<ScriptedCall> read_scripted_calls() {
     return calls;
 }
 
-static void run_scripted_calls(const char* name, uint32_t address) {
+static void run_scripted_calls(const char* name) {
     static const std::vector<ScriptedCall> calls = read_scripted_calls();
     static std::map<std::string, unsigned long long> seen;
     static bool running = false;
@@ -388,30 +400,83 @@ static void run_scripted_calls(const char* name, uint32_t address) {
     const unsigned long long count = ++seen[name];
     for (const ScriptedCall& call : calls) {
         if (call.call != count || call.trigger != name) continue;
-        static MachineState before;
-        before.capture();
         running = true;
-        const bool suppressed = g_hwWritesSuppressed;
-        g_hwWritesSuppressed = true;
-        for (const std::string& text : call.stores) {
-            const size_t equals = text.find('='), plus = text.find('+');
-            uint32_t place = scripted_value(text.substr(2, std::min(equals, plus) - 2));
-            if (plus != std::string::npos) place += scripted_value(text.substr(plus + 1, equals - plus - 1));
-            const uint32_t value = scripted_value(text.substr(equals + 1));
-            if (text[0] == 'b') store<uint8_t>(place, static_cast<uint8_t>(value));
-            if (text[0] == 'h') store<uint16_t>(place, static_cast<uint16_t>(value));
-            if (text[0] == 'w') store<uint32_t>(place, value);
-        }
-        for (size_t i = 0; i < call.arguments.size() && i < 4; ++i) g_cpu.r[4 + i] = scripted_value(call.arguments[i]);
-        std::fprintf(stderr, "[rewrite] scripted call of %08x (r4=%08x r5=%08x r6=%08x r7=%08x)\n", call.address,
-                     g_cpu.r[4], g_cpu.r[5], g_cpu.r[6], g_cpu.r[7]);
-        g_cpu.pr = address;
-        rc_call(&g_cpu, call.address, address);
-        std::fprintf(stderr, "[rewrite] scripted call of %08x done, r0=%08x\n", call.address, g_cpu.r[0]);
-        g_hwWritesSuppressed = suppressed;
+        const TrialResult result = try_call(call.address, [&call] {
+            for (const std::string& text : call.stores) {
+                const size_t equals = text.find('='), plus = text.find('+');
+                uint32_t place = scripted_value(text.substr(2, std::min(equals, plus) - 2));
+                if (plus != std::string::npos) place += scripted_value(text.substr(plus + 1, equals - plus - 1));
+                const uint32_t value = scripted_value(text.substr(equals + 1));
+                if (text[0] == 'b') store<uint8_t>(place, static_cast<uint8_t>(value));
+                if (text[0] == 'h') store<uint16_t>(place, static_cast<uint16_t>(value));
+                if (text[0] == 'w') store<uint32_t>(place, value);
+            }
+            uint32_t arguments[4];
+            const size_t given = std::min<size_t>(call.arguments.size(), 4);
+            for (size_t i = 0; i < given; ++i) arguments[i] = scripted_value(call.arguments[i]);
+            std::copy_n(arguments, given, g_cpu.r + 4);
+            std::fprintf(stderr, "[rewrite] scripted call of %08x (r4=%08x r5=%08x r6=%08x r7=%08x)\n", call.address,
+                         g_cpu.r[4], g_cpu.r[5], g_cpu.r[6], g_cpu.r[7]);
+        });
+        static const char* const kOutcomes[] = {"same", "MISMATCH", "not comparable", "the original stops",
+                                                "MISMATCH, the rewrite stops"};
+        std::fprintf(stderr, "[rewrite] scripted call of %08x: %s %s\n", call.address,
+                     kOutcomes[static_cast<int>(result.outcome)], result.detail.c_str());
         running = false;
-        before.restore();
     }
+}
+
+static sigjmp_buf g_trialEntry;
+
+void abandon_trial(int signal) { siglongjmp(g_trialEntry, signal); }
+
+TrialResult try_call(uint32_t address, const std::function<void()>& prepare) {
+    static MachineState before;
+    before.capture();
+    static bool suppressed;                    // static: they outlive the jump of abandon_trial
+    static std::vector<uint32_t>* log;
+    static uint64_t nextEvent;
+    static uint32_t spin;
+    static int depth;
+    static TrialResult result;
+    suppressed = g_hwWritesSuppressed;
+    log = g_hwWriteLog;
+    nextEvent = g_rcNextEvent;
+    spin = g_rcSpin;
+    depth = g_checkDepth;
+    result = {Trial::NotComparable, {}, false, 0};
+    g_hwWritesSuppressed = true;
+    g_trialCall = true;
+    g_trial = {};
+    if (const int signal = sigsetjmp(g_trialEntry, 1)) {
+        result.outcome = g_trial.inRewrite ? Trial::RewriteAbandoned : Trial::OriginalAbandoned;
+        result.signal = signal;
+        result.detail = "signal " + std::to_string(signal);
+    } else try {
+        prepare();
+        constexpr uint32_t kReturn = 0x0C010000;   // any address: the call only has to come back to it
+        g_cpu.pr = kReturn;
+        g_cpu.pendingIrq = 0;
+        rc_call(&g_cpu, address, kReturn);
+    } catch (const TrialAbandoned& stop) {
+        if (!g_trial.compared) {   // else it stopped after the comparison, by returning elsewhere for one
+            result.outcome = g_trial.inRewrite ? Trial::RewriteAbandoned : Trial::OriginalAbandoned;
+            result.detail = stop.why;
+        }
+    }
+    if (g_trial.compared) {
+        result.outcome = g_trial.difference.empty() ? Trial::Same : Trial::Different;
+        result.detail = g_trial.difference;
+    }
+    result.usedDevices = g_trial.usedDevices;
+    g_trialCall = false;
+    g_hwWritesSuppressed = suppressed;
+    g_hwWriteLog = log;
+    g_checkDepth = depth;
+    g_rcNextEvent = nextEvent;
+    g_rcSpin = spin;
+    before.restore();
+    return result;
 }
 
 void run_rewrite(Sh4Ctx* c, uint32_t address, RcFunc rewrite, const char* name,
@@ -445,25 +510,28 @@ static void run_rewrite_checked(Sh4Ctx* c, uint32_t address, RcFunc rewrite, con
     // and the depth are shared, and the enclosing check is not replayable then
     // anyway).
     constexpr int kMaxDepth = 4;
-    static int depth = 0;
+    int& depth = g_checkDepth;
     static uint64_t switchesAtOutermostCheck = 0;
     if (g_disabled.contains(name)) {
         run_original(c, address);
         return;
     }
-    if (g_mode == CheckMode::Off || result == ResultRegister::Never || depth == kMaxDepth ||
+    if (g_mode == CheckMode::Off || result == ResultRegister::Never || depth == (g_trialCall ? 1 : kMaxDepth) ||
         (depth > 0 && g_taskSwitches != switchesAtOutermostCheck)) {
         rewrite(c);
         return;
     }
-    if (depth == 0) run_scripted_calls(name, address);
+    if (!g_trialCall) {
+        fuzz_observe(name, depth == 0);
+        if (depth == 0) run_scripted_calls(name);
+    }
     if (!g_stats) {
         g_stats = new std::map<std::string, FunctionStats>;
         std::atexit(print_summary);
     }
     FunctionStats& stats = (*g_stats)[name];
-    ++stats.calls;
-    if (!should_check(stats)) {
+    if (!g_trialCall) ++stats.calls;
+    if (!g_trialCall && !should_check(stats)) {
         rewrite(c);
         return;
     }
@@ -500,6 +568,10 @@ static void run_rewrite_checked(Sh4Ctx* c, uint32_t address, RcFunc rewrite, con
                                : g_taskSwitches != before.taskSwitches       ? "switches tasks"
                                : g_interruptsTaken != before.interruptsTaken ? "was interrupted"
                                                                              : nullptr;
+    if (g_trialCall) {
+        g_trial.usedDevices = g_hwAccesses != before.hwAccesses;
+        if (leftFunction) return;
+    }
     if (leftFunction) {
         // Effects outside the replayable state happened; keep the original's result.
         stats.touchesHardware = true;
@@ -517,16 +589,23 @@ static void run_rewrite_checked(Sh4Ctx* c, uint32_t address, RcFunc rewrite, con
     g_hwWriteLog = &rewriteWrites;
     g_hwWritesSuppressed = true;
     ++depth;
+    g_trial.inRewrite = true;
     rewrite(c);
+    g_trial.inRewrite = false;
     --depth;
     g_hwWriteLog = enclosingLog;
     g_hwWritesSuppressed = enclosingSuppressed;
     g_traceHw = enclosingTrace;
-    ++stats.checked;
+    if (!g_trialCall) ++stats.checked;
 
     leave_out_undefined(expected, originalWrites, rewriteWrites);
     std::string diff = first_difference(expected, before.cpu.r[15], argumentBytes, result);
     if (diff.empty()) diff = first_write_difference(originalWrites, rewriteWrites);
+    if (g_trialCall) {
+        g_trial.compared = true;
+        g_trial.difference = diff;
+        return;
+    }
     if (diff.empty()) return;
     ++stats.mismatches;
     // Where the RAM differs overall (dead stack included): how many bytes, the first and the last.
