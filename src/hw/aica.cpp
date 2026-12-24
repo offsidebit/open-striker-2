@@ -5,6 +5,7 @@
 #include <atomic>
 #include <chrono>
 #include <ctime>
+#include <emmintrin.h>
 #include <cstdlib>
 #include <cmath>
 #include <cstring>
@@ -93,9 +94,10 @@ static uint64_t g_activeMask = 0;  // bit ch set while g_v[ch].active
 // Samples that are due but not in the output yet (see "The effects processor and the final mix").
 struct WaitingSamples {
     int count = 0;
-    int32_t l[dsp::kBlock], r[dsp::kBlock];
+    alignas(16) int32_t l[dsp::kBlock];
+    alignas(16) int32_t r[dsp::kBlock];
     int32_t sends[dsp::kBlock][16];
-    float master[dsp::kBlock];
+    alignas(16) float master[dsp::kBlock];
 };
 static WaitingSamples g_waiting;
 
@@ -350,15 +352,12 @@ int audio_reserve_ms() { return (int)(g_output.reserve() / 44.1); }
 static FILE* g_wav = nullptr;
 static uint32_t g_wavFrames = 0;
 
-static void push_sample(int32_t l, int32_t r) {
-    l = l < -32768 ? -32768 : l > 32767 ? 32767 : l;
-    r = r < -32768 ? -32768 : r > 32767 ? 32767 : r;
+static void push_samples(const int16_t* samples, int count) {   // left and right in turn
     if (g_wav) {
-        int16_t s[2] = {(int16_t)l, (int16_t)r};
-        std::fwrite(s, 2, 2, g_wav);
-        ++g_wavFrames;
+        std::fwrite(samples, 4, count, g_wav);
+        g_wavFrames += count;
     }
-    g_output.push((int16_t)l, (int16_t)r);
+    g_output.push(samples, count);
 }
 
 // ---------------------------------------------------------------------------
@@ -410,13 +409,26 @@ static void dsp_sync() {
     for (int i = 0; i < g_effCount; ++i) {   // the effect outputs, each with its own level and pan
         const EffOut& e = g_effOut[i];
         const int32_t* const out = effects[e.effect];
-        for (int at = 0; at < w.count; ++at) {
-            w.l[at] += (int32_t)(out[at] * e.gL);
-            w.r[at] += (int32_t)(out[at] * e.gR);
+        const __m128 left = _mm_set1_ps(e.gL), right = _mm_set1_ps(e.gR);
+        for (int at = 0; at < w.count; at += 4) {   // (past the last sample there is room, and nobody looks)
+            const __m128 value = _mm_cvtepi32_ps(_mm_load_si128((const __m128i*)&out[at]));
+            __m128i* const l = (__m128i*)&w.l[at];
+            __m128i* const r = (__m128i*)&w.r[at];
+            _mm_store_si128(l, _mm_add_epi32(_mm_load_si128(l), _mm_cvttps_epi32(_mm_mul_ps(value, left))));
+            _mm_store_si128(r, _mm_add_epi32(_mm_load_si128(r), _mm_cvttps_epi32(_mm_mul_ps(value, right))));
         }
     }
-    for (int at = 0; at < w.count; ++at)
-        push_sample((int32_t)(w.l[at] * w.master[at] * 0.5f), (int32_t)(w.r[at] * w.master[at] * 0.5f));
+    alignas(16) int16_t mixed[2 * dsp::kBlock];
+    for (int at = 0; at < w.count; at += 4) {
+        const __m128 master = _mm_load_ps(&w.master[at]), half = _mm_set1_ps(0.5f);
+        const auto scaled = [&](const int32_t* samples) {
+            const __m128 value = _mm_cvtepi32_ps(_mm_load_si128((const __m128i*)&samples[at]));
+            return _mm_cvttps_epi32(_mm_mul_ps(_mm_mul_ps(value, master), half));
+        };
+        const __m128i clipped = _mm_packs_epi32(scaled(w.l), scaled(w.r));   // four left, four right
+        _mm_store_si128((__m128i*)&mixed[2 * at], _mm_unpacklo_epi16(clipped, _mm_srli_si128(clipped, 8)));
+    }
+    push_samples(mixed, w.count);
     w.count = 0;
     for (uint64_t m = g_activeMask; m; m &= m - 1) g_v[__builtin_ctzll(m)].played = 0;
 }

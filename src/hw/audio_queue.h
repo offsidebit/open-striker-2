@@ -18,18 +18,20 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 
 namespace vs2 {
 
 class AudioQueue {
 public:
-    // Game thread. A full queue drops the sample.
-    void push(int16_t left, int16_t right) {
+    // Game thread: `count` samples, left and right in turn. A full queue drops the ones that do not fit.
+    void push(const int16_t* samples, uint32_t count) {
         const uint32_t wr = wr_.load(std::memory_order_relaxed);
-        if (wr - rd_.load(std::memory_order_acquire) >= kSize) return;
-        ring_[(wr & (kSize - 1)) * 2] = left;
-        ring_[(wr & (kSize - 1)) * 2 + 1] = right;
-        wr_.store(wr + 1, std::memory_order_release);
+        count = std::min(count, kSize - (wr - rd_.load(std::memory_order_acquire)));
+        const uint32_t at = wr & (kSize - 1), first = std::min(count, kSize - at);
+        std::memcpy(&ring_[at * 2], samples, first * 4);
+        std::memcpy(&ring_[0], samples + first * 2, (count - first) * 4);
+        wr_.store(wr + count, std::memory_order_release);
     }
 
     // Any thread: drop everything queued (done by the reader).

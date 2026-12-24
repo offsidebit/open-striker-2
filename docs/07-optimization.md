@@ -181,3 +181,5 @@ stays dynamic, mirrored in a local).
 
 Together: main thread -2.7% and -2.8% (seeds 77 and 303, 6 paired rounds each), process -2.0% in both. Gates, 235,917
 pictures of five sessions and the complete check are unchanged.
+- The final sound mix (effect outputs, master volume, clipping, output queue) works on four samples at a time, and the
+  queue takes a block at once: main thread -1.4% (seed 77) and -0.8% (303), sound identical in both gates.
