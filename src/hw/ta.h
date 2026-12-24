@@ -12,11 +12,9 @@ struct TaVertex;
 struct TaTriangle;
 struct TaVertex64;
 
-// The consumer of the parameter stream: the frontend decodes each block into a native frame as it arrives
-// (src/platform/ta_decoder.cpp); the headless build ignores it. A context is keyed by the parameter memory it
+// The consumer of the geometry: puts it into a native frame as it arrives (src/platform/ta_decoder.cpp). A context is keyed by the parameter memory it
 // stands for (ta_context_key of TA_ISP_BASE when lists start, of PARAM_BASE when it is rendered).
 void ta_stream_open(uint32_t key);
-void ta_stream_block(uint32_t key, const uint8_t* block);
 inline uint32_t ta_context_key(uint32_t base) { return base & 0xF00000; }
 
 // A sprite as the game computed it, handed to the decoder without going through the parameter bytes
@@ -152,8 +150,7 @@ void ta_native_run_vertex64(uint32_t address, const TaVertex64& vertex);
 void ta_stream_native_vertex(uint32_t key, const TaVertex& vertex);
 // The vertex goes to the TA FIFO now (the polygon header was sent before it).
 void ta_native_vertex_direct(const TaVertex& vertex);
-// Whether native submission is in use: not while the rewrite checker replays a call (it compares the TA writes),
-// and not with VS2_NO_NATIVE_SUBMIT set.
+// Whether native submission is in use: not while the rewrite checker replays a call (it compares the TA writes).
 bool ta_native_enabled();
 // Whether a list address (what the game keeps per list, whose top bits go to QACR) leads to the TA FIFO.
 inline bool ta_fifo_list(uint32_t listAddress) {

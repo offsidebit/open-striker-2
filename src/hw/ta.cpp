@@ -76,8 +76,7 @@ uint32_t ta_queue_destination(uint32_t queueAddress) {
 }
 
 bool ta_native_enabled() {
-    static const bool disabled = std::getenv("VS2_NO_NATIVE_SUBMIT") != nullptr;
-    return !disabled && !g_hwWriteLog && !g_hwWritesSuppressed;
+    return !g_hwWriteLog && !g_hwWritesSuppressed;
 }
 
 void ta_native_header_direct(const TaHeader& header) {
@@ -545,14 +544,10 @@ static bool header_is_64(uint32_t pcw) {
     return col == 2;
 }
 
+// A block as the console's bytes: only the checker's runs send them. The lists are followed (their ends raise
+// interrupts), but nothing is drawn.
 void ta_write_block(const uint8_t* p) {
     if (!g_open) ta_list_init(pvr_reg(reg::kPvrTaIspBase), 0);
-    {
-        uint32_t first;
-        std::memcpy(&first, p, 4);
-        ++g_nativeStats.bytes[first >> 29][listType < 0 ? 7 : listType & 7];
-        ta_stream_block(g_key, p);
-    }
     if (need2nd) {
         need2nd = false;
         return;
@@ -562,6 +557,7 @@ void ta_write_block(const uint8_t* p) {
     ++g_nativeStats.words[pcw];
     switch (pcw >> 29) {
         case 0:                                   // end of list
+            ta_stream_native_end_of_list(g_key);
             end_of_list();
             break;
         case 1:

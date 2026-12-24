@@ -1,7 +1,6 @@
-// The tile accelerator's parameter stream decoded, block by block as it arrives, into native frames: polygon
-// headers become render::Polygon (the ISP/TSP/TCW words translated into materials in one place), vertices in the
-// fifteen TA formats become render::Vertex, sprites and modifier-volume triangles go to the FrameBuilder. One
-// frame is kept per TA context (the parameter base the game renders from).
+// The geometry the game hands over, put into native frames as it arrives: polygon headers become render::Polygon (the
+// console's material words translated in one place), vertices become render::Vertex, sprites and shadow-volume
+// triangles go to the FrameBuilder. One frame is kept per context (the parameter base the game renders from).
 #include <emmintrin.h>
 
 #include <cmath>
@@ -66,21 +65,12 @@ static int vertex_type(uint32_t pcw, int list) {
     return uv16 ? 14 : 13;
 }
 
-static inline uint32_t float_bits_of(float f) {
-    uint32_t b;
-    std::memcpy(&b, &f, 4);
-    return b;
-}
-static inline float f32(const uint8_t* p, int w) {
+static inline float float_of(uint32_t bits) {
     float f;
-    std::memcpy(&f, p + w * 4, 4);
+    std::memcpy(&f, &bits, 4);
     return f;
 }
-static inline uint32_t u32(const uint8_t* p, int w) {
-    uint32_t v;
-    std::memcpy(&v, p + w * 4, 4);
-    return v;
-}
+
 static inline float uv16f(uint16_t h) {
     uint32_t b = (uint32_t)h << 16;
     float f;
@@ -88,10 +78,10 @@ static inline float uv16f(uint16_t h) {
     return f;
 }
 
-static void decode_vertex(const Header& ps, const uint8_t* p, Vertex& v) {
-    v.x = f32(p, 1);
-    v.y = f32(p, 2);
-    v.z = f32(p, 3);
+static void decode_vertex(const Header& ps, const TaVertex& in, Vertex& v) {
+    v.x = in.x;
+    v.y = in.y;
+    v.z = in.invW;
     v.u = v.v = 0;
     uint32_t base = 0xFFFFFFFF, offs = 0;
     auto intensity = [&](float bi, float oi) {
@@ -109,59 +99,43 @@ static void decode_vertex(const Header& ps, const uint8_t* p, Vertex& v) {
     };
     switch (ps.vtype) {
         case 0:
-        case 9: base = u32(p, 6); break;
+        case 9: base = in.word6; break;
         case 1: {
-            uint8_t b[4] = {f2b(f32(p, 5)), f2b(f32(p, 6)), f2b(f32(p, 7)), f2b(f32(p, 4))};
+            uint8_t b[4] = {f2b(float_of(in.v)), f2b(float_of(in.word6)), f2b(float_of(in.word7)), f2b(float_of(in.u))};
             std::memcpy(v.base, b, 4);
             std::memset(v.offset, 0, 4);
             return;
         }
         case 2:
-        case 10: intensity(f32(p, 6), 0); return;
+        case 10: intensity(float_of(in.word6), 0); return;
         case 3:
         case 11:
-            v.u = f32(p, 4);
-            v.v = f32(p, 5);
-            base = u32(p, 6);
-            offs = u32(p, 7);
+            v.u = float_of(in.u);
+            v.v = float_of(in.v);
+            base = in.word6;
+            offs = in.word7;
             break;
         case 4:
         case 12: {
-            uint32_t uv = u32(p, 4);
+            uint32_t uv = in.u;
             v.u = uv16f(uv >> 16);
             v.v = uv16f(uv & 0xFFFF);
-            base = u32(p, 6);
-            offs = u32(p, 7);
+            base = in.word6;
+            offs = in.word7;
             break;
-        }
-        case 5:
-        case 6: {
-            if (ps.vtype == 5) {
-                v.u = f32(p, 4);
-                v.v = f32(p, 5);
-            } else {
-                uint32_t uv = u32(p, 4);
-                v.u = uv16f(uv >> 16);
-                v.v = uv16f(uv & 0xFFFF);
-            }
-            uint8_t b[4] = {f2b(f32(p, 9)), f2b(f32(p, 10)), f2b(f32(p, 11)), f2b(f32(p, 8))};
-            uint8_t o[4] = {f2b(f32(p, 13)), f2b(f32(p, 14)), f2b(f32(p, 15)), f2b(f32(p, 12))};
-            std::memcpy(v.base, b, 4);
-            std::memcpy(v.offset, o, 4);
-            return;
         }
         case 7:
         case 13:
-            v.u = f32(p, 4);
-            v.v = f32(p, 5);
-            intensity(f32(p, 6), f32(p, 7));
+            v.u = float_of(in.u);
+            v.v = float_of(in.v);
+            intensity(float_of(in.word6), float_of(in.word7));
             return;
         case 8:
         case 14: {
-            uint32_t uv = u32(p, 4);
+            uint32_t uv = in.u;
             v.u = uv16f(uv >> 16);
             v.v = uv16f(uv & 0xFFFF);
-            intensity(f32(p, 6), f32(p, 7));
+            intensity(float_of(in.word6), float_of(in.word7));
             return;
         }
     }
@@ -196,7 +170,6 @@ public:
         sprite_ = false;
         spriteBase_ = 0xFFFFFFFF;
         spriteOffset_ = 0;
-        pending_ = false;
     }
 
     // A sprite as the game computed it (see TaSprite).
@@ -208,60 +181,58 @@ public:
         builder.finish_strip();
         list_ = -1;
     }
-    // A 64-byte vertex as the game computed it.
-    void native_vertex64(const TaVertex64& v) {
-        uint32_t words[16] = {v.stripEnd ? 0xFFFFFFFFu : 0xE0000000u,
-                              float_bits_of(v.x),
-                              float_bits_of(v.y),
-                              float_bits_of(v.invW),
-                              v.u,
-                              v.v};
-        for (int i = 0; i < 4; ++i) {
-            words[8 + i] = float_bits_of(v.colour[i]);
-            words[12 + i] = float_bits_of(v.offset[i]);
+    // A vertex with its colours as floats, as the game computed it.
+    void native_vertex64(const TaVertex64& in) {
+        if (!polygon_open()) return;
+        const bool packed = header_.vtype == 6;   // 16-bit texture coordinates
+        Vertex v;
+        v.x = in.x;
+        v.y = in.y;
+        v.z = in.invW;
+        v.u = packed ? uv16f(in.u >> 16) : float_of(in.u);
+        v.v = packed ? uv16f(in.u & 0xFFFF) : float_of(in.v);
+        for (int i = 0; i < 4; ++i) {   // given as alpha, red, green, blue
+            v.base[i] = f2b(in.colour[(i + 1) & 3]);
+            v.offset[i] = f2b(in.offset[(i + 1) & 3]);
         }
-        parameter(reinterpret_cast<const uint8_t*>(words));
+        builder.strip_vertex(v, in.stripEnd);
     }
-    // A modifier-volume triangle as the game computed it.
-    void native_triangle(const TaTriangle& t) {
-        uint32_t words[16] = {0xE0000000u};
-        for (int i = 0; i < 9; ++i) words[1 + i] = float_bits_of(t.corner[i / 3][i % 3]);
-        parameter(reinterpret_cast<const uint8_t*>(words));
+    // A shadow-volume triangle as the game computed it: only those of the opaque list are drawn.
+    void native_triangle(const TaTriangle& in) {
+        if (list_ != 1) return;
+        Vertex t[3] = {};
+        for (int i = 0; i < 3; ++i) {
+            t[i].x = in.corner[i][0];
+            t[i].y = in.corner[i][1];
+            t[i].z = in.corner[i][2];
+        }
+        builder.shadow_triangle(t);
     }
     // A polygon header as the game computed it.
     void native_header(const TaHeader& h) {
-        uint32_t words[16] = {h.control, h.isp, h.tsp, h.texture};
-        if (h.hasFace)
-            for (int i = 0; i < 8; ++i) words[8 + i] = float_bits_of(h.face[i]);
-        parameter(reinterpret_cast<const uint8_t*>(words));
+        set_header(h.control, h.isp, h.tsp, h.texture);
+        sprite_ = false;
+        header_.vtype = vertex_type(h.control, list_);
+        const bool volume = h.control & 0x40, offset = h.control & 4, faceColour = ((h.control >> 4) & 3) == 2;
+        if (list_ != 1 && list_ != 3 && faceColour)
+            for (int i = 0; i < 4; ++i) {
+                header_.face[i] = h.hasFace ? h.face[i] : 0.0f;
+                if (!volume && offset) header_.faceOffs[i] = h.hasFace ? h.face[4 + i] : 0.0f;
+            }
+        header_.prepare();
+        builder.begin_polygon(polygon_of(header_, list_));
     }
     // A vertex as the game computed it, for the polygon header already received.
     void native_vertex(const TaVertex& v) {
-        // The word layout of a 32-byte vertex parameter, as decode_vertex reads it (the parameter control word is
-        // not read: the vertex is in the polygon the header opened).
-        uint32_t words[8];
-        words[1] = float_bits_of(v.x);
-        words[2] = float_bits_of(v.y);
-        words[3] = float_bits_of(v.invW);
-        words[4] = v.u;
-        words[5] = v.v;
-        words[6] = v.word6;
-        words[7] = v.word7;
-        if (list_ == 1 || list_ == 3 || sprite_) {   // a modifier-volume or sprite polygon: the general path
-            words[0] = v.stripEnd ? 0xFFFFFFFFu : 0xE0000000u;
-            uint32_t padded[16] = {};
-            std::memcpy(padded, words, sizeof words);
-            parameter(reinterpret_cast<const uint8_t*>(padded));
-            return;
-        }
+        if (!polygon_open()) return;
         Vertex out;
-        decode_vertex(header_, reinterpret_cast<const uint8_t*>(words), out);
+        decode_vertex(header_, v, out);
         builder.strip_vertex(out, v.stripEnd);
     }
     // Consecutive vertices. The usual kind (floating texture coordinates, an intensity and an offset intensity scaling
     // the polygon's face colours) is converted here, a strip at a time, into the frame's own storage.
     void native_vertices(const TaVertex* v, uint32_t count) {
-        if (list_ == 1 || list_ == 3 || sprite_ || (header_.vtype != 7 && header_.vtype != 13)) {
+        if (!polygon_open() || (header_.vtype != 7 && header_.vtype != 13)) {
             for (uint32_t i = 0; i < count; ++i) native_vertex(v[i]);
             return;
         }
@@ -337,129 +308,14 @@ public:
         builder.gpu_draw(d);
     }
 
-    void block(const uint8_t* p) {
-        if (pending_) {   // second half of a 64-byte parameter
-            std::memcpy(pair_ + 32, p, 32);
-            pending_ = false;
-            parameter(pair_);
-            return;
-        }
-        if (size_of(p) == 64) {
-            std::memcpy(pair_, p, 32);
-            pending_ = true;
-            return;
-        }
-        parameter(p);
-    }
-
 private:
-    // The size of the parameter that starts with block `p`.
-    int size_of(const uint8_t* p) const {
-        const uint32_t pcw = u32(p, 0);
-        switch (pcw >> 29) {
-            case 4: {
-                const int list = list_ < 0 ? (int)((pcw >> 24) & 7) : list_;
-                if (list == 1 || list == 3) return 32;
-                const bool volume = pcw & 0x40, offset = pcw & 4;
-                const int colour = (pcw >> 4) & 3;
-                return (!volume && colour == 2 && offset) || (volume && colour == 2) ? 64 : 32;
-            }
-            case 7: {
-                const bool modifier = list_ == 1 || list_ == 3;
-                const int t = header_.vtype;
-                return modifier || sprite_ || t == 5 || t == 6 || (t >= 11 && t <= 14) ? 64 : 32;
-            }
-            default: return 32;
-        }
-    }
-
-    void parameter(const uint8_t* p) {
-        const uint32_t pcw = u32(p, 0);
-        switch (pcw >> 29) {
-            case 0:   // end of list
-                builder.finish_strip();
-                list_ = -1;
-                break;
-            case 4:   // polygon or modifier-volume header
-            case 5: { // sprite header
-                set_header(pcw, u32(p, 1), u32(p, 2), u32(p, 3));
-                sprite_ = (pcw >> 29) == 5;
-                if (sprite_) {
-                    spriteBase_ = u32(p, 4);
-                    spriteOffset_ = u32(p, 5);
-                    header_.vtype = 15;
-                } else {
-                    header_.vtype = vertex_type(pcw, list_);
-                    const bool volume = pcw & 0x40, offset = pcw & 4;
-                    const int colour = (pcw >> 4) & 3;
-                    if (list_ != 1 && list_ != 3) {
-                        if (!volume && colour == 2) {
-                            if (offset) {
-                                for (int k = 0; k < 4; ++k) {
-                                    header_.face[k] = f32(p + 32, k);
-                                    header_.faceOffs[k] = f32(p + 32, 4 + k);
-                                }
-                            } else
-                                for (int k = 0; k < 4; ++k) header_.face[k] = f32(p, 4 + k);
-                        } else if (volume && colour == 2)
-                            for (int k = 0; k < 4; ++k) header_.face[k] = f32(p + 32, k);
-                    }
-                }
-                header_.prepare();
-                builder.begin_polygon(polygon_of(header_, list_));
-                break;
-            }
-            case 7:   // vertex
-                if (list_ == 1 || list_ == 3) {   // modifier-volume triangle: only opaque-list volumes are drawn
-                    if (list_ == 1) {
-                        Vertex t[3] = {};
-                        t[0].x = f32(p, 1);
-                        t[0].y = f32(p, 2);
-                        t[0].z = f32(p, 3);
-                        t[1].x = f32(p, 4);
-                        t[1].y = f32(p, 5);
-                        t[1].z = f32(p, 6);
-                        t[2].x = f32(p, 7);
-                        t[2].y = f32(p + 32, 0);
-                        t[2].z = f32(p + 32, 1);
-                        builder.shadow_triangle(t);
-                    }
-                } else if (sprite_) {
-                    sprite(p);
-                } else {
-                    Vertex v;
-                    decode_vertex(header_, p, v);
-                    builder.strip_vertex(v, (pcw & (1u << 28)) != 0);
-                }
-                break;
-            default: break;   // user tile clip, object list set
-        }
-    }
+    // Whether vertices belong to a polygon (a shadow volume or a sprite takes none).
+    bool polygon_open() const { return list_ != 1 && list_ != 3 && !sprite_; }
 
     // A polygon or sprite header: the list is the one of the first header after the previous end of list.
     void set_header(uint32_t pcw, uint32_t isp, uint32_t tsp, uint32_t tcw) {
         if (list_ < 0) list_ = (pcw >> 24) & 7;
         header_.set_words(pcw, isp, tsp, tcw);
-    }
-
-    // A sprite from its vertex parameter: corners A, B, C given, D = A + C - B; one colour pair for the quad.
-    void sprite(const uint8_t* p) {
-        TaSprite s;
-        for (int i = 0; i < 3; ++i) {
-            s.x[i] = f32(p, 1 + 3 * i);
-            s.y[i] = f32(p, 2 + 3 * i);
-            s.depth[i] = f32(p, 3 + 3 * i);
-            s.uv[i] = u32(p, 13 + i);
-        }
-        s.x[3] = f32(p, 10);
-        s.y[3] = f32(p, 11);
-        Vertex q[4];
-        for (int i = 0; i < 3; ++i)
-            q[i] = {s.x[i], s.y[i], s.depth[i], uv16f(s.uv[i] >> 16), uv16f(s.uv[i] & 0xFFFF), {}, {}};
-        q[3] = {
-            s.x[3], s.y[3], s.depth[0] + s.depth[2] - s.depth[1], q[0].u + q[2].u - q[1].u, q[0].v + q[2].v - q[1].v,
-            {},     {}};
-        quad(q);
     }
 
     void quad(Vertex q[4]) {
@@ -474,8 +330,6 @@ private:
     int list_ = -1;
     bool sprite_ = false;
     uint32_t spriteBase_ = 0xFFFFFFFF, spriteOffset_ = 0;
-    uint8_t pair_[64];
-    bool pending_ = false;
 };
 
 // A sprite as the game computed it: the polygon header, then the quad.
@@ -543,8 +397,6 @@ ContextDecoder& context_for(uint32_t key) {
 }
 
 void ta_stream_open(uint32_t key) { context_for(key).reset(); }
-
-void ta_stream_block(uint32_t key, const uint8_t* block) { context_for(key).block(block); }
 
 void ta_stream_native_vertex64(uint32_t key, const TaVertex64& vertex) { context_for(key).native_vertex64(vertex); }
 

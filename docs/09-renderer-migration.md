@@ -251,7 +251,7 @@ Three destinations, chosen from the list address the game keeps:
   one-block *marker* written at the run's first address (`ta_native_run_*`). The DMA applies the run when it reaches
   the marker and skips the run's blocks. A run whose marker was overwritten (list reset, slot reuse) is ignored, so
   the list code needs no invalidation hook.
-* **Under the rewrite checker or with `VS2_NO_NATIVE_SUBMIT`:** the producers write the bytes as before, so the
+* **Under the rewrite checker:** the producers write the bytes as before, so the
   checker still compares the TA writes of the rewrite with the original's, and the frame-hash gate verifies the
   native path against it.
 
@@ -321,13 +321,16 @@ list 47,320, user clip 49,528, polygon/volume headers 50,520 of which 35,562 lis
 headers 41,514, vertices and triangles 28,508), after **0**. 109,857 framing parameters and 35,490 list-start headers are
 applied as values. Frame hashes and audio identical in 16:9 and 4:3, and with `VS2_NO_NATIVE_SUBMIT=1`.
 
-### What stays as a compatibility shim
+### The byte decoder is gone (2026-12-24)
 
-The byte path (`hw/ta.cpp` size tracking and the decoder's `block()`) now serves only the rewrite checker,
-`VS2_NO_NATIVE_SUBMIT`, an overflowing list's `reset_list`, and the generated clip stage of the vertex-colour
-sub-drawer (0C040000 and helpers; not reached in the gate session, 3,542 calls in seed 7's 60,001 frames). Once that
-stage is rewritten the decoder's `block()` can go for the native build: the checker only needs the originals' bytes
-in the write log.
+The decoder has no `block()` any more: headers, vertices, shadow-volume triangles and sprites are converted from the
+game's values straight into the frame, without being laid out as the console's words first. `VS2_NO_NATIVE_SUBMIT` went
+with it. `ta_write_block` remains for the checker's runs of the originals: it follows the lists (their ends raise
+interrupts) and draws nothing.
+
+Before removing it, blocks decoded from bytes were counted in three long sessions: none in two random ones (60,001 and
+30,001 frames), 68 in a recorded session of a person playing (78,000 frames); twelve of those are the markers of an old
+list sent again in one frame. With the decoder gone, the 77,587 pictures of that session are identical.
 
 Left outside the renderer: textures are still decoded from texture memory (cached; 0.8% of the profile).
 
@@ -337,10 +340,8 @@ The goal of the migration is a game that runs as a native program: no translatio
 abstraction between the game's code and the host. Speed follows from that, it is not the aim. What still stands
 between the game and the host, roughly from the most tractable to the most work:
 
-1. **Render submission shim** (done except for the sub-drawer clip stage): framing went native on 2026-12-14
-   (`pvr_flip_wait` was already rewritten); the byte path of `hw/ta.cpp` and the decoder's `block()` serve only the
-   generated clip stage 0C040000 of the vertex-colour sub-drawer, overflow resets, the checker and
-   `VS2_NO_NATIVE_SUBMIT`.
+1. **Render submission shim** (byte decoder removed on 2026-12-24): what is left is the lists built in RAM, kept as
+   runs behind markers in the console's memory and applied by the walk of the list DMA.
 2. **Textures** are decoded from emulated texture memory (twiddled, VQ, palettised) at draw time. Native: decode when
    the game loads a texture, keyed by the game's own texture id.
 3. **Sound**: the AICA register file, an ARM7 interpreter and the game's own sound-driver image (ARM code) run per

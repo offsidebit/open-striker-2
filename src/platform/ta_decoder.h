@@ -1,5 +1,5 @@
 // The tile accelerator's parameter stream decoded into native frames as it arrives (ta_decoder.cpp); the TA
-// side (src/hw/ta.cpp) feeds it through ta_stream_open / ta_stream_block (ta.h).
+// side (src/hw/ta.cpp) feeds it through the ta_stream_ functions (ta.h).
 #pragma once
 #include <cstdint>
 #include <vector>
