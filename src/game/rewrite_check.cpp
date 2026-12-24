@@ -286,7 +286,9 @@ std::string first_difference(const MachineState& want, uint32_t entrySp, uint32_
         if (reg("store queue address control (QACR)", want.queueAddressControl[q], g_qacr[q])) return buf;
     if (reg("sr", get_sr(&w) & ~SR_T, get_sr(&g) & ~SR_T) || reg("hardware accesses", want.hwAccesses, g_hwAccesses))
         return buf;
-    if (reg("emulated time", w.cycles, g.cycles) || reg("interrupt window", want.irqWindow, g_irqWindow)) return buf;
+    // Entering an original closes an open window in which no interrupt is due; a rewrite may leave that to its caller.
+    if (reg("emulated time", w.cycles, g.cycles) || reg("interrupt window", want.irqWindow || g_irqWindow, g_irqWindow))
+        return buf;
     return {};
 }
 

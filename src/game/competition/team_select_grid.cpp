@@ -111,9 +111,11 @@ void scale_layer_sprite(uint32_t sprite, float scale) {
     store<float>(sprite + kScaleY, load<float>(sprite + kScaleY) * scale);
 }
 
-// A pulse between 0.4 and 1.0 with the frame counter: |((frames + 30) mod 60) - 30| / 50 + 0.4.
-float pulse(uint32_t context) {
-    const int32_t phase = game_mod(static_cast<int32_t>(static_cast<uint32_t>(clock_frames(context)) + 30u), 60);
+// A pulse between 0.4 and 1.0 with the frame counter: |((frames + lead) mod 60) - 30| / 50 + 0.4. The cursor leads the
+// arrows by half a period, so they shine in turn.
+constexpr uint32_t kCursorLead = 30, kArrowLead = 0;
+float pulse(uint32_t context, uint32_t lead) {
+    const int32_t phase = game_mod(static_cast<int32_t>(static_cast<uint32_t>(clock_frames(context)) + lead), 60);
     return std::fabs(static_cast<float>(phase - 30)) / 50.0f + kPulseBase;
 }
 
@@ -189,7 +191,7 @@ void draw_item_row(uint32_t record, uint32_t context, int32_t item) {
         if (team == kTeam38) draw_unit(21696, 448.0f, 96.0f);
         if (team == kTeam37) draw_unit(21695, 296.0f, 176.0f);
         if (byte_at(record, kCursorItem) == item && !in_dialog(record)) {
-            const float alpha = pulse(context);
+            const float alpha = pulse(context, kCursorLead);
             const float y = 24.0f * static_cast<float>(item) + 104.0f;
             draw(21605, 16.0f, y, 1.0f, 1.0f, kCursorDepth, alpha);
         }
@@ -201,12 +203,12 @@ void draw_item_row(uint32_t record, uint32_t context, int32_t item) {
 void draw_group_arrows(uint32_t record, uint32_t context) {
     const uint32_t arrows = kGroupArrows + word_index(byte_at(record, kCursorGroup), 4);
     if (load<uint16_t>(arrows) != 0) {
-        const float alpha = pulse(context);
+        const float alpha = pulse(context, kArrowLead);
         const uint32_t place = kGroupArrowPlaces + word_index(byte_at(record, kCursorGroup), 16);
         draw(sprite_at(arrows, 0), load<float>(place), load<float>(place + 4), 1.0f, 1.0f, kDepth, alpha);
     }
     if (load<int16_t>(kGroupArrows + word_index(byte_at(record, kCursorGroup), 4) + 2) != 0) {
-        const float alpha = pulse(context);
+        const float alpha = pulse(context, kArrowLead);
         const uint32_t place = kGroupArrowPlaces + word_index(byte_at(record, kCursorGroup), 16);
         const uint32_t sprite = sprite_at(kGroupArrows + word_index(byte_at(record, kCursorGroup), 4), 2);
         draw(sprite, load<float>(place + 8), load<float>(place + 12), 1.0f, 1.0f, kDepth, alpha);
