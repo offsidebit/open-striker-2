@@ -6,6 +6,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "math/functions.h"
 #include "player/ai/functions.h"
 #include "player/context.h"
 #include "player/fields.h"
@@ -103,7 +104,7 @@ void pose_step_bounded(uint32_t player, ContextPointer context) {
     float x = load<float>(ctx.team(load<int8_t>(player + kPlayerTeam)) + kTeamDepth) * kDepthScale;
     float z = 0.0f > x ? kNegativeZ : kPositiveZ;
     const int16_t angle = static_cast<int16_t>(
-        context_angle(context, x - load<float>(player + kPlayerX), z - load<float>(player + kPlayerZ)));
+        call::math_atan2_fixed(x - load<float>(player + kPlayerX), z - load<float>(player + kPlayerZ)));
     scaled_sin_cos(static_cast<uint16_t>(angle), kBack, frame[0], frame[4]);
     x = x + load<float>(frame[0]);
     z = z + load<float>(frame[4]);
@@ -124,7 +125,7 @@ void pose_step_advance(uint32_t player, ContextPointer context) {
     const uint32_t ai = ai_of(player);
     const uint32_t partner = ctx.player(load<int32_t>(ai + kAiPartner));
     const int16_t angle = static_cast<int16_t>(
-        context_angle(context, load<float>(partner + kPlayerX) - load<float>(player + kPlayerX),
+        call::math_atan2_fixed(load<float>(partner + kPlayerX) - load<float>(player + kPlayerX),
                       load<float>(partner + kPlayerZ) - load<float>(player + kPlayerZ)));
     const uint8_t code = load<uint8_t>(context_word(context, kCtxActionRecord) + kActionCode);
     const float time = load<float>(player + kPlayerAnimTime);
@@ -242,7 +243,7 @@ void pose_step_code(uint32_t player, ContextPointer context) {
                                : kFarBack;
         if (kLimit > time) store<float>(player + kPlayerBlend, kBlendStep * (time + -60.0f) + 1.0f);
         const int16_t angle = static_cast<int16_t>(
-            context_angle(context, load<float>(focus + kPlayerX) - load<float>(player + kPlayerX),
+            call::math_atan2_fixed(load<float>(focus + kPlayerX) - load<float>(player + kPlayerX),
                           load<float>(focus + kPlayerZ) - load<float>(player + kPlayerZ)));
         // The sine goes to the second slot and the cosine to the first here.
         scaled_sin_cos(static_cast<uint16_t>(angle), -back, frame[4], frame[0]);

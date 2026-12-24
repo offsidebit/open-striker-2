@@ -2,6 +2,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "math/functions.h"
 #include "player/player.h"
 #include "player/fields.h"
 
@@ -65,8 +66,7 @@ int32_t ball_travel_aligned(uint32_t player, ContextPointer context) {
     // (The original adds -0.0 to both before the call, which leaves them unchanged.)
     const auto heading_to_ball = [&]() -> uint32_t {
         if (0.0f > kThirdComponent) {
-            const uint32_t routine = load<uint32_t>(context.address);
-            return static_cast<uint16_t>(call_game<int32_t>(routine, dx, dz));
+            return static_cast<uint16_t>(call::math_atan2_fixed(dx, dz));
         }
         return load<uint32_t>(frame[kUnsetFrameWord]);
     };

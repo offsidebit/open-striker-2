@@ -6,6 +6,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "match/functions.h"
+#include "math/functions.h"
 #include "player/events/functions.h"
 #include "player/fields.h"
 #include "player/motion/functions.h"
@@ -116,8 +117,7 @@ void team_update_action_targets(uint32_t team, ContextPointer context) {
     call::player_move_axis(state, axisMode, frame[kLocalX], frame[kLocalZ]);
     const float dz = load<float>(state + kStateTargetZ) - load<float>(frame[kLocalZ]);
     const float dx = load<float>(state + kStateTargetX) - load<float>(frame[kLocalX]);
-    const uint32_t routine = load<uint32_t>(context.address);  // the context's direction routine (dx, dz)
-    const uint32_t heading = static_cast<uint16_t>(call_game<uint32_t>(routine, dx, dz));
+    const uint32_t heading = static_cast<uint16_t>(static_cast<uint32_t>(call::math_atan2_fixed(dx, dz)));
     const int8_t cell = static_cast<int8_t>(static_cast<uint32_t>(call::map_cell_flags_at(static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(named + kPlayerTeam))), heading)));
 
     // The band of the pitch the named player is in, against three lines.

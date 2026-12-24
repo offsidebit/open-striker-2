@@ -9,6 +9,7 @@
 #include "guest.h"
 #include "match/functions.h"
 #include "math/fsca.h"
+#include "math/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -89,7 +90,7 @@ float rebound(float position, float step) {
 // heights are computed by the original but never used: it bounces with the plain heights). When the ball is on
 // the far side of the wall (u with the sign of x) and not above it, the u step is reversed and damped, the step is
 // turned back and the ball is re-placed at last frame's position plus that step, with new speeds and heading.
-void rebound_off_slanted_wall(uint32_t ball_address, ContextPointer context) {
+void rebound_off_slanted_wall(uint32_t ball_address, ContextPointer /*context*/) {
     const ReboundBall ball(ball_address);
     const float x = ball.x();
     const float pivotX = x > 0.0f ? kPivotX : -kPivotX;
@@ -133,7 +134,7 @@ void rebound_off_slanted_wall(uint32_t ball_address, ContextPointer context) {
     const float squared = dz * dz + dx * dx;
     const float ground = kMinSquaredSpeed > squared ? 0.0f : std::sqrt(squared);
     ball.set_ground_speed(ground * kFramesPerSecond);
-    const int32_t heading = context_angle(context, dx + kNegativeZero, dz + kNegativeZero);
+    const int32_t heading = call::math_atan2_fixed(dx + kNegativeZero, dz + kNegativeZero);
     ball.set_heading(static_cast<uint16_t>(static_cast<int16_t>(heading)));
     if (ball.last_toucher() == kNoToucher) {
         ball.set_last_toucher(ball.tag());

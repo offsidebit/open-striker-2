@@ -1,6 +1,7 @@
 // Start of an AI event: picks the event player's facing and resets the event state.
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
 #include "player/ai/functions.h"
 #include "player/events/functions.h"
 #include "player/fields.h"
@@ -39,7 +40,7 @@ void ai_event_begin(uint32_t record, ContextPointer context) {
             const uint32_t queue = load<uint32_t>(context.address + kCtxQueue);
             const float dz = load<float>(queue + kQueuePointZ) - load<float>(player + kPlayerZ);
             const float dx = load<float>(queue + kQueuePointX) - load<float>(player + kPlayerX);
-            const uint16_t angle = static_cast<uint16_t>(static_cast<int16_t>(context_angle(context, dx, dz)));
+            const uint16_t angle = static_cast<uint16_t>(static_cast<int16_t>(call::math_atan2_fixed(dx, dz)));
             store<uint32_t>(player + kPlayerFacing, angle);
         }
         call::ai_event_reset_state(record);

@@ -5,6 +5,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "math/functions.h"
 #include "player/fields.h"
 #include "player/functions.h"
 #include "player/motion/functions.h"
@@ -34,7 +35,7 @@ void motion_record_update_facing(uint32_t record, ContextPointer context) {
     const uint32_t owner = match.player(static_cast<int32_t>(load<uint32_t>(match.state() + kStateOwner)));
     const uint8_t stance = load<uint8_t>(record + kRecordStance);
     const uint8_t action = load<uint8_t>(record + kRecordAction);
-    const auto direction = [&](float dx, float dz) { return context_angle(context.address, dx, dz); };
+    const auto direction = [&](float dx, float dz) { return call::math_atan2_fixed(dx, dz); };
 
     uint32_t heading;
     if (action == 1) {

@@ -23,6 +23,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "math/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -124,7 +125,7 @@ void advance_log(const NetBall& ball) {
 }  // namespace
 
 // ball_step_goal_nets: see the file comment.
-void step_goal_nets(ContextPointer context, uint32_t objectAddress, float goalLineX, float topDepth, float groundDepth,
+void step_goal_nets(ContextPointer /*context*/, uint32_t objectAddress, float goalLineX, float topDepth, float groundDepth,
                     float postZ) {
     const NetBall ball(objectAddress);
 
@@ -143,9 +144,8 @@ void step_goal_nets(ContextPointer context, uint32_t objectAddress, float goalLi
     if (ball.current(kY) > kNearMouthY) return;
 
     // The slope of the back net: the angle of its rise from the foot to the top (the context's angle routine).
-    const uint32_t angleRoutine = load<uint32_t>(context.address);
     const uint32_t slope = static_cast<uint16_t>(
-        call_game<int32_t>(angleRoutine, context, (topDepth - groundDepth) + kNegativeZero, kGoalHeight));
+        call::math_atan2_fixed((topDepth - groundDepth) + kNegativeZero, kGoalHeight));
     const math::SineCosine toNet = math::fsca_sin_cos(0u - slope);
     // Across: the signed distance through the back net (0 on it); along: the distance up the net.
     const auto across = [&](float x, float y) {

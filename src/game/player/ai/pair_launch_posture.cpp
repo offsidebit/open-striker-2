@@ -85,10 +85,9 @@ void pair_launch_posture_15_16(uint32_t record, uint32_t player, int32_t pair, C
     const auto ball = [&] { return load<uint32_t>(world() + kWorldBall); };
     const auto slot = [&] { return static_cast<uint32_t>(load<int8_t>(player + kPlayerSlot)); };
     const auto movement_heading = [&] {
-        const uint32_t angleRoutine = load<uint32_t>(ctx);
         const float dx = load<float>(player + kPlayerX) - load<float>(player + kPlayerFromX);
         const float dz = load<float>(player + kPlayerZ) - load<float>(player + kPlayerFromZ);
-        return static_cast<uint32_t>(static_cast<uint16_t>(call_game<int32_t>(angleRoutine, dx, dz)));
+        return static_cast<uint32_t>(static_cast<uint16_t>(call::math_atan2_fixed(dx, dz)));
     };
 
     uint32_t heading = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(ball() + kBallHeading)));
@@ -114,10 +113,9 @@ void pair_launch_posture_15_16(uint32_t record, uint32_t player, int32_t pair, C
                                               frame[kCachedX], frame[kCachedZ]);
             if (cached != 0) {
                 // Head from the cached midpoint to this one, at the speed that covers the distance in a second.
-                const uint32_t angleRoutine = load<uint32_t>(ctx);
                 const float toX = load<float>(frame[kMidX]) - load<float>(frame[kCachedX]);
                 const float toZ = load<float>(frame[kMidZ]) - load<float>(frame[kCachedZ]);
-                heading = static_cast<uint16_t>(call_game<int32_t>(angleRoutine, toX, toZ));
+                heading = static_cast<uint16_t>(call::math_atan2_fixed(toX, toZ));
                 const float dx = load<float>(frame[kCachedX]) - load<float>(frame[kMidX]);
                 const float dz = load<float>(frame[kCachedZ]) - load<float>(frame[kMidZ]);
                 const float dzSquared = dz * dz;

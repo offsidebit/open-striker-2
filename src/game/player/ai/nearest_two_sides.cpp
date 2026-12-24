@@ -12,6 +12,7 @@
 #include "abi.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
+#include "math/functions.h"
 
 namespace vs2::game::player {
 
@@ -102,11 +103,9 @@ void player_scan_nearest_two_sides(uint32_t record, float reach, ContextPointer 
     pull_towards_touchline(playerX, playerZ, frame[kPositiveX], frame[kPositiveZ]);
     pull_towards_touchline(playerX, playerZ, frame[kNegativeX], frame[kNegativeZ]);
 
-    const uint32_t headingFunction = load<uint32_t>(context.address);
-    const uint32_t positive = static_cast<uint16_t>(call_game<int32_t>(
-        headingFunction, load<float>(frame[kPositiveX]) - playerX, load<float>(frame[kPositiveZ]) - playerZ));
+    const uint32_t positive = static_cast<uint16_t>(call::math_atan2_fixed(load<float>(frame[kPositiveX]) - playerX, load<float>(frame[kPositiveZ]) - playerZ));
     store<uint32_t>(record + kRecordHeadingPositive, positive);
-    const uint32_t negative = static_cast<uint16_t>(call_game<int32_t>(load<uint32_t>(context.address),
+    const uint32_t negative = static_cast<uint16_t>(call::math_atan2_fixed(
                                                                        load<float>(frame[kNegativeX]) - playerX,
                                                                        load<float>(frame[kNegativeZ]) - playerZ));
     store<uint32_t>(record + kRecordHeadingNegative, negative);

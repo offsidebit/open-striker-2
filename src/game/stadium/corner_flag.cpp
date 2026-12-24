@@ -18,6 +18,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "math/functions.h"
 
 namespace vs2::game::stadium {
 namespace {
@@ -64,10 +65,10 @@ Rotated rotate(float x, float z, math::SineCosine sc) {
 }  // namespace
 
 // stadium_corner_flag_bounce: see the file comment.
-void corner_flag_bounce(ContextPointer context, uint32_t objectAddress, float poleX, float poleZ) {
+void corner_flag_bounce(ContextPointer /*context*/, uint32_t objectAddress, float poleX, float poleZ) {
     const MovingObject object(objectAddress);
     const auto direction = [&](float x, float z) {
-        return call_game<int32_t>(load<uint32_t>(context.address), context, x, z);
+        return call::math_atan2_fixed(x, z);
     };
 
     // Quick rejection: the step's span along x, then along z, widened by the

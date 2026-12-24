@@ -130,9 +130,8 @@ void ai_state_frame_refresh(uint32_t record, ContextPointer context) {
     // Heading from the player to (x, z), through the context's direction routine.
     const auto heading_to = [&](float x, float z) {
         const float dz = z - load<float>(player + kPlayerZ);
-        const uint32_t routine = load<uint32_t>(context.address);
         const float dx = x - load<float>(player + kPlayerX);
-        return static_cast<uint16_t>(call_game<int32_t>(routine, dx, dz));
+        return static_cast<uint16_t>(call::math_atan2_fixed(dx, dz));
     };
 
     const float actionLeft = load<float>(player + kPlayerActionTarget) - load<float>(player + kPlayerActionClock);
@@ -243,9 +242,8 @@ void ai_state_frame_refresh(uint32_t record, ContextPointer context) {
         const float partZ = load<float>(partRecord + kPartZ);
         call::match_track_pos(ctx.world(), entry, frame[kLocalX], frame[kLocalZ]);
         const float dz = load<float>(frame[kLocalZ]) - partZ;
-        const uint32_t routine = load<uint32_t>(context.address);
         const float dx = load<float>(frame[kLocalX]) - partX;
-        store<uint32_t>(record + kStatePartHeading, static_cast<uint16_t>(call_game<int32_t>(routine, dx, dz)));
+        store<uint32_t>(record + kStatePartHeading, static_cast<uint16_t>(call::math_atan2_fixed(dx, dz)));
     } else {
         copy_word(kStatePartHeading, kStateTrackedHeading);
     }

@@ -10,6 +10,7 @@
 #include "abi.h"
 #include "engine/functions.h"
 #include "guest.h"
+#include "math/functions.h"
 #include "player/ai/functions.h"
 #include "player/functions.h"
 #include "player/motion/functions.h"
@@ -70,10 +71,9 @@ void turn_and_move(uint32_t ctx, uint32_t actor, uint32_t player, uint32_t movem
     const int32_t side = load<int8_t>(player + kPlayerSide);
     const uint32_t control = load<uint32_t>(ctx + kContextControls + 4 * static_cast<uint32_t>(side));
     uint32_t heading = load<uint32_t>(control + kControlHeading);
-    const uint32_t angleFunction = load<uint32_t>(ctx + kContextAngle);
     const float dz = -load<float>(player + kPlayerZ) + 0.0f;
     const float dx = static_cast<float>(sign) * kPointOffsetX - load<float>(player + kPlayerX);
-    const int16_t angle = static_cast<int16_t>(call_game<int32_t>(angleFunction, dx, dz));
+    const int16_t angle = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
     const int16_t turn = static_cast<int16_t>(static_cast<uint32_t>(static_cast<uint16_t>(angle)) - heading);
     heading = turn > 0 ? heading + kEighthTurn : heading - kEighthTurn;
     store<uint8_t>(actor + kActorMode, kModeDone);

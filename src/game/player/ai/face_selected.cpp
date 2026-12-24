@@ -3,6 +3,7 @@
 // Called from the big per-player AI updates (0C06B88A, 0C06E0F6). The context (r14) is the match context.
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -49,7 +50,7 @@ void ai_face_selected(uint32_t player, ContextPointer context) {
         if (!(0.0f > load<float>(vectorY))) return load<uint32_t>(afterVector);
         const float x = load<float>(vectorX) + kMinusZero;
         const float z = load<float>(vectorZ) + kMinusZero;
-        const int16_t result = static_cast<int16_t>(context_angle(ctx, x, z));
+        const int16_t result = static_cast<int16_t>(call::math_atan2_fixed(x, z));
         return static_cast<uint16_t>(result);
     };
     const auto difference = [&](uint32_t to) {

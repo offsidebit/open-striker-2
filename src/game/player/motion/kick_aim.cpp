@@ -277,7 +277,7 @@ void kick_aim_heading(uint32_t kick, uint32_t player, ContextPointer context) {
     store<uint32_t>(frame[kLocalAim], ball);
     const float dz = load<float>(kick + kKickAimZ) - load<float>(ball + kBallZ);
     const float dx = load<float>(kick + kKickAimX) - load<float>(ball + kBallX);
-    const uint32_t aim = static_cast<uint16_t>(context_angle(context, dx, dz));
+    const uint32_t aim = static_cast<uint16_t>(call::math_atan2_fixed(dx, dz));
     store<uint32_t>(kick + kKickHeading, aim);
     store<uint32_t>(frame[kLocalAim], aim);
 

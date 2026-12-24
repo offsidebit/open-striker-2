@@ -6,6 +6,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "math/functions.h"
 #include "player/ai/functions.h"
 #include "player/functions.h"
 #include "player/player.h"
@@ -66,10 +67,9 @@ int32_t pick_action_code_by_angle(uint32_t player, uint32_t other, ContextPointe
     const uint32_t playerTeam = load<uint32_t>(player + Player::kTeamPointer);
     const uint32_t otherTeam = load<uint32_t>(other + Player::kTeamPointer);
 
-    const uint32_t angleRoutine = load<uint32_t>(ctx);
     const float dx = load<float>(player + kPlayerX) - load<float>(player + kPlayerFromX);
     const float dz = load<float>(player + kPlayerZ) - load<float>(player + kPlayerFromZ);
-    const uint16_t direction = static_cast<uint16_t>(call_game<int32_t>(angleRoutine, dx, dz));
+    const uint16_t direction = static_cast<uint16_t>(call::math_atan2_fixed(dx, dz));
     const int32_t angle = angle_magnitude(static_cast<int16_t>(load<int16_t>(otherTeam + kTeamHeading) - direction));
 
     const int32_t claimedSlot = load<int8_t>(load<uint32_t>(ctx + kCtxDecision) + kDecisionSlot);

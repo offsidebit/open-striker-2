@@ -3,6 +3,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -26,7 +27,7 @@ uint32_t entry_heading(uint32_t record, ContextPointer context) {
     const uint32_t ball = load<uint32_t>(world + kWorldBall);
     const float dz = load<float>(entry + kEntryZ) - load<float>(ball + kBallZ);
     const float dx = load<float>(entry + kEntryX) - load<float>(ball + kBallX);
-    return static_cast<uint16_t>(context_angle(context, dx, dz));
+    return static_cast<uint16_t>(call::math_atan2_fixed(dx, dz));
 }
 
 }  // namespace vs2::game::player

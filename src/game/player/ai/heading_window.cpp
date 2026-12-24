@@ -4,6 +4,7 @@
 // that is a guess). The match context (r14) is a ContextPointer; its first word is the angle routine.
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
 #include "player/zones/functions.h"
 
 namespace vs2::game::player {
@@ -50,8 +51,8 @@ int32_t heading_in_target_window(uint32_t player, float x, float z, ContextPoint
     const float firstX = load<float>(point + 8) * (side == 1 ? kSideScale : kOtherScale);
     const float secondX = load<float>(point + 8) * (side != 0 ? kOtherScale : kSideScale);
 
-    const uint32_t first = static_cast<uint16_t>(context_angle(context.address, firstX - x, farZ - z));
-    const uint32_t second = static_cast<uint16_t>(context_angle(context.address, secondX - x, nearZ - z));
+    const uint32_t first = static_cast<uint16_t>(call::math_atan2_fixed(firstX - x, farZ - z));
+    const uint32_t second = static_cast<uint16_t>(call::math_atan2_fixed(secondX - x, nearZ - z));
 
     // Middle of the window and half its width, both as 16-bit angles (the halving rounds toward zero).
     const int32_t span = static_cast<int16_t>(second - first);

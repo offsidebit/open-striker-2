@@ -7,6 +7,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "match/functions.h"
+#include "math/functions.h"
 #include "player/context.h"
 #include "player/fields.h"
 #include "player/motion/functions.h"
@@ -52,8 +53,7 @@ void shot_side_by_angle(uint32_t self, uint32_t other, ContextPointer context) {
     uint32_t angle;
     if (0.0f > load<float>(frame[16])) {
         constexpr float kNegativeZero = -0.0f;
-        angle = static_cast<uint16_t>(static_cast<int16_t>(context_angle(
-            context, load<float>(frame[8]) + kNegativeZero, load<float>(frame[12]) + kNegativeZero)));
+        angle = static_cast<uint16_t>(static_cast<int16_t>(call::math_atan2_fixed(load<float>(frame[8]) + kNegativeZero, load<float>(frame[12]) + kNegativeZero)));
     } else {
         angle = load<uint32_t>(frame[20]);
     }

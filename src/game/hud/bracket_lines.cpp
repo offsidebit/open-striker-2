@@ -16,6 +16,7 @@
 #include "hud/functions.h"
 #include "libc/runtime.h"
 #include "math/fsca.h"
+#include "math/functions.h"
 #include "player/zones/planar.h"
 #include "sh4ctx.h"
 
@@ -131,7 +132,7 @@ void draw_round1(uint32_t bracket, uint8_t round, float reveal) {
 // (the match context's direction routine) and stretched to the line's length (0.022 high, 0.01 deep). The draw
 // scale is the length, at least 2.2. The original orders the two x when either pair is out of order - its second
 // test swaps the x again instead of the y, kept here - and leaves through a tail jump into the model drawer.
-void draw_bracket_line(float x0, float y0, float x1, float y1, ContextPointer context) {
+void draw_bracket_line(float x0, float y0, float x1, float y1, ContextPointer /*context*/) {
     constexpr uint32_t kBarModel = 29047;
     constexpr float kHalf = 2.0f;  // fldi1 + fadd
     constexpr float kPixelsPerUnit = 100.0f;
@@ -147,7 +148,7 @@ void draw_bracket_line(float x0, float y0, float x1, float y1, ContextPointer co
         const float midX = (a + b) / kHalf;
         const float midY = (y0 + y1) / kHalf;
         const float length = player::planar_distance(a - b, y0 - y1);
-        const int16_t angle = static_cast<int16_t>(context_angle(context, y1 - y0, b - a));
+        const int16_t angle = static_cast<int16_t>(call::math_atan2_fixed(y1 - y0, b - a));
 
         gfx::vector_unit::load_identity();
         const float focal = call::camera_get_focal();

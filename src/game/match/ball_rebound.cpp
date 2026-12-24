@@ -10,6 +10,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "math/functions.h"
 
 namespace vs2::game::match {
 namespace {
@@ -62,14 +63,13 @@ float rebound(float position, float step, float restitution) {
 }
 
 // Re-places the ball at last frame's position plus the bounced step and updates its speeds and heading.
-void commit_step(const Ball& ball, uint32_t context, uint32_t kind, float dx, float dy, float dz) {
+void commit_step(const Ball& ball, uint32_t kind, float dx, float dy, float dz) {
     ball.set_position(ball.previous_x() + dx, ball.previous_y() + dy, ball.previous_z() + dz);
     ball.set_vertical_speed(dy * kFramesPerSecond);
     const float squared = dx * dx + dz * dz;
     const float ground = kMinSquaredSpeed > squared ? 0.0f : std::sqrt(squared);
     ball.set_ground_speed(ground * kFramesPerSecond);
-    const uint32_t angle_routine = load<uint32_t>(context + kCtxAngleRoutine);
-    const int32_t heading = call_game<int32_t>(angle_routine, dx + kNegativeZero, dz + kNegativeZero);
+    const int32_t heading = call::math_atan2_fixed(dx + kNegativeZero, dz + kNegativeZero);
     ball.set_heading(static_cast<uint16_t>(static_cast<int16_t>(heading)));
     if (ball.last_toucher() == kNoToucher) {
         ball.set_last_toucher(ball.tag());
@@ -102,7 +102,7 @@ void ball_rebound_box(uint32_t ball_address, uint32_t kind_argument, float half_
         const float dy = ball.y() - ball.previous_y();
         const float z = ball.z();
         const float dz = rebound(z, z - ball.previous_z(), restitution);
-        commit_step(ball, context.address, kind, dx, dy, dz);
+        commit_step(ball, kind, dx, dy, dz);
     }
 
     // Side planes: the plane on the ball's side, tested in the tilted frame while the mode is 2.
@@ -139,7 +139,7 @@ void ball_rebound_box(uint32_t ball_address, uint32_t kind_argument, float half_
         dx = step.x;
         dy = step.y;
     }
-    commit_step(ball, context.address, kind, dx, dy, dz);
+    commit_step(ball, kind, dx, dy, dz);
 }
 
 }  // namespace vs2::game::match

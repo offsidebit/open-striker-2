@@ -198,3 +198,10 @@ namespace vs2::game::call {
 inline constexpr GameFunction<0x0C027360, game::math::inverse_sqrt> math_inv_sqrt{};
 inline constexpr GameFunction<0x0C02A100, game::math::scale_to_length> vec_scale_to_len{};
 }  // namespace vs2::game::call
+
+// trig.cpp (declared in math/trig.h)
+namespace vs2::game::call {
+// The direction routine: the binary angle of the vector (a, b), in 1/65536 turn. The original calls it through the
+// first word of the match context, which game_main_loop sets once. Callers cut it to 16 bits as the originals do.
+inline constexpr GameFunction<0x0C05ABE0, game::math::atan2> math_atan2_fixed{};
+}  // namespace vs2::game::call

@@ -82,10 +82,9 @@ int32_t player_wide_mate_option(uint32_t ai, uint32_t player, ContextPointer con
     // The direction to the team-mate relative to the AI heading. The original asks the context's direction routine
     // once for the sign and once more for the magnitude.
     const auto relative_direction = [&]() {
-        const uint32_t routine = load<uint32_t>(context.address);
         const float dz = load<float>(mate + kPositionZ) - load<float>(player + kPositionZ);
         const float dx = load<float>(mate + kPositionX) - load<float>(player + kPositionX);
-        const uint32_t direction = static_cast<uint16_t>(call_game<int32_t>(routine, dx, dz));
+        const uint32_t direction = static_cast<uint16_t>(call::math_atan2_fixed(dx, dz));
         const int32_t heading = load<int16_t>(ai + kHeading);
         return static_cast<int16_t>(direction - static_cast<uint32_t>(heading));
     };

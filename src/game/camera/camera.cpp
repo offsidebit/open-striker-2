@@ -125,7 +125,7 @@ void basis_update() {
 // is farther than 90, otherwise the distance divided by 14 (at most 6). The
 // angles come from the function whose address is the first word of the
 // context object, called as (a, b) -> 16-bit angle.
-int32_t aim_at_point(ContextPointer context, int32_t index, float x, float z) {
+int32_t aim_at_point(ContextPointer /*context*/, int32_t index, float x, float z) {
     constexpr uint32_t kDefaultPitchBias = 32768, kDefaultYawBias = 49152;
     constexpr float kMinimumDistanceSquared = 9.9999994e-08f;    // 0x33D6BF94
     constexpr float kMaxDistance = 90.0f, kZoneScale = 0.07142857f;    // 1/14, 0x3D924924
@@ -147,10 +147,9 @@ int32_t aim_at_point(ContextPointer context, int32_t index, float x, float z) {
     const float distance = kMinimumDistanceSquared > squared ? 0.0f : std::sqrt(squared);
     if (distance > kMaxDistance) return kTooFar;
 
-    const uint32_t angle_function = load<uint32_t>(context.address);
-    const int32_t yaw = call_game<int32_t>(angle_function, context, distance, entryHeight);
+    const int32_t yaw = call::math_atan2_fixed(distance, entryHeight);
     aim.set_yaw(static_cast<uint16_t>(0u - static_cast<uint32_t>(static_cast<int16_t>(yaw))));
-    const int32_t pitch = call_game<int32_t>(angle_function, context, entryX - x, entryZ - z);
+    const int32_t pitch = call::math_atan2_fixed(entryX - x, entryZ - z);
     aim.set_pitch(static_cast<uint16_t>(static_cast<int16_t>(pitch)));
     const int32_t zone = static_cast<int32_t>(op_ftrc(distance * kZoneScale));
     return zone >= kLastZone + 1 ? kLastZone : zone;

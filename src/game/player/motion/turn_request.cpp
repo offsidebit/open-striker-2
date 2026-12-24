@@ -6,6 +6,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
 #include "player/ai/functions.h"
 
 namespace vs2::game::player {
@@ -85,8 +86,7 @@ int32_t turn_request_from_ball(uint32_t player, ContextPointer context) {
     const uint32_t ball = load<uint32_t>(world + kWorldBall);
     const float dz = load<float>(ball + kBallZ) - load<float>(first + kPlayerZ);
     const float dx = load<float>(ball + kBallX) - load<float>(first + kPlayerX);
-    const uint32_t angle_routine = load<uint32_t>(context.address);
-    const int32_t angle = static_cast<int16_t>(call_game<int32_t>(angle_routine, dx, dz));
+    const int32_t angle = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
     const int32_t turned = static_cast<int16_t>(static_cast<uint32_t>(angle) + kHalfTurn);
     store<uint8_t>(player + kPlayerTurnMode, kModeAim);
     store<uint32_t>(player + kPlayerTurnTimer, kAimTime);

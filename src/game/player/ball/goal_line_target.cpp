@@ -66,7 +66,6 @@ int32_t goal_line_target(uint32_t ai, uint32_t player, uint32_t outX, uint32_t o
     const float distance = std::fabs(load<float>(player + kPlayerZ) - baseZ);
 
     const GuestFrame frame(kFrameBytes);
-    const uint32_t angleRoutine = load<uint32_t>(context.address);  // the context's direction routine (dx, dz)
     const float zero = 0.0f;
     // Within the near band or beyond the far band the target lies that far from the player along the cosine of the
     // direction (0, -z); in between it is the side offset itself. (dx is the player's x minus itself, which is 0
@@ -75,12 +74,12 @@ int32_t goal_line_target(uint32_t ai, uint32_t player, uint32_t outX, uint32_t o
     if (nearBand > distance) {
         const float z = load<float>(player + kPlayerZ);
         const float x = load<float>(player + kPlayerX);
-        const uint32_t angle = call_game<uint32_t>(angleRoutine, x - x, -z + zero) & 0xFFFF;
+        const uint32_t angle = static_cast<uint32_t>(call::math_atan2_fixed(x - x, -z + zero)) & 0xFFFF;
         targetZ = load<float>(player + kPlayerZ) + math::fsca_sin_cos(angle).cos * nearBand;
     } else if (distance > farBand) {
         const float z = load<float>(player + kPlayerZ);
         const float x = load<float>(player + kPlayerX);
-        const uint32_t angle = call_game<uint32_t>(angleRoutine, x - x, -z + zero) & 0xFFFF;
+        const uint32_t angle = static_cast<uint32_t>(call::math_atan2_fixed(x - x, -z + zero)) & 0xFFFF;
         targetZ = load<float>(player + kPlayerZ) + math::fsca_sin_cos(angle).cos * farBand;
     }
     store<float>(frame[kLocalCrossZ], targetZ);
@@ -108,7 +107,7 @@ int32_t goal_line_target(uint32_t ai, uint32_t player, uint32_t outX, uint32_t o
     // Beyond the goal line: aim at the goal-line point at the crossing's z instead, unless that turns too far.
     const float dz = load<float>(frame[kLocalCrossZ]) - load<float>(player + kPlayerZ);
     const uint32_t toGoal =
-        call_game<uint32_t>(load<uint32_t>(context.address), goalLineX - load<float>(player + kPlayerX), dz) & 0xFFFF;
+        static_cast<uint32_t>(call::math_atan2_fixed(goalLineX - load<float>(player + kPlayerX), dz)) & 0xFFFF;
     const int32_t turn = static_cast<int16_t>(facing - toGoal);
     if (static_cast<int32_t>(static_cast<uint16_t>(turn < 0 ? -turn : turn)) >= kMaxTurn) return 0;
 

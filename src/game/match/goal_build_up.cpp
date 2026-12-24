@@ -293,7 +293,7 @@ int32_t goal_score_build_up(uint32_t goal, int32_t points, int32_t assist, int32
                 const float dz = nextZ - load<float>(kBallZ);
                 const float dx = nextX - load<float>(kBallX);
                 const auto heading =
-                    static_cast<uint16_t>(static_cast<int16_t>(context_angle(context.address, dx, dz)));
+                    static_cast<uint16_t>(static_cast<int16_t>(call::math_atan2_fixed(dx, dz)));
                 const auto difference = static_cast<int16_t>(load<int16_t>(side + kSideHeading) - heading);
                 const int32_t magnitude = difference < 0 ? -difference : difference;
                 if (static_cast<uint16_t>(magnitude) < kHeadingWindow) {

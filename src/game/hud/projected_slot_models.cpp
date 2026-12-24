@@ -21,6 +21,7 @@
 #include "libc/runtime.h"
 #include "match/functions.h"
 #include "math/current_matrix.h"
+#include "math/functions.h"
 #include "player/functions.h"
 
 namespace vs2::game::hud {
@@ -202,7 +203,7 @@ void place_pinned(Placement& p, uint32_t ctx, uint32_t slot, uint32_t player, ui
     store<uint8_t>(kPinnedToEdge + slot, 1);
     const float behind = -project(view, frame, kEdgeScreenX, kEdgeScreenY, player, kMarkerHeight, 0.0f, kHeadScale);
     const float screenX = load<float>(frame[kEdgeScreenX]), screenY = load<float>(frame[kEdgeScreenY]);
-    int32_t heading = static_cast<int16_t>(context_angle(context, -screenX, screenY));
+    int32_t heading = static_cast<int16_t>(call::math_atan2_fixed(-screenX, screenY));
     if (0.0f > behind) heading = static_cast<int32_t>(static_cast<uint32_t>(heading + kHalfTurn) & 0xFFFF);
     // The original re-encodes the heading as sign and 16-bit magnitude before storing it, which gives it back.
     store<int32_t>(kSlotHeadings + 4 * slot, heading);
@@ -223,7 +224,7 @@ void place_pinned(Placement& p, uint32_t ctx, uint32_t slot, uint32_t player, ui
 
     // The slot model turns to point from its place toward the leader's projection.
     const float towardX = load<float>(frame[kEdgeScreenX]) - x, towardY = y - load<float>(frame[kEdgeScreenY]);
-    int32_t roll = static_cast<int16_t>(context_angle(context, towardX, towardY));
+    int32_t roll = static_cast<int16_t>(call::math_atan2_fixed(towardX, towardY));
     if (0.0f > behind) roll = static_cast<int32_t>(static_cast<uint32_t>(kHalfTurn + roll) & 0xFFFF);
     g_cpu.fpul = static_cast<uint32_t>(roll);
     const math::SineCosine inward = math::fsca_sin_cos(static_cast<uint32_t>(roll));

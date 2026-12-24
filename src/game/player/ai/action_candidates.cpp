@@ -6,6 +6,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "match/functions.h"
+#include "math/functions.h"
 #include "math/heading.h"
 #include "player/fields.h"
 #include "player/functions.h"
@@ -63,7 +64,7 @@ void ai_build_action_candidates(uint32_t out, uint32_t player, uint32_t paramete
     const GuestFrame frame(kFrameBytes);
     const MatchContext ctx(context);
     const auto angleTo = [&](float dx, float dz) {
-        const int32_t angle = context_angle(context.address, dx, dz);
+        const int32_t angle = call::math_atan2_fixed(dx, dz);
         return static_cast<uint16_t>(static_cast<int16_t>(angle));
     };
 

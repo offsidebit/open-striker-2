@@ -12,6 +12,7 @@
 #include "last_float.h"
 #include "match/functions.h"
 #include "math/fsca.h"
+#include "math/functions.h"
 #include "player/action_word.h"
 #include "player/ai/functions.h"
 #include "sound/functions.h"
@@ -108,8 +109,7 @@ int32_t try_partner_action(uint32_t record, uint32_t player, ContextPointer cont
     if (0.0f > load<float>(frame[kOffset + 8])) {
         const float x = load<float>(frame[kOffset]) + kNegativeZero;
         const float z = load<float>(frame[kOffset + 4]) + kNegativeZero;
-        const uint32_t angleFunction = load<uint32_t>(ctx + kContextAngle);
-        direction = static_cast<uint16_t>(static_cast<int16_t>(call_game<int32_t>(angleFunction, x, z)));
+        direction = static_cast<uint16_t>(static_cast<int16_t>(call::math_atan2_fixed(x, z)));
     } else {
         direction = load<uint32_t>(frame[kOffset + 12]);
     }

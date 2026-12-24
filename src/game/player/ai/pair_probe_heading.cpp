@@ -71,8 +71,7 @@ int32_t pair_probed_headings_close(uint32_t player, uint32_t other, ContextPoint
     const float third = -1.0f;
     const auto heading = [&](const Point& v, uint32_t staleWord) -> uint32_t {
         if (0.0f > third) {
-            const uint32_t angleRoutine = load<uint32_t>(context.address);
-            return static_cast<uint16_t>(call_game<int32_t>(angleRoutine, v.x + -0.0f, v.z + -0.0f));
+            return static_cast<uint16_t>(call::math_atan2_fixed(v.x + -0.0f, v.z + -0.0f));
         }
         return load<uint32_t>(frame[staleWord]);
     };

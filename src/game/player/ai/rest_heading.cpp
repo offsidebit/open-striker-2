@@ -9,6 +9,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "match/functions.h"
+#include "math/functions.h"
 #include "player/functions.h"
 
 namespace vs2::game::player {
@@ -130,8 +131,7 @@ int32_t pick_rest_heading(uint32_t step, uint32_t player, ContextPointer context
                 store<uint32_t>(frame[pointerSlot], gapAddress);
                 const float dz = load<float>(load<uint32_t>(frame[kMate]) + kPlayerZ) - load<float>(mate + kPlayerZ);
                 const float dx = load<float>(load<uint32_t>(frame[kMate]) + kPlayerX) - load<float>(mate + kPlayerX);
-                const uint32_t angleFunction = load<uint32_t>(ctx + kContextAngle);
-                const int16_t angle = static_cast<int16_t>(call_game<int32_t>(angleFunction, dx, dz));
+                const int16_t angle = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
                 const uint32_t slot = load<uint32_t>(step + kStepSlotHeading);
                 store<uint16_t>(gapAddress, static_cast<uint16_t>(static_cast<uint16_t>(angle) - slot));
             };

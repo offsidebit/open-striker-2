@@ -183,7 +183,7 @@ void pair_launch_general(uint32_t record, uint32_t player, int32_t pair, Context
             }
             const float dz = load<float>(frame[kEventZ]) - load<float>(player + kPlayerZ);
             const float dx = load<float>(frame[kEventX]) - load<float>(player + kPlayerX);
-            const uint32_t toward = static_cast<uint32_t>(context_angle(context, dx, dz)) & 0xFFFF;
+            const uint32_t toward = static_cast<uint32_t>(call::math_atan2_fixed(dx, dz)) & 0xFFFF;
             const uint32_t reversed = (heading + kHalfTurn) & 0xFFFF;
             const int32_t offset = static_cast<int16_t>(reversed - toward);
             heading = (toward - static_cast<uint32_t>(offset)) & 0xFFFF;
@@ -203,7 +203,7 @@ void pair_launch_general(uint32_t record, uint32_t player, int32_t pair, Context
                 const float dzParts = load<float>(frame[kPart0Z]) - load<float>(frame[kPart1Z]);
                 const float apart = guarded_sqrt(dxParts * dxParts + dzParts * dzParts);
                 const float rise = load<float>(frame[kPart1Y]) - load<float>(frame[kPart0Y]);
-                const int32_t slope = static_cast<int16_t>(context_angle(context, rise, apart));
+                const int32_t slope = static_cast<int16_t>(call::math_atan2_fixed(rise, apart));
                 flip = slope < kEighthLess1 && climb > 0.0f;
             }
         } else if (pair == 2 || pair == 3 || pair == 4) {
@@ -239,7 +239,7 @@ void pair_launch_general(uint32_t record, uint32_t player, int32_t pair, Context
     const float runX = m[12] / span * 60.0f;
     const float runZ = m[14] / span * 60.0f;
     const float runSpeed = guarded_sqrt(runX * runX + runZ * runZ);
-    const int16_t runHeading = static_cast<int16_t>(context_angle(context, runX, runZ));
+    const int16_t runHeading = static_cast<int16_t>(call::math_atan2_fixed(runX, runZ));
 
     const uint32_t facingAngle = load<uint32_t>(record + kRecordFacing) & 0xFFFF;   // re-read after the call
     float lift = call::match_queue_a_head_value2(ring_of(ctx));
@@ -353,7 +353,7 @@ void pair_launch_general(uint32_t record, uint32_t player, int32_t pair, Context
         steer = true;
     }
     // (The original also takes the aim vector's guarded length here; nothing reads it.)
-    if (steer) heading = static_cast<uint32_t>(static_cast<int16_t>(context_angle(context, aimX, aimZ)));
+    if (steer) heading = static_cast<uint32_t>(static_cast<int16_t>(call::math_atan2_fixed(aimX, aimZ)));
 
     // The kick sound, unless the player's side already owns the ball.
     if (!owner_side_is(ctx, player)) {

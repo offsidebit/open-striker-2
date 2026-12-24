@@ -3,6 +3,7 @@
 #include "engine/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "math/functions.h"
 #include "player/ai/functions.h"
 #include "player/functions.h"
 #include "player/motion/functions.h"
@@ -98,9 +99,8 @@ int32_t player_hold_line_step(uint32_t player, ContextPointer context) {
         store<uint8_t>(frame[0], 0);
         const float behind = -load<float>(player + kPlayerZ) + kLineBehind;
         const float ahead = team_line() * kLineFactor;
-        const uint32_t angle_routine = load<uint32_t>(context.address + kContextAngleRoutine);
         const int32_t angle =
-            static_cast<int16_t>(call_game<int32_t>(angle_routine, ahead - load<float>(player + kPlayerX), behind));
+            static_cast<int16_t>(call::math_atan2_fixed(ahead - load<float>(player + kPlayerX), behind));
         const uint32_t heading = static_cast<uint32_t>(angle) & 0xFFFF;
         store<uint32_t>(frame[4], call::anim_key_dispatch(area, player, load<uint32_t>(area), 2u, frame[0]));
         store<uint32_t>(player + kPlayerFlags, load<uint32_t>(player + kPlayerFlags) | kFlagsSet);

@@ -4,6 +4,7 @@
 // What the tables hold and what the result codes mean is not established.
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
 #include "player/ai/functions.h"
 #include "player/fields.h"
 
@@ -53,11 +54,10 @@ int32_t ball_approach_choice(uint32_t player, uint32_t angle, uint32_t value, ui
         heading = load<uint32_t>(ai + kAiHeading);
     } else {
         const uint32_t world = ctx.world();
-        const uint32_t routine = load<uint32_t>(context.address);  // the context's direction routine (dx, dz)
         const uint32_t ball = load<uint32_t>(world + kWorldBallBefore);
         const float dz = load<float>(ball + kSampleZ) - load<float>(player + kPositionZ);
         const float dx = load<float>(ball + kSampleX) - load<float>(player + kPositionX);
-        heading = static_cast<uint16_t>(call_game<int32_t>(routine, dx, dz));
+        heading = static_cast<uint16_t>(call::math_atan2_fixed(dx, dz));
     }
 
     const uint32_t ballNow = load<uint32_t>(ctx.world() + kWorldBallNow);

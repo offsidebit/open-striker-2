@@ -65,7 +65,7 @@ void zone_cell_pair_offset(uint32_t player, uint32_t out, uint32_t mode, Context
     if (!(kNearSquared > squared)) {
         const float dz = load<float>(entry + kEntryZ) - load<float>(frame[kPointZ]);
         const float dx = load<float>(entry + kEntryX) - load<float>(frame[kPointX]);
-        const int32_t heading = context_angle(context.address, dx, dz);
+        const int32_t heading = call::math_atan2_fixed(dx, dz);
         const uint32_t angle = static_cast<uint16_t>(static_cast<int16_t>(heading));
         coordinate = static_cast<int16_t>(angle - load<uint32_t>(player + kPlayerBaseAngle));
     }

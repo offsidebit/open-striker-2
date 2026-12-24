@@ -11,6 +11,7 @@
 #include "guest.h"
 #include "hud/functions.h"
 #include "match/functions.h"
+#include "math/functions.h"
 #include "player/ai/functions.h"
 #include "player/functions.h"
 #include "player/team/functions.h"
@@ -110,7 +111,7 @@ void controller_card_step(uint32_t record, ContextPointer context) {
     const uint32_t event = load<uint32_t>(context.address + kCtxEvent);
     const float dz = load<float>(event + kEventZ) - load<float>(player + kPlayerZ);
     const float dx = load<float>(event + kEventX) - load<float>(player + kPlayerX);
-    const int16_t direction = static_cast<int16_t>(context_angle(context, dx, dz));
+    const int16_t direction = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
     const int16_t gap = static_cast<int16_t>(direction - load<int16_t>(second + kSecondHeading));
     const uint16_t size = static_cast<uint16_t>(gap >= 0 ? gap : -int32_t{gap});
     if (size >= kHeadingWindow) return;

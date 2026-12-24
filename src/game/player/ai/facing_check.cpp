@@ -68,10 +68,9 @@ int32_t check_facing(uint32_t first, uint32_t second, ContextPointer context) {
                              static_cast<int32_t>(load<int8_t>(team_second + kTeamMask))) != 0;
         result = shared ? 1 : 0;
         if (result == 1) {
-            const uint32_t angle_routine = load<uint32_t>(context.address);
             const float dz = load<float>(second + kPlayerZ) - load<float>(first + kPlayerZ);
             const float dx = load<float>(second + kPlayerX) - load<float>(first + kPlayerX);
-            const int32_t routine_angle = call_game<int32_t>(angle_routine, dx, dz);
+            const int32_t routine_angle = call::math_atan2_fixed(dx, dz);
             const uint32_t angle = static_cast<uint16_t>(static_cast<int16_t>(routine_angle));
             const int32_t toward = static_cast<int16_t>(angle - load<uint32_t>(first + kPlayerHeadingGoal));
             if ((toward >= 0 ? toward : -toward) < kClose) {

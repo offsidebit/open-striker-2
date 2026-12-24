@@ -81,10 +81,9 @@ int32_t team_target_window(uint32_t /*unused*/, uint32_t teamIndex, uint32_t out
         const uint32_t clippedX = frame[kLocalClippedX + offset], clippedZ = frame[kLocalClippedZ + offset];
         store<float>(windowX, goalX);
         const float dz = aimZ - load<float>(windowZ);
-        const uint32_t routine = load<uint32_t>(context.address);  // the context's direction routine (dx, dz)
         const uint32_t reference = load<uint32_t>(ctx.world() + kWorldReference);
         const float dx = load<float>(reference + 8) - load<float>(windowX);
-        const uint16_t heading = static_cast<uint16_t>(call_game<int32_t>(routine, dx, dz));
+        const uint16_t heading = static_cast<uint16_t>(call::math_atan2_fixed(dx, dz));
         const float cosine = math::fsca_sin_cos(heading).cos;
         store<float>(windowZ, 0.5f * cosine + load<float>(windowZ));
 

@@ -64,11 +64,10 @@ uint32_t ball(ContextPointer context) {
 
 // The direction from the ball to (x, z), as the 16-bit angle the context's routine returns.
 uint32_t direction_from_ball(ContextPointer context, float x, float z) {
-    const uint32_t routine = load<uint32_t>(context.address + kCtxDirection);
     const uint32_t from = ball(context);
     const float dz = z - load<float>(from + kBallZ);
     const float dx = x - load<float>(from + kBallX);
-    return call_game<uint32_t>(routine, dx, dz) & 0xFFFF;
+    return static_cast<uint32_t>(call::math_atan2_fixed(dx, dz)) & 0xFFFF;
 }
 
 // The signed difference of two angles, wrapped to 16 bits.

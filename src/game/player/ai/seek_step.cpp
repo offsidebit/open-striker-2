@@ -4,6 +4,7 @@
 // (math_atan2_fixed in the AI context: dx, dz -> 16-bit angle, reading only fr4/fr5), as in ai/offset_blend.cpp.
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
 #include "player/ai/functions.h"
 #include "player/motion/functions.h"
 
@@ -64,8 +65,7 @@ void seek_position_step(uint32_t seek, ContextPointer context) {
                 store<uint32_t>(frame[0], focus_again);
                 const float dz = load<float>(focus_again + kFocusZ) + kNegativeZero;
                 const float dx = load<float>(focus_again + kFocusX) - line_x;
-                const uint32_t angle_routine = load<uint32_t>(context.address);
-                const int32_t angle = static_cast<int16_t>(call_game<int32_t>(angle_routine, dx, dz));
+                const int32_t angle = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
                 store<uint16_t>(frame[0], static_cast<uint16_t>(angle));
                 heading = static_cast<uint32_t>(angle) & 0xFFFF;
             }

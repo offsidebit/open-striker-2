@@ -85,11 +85,10 @@ void set_role(uint32_t ai, uint32_t team) {
 // original parks the event record in its frame slot before the call.
 uint16_t heading_to_event(uint32_t player, ContextPointer context, const GuestFrame& frame) {
     const uint32_t event = event_record(context);
-    const uint32_t angle_routine = load<uint32_t>(context.address);
     store<uint32_t>(frame[0], event);
     const float dz = load<float>(event + kEventZ) - load<float>(player + kPlayerZ);
     const float dx = load<float>(event + kEventX) - load<float>(player + kPlayerX);
-    return static_cast<uint16_t>(call_game<int32_t>(angle_routine, dx, dz));
+    return static_cast<uint16_t>(call::math_atan2_fixed(dx, dz));
 }
 
 void face_event(uint32_t player, ContextPointer context, const GuestFrame& frame) {
@@ -155,7 +154,7 @@ void ai_event_mode1_setup(uint32_t ai, ContextPointer context) {
             // Faces (goal x, 0): the original computes both differences with these exact operations.
             const float dz = -load<float>(player + kPlayerZ) + 0.0f;
             const float dx = load<float>(team + kTeamGoalX) * 1.0f - load<float>(player + kPlayerX);
-            heading = static_cast<uint16_t>(context_angle(context.address, dx, dz));
+            heading = static_cast<uint16_t>(call::math_atan2_fixed(dx, dz));
         } else {
             heading = heading_to_event(player, context, frame);
         }

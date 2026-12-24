@@ -5,6 +5,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
 #include "math/heading.h"
 
 namespace vs2::game::player {
@@ -86,8 +87,7 @@ int32_t entry_heading_allowed(uint32_t record, uint32_t player, ContextPointer c
     const uint32_t sample = load<uint32_t>(world + kWorldBallNow);
     const float dz = load<float>(member + kPlayerZ) - load<float>(sample + kSampleZ);
     const float dx = load<float>(member + kPlayerX) - load<float>(sample + kSampleX);
-    const uint32_t angleFunction = load<uint32_t>(context.address + kContextAngle);
-    const uint32_t heading = static_cast<uint16_t>(call_game<int32_t>(angleFunction, dx, dz));
+    const uint32_t heading = static_cast<uint16_t>(call::math_atan2_fixed(dx, dz));
 
     if (kNearGoalX > std::fabs(load<float>(player + kPlayerX)) || std::fabs(load<float>(player + kPlayerZ)) > kWideZ) {
         if (heading_gap(heading, static_cast<uint32_t>(load<int16_t>(ai + kAiAimHeading))) >= kAimLimit) return 0;

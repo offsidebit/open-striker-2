@@ -12,6 +12,7 @@
 #include "gfx/vector_unit.h"
 #include "guest.h"
 #include "match/functions.h"
+#include "math/functions.h"
 #include "player/ai/functions.h"
 #include "player/fields.h"
 #include "player/functions.h"
@@ -137,7 +138,7 @@ bool wide_on_centre_line(uint32_t player) {
 // The searches for a clear target. Each one found sets `found`; the heading is left in the frame's heading word.
 // The second try of each pair mirrors the first one's z: 0 > -z selects the negative constant, as the original
 // compares.
-void search_targets(uint32_t record, uint32_t player, ContextPointer context, MatchContext ctx, const GuestFrame& frame,
+void search_targets(uint32_t record, uint32_t player, ContextPointer /*context*/, MatchContext ctx, const GuestFrame& frame,
                     bool& found) {
     const uint32_t heading = frame[kLocalHeading];
     const float ballX = load<float>(load<uint32_t>(ctx.world() + kWorldBall) + 8);
@@ -165,7 +166,7 @@ void search_targets(uint32_t record, uint32_t player, ContextPointer context, Ma
     const float targetX = load<float>(player + kPlayerX) + step;
     const float dz = targetZ - load<float>(player + kPlayerZ);
     const float dx = targetX - load<float>(player + kPlayerX);
-    const uint32_t angle = static_cast<uint16_t>(context_angle(context, dx, dz));
+    const uint32_t angle = static_cast<uint16_t>(call::math_atan2_fixed(dx, dz));
     store<uint32_t>(heading, angle);
     if (call::ai_cone_clear_both_sides(record, angle) != 0) found = true;
 }

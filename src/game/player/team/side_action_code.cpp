@@ -7,6 +7,7 @@
 #include "engine/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "math/functions.h"
 #include "player/context.h"
 #include "player/fields.h"
 #include "player/team/functions.h"
@@ -78,7 +79,7 @@ int32_t team_kicker_busy_check(uint32_t player, ContextPointer context) {
         const float z = load<float>(player + kPlayerZ);
         const float x = load<float>(player + kPlayerX);
         const int16_t angle =
-            static_cast<int16_t>(context_angle(context, load<float>(ownTeam + kTeamFrontX) - x, z - z));
+            static_cast<int16_t>(call::math_atan2_fixed(load<float>(ownTeam + kTeamFrontX) - x, z - z));
         return static_cast<int16_t>(static_cast<uint16_t>(angle) - load<int16_t>(ai + kAiHeading));
     };
     const int16_t gap = heading_gap() >= 0 ? heading_gap() : static_cast<int16_t>(-heading_gap());

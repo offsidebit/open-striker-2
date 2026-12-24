@@ -9,6 +9,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "match/functions.h"
+#include "math/functions.h"
 #include "player/ai/functions.h"
 
 namespace vs2::game::player {
@@ -99,8 +100,7 @@ int32_t check_wide_option(uint32_t step, uint32_t player, ContextPointer context
         const int32_t memberHeading = heading_difference(load<uint16_t>(linked + kLinkedHeading), step);
         const float dz = load<float>(member + kPlayerZ) - load<float>(player + kPlayerZ);
         const float dx = load<float>(member + kPlayerX) - load<float>(player + kPlayerX);
-        const uint32_t angleFunction = load<uint32_t>(context.address + kContextAngle);
-        const int32_t angle = static_cast<int16_t>(call_game<int32_t>(angleFunction, dx, dz));
+        const int32_t angle = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
         const int32_t bearing = heading_difference(static_cast<uint32_t>(angle), step);
         if (magnitude(memberHeading) < kMemberHeadingLimit && magnitude(bearing) < coneLimit) {
             store<uint8_t>(step + kStepOption, kOptionMember);

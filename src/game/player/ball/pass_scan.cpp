@@ -237,7 +237,7 @@ void ball_pass_scan_evaluate_mate(uint32_t ai, uint32_t player, uint32_t mate, u
         return load<int8_t>(team + (value > line ? kModeAhead : kModeBehind));
     };
     const auto angleTo = [&](float dx, float dz) {
-        return static_cast<int16_t>(context_angle(context.address, dx, dz));
+        return static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
     };
 
     const uint32_t entry = ai + multiply_u16(kEntrySize, load<uint8_t>(ai + kEntryIndex));

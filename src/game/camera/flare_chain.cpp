@@ -79,7 +79,7 @@ int32_t camera_heading(ContextPointer context) {
     const uint32_t cam = camera(context);
     const float dz = load<float>(cam + kCameraTarget + 8) - load<float>(cam + kCameraEye + 8);
     const float dx = load<float>(cam + kCameraTarget) - load<float>(cam + kCameraEye);
-    return static_cast<int16_t>(context_angle(context, dx, dz));
+    return static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
 }
 int32_t camera_pitch(ContextPointer context) {
     const uint32_t cam = camera(context);
@@ -88,7 +88,7 @@ int32_t camera_pitch(ContextPointer context) {
     const float squared = dx * dx + dz * dz;
     const float horizontal = kMinSquared > squared ? 0.0f : std::sqrt(squared);
     const float dy = load<float>(cam + kCameraTarget + 4) - load<float>(cam + kCameraEye + 4);
-    return static_cast<int16_t>(context_angle(context, dy, horizontal));
+    return static_cast<int16_t>(call::math_atan2_fixed(dy, horizontal));
 }
 
 float turns(uint32_t angle) {

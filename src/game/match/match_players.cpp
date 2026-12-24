@@ -15,6 +15,7 @@
 #include "libc/runtime.h"
 #include "match/functions.h"
 #include "match_record.h"
+#include "math/functions.h"
 #include "player/functions.h"
 #include "sh4ctx.h"
 
@@ -474,7 +475,6 @@ uint32_t heading_target_angle(ContextPointer context, uint32_t player, uint32_t 
     const uint32_t ball = load<uint32_t>(load<uint32_t>(context.address + kWorldPointer) + kBallPointer);
     const bool beyond = y > load<float>(ball + kBallValue);
     const int32_t selector = load<int8_t>(team + (beyond ? kSelectorA : kSelectorB));
-    const uint32_t angleFunction = load<uint32_t>(context.address);
     const uint32_t points = team + kPoints;
     float pointA = load<float>(points + 4 * static_cast<uint32_t>(selector));
     float pointB = load<float>(points + kSecondPoint);
@@ -483,7 +483,7 @@ uint32_t heading_target_angle(ContextPointer context, uint32_t player, uint32_t 
     const uint32_t extra = load<uint32_t>(player + kExtra);
     const uint32_t base = load<uint32_t>(extra + kExtraWord);
     const float x = load<float>(player + kPlayerX);
-    const int32_t angle = call_game<int32_t>(angleFunction, context, pointB - x, pointA - y);
+    const int32_t angle = call::math_atan2_fixed(pointB - x, pointA - y);
     const int32_t difference = static_cast<int16_t>(static_cast<uint16_t>(static_cast<int16_t>(angle)) - base);
     // The game's integer division helper: the quotient through floats.
     const uint32_t quotient = op_ftrc(static_cast<float>(difference) / kSteps);

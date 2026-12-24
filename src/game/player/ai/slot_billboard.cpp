@@ -9,6 +9,7 @@
 #include "gfx/functions.h"
 #include "guest.h"
 #include "math/current_matrix.h"
+#include "math/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -53,7 +54,7 @@ void slot_draw_billboard_frame(uint32_t slot, ContextPointer context) {
     const uint32_t camera = load<uint32_t>(context.address + kCtxCamera);
     const float dz = load<float>(camera + kCameraTargetZ) - load<float>(camera + kCameraEyeZ);
     const float dx = load<float>(camera + kCameraTargetX) - load<float>(camera + kCameraEyeX);
-    const int32_t heading = static_cast<int16_t>(context_angle(context, dx, dz));
+    const int32_t heading = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
     if (!in_view(heading)) return;
 
     // Translation to the slot position, identity rotation; the bottom row keeps the current matrix's.

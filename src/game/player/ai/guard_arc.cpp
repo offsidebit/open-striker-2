@@ -10,6 +10,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "math/functions.h"
 #include "player/ai/functions.h"
 #include "player/motion/functions.h"
 
@@ -80,7 +81,7 @@ void ai_guard_arc_point(uint32_t actor, uint32_t outX, uint32_t outZ, ContextPoi
 
     const float dz = post - load<float>(actor + kActorZ);
     const float dx = lineX - load<float>(actor + kActorX);
-    const int16_t angle = static_cast<int16_t>(context_angle(ctx, dx, dz));
+    const int16_t angle = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
     store<uint32_t>(angleSlot, static_cast<uint16_t>(angle));
     const math::SineCosine unit = math::fsca_sin_cos(static_cast<uint16_t>(angle));
     store<float>(offsetX, unit.sin);
@@ -234,10 +235,9 @@ int32_t ai_guard_step(uint32_t actor, uint32_t kind, ContextPointer context) {
     if (load<int8_t>(actor + kActorChase) != 0 && far) return call::ai_chase_world_point(actor);
 
     call::ai_guard_arc_point(actor, guardX, guardZ);
-    const uint32_t angleFunction = load<uint32_t>(ctx + kContextAngle);
     const float dz = load<float>(actor + kActorZ) - load<float>(guardZ);
     const float dx = load<float>(actor + kActorX) - load<float>(guardX);
-    const uint32_t heading = static_cast<uint16_t>(static_cast<int16_t>(call_game<int32_t>(angleFunction, dx, dz)));
+    const uint32_t heading = static_cast<uint16_t>(static_cast<int16_t>(call::math_atan2_fixed(dx, dz)));
     if (load<uint32_t>(directSlot) != 0) {
         store<uint32_t>(movement + kMoveTimer, kMoveTimerValue);
         call::player_set_target_pos(movement, kSteerMode, heading, load<float>(guardX), load<float>(guardZ));

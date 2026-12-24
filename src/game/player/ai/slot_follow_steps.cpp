@@ -458,7 +458,7 @@ void slot1_step(uint32_t record, ContextPointer context) {
             store<float>(ai + kAiDistance, planar_distance(load<float>(player + kPlayerX) - targetX,
                                                            load<float>(player + kPlayerZ) - targetZ));
             const int32_t heading =
-                context_angle(context, load<float>(frame[kLocalTargetX]) - load<float>(player + kPlayerX),
+                call::math_atan2_fixed(load<float>(frame[kLocalTargetX]) - load<float>(player + kPlayerX),
                               load<float>(frame[kLocalTargetZ]) - load<float>(player + kPlayerZ));
             store<uint32_t>(ai + kAiHeadingToTarget, static_cast<uint16_t>(static_cast<int16_t>(heading)));
             store<uint8_t>(record + kRecordFollowing, 1);
@@ -535,7 +535,7 @@ void slot3_step(uint32_t record, ContextPointer context) {
                 const int32_t frames =
                     call::match_queue_a_lead(world(), lead, frame[kLocalLeadX], frame[kLocalLeadZ]);
                 if (frames < 0) break;
-                const int32_t heading = context_angle(context, lead_x() - load<float>(player + kPlayerX),
+                const int32_t heading = call::math_atan2_fixed(lead_x() - load<float>(player + kPlayerX),
                                                       lead_z() - load<float>(player + kPlayerZ));
                 const int16_t turn =
                     static_cast<int16_t>(static_cast<int16_t>(heading) - load<int16_t>(ai + kAiFacing));

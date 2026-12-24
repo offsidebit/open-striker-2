@@ -78,10 +78,9 @@ int32_t player_act_walk_to_ai_point(uint32_t player, ContextPointer context) {
     const uint32_t value = call::player_ease_heading_to_point(player, 0u);
     uint32_t mode = 0;
     if (load<uint8_t>(ai + kHeldPoint) != 1) {
-        const uint32_t routine = load<uint32_t>(context.address);  // the context's direction routine (dx, dz)
         const float dz = z - load<float>(player + kPositionZ);
         const float dx = x - load<float>(player + kPositionX);
-        const uint32_t direction = static_cast<uint16_t>(call_game<int32_t>(routine, dx, dz));
+        const uint32_t direction = static_cast<uint16_t>(call::math_atan2_fixed(dx, dz));
         store<uint8_t>(ai + kKindCopy, kind);
         store<uint32_t>(ai + kPointWordCopy, load<uint32_t>(ai + kPointWord));
         // Kinds 6 and 7 count only while the world allows them; kinds up to 5 never do.
@@ -122,10 +121,9 @@ int32_t player_act_shadow_opponent(uint32_t player, ContextPointer context) {
     const MatchContext ctx(context);
     const uint32_t ai = load<uint32_t>(player + kAiRecord);
     const uint32_t opponent = ctx.player(static_cast<int32_t>(load<uint32_t>(ctx.state() + kStateOpponent)));
-    const uint32_t routine = load<uint32_t>(context.address);  // the context's direction routine (dx, dz)
     const float dz = load<float>(opponent + kPositionZ) - load<float>(player + kPositionZ);
     const float dx = load<float>(opponent + kPositionX) - load<float>(player + kPositionX);
-    const int32_t direction = static_cast<int16_t>(call_game<int32_t>(routine, dx, dz));
+    const int32_t direction = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
     store<float>(frame[kLocalX], load<float>(opponent + kPositionX));
     store<float>(frame[kLocalZ], load<float>(opponent + kPositionZ));
     const int32_t side = game_mod(load<int8_t>(player + kController), 3);
@@ -211,10 +209,9 @@ int32_t player_act_walk_to_ai_point_against(uint32_t player, ContextPointer cont
         call::player_move_to(ai, 0u, action, 1u, x, z);
         return state;
     }
-    const uint32_t routine = load<uint32_t>(context.address);  // the context's direction routine (dx, dz)
     const float dz = z - load<float>(player + kPositionZ);
     const float dx = x - load<float>(player + kPositionX);
-    const uint32_t direction = static_cast<uint16_t>(call_game<int32_t>(routine, dx, dz));
+    const uint32_t direction = static_cast<uint16_t>(call::math_atan2_fixed(dx, dz));
     store<uint8_t>(ai + kKindCopy, kind);
     store<uint32_t>(ai + kPointWordCopy, load<uint32_t>(ai + kPointWord));
     if (load<uint32_t>(ctx.state() + kStatePhase) == kPhaseUnbounded) {

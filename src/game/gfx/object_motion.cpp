@@ -8,6 +8,7 @@
 #include "gfx/functions.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "math/functions.h"
 
 namespace vs2::game::gfx {
 namespace {
@@ -82,9 +83,8 @@ float speed_from(float a, float b) {
     return kMinimumSquare > square ? 0.0f : std::sqrt(square);
 }
 
-void store_heading(ContextPointer context, MotionObject object, float x, float y) {
-    const uint32_t heading_function = load<uint32_t>(context.address);
-    const uint32_t angle = call_game<uint32_t>(heading_function, context, x + kNegativeZero, y + kNegativeZero);
+void store_heading(ContextPointer /*context*/, MotionObject object, float x, float y) {
+    const uint32_t angle = static_cast<uint32_t>(call::math_atan2_fixed(x + kNegativeZero, y + kNegativeZero));
     object.set_heading(static_cast<uint16_t>(angle));
 }
 
@@ -302,15 +302,14 @@ void obj_motion_limit_back(ContextPointer context, uint32_t object_address) {
 // atan2 on two floats). Mode 1 advances +84 by its push and damps +84/+80 unless push and new value agree in sign;
 // modes 2/3 and 4 add their push to the cosine resp. sine component of the velocity, recompute speed and heading
 // from it and damp unless push and component agree in sign. In modes 1-4, +68 and +72 are then damped as well.
-void obj_update_motion(ContextPointer context, uint32_t object_address) {
+void obj_update_motion(ContextPointer /*context*/, uint32_t object_address) {
     const MotionObject object(object_address);
     float sinKept = 0.0f;
     float cosKept = 0.0f;
     float sin2 = 0.0f;
     float cos2 = 0.0f;
     const auto set_heading = [&](float x, float y) {
-        const uint32_t heading_function = load<uint32_t>(context.address);
-        const uint32_t angle = call_game<uint32_t>(heading_function, context, x + kNegativeZero, y + kNegativeZero);
+        const uint32_t angle = static_cast<uint32_t>(call::math_atan2_fixed(x + kNegativeZero, y + kNegativeZero));
         object.set_heading(static_cast<uint16_t>(angle));
     };
     const auto speed_of = [](float a, float b) {   // the original's fmac: b * b added to the rounded a * a

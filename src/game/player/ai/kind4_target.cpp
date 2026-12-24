@@ -12,6 +12,7 @@
 #include "gfx/vector_unit.h"
 #include "guest.h"
 #include "match/functions.h"
+#include "math/functions.h"
 #include "player/ai/functions.h"
 #include "player/motion/functions.h"
 
@@ -117,7 +118,7 @@ int32_t kind4_target_search(uint32_t record, uint32_t player, uint32_t pass, uin
     if (0.0f > load<float>(frame[kDelta + 8])) {
         const float dz = load<float>(frame[kDelta + 4]) + kNegativeZero;
         const float dx = load<float>(frame[kDelta]) + kNegativeZero;
-        heading = static_cast<uint16_t>(static_cast<int16_t>(context_angle(ctx, dx, dz)));
+        heading = static_cast<uint16_t>(static_cast<int16_t>(call::math_atan2_fixed(dx, dz)));
     } else {
         heading = load<uint32_t>(frame[32]);
     }
@@ -174,7 +175,7 @@ int32_t kind4_target_search(uint32_t record, uint32_t player, uint32_t pass, uin
             static_cast<int16_t>(load<uint32_t>(target + kPlayerFacing) - load<uint32_t>(player + kPlayerFacing));
         const float dz = load<float>(frame[kOwn + 4]) - load<float>(frame[kAim + 4]);
         const float dx = load<float>(frame[kOwn]) - load<float>(frame[kAim]);
-        const int32_t turn = turn_from(context_angle(ctx, dx, dz), load<uint32_t>(player + kPlayerFacing));
+        const int32_t turn = turn_from(call::math_atan2_fixed(dx, dz), load<uint32_t>(player + kPlayerFacing));
         if (magnitude16(turn) > kQuarterTurn) return 0;
         const auto square_b = [&] {
             const float radius = load<float>(passEntry + kPassRadiusB);
@@ -194,7 +195,7 @@ int32_t kind4_target_search(uint32_t record, uint32_t player, uint32_t pass, uin
     const auto target_turn = [&] {
         const float dz = load<float>(target + kPlayerZ) - load<float>(player + kPlayerZ);
         const float dx = load<float>(target + kPlayerX) - load<float>(player + kPlayerX);
-        return turn_from(context_angle(ctx, dx, dz), load<uint32_t>(record + kRecordHeading));
+        return turn_from(call::math_atan2_fixed(dx, dz), load<uint32_t>(record + kRecordHeading));
     };
     const int32_t sign = target_turn();
     const int32_t gap = sign >= 0 ? target_turn() : -target_turn();

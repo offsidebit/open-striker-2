@@ -23,9 +23,9 @@ constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;
 constexpr float kGoalLineX = 52.375f;            // (0x42518000)
 constexpr float kPostZ = 0x1.e47aep+1f;          // game value 3.78499985 (0x40723D70)
 
-// Angle (sign-extended 16 bits) by the context's routine (its first word).
-uint32_t post_angle(uint32_t ctx, float dx, float dz) {
-    const int16_t angle = static_cast<int16_t>(context_angle(ctx, dx, dz));
+// The direction's angle, sign-extended 16 bits.
+uint32_t post_angle(float dx, float dz) {
+    const int16_t angle = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
     return static_cast<uint32_t>(static_cast<int32_t>(angle));
 }
 
@@ -44,9 +44,9 @@ int32_t heading_on_goal(uint32_t ai, uint32_t player, ContextPointer context) {
     const float z =
         load<int8_t>(team + kTeamMirrored) == 0 ? load<float>(player + kPlayerZ) : -load<float>(player + kPlayerZ);
     const float toLine = kGoalLineX - x;
-    const uint32_t nearPost = post_angle(ctx, toLine, -kPostZ - z);
+    const uint32_t nearPost = post_angle(toLine, -kPostZ - z);
     const uint16_t keptNearPost = static_cast<uint16_t>(nearPost);
-    const uint32_t farPost = post_angle(ctx, toLine, kPostZ - z);
+    const uint32_t farPost = post_angle(toLine, kPostZ - z);
 
     const int32_t h = keptHeading;
     const int8_t flag = load<float>(player + kPlayerZ) > 0.0f ? load<int8_t>(team + kTeamFlagUpper)

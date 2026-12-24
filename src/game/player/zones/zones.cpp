@@ -25,13 +25,12 @@ int32_t mode_byte(uint32_t player, bool beyond) {
 
 // Angle (16 bits) from a point to one of the player's stored positions (+0x2EC/+0x2E8 for which == 3, else
 // +0x2F4/+0x2F0), by the routine the context points to (its first word).
-int32_t player_angle_to_point(uint32_t player, uint32_t which, float x, float z, ContextPointer context) {
+int32_t player_angle_to_point(uint32_t player, uint32_t which, float x, float z, ContextPointer /*context*/) {
     constexpr uint32_t kStoredZ3 = 0x2EC, kStoredZ = 0x2F4;
-    const uint32_t routine = load<uint32_t>(context.address);
     const uint32_t zOffset = which == 3 ? kStoredZ3 : kStoredZ;
     const float dz = load<float>(player + zOffset) - z;
     const float dx = load<float>(player + zOffset - 4) - x;
-    const int32_t angle = call_game<int32_t>(routine, dx, dz);
+    const int32_t angle = call::math_atan2_fixed(dx, dz);
     return static_cast<uint16_t>(angle);
 }
 
@@ -180,11 +179,10 @@ void player_update_ball_distance(uint32_t player, ContextPointer context) {
     const float dzSquared = dz * dz;
     const float squared = dx * dx + dzSquared;
     store<float>(player + kDistance, kCoincidentSquared > squared ? 0.0f : std::sqrt(squared));
-    const uint32_t routine = load<uint32_t>(context.address);
     const uint32_t ballAgain = load<uint32_t>(ctx.world() + kBallRecord);
     const float towardsZ = load<float>(player + kPointZ) - load<float>(ballAgain + kBallZ);
     const float towardsX = load<float>(player + kPointX) - load<float>(ballAgain + kBallX);
-    const int32_t heading = call_game<int32_t>(routine, towardsX, towardsZ);
+    const int32_t heading = call::math_atan2_fixed(towardsX, towardsZ);
     store<uint32_t>(player + kHeading, static_cast<uint16_t>(heading));
 }
 

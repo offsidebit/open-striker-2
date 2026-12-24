@@ -7,6 +7,7 @@
 #include "engine/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "math/functions.h"
 #include "player/ai/functions.h"
 #include "player/motion/functions.h"
 
@@ -59,7 +60,7 @@ int32_t apply_action_target(uint32_t player, ContextPointer context) {
 // 0.11408 at +164, clears +144, and sets the target of the AI record (step +4) with mode 2 toward the angle from the
 // player (step +0) to the point; the AI record's word +264 becomes 25, the speed level is stored
 // (ai_store_speed_level) and the step's word +56 and byte +34 become 1.
-void defend_store_target(uint32_t step, float x, float z, ContextPointer context) {
+void defend_store_target(uint32_t step, float x, float z, ContextPointer /*context*/) {
     constexpr uint32_t kStepX = 160, kStepSpeed = 164, kStepZ = 168, kStepClear = 144, kStepWord = 56;
     constexpr uint32_t kStepFlag = 34, kAiCode = 264, kPlayerX = 1136, kPlayerZ = 1144;
     const float kSpeed = 0x1.d3458cp-4f;   // 0.11408 (0x3DE9A2C6)
@@ -70,7 +71,7 @@ void defend_store_target(uint32_t step, float x, float z, ContextPointer context
     store<float>(step + kStepSpeed, kSpeed);
     const float dz = z - load<float>(player + kPlayerZ);
     const float dx = x - load<float>(player + kPlayerX);
-    const uint16_t heading = static_cast<uint16_t>(context_angle(context, dx, dz));
+    const uint16_t heading = static_cast<uint16_t>(call::math_atan2_fixed(dx, dz));
     const uint16_t keptHeading = heading;
     store<uint32_t>(step + kStepClear, 0);
     call::player_set_target_pos(ai, 2u, static_cast<uint32_t>(keptHeading), load<float>(step + kStepX),

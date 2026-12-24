@@ -6,6 +6,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "math/functions.h"
 #include "player/functions.h"
 #include "player/motion/functions.h"
 
@@ -59,13 +60,12 @@ int32_t update_follow(uint32_t follow, ContextPointer context) {
 
     const uint32_t actor = load<uint32_t>(follow + kFollowActor);
     const uint32_t target = load<uint32_t>(follow + kFollowTarget);
-    const uint32_t angle_routine = load<uint32_t>(context.address);
     bool turning = false;  // the angle between the goal and the actor is more than a quarter turn off
 
     // Angle from the actor to the followed player's goal, stored for later frames.
     const float to_z = load<float>(target + kTargetZ) - load<float>(actor + kPlayerZ);
     const float to_x = load<float>(target + kTargetX) - load<float>(actor + kPlayerX);
-    const uint32_t angle = static_cast<uint16_t>(static_cast<int16_t>(call_game<int32_t>(angle_routine, to_x, to_z)));
+    const uint32_t angle = static_cast<uint16_t>(static_cast<int16_t>(call::math_atan2_fixed(to_x, to_z)));
     store<uint32_t>(target + kTargetAngle, angle);
 
     const float dx = load<float>(actor + kPlayerX) - load<float>(target + kTargetX);
@@ -136,7 +136,6 @@ int32_t finish_follow(uint32_t follow, ContextPointer context) {
 
     const uint32_t actor = load<uint32_t>(follow + 0);
     const uint32_t target = load<uint32_t>(follow + 4);
-    const uint32_t angle_routine = load<uint32_t>(context.address);
     const auto side_angle = [&]() {
         const int32_t slot = load<int8_t>(actor + kPlayerSlot);
         const uint32_t side = load<uint32_t>(context.address + kContextSides + 4 * static_cast<uint32_t>(slot));
@@ -153,7 +152,7 @@ int32_t finish_follow(uint32_t follow, ContextPointer context) {
     if (use_routine) {
         const float dz = load<float>(follow + kGoalZ) - load<float>(actor + kPlayerZ);
         const float dx = load<float>(follow + kGoalX) - load<float>(actor + kPlayerX);
-        angle = static_cast<uint16_t>(static_cast<int16_t>(call_game<int32_t>(angle_routine, dx, dz)));
+        angle = static_cast<uint16_t>(static_cast<int16_t>(call::math_atan2_fixed(dx, dz)));
     } else {
         angle = side_angle();
     }

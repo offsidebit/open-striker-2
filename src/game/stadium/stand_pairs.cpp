@@ -60,7 +60,7 @@ uint16_t view_heading(ContextPointer context) {
     const uint32_t camera = load<uint32_t>(context.address + kCtxCamera);
     const float dz = load<float>(camera + kCameraTargetZ) - load<float>(camera + kCameraEyeZ);
     const float dx = load<float>(camera + kCameraTargetX) - load<float>(camera + kCameraEyeX);
-    return static_cast<uint16_t>(static_cast<int16_t>(context_angle(context, dx, dz)) + kHeadingOffset);
+    return static_cast<uint16_t>(static_cast<int16_t>(call::math_atan2_fixed(dx, dz)) + kHeadingOffset);
 }
 
 // The section test: the heading within the section's span, then its spheres against the view.

@@ -153,7 +153,7 @@ void place_wall_centre(const Wall& wall) {
     const float fromGoalZ = load<float>(wall.scan + kScanBallZ) - goalZ;
     const float goalX = load<float>(wall.team + kTeamGoalX);
     const float fromGoalX = load<float>(wall.scan + kScanBallX) - goalX;
-    const int32_t heading = context_angle(wall.context, fromGoalX, fromGoalZ);
+    const int32_t heading = call::math_atan2_fixed(fromGoalX, fromGoalZ);
     store<int16_t>(wall.scan + kScanWallHeading, static_cast<int16_t>(heading));
 
     const int32_t towardGoal = load<int16_t>(wall.scan + kScanWallHeading) + static_cast<int32_t>(kHalfTurn);
@@ -169,12 +169,12 @@ void place_wall_centre(const Wall& wall) {
 // of the heading, replace the post directions in the frame.
 void measure_wall(const Wall& wall) {
     const float toGoalX = load<float>(wall.team + kTeamGoalX) - load<float>(wall.scan + kScanBallX);
-    const int32_t toPost = context_angle(wall.context, toGoalX, -load<float>(wall.scan + kScanBallZ) + kPostZ);
+    const int32_t toPost = call::math_atan2_fixed(toGoalX, -load<float>(wall.scan + kScanBallZ) + kPostZ);
     store<uint32_t>(wall.local(kLocalAngles), static_cast<uint16_t>(toPost));
     wall.store_local(kLocalCounter, wall.local(kLocalAngles + 4));
     const float toGoalX2 = load<float>(wall.team + kTeamGoalX) - load<float>(wall.scan + kScanBallX);
     const int32_t toOtherPost =
-        context_angle(wall.context, toGoalX2, -load<float>(wall.scan + kScanBallZ) + kNegativePostZ);
+        call::math_atan2_fixed(toGoalX2, -load<float>(wall.scan + kScanBallZ) + kNegativePostZ);
     store<uint32_t>(wall.local(kLocalAngles + 4), static_cast<uint16_t>(toOtherPost));
 
     const int32_t spread = static_cast<int16_t>(wall.load_local(kLocalAngles + 4) - wall.load_local(kLocalAngles));

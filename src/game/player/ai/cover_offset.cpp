@@ -9,6 +9,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "math/functions.h"
 #include "player/ai/functions.h"
 
 namespace vs2::game::player {
@@ -82,7 +83,7 @@ int32_t ai_cover_offset_step(uint32_t actor, uint32_t source, ContextPointer con
     call::ai_guard_arc_point(actor, rangeX, rangeZ);
     const float dz = z - load<float>(rangeZ);
     const float dx = clampedX - load<float>(rangeX);
-    const int16_t angle = static_cast<int16_t>(context_angle(ctx, dx, dz));
+    const int16_t angle = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
     const uint32_t heading = static_cast<uint16_t>(angle);
 
     float ownWeight = kFarOwnWeight, offsetWeight = kFarOffsetWeight;

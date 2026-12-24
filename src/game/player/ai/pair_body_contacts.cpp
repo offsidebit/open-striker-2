@@ -13,6 +13,7 @@
 #include "gfx/vector_unit.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "math/functions.h"
 #include "player/ai/functions.h"
 
 namespace vs2::game::player {
@@ -50,10 +51,10 @@ constexpr uint32_t kPointA = 12;    // x, y, z of the first player's part
 void set_bit(uint32_t word, uint32_t bit) { store<uint32_t>(word, load<uint32_t>(word) | op_shad(1, bit)); }
 
 // The direction of the player's last step: from its previous point to its position.
-uint32_t step_heading(ContextPointer context, uint32_t player) {
+uint32_t step_heading(ContextPointer /*context*/, uint32_t player) {
     const float dz = load<float>(player + kPlayerZ) - load<float>(player + kPlayerPreviousZ);
     const float dx = load<float>(player + kPlayerX) - load<float>(player + kPlayerPreviousX);
-    return static_cast<uint32_t>(static_cast<int16_t>(context_angle(context, dx, dz)));
+    return static_cast<uint32_t>(static_cast<int16_t>(call::math_atan2_fixed(dx, dz)));
 }
 
 // Distance between the two part points in the locals (dot product of the difference, w = 0).

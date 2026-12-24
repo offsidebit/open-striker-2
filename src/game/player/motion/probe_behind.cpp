@@ -2,6 +2,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "math/functions.h"
 #include "player/fields.h"
 #include "player/motion/functions.h"
 #include "player/player.h"
@@ -20,7 +21,7 @@ void player_probe_behind_target(uint32_t player, ContextPointer context) {
     const uint32_t team = load<uint32_t>(player + kPlayerTeamRecord);
     const uint32_t target = load<uint32_t>(context.address + kCtxPlayers + 4 * load<uint32_t>(team + kTeamTarget));
     const int32_t angle =
-        static_cast<int16_t>(context_angle(context, load<float>(target + kPlayerX) - load<float>(player + kPlayerX),
+        static_cast<int16_t>(call::math_atan2_fixed(load<float>(target + kPlayerX) - load<float>(player + kPlayerX),
                                            load<float>(target + kPlayerZ) - load<float>(player + kPlayerZ)));
     const math::SineCosine direction = math::fsca_sin_cos(static_cast<uint32_t>(angle) & 0xFFFF);
     float sinSlot = direction.sin;

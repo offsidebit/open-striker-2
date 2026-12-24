@@ -12,6 +12,7 @@
 #include "gfx/vector_unit.h"
 #include "guest.h"
 #include "match/functions.h"
+#include "math/functions.h"
 #include "player/ai/functions.h"
 #include "player/functions.h"
 
@@ -84,7 +85,7 @@ int32_t follow_track_sample_try(uint32_t step, ContextPointer context) {
 
         const float dx = load<float>(frame[kSampleX]) - load<float>(player + kPlayerX);
         const float dz = load<float>(frame[kSampleZ]) - load<float>(player + kPlayerZ);
-        const int32_t heading = static_cast<int16_t>(context_angle(context.address, dx, dz));
+        const int32_t heading = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
 
         uint32_t offset = load<uint16_t>(entry + kEntryHeading);
         if (((load<uint32_t>(player + kPlayerFlags) >> 1) & 1) != 0) offset = 0u - offset;

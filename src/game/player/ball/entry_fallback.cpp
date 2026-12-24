@@ -412,7 +412,7 @@ uint16_t heading_spread(uint32_t difference) {
 // Outside mode 1: the target is the record's number and the point the side's entry holds; the heading turns to
 // it and the reach is its distance (halved when the heading was near the AI's, or 2 with profile 115 when it was
 // far off, for stage 1).
-void reach_to_side_point(uint32_t record, uint32_t player, ContextPointer context, uint32_t entry, uint32_t spread) {
+void reach_to_side_point(uint32_t record, uint32_t player, ContextPointer /*context*/, uint32_t entry, uint32_t spread) {
     constexpr uint32_t kSpreadNear = 12287, kSpreadFar = 20479;
     constexpr uint8_t kStageHeading = 1;
     constexpr uint32_t kProfileFarOff = 115;
@@ -422,7 +422,7 @@ void reach_to_side_point(uint32_t record, uint32_t player, ContextPointer contex
     const auto side_point = [&] { return record + static_cast<uint32_t>(multiply_s16(kEntrySize, side_of(player))); };
     store<float>(entry + kEntryX, load<float>(side_point() + kEntryX));
     store<float>(entry + kEntryZ, load<float>(side_point() + kEntryZ));
-    const int32_t toward = context_angle(context, load<float>(entry + kEntryX) - load<float>(player + kPlayerX),
+    const int32_t toward = call::math_atan2_fixed(load<float>(entry + kEntryX) - load<float>(player + kPlayerX),
                                          load<float>(entry + kEntryZ) - load<float>(player + kPlayerZ));
     store<uint32_t>(record + kRecordHeading, static_cast<uint16_t>(static_cast<int16_t>(toward)));
     const auto distance = [&] {
@@ -506,7 +506,7 @@ void target_focus(uint32_t record, uint32_t player, ContextPointer context) {
         store<float>(entry + kEntryReach, load<float>(record + kRecordReachHigh));
         if (load<int8_t>(entry + kEntryTarget) != kNoPlayer) {
             const uint32_t mate = player_by_number(context, signed_index(load<int8_t>(entry + kEntryTarget)));
-            const int32_t toward = context_angle(context, load<float>(frame[kLocalX]) - load<float>(mate + kPlayerX),
+            const int32_t toward = call::math_atan2_fixed(load<float>(frame[kLocalX]) - load<float>(mate + kPlayerX),
                                                  load<float>(frame[kLocalZ]) - load<float>(mate + kPlayerZ));
             call::math_polar_offset16(static_cast<uint32_t>(static_cast<uint16_t>(static_cast<int16_t>(toward))),
                       record + kRecordPointX, record + kRecordPointZ, load<float>(mate + kPlayerX),

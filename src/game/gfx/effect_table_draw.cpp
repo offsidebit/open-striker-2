@@ -19,6 +19,7 @@
 #include "gfx/vector_unit.h"
 #include "guest.h"
 #include "math/current_matrix.h"
+#include "math/functions.h"
 
 namespace vs2::game::gfx {
 namespace {
@@ -258,7 +259,7 @@ void effect_draw_static(uint32_t index, uint32_t section, float x, float y, floa
     {
         vu::load_identity();
         const float back = -z;
-        const int32_t direction = context_angle(context, x, back);
+        const int32_t direction = call::math_atan2_fixed(x, back);
         const uint32_t heading = static_cast<uint16_t>(static_cast<int16_t>(direction) + kHalfTurn);
         vu::translate(x, y, back);
         math::rotate_current_y(heading);

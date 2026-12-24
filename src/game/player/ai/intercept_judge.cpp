@@ -12,6 +12,7 @@
 #include "gfx/vector_unit.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "math/functions.h"
 #include "player/ai/functions.h"
 #include "player/motion/functions.h"
 
@@ -106,7 +107,7 @@ int32_t intercept_point_judge(uint32_t player, uint32_t pair, uint32_t point, ui
     {
         const float dz = load<float>(point + 4) - load<float>(frame[kRefZ]);
         const float dx = load<float>(point) - load<float>(frame[kRefX]);
-        store<int16_t>(frame[kHeading], static_cast<int16_t>(context_angle(ctx, dx, dz)));
+        store<int16_t>(frame[kHeading], static_cast<int16_t>(call::math_atan2_fixed(dx, dz)));
     }
     using gfx::vector_unit::planar_length_squared;
     const float toReference = planar_length_squared(load<float>(player + kPlayerX) - load<float>(frame[kRefX]),

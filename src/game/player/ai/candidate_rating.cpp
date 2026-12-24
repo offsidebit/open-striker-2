@@ -72,10 +72,9 @@ int32_t candidate_rating(uint32_t player, uint32_t other, ContextPointer context
 
     uint32_t heading;
     if (0.0f > load<float>(frame[24])) {
-        const uint32_t routine = load<uint32_t>(ctx);
         const float dz = load<float>(frame[20]) + kNegativeZero;
         const float dx = load<float>(frame[16]) + kNegativeZero;
-        heading = static_cast<uint16_t>(static_cast<int16_t>(call_game<int32_t>(routine, dx, dz)));
+        heading = static_cast<uint16_t>(static_cast<int16_t>(call::math_atan2_fixed(dx, dz)));
     } else {
         heading = load<uint32_t>(frame[28]);  // never written here: whatever the stack held
     }

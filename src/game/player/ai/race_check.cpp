@@ -8,6 +8,7 @@
 // (ai/goal_guard.cpp and the actor step dispatchers); the context (r14) is the match context.
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
 #include "player/ai/functions.h"
 
 namespace vs2::game::player {
@@ -82,7 +83,7 @@ int32_t ai_target_wins_race(uint32_t actor, uint32_t target, uint32_t findNeares
         const auto heading_offset = [&]() {
             const float dz = z - load<float>(player + kPlayerZ);
             const float dx = x - load<float>(player + kPlayerX);
-            const int16_t angle = static_cast<int16_t>(context_angle(ctx, dx, dz));
+            const int16_t angle = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
             return static_cast<int16_t>(static_cast<uint32_t>(static_cast<uint16_t>(angle)) -
                                         load<uint32_t>(player + kPlayerHeading));
         };
@@ -106,11 +107,10 @@ int32_t ai_target_wins_race(uint32_t actor, uint32_t target, uint32_t findNeares
     call::player_ai_pick_target_point(target);
     int32_t targetCost = load<int32_t>(load<uint32_t>(target + kPlayerAi) + kAiSteps);
     if (targetCost > kTargetSlow && load<int8_t>(target + kPlayerSide) == load<int8_t>(player + kPlayerSide)) {
-        const uint32_t angleFunction = load<uint32_t>(ctx + kContextAngle);
         const uint32_t ai = load<uint32_t>(target + kPlayerAi);
         const float dz = load<float>(ai + kAiPointZ) - load<float>(target + kPlayerZ);
         const float dx = load<float>(ai + kAiPointX) - load<float>(target + kPlayerX);
-        const int16_t angle = static_cast<int16_t>(call_game<int32_t>(angleFunction, dx, dz));
+        const int16_t angle = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
         const int32_t side = load<int8_t>(target + kPlayerSide);
         const uint32_t control = load<uint32_t>(ctx + kContextControls + 4 * static_cast<uint32_t>(side));
         const int16_t off = static_cast<int16_t>(static_cast<int32_t>(load<int16_t>(control + kControlHeading)) -

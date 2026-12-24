@@ -103,7 +103,6 @@ void player_pair_nearest_players(uint32_t scan, ContextPointer context) {
     const uint32_t list_end = first_team + kTeamPlayers + 4 * kTeamPlayerCount;
     uint32_t cursor = first_team + kTeamPlayers;
     store<uint32_t>(frame[kLocalCursor], cursor);
-    const uint32_t angle_routine = load<uint32_t>(context.address + kContextAngleRoutine);
     for (; cursor < list_end; cursor += 4, store<uint32_t>(frame[kLocalCursor], cursor)) {
         const uint32_t claimer = load<uint32_t>(context.address + kContextPlayers + 4 * load<uint32_t>(cursor));
         const uint32_t claimer_point = load<uint32_t>(claimer + kPlayerPoint);
@@ -152,7 +151,7 @@ void player_pair_nearest_players(uint32_t scan, ContextPointer context) {
         if (best == kNoPlayer) continue;
 
         const int32_t angle = static_cast<int16_t>(
-            call_game<int32_t>(angle_routine, load<float>(first_team + kTeamTargetA) - load<float>(frame[kLocalA]),
+            call::math_atan2_fixed(load<float>(first_team + kTeamTargetA) - load<float>(frame[kLocalA]),
                                load<float>(first_team + kTeamTargetB) - load<float>(frame[kLocalB])));
         call::math_polar_offset16(static_cast<uint32_t>(angle) & 0xFFFF, frame[kLocalA], frame[kLocalB],
                         load<float>(frame[kLocalA]), load<float>(frame[kLocalB]), kStep);

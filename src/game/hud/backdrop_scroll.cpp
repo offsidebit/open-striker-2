@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include "abi.h"
+#include "math/functions.h"
 #include "gfx/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
@@ -15,7 +16,7 @@ namespace vs2::game::hud {
 // of reversed pitch (offset by -2304) added to the halfword +8 of the context's +0x20 record, clamped to 0..627 by its
 // low 16 bits. gfx_set_slot_position (0C0EC1DC) places the layer.
 void backdrop_follow_camera(ContextPointer context) {
-    constexpr uint32_t kCtxAngleRoutine = 0, kCtxCamera = 0x1C, kCtxBackdrop = 0x20;
+    constexpr uint32_t kCtxCamera = 0x1C, kCtxBackdrop = 0x20;
     constexpr uint32_t kEyeX = 0, kEyeY = 4, kEyeZ = 8, kAtX = 24, kAtY = 28, kAtZ = 32;
     constexpr uint32_t kBackdropBaseY = 8;  // u16
     constexpr uint32_t kPanelScale = 0x0C2855D0;  // word
@@ -31,13 +32,11 @@ void backdrop_follow_camera(ContextPointer context) {
     uint32_t x;
     int32_t y;
     {
-        auto angle_routine = [&] { return load<uint32_t>(context.address + kCtxAngleRoutine); };
         uint32_t camera = load<uint32_t>(context.address + kCtxCamera);
         const float headingDz = load<float>(camera + kAtZ) - load<float>(camera + kEyeZ);
         const float headingDx = load<float>(camera + kAtX) - load<float>(camera + kEyeX);
-        const int32_t heading = static_cast<int16_t>(call_game<int32_t>(angle_routine(), headingDx, headingDz));
+        const int32_t heading = static_cast<int16_t>(call::math_atan2_fixed(headingDx, headingDz));
 
-        const uint32_t pitchRoutine = angle_routine();  // read again after the first call
         camera = load<uint32_t>(context.address + kCtxCamera);
         const float dx = load<float>(camera + kAtX) - load<float>(camera + kEyeX);
         const float dz = load<float>(camera + kAtZ) - load<float>(camera + kEyeZ);
@@ -45,7 +44,7 @@ void backdrop_follow_camera(ContextPointer context) {
         const float distance = kEpsilon > sumSquares ? 0.0f : std::sqrt(sumSquares);
         camera = load<uint32_t>(context.address + kCtxCamera);
         const float dy = load<float>(camera + kAtY) - load<float>(camera + kEyeY);
-        const int32_t pitch = static_cast<int16_t>(call_game<int32_t>(pitchRoutine, dy, distance));
+        const int32_t pitch = static_cast<int16_t>(call::math_atan2_fixed(dy, distance));
 
         // Reversed heading plus half a turn, times the scale, as a 16.16 value rounded toward zero.
         const uint32_t reversed = static_cast<uint32_t>(

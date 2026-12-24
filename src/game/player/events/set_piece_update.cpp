@@ -6,6 +6,7 @@
 #include "engine/functions.h"
 #include "guest.h"
 #include "match/functions.h"
+#include "math/functions.h"
 #include "player/ai/functions.h"
 #include "player/events/functions.h"
 #include "player/functions.h"
@@ -88,8 +89,7 @@ void set_piece_update_actions(uint32_t scan, ContextPointer context) {
         };
         const auto rand_float = [&]() { return call::rand_float_abs(); };
         const auto angle_to = [&](float dx, float dz) {
-            const uint32_t routine = load<uint32_t>(context.address + kContextAngleRoutine);
-            return static_cast<int32_t>(static_cast<int16_t>(call_game<int32_t>(routine, dx, dz)));
+            return static_cast<int32_t>(static_cast<int16_t>(call::math_atan2_fixed(dx, dz)));
         };
         const auto scan_distance = [&]() { return load<float>(scan + kScanDistance); };
         const auto scan_x = [&]() { return load<float>(scan + kScanX); };

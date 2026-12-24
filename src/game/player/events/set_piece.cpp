@@ -147,10 +147,9 @@ void player_set_piece_setup(uint32_t piece, ContextPointer context) {
     const float spotX = 0.0f > load<float>(frame[kLocalPosX]) ? -kCornerX : kCornerX;
     call::player_store_pos_xy(piece, spotX, spotZ);
 
-    const uint32_t routine = load<uint32_t>(context.address);  // the context's direction routine (dx, dz)
     const float dz = load<float>(team + kTeamTargetZ) - load<float>(piece + kSpotZ);
     const float dx = load<float>(team + kTeamTargetX) - load<float>(piece + kSpotX);
-    const uint16_t direction = static_cast<uint16_t>(call_game<int32_t>(routine, dx, dz));
+    const uint16_t direction = static_cast<uint16_t>(call::math_atan2_fixed(dx, dz));
     store<uint16_t>(piece + kPieceDirectionCopy, direction);
     store<uint16_t>(piece + kDirection, direction);
 
@@ -310,11 +309,10 @@ void player_set_piece_setup_second_kind(uint32_t piece, ContextPointer context) 
     call::player_store_pos_xy(piece, spotX, spotZ);
     store<uint16_t>(piece + kPieceFacing, 0.0f > load<float>(frame[kLocalPosZ]) ? kFacingNegative : kFacingPositive);
 
-    const uint32_t routine = load<uint32_t>(context.address);  // the context's direction routine (dx, dz)
     const float dz = load<float>(team + kTeamTargetZ) - load<float>(piece + kSpotZ);
     const float targetX = kPushScale * load<float>(team + kTeamPush) + load<float>(team + kTeamTargetX);
     const float dx = targetX - load<float>(piece + kSpotX);
-    store<uint16_t>(piece + kDirection, static_cast<uint16_t>(call_game<int32_t>(routine, dx, dz)));
+    store<uint16_t>(piece + kDirection, static_cast<uint16_t>(call::math_atan2_fixed(dx, dz)));
     call::team_choose_zone_players(piece);
 
     const auto for_every_player = [&]() {

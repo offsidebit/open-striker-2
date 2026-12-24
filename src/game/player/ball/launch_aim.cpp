@@ -8,6 +8,7 @@
 #include "abi.h"
 #include "engine/functions.h"
 #include "guest.h"
+#include "math/functions.h"
 #include "player/ai/functions.h"
 #include "player/team/functions.h"
 
@@ -81,8 +82,8 @@ uint32_t ball(ContextPointer context) {
 }
 
 // The context's direction routine for (dx, dz), sign-extended from 16 bits as the original keeps it.
-int32_t direction(ContextPointer context, float dx, float dz) {
-    return static_cast<int16_t>(call_game<uint32_t>(load<uint32_t>(context.address + kCtxDirection), dx, dz));
+int32_t direction(ContextPointer /*context*/, float dx, float dz) {
+    return static_cast<int16_t>(static_cast<uint32_t>(call::math_atan2_fixed(dx, dz)));
 }
 
 int32_t wrapped(int32_t angle) { return static_cast<int16_t>(angle); }

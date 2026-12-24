@@ -99,7 +99,7 @@ void step_moving_object(ContextPointer context, uint32_t objectAddress) {
         store<uint32_t>(snapshot + Snapshot::kWord38a8, object.word_38a8());
         store<uint32_t>(snapshot + Snapshot::kWord76, object.word_76());
         const uint32_t heading =
-            call_game<uint32_t>(load<uint32_t>(context.address), context, object.planar_b(), object.planar_a());
+            static_cast<uint32_t>(call::math_atan2_fixed(object.planar_b(), object.planar_a()));
         store<int32_t>(snapshot + Snapshot::kHeading, static_cast<int16_t>(heading));
         // The original's fmac: b * b added to the rounded a * a.
         const float squaredA = object.planar_a() * object.planar_a();

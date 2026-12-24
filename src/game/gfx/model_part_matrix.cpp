@@ -166,7 +166,7 @@ uint32_t model_rotate_part_store_basis(uint32_t record) {
 // The five points at +128 (relative to the first one's x and z) are placed at the anchor (+1136, +3484, +1144)
 // turned by the heading and stored at +680. The last four of them are then turned about the first by the look
 // yaw and pitch, in place. The current matrix is left as it was.
-void model_place_points_look_at(uint32_t record, ContextPointer context) {
+void model_place_points_look_at(uint32_t record, ContextPointer /*context*/) {
     vector_unit::require_single_moves("model_place_points_look_at entered with FPSCR.SZ=1");
     constexpr uint32_t kFlags = 24, kLookAtTarget = 0x80, kSnapLook = 0x40;
     constexpr uint32_t kTargetKind = 1228, kTargetX = 1232, kTargetHeight = 1236, kTargetZ = 1240;
@@ -185,7 +185,7 @@ void model_place_points_look_at(uint32_t record, ContextPointer context) {
     constexpr int kPointCount = 5;
 
     GuestFrame frame(84);   // r8-r13, fr13, fr14, pr and 48 bytes of locals
-    const auto atan2 = [&](float a, float b) { return static_cast<int16_t>(context_angle(context.address, a, b)); };
+    const auto atan2 = [&](float a, float b) { return static_cast<int16_t>(call::math_atan2_fixed(a, b)); };
     const uint32_t position = record + kPosition;
 
     if ((load<uint32_t>(record + kFlags) & kLookAtTarget) != kLookAtTarget) {

@@ -245,7 +245,7 @@ void team_entry_update_target_point(uint32_t points, uint32_t side, ContextPoint
     if (load<int32_t>(ctx.state() + kStateAimMode) == 1 || (classification & kClassAhead) != 0) {
         const float dx = load<float>(team + kTeamAimX) * kAimUnit - load<float>(player + kPlayerX);
         const float dz = -load<float>(player + kPlayerZ) + 0.0f;  // turns -0 into +0
-        baseAngle = angle16(context_angle(context, dx, dz));
+        baseAngle = angle16(call::math_atan2_fixed(dx, dz));
         spread = kNoSpread;
     } else {
         // The team's kind byte (read before the facing call, as the original does) picks the kind bit tested on

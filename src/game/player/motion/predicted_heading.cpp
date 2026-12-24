@@ -4,6 +4,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "match/functions.h"
+#include "math/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -26,7 +27,7 @@ uint32_t predicted_ball_heading(uint32_t record, uint32_t frames, ContextPointer
     if (found == 0) return load<uint32_t>(load<uint32_t>(frame[8]) + kRecordHeading);
     const float dz = load<float>(frame[4]) - load<float>(player + kPlayerZ);
     const float dx = load<float>(frame[0]) - load<float>(player + kPlayerX);
-    return static_cast<uint16_t>(context_angle(context, dx, dz));
+    return static_cast<uint16_t>(call::math_atan2_fixed(dx, dz));
 }
 
 }  // namespace vs2::game::player

@@ -5,6 +5,7 @@
 #include "engine/functions.h"
 #include "gfx/matrix.h"
 #include "math/current_matrix.h"
+#include "math/functions.h"
 #include "math/vector.h"
 
 namespace vs2::game::math {
@@ -27,8 +28,8 @@ constexpr uint32_t kFlagSmoothTarget = 0x20, kFlagSnapHead = 0x10;
 constexpr int32_t kYawLimit = 14563, kPitchLimit = 6371;    // about 80 and 35 degrees
 constexpr float kMinSquaredLength = 0x1.AD7F28p-24f;      // 1e-7 (0x33D6BF94)
 
-int32_t angle_of(ContextPointer context, float y, float x) {
-    return static_cast<int16_t>(context_angle(context.address, y, x));
+int32_t angle_of(ContextPointer /*context*/, float y, float x) {
+    return static_cast<int16_t>(call::math_atan2_fixed(y, x));
 }
 
 float horizontal_length(Vec3 v) {
@@ -50,7 +51,7 @@ float horizontal_length(Vec3 v) {
 // Returns the head matrix's address.
 uint32_t build_head_matrix(ContextPointer context, uint32_t model) {
     constexpr float kSmoothKeep = 3.0f, kSmoothScale = 0.25f;
-    constexpr uint32_t kQuarterTurn = 16383;
+    constexpr uint32_t kJustUnderQuarter = 16383;
     require_single_moves("math build_head_matrix entered with FPSCR.SZ=1");
 
     if ((load<uint32_t>(model + kFlags) & kFlagSmoothTarget) != kFlagSmoothTarget) {
@@ -80,7 +81,7 @@ uint32_t build_head_matrix(ContextPointer context, uint32_t model) {
     rotate_current_z(load<uint16_t>(model + kBodyAngles));
     rotate_current_y(load<uint16_t>(model + kBodyAngles + 2));
     rotate_current_x(load<uint16_t>(model + kBodyAngles + 4));
-    rotate_current_z(kQuarterTurn);
+    rotate_current_z(kJustUnderQuarter);
 
     gfx::push_matrix(0);
     gfx::invert_rigid_matrix();

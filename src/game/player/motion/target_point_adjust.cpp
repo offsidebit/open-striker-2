@@ -10,6 +10,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
 #include "player/zones/planar.h"
 #include "math/heading.h"
 
@@ -39,8 +40,8 @@ constexpr int32_t kReferenceLimit = 364;      // about two degrees
 
 enum class Axis { X, Z };
 
-uint32_t heading(ContextPointer context, float dx, float dz) {
-    return static_cast<uint16_t>(context_angle(context, dx, dz));
+uint32_t heading(ContextPointer /*context*/, float dx, float dz) {
+    return static_cast<uint16_t>(call::math_atan2_fixed(dx, dz));
 }
 
 // Writes the refined point: the halved axis first, then the other one.

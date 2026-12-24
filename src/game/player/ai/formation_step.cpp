@@ -12,6 +12,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "math/functions.h"
 #include "engine/functions.h"
 #include "guest.h"
 #include "last_float.h"
@@ -133,7 +134,7 @@ void formation_step(uint32_t slot, uint32_t player, uint32_t animationArgument, 
     const auto direction_to = [&](float x, float z) {
         const float dx = x - load<float>(player + kPlayerX);
         const float dz = z - load<float>(player + kPlayerZ);
-        return angle16(call_game<int32_t>(context_word(kContextAngle), context, dx, dz));
+        return angle16(call::math_atan2_fixed(dx, dz));
     };
     // The entry's own heading offset on the player's heading, mirrored for a mirrored player.
     const auto entry_heading = [&]() {

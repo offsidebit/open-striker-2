@@ -2,6 +2,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "math/functions.h"
 #include "player/motion/functions.h"
 
 namespace vs2::game::player {
@@ -54,9 +55,7 @@ void player_probe_to_partner_midpoint(uint32_t player, ContextPointer context) {
     const float partner_z = load<float>(partner + kPlayerZ);
     float mid_z = (own_z + partner_z) * kHalf;
 
-    const uint32_t angle_routine = load<uint32_t>(context.address + kContextAngleRoutine);
-    const int32_t heading = static_cast<int16_t>(call_game<int32_t>(
-        angle_routine, partner_x - own_x, partner_z - own_z));
+    const int32_t heading = static_cast<int16_t>(call::math_atan2_fixed(partner_x - own_x, partner_z - own_z));
     const uint32_t team_flags = load<uint32_t>(context.address + kContextTeamFlags);
     const int32_t team = load<int8_t>(player + kPlayerTeam);
     store<uint8_t>(team_flags + kFlagsStart + static_cast<uint32_t>(team), 1);

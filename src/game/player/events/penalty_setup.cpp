@@ -92,7 +92,7 @@ void penalty_setup(uint32_t action, ContextPointer context) {
         const float goalX = load<uint8_t>(action + kActionTeam) == 1 ? -kGoalLineX : kGoalLineX;
         const float toGoalX = -load<float>(action + kActionSpotX) + goalX;
         const float toGoalZ = -load<float>(action + kActionSpotZ) + 0.0f;
-        const int16_t direction = static_cast<int16_t>(context_angle(context, toGoalX, toGoalZ));
+        const int16_t direction = static_cast<int16_t>(call::math_atan2_fixed(toGoalX, toGoalZ));
         store<int16_t>(action + kActionDirectionCopy, direction);
         store<int16_t>(action + kActionDirection, direction);
 

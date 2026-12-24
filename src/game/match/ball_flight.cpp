@@ -202,7 +202,7 @@ void bounce(uint32_t ring, ContextPointer context) {
     // The flatter the impact (the angle of (|vertical|, speed) against a quarter turn), the more speed is kept and the
     // less of the vertical velocity comes back.
     const int32_t impact =
-        context_angle(context, std::fabs(load_field(ring, kVerticalVelocity)), load_field(ring, kSpeed));
+        call::math_atan2_fixed(std::fabs(load_field(ring, kVerticalVelocity)), load_field(ring, kSpeed));
     const float steep = static_cast<float>(static_cast<int32_t>(static_cast<uint16_t>(impact))) / kAngleUnit;
     const float flat = 1.0f - steep;
     store_field(ring, kVerticalVelocity, load_field(ring, kVerticalVelocity) * (kBounceBase - flat * kBounceSteep));

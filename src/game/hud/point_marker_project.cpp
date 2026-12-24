@@ -12,6 +12,7 @@
 #include "camera/functions.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "math/functions.h"
 
 namespace vs2::game::hud {
 namespace {
@@ -65,7 +66,7 @@ void project_point_marker(ContextPointer context, uint32_t marker, uint32_t tag,
     g_cpu.fr.f[12] = dz;
     g_cpu.fr.f[13] = dx;
     g_cpu.fr.f[15] = size;
-    const uint32_t pitch = static_cast<uint16_t>(context_angle(context, height, distance));
+    const uint32_t pitch = static_cast<uint16_t>(call::math_atan2_fixed(height, distance));
 
     g_cpu.fpul = pitch;
     float sine = math::fsca_sin_cos(pitch).sin;

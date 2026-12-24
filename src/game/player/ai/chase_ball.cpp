@@ -3,6 +3,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
 #include "math/heading.h"
 #include "player/ai/functions.h"
 #include "player/motion/functions.h"
@@ -76,7 +77,7 @@ int32_t state6_or_chase_ball(uint32_t player, ContextPointer context) {
     g_cpu.fr.f[15] = dz;
     const float dx = dz - load<float>(player + kPlayerX);
     g_cpu.fr.f[15] = dx;
-    const uint32_t direction = static_cast<uint16_t>(context_angle(context, dx, dz));
+    const uint32_t direction = static_cast<uint16_t>(call::math_atan2_fixed(dx, dz));
 
     const uint32_t ball = load<uint32_t>(context.address + kContextBall) + kBallPosition;
     const float ballX = load<float>(ball), ballZ = load<float>(ball + 4);

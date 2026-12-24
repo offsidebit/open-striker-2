@@ -3,6 +3,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
 #include "player/player.h"
 #include "player/fields.h"
 
@@ -42,7 +43,7 @@ void player_anim_advance_keys(uint32_t player, uint32_t cursorAddress, int32_t c
 // and +0x230/+0x234). Keeps the previous distance (+0x224) and stores the new one (+0x220, 0 when the squared
 // distance is below a tiny threshold) and both headings (+0x21C, +0x238; low 16 bits of the vtable-style routine at
 // *context, called with the target minus the object position).
-void player_update_move_delta(uint32_t player, ContextPointer context) {
+void player_update_move_delta(uint32_t player, ContextPointer /*context*/) {
     constexpr uint32_t kTargetX = 0x20C, kTargetZ = 0x210;
     constexpr uint32_t kDistance = 0x220, kPreviousDistance = 0x224;
     constexpr uint32_t kHeading = 0x21C, kSecondHeading = 0x238;
@@ -55,15 +56,13 @@ void player_update_move_delta(uint32_t player, ContextPointer context) {
     const float dzSquared = dz * dz;
     const float squared = dx * dx + dzSquared;
     store<float>(player + kDistance, kCoincidentSquared > squared ? 0.0f : std::sqrt(squared));
-    uint32_t angle_routine = load<uint32_t>(context.address);
     const float firstX = load<float>(player + kTargetX) - load<float>(object + kPositionX);
     const float firstZ = load<float>(player + kTargetZ) - load<float>(object + kPositionZ);
-    const int32_t heading = call_game<int32_t>(angle_routine, firstX, firstZ);
+    const int32_t heading = call::math_atan2_fixed(firstX, firstZ);
     store<uint32_t>(player + kHeading, static_cast<uint16_t>(heading));
-    angle_routine = load<uint32_t>(context.address);  // reloaded before the second call
     const float secondX = load<float>(player + kSecondTargetX) - load<float>(object + kPositionX);
     const float secondZ = load<float>(player + kSecondTargetZ) - load<float>(object + kPositionZ);
-    const int32_t secondHeading = call_game<int32_t>(angle_routine, secondX, secondZ);
+    const int32_t secondHeading = call::math_atan2_fixed(secondX, secondZ);
     store<uint32_t>(player + kSecondHeading, static_cast<uint16_t>(secondHeading));
 }
 

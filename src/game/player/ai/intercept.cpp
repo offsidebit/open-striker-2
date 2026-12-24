@@ -188,7 +188,7 @@ int32_t ai_point_target_test(uint32_t player, uint32_t candidate, float time, fl
         if (!(0.0f > load<float>(aimVector + 8))) return load<uint32_t>(aimVector + 12);
         const float z = load<float>(aimVector + 4) + kMinusZero;
         const float x = load<float>(aimVector) + kMinusZero;
-        const int16_t angle = static_cast<int16_t>(context_angle(ctx, x, z));
+        const int16_t angle = static_cast<int16_t>(call::math_atan2_fixed(x, z));
         return static_cast<uint16_t>(angle);
     };
     const math::SineCosine unit = math::fsca_sin_cos(direction() & 0xFFFF);

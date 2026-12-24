@@ -94,7 +94,7 @@ public:
     bool collide(const Bar& bar) const;
 
 private:
-    int16_t angle(float a, float b) const { return static_cast<int16_t>(context_angle(context_, a, b)); }
+    int16_t angle(float a, float b) const { return static_cast<int16_t>(call::math_atan2_fixed(a, b)); }
     bool clear_of(const Bar& bar) const;
     bool find_contact(const Bar& bar, float* q, float* lateral) const;
     void bounce(const Bar& bar, const float* q, float lateral) const;

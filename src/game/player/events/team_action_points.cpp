@@ -126,13 +126,13 @@ void wait_in_front_of_goal(ContextPointer context, uint32_t ai, uint32_t team) {
 // The designated player (+340): when the target point is close enough to the goal for its angle off the goal line,
 // it goes 5 units to one side of the point (which side from the pose flags, or the post for the point's z), then
 // 5 units back along the goal's direction; otherwise it plays the point itself and the designation is cleared.
-void designated_player(const GuestFrame& frame, ContextPointer context, uint32_t action, uint32_t player, uint32_t ai,
+void designated_player(const GuestFrame& frame, ContextPointer /*context*/, uint32_t action, uint32_t player, uint32_t ai,
                        uint32_t team) {
     const float goalX = load<float>(team + kTeamAttack) * kHalfPitchLength;
     // The original adds 0 to -z and -0 to z (bit-exact no-ops except for the sign of a zero).
     const float fromPointX = goalX - load<float>(action + kActionPointX);
     const float fromPointZ = -load<float>(action + kActionPointZ) + 0.0f;
-    const uint32_t toGoal = static_cast<uint16_t>(context_angle(context, fromPointX, fromPointZ));
+    const uint32_t toGoal = static_cast<uint16_t>(call::math_atan2_fixed(fromPointX, fromPointZ));
 
     const float dz = load<float>(action + kActionPointZ) + -0.0f;
     const float dx = load<float>(action + kActionPointX) - load<float>(team + kTeamAttack) * kHalfPitchLength;
@@ -347,14 +347,14 @@ void action_support_point(uint32_t action, uint32_t player, ContextPointer conte
         const auto target_z = [actionTeam]() { return load<float>(actionTeam + kTeamTargetZ); };
         const float targetDistance = planar_distance(spot_x() - target_x(), spot_z() - target_z());
         const uint32_t toTarget =
-            static_cast<uint16_t>(context_angle(context, target_x() - spot_x(), target_z() - spot_z()));
+            static_cast<uint16_t>(call::math_atan2_fixed(target_x() - spot_x(), target_z() - spot_z()));
         const math::SineCosine aim = math::fsca_sin_cos(toTarget);
         const float goalSin = aim.sin;
         const float ahead = goalSin * kAheadDistance;
         const uint32_t toFirstPost =
-            static_cast<uint16_t>(context_angle(context, target_x() - spot_x(), -spot_z() + kHalfGoalWidth));
+            static_cast<uint16_t>(call::math_atan2_fixed(target_x() - spot_x(), -spot_z() + kHalfGoalWidth));
         const uint32_t toSecondPost =
-            static_cast<uint16_t>(context_angle(context, target_x() - spot_x(), -spot_z() + -kHalfGoalWidth));
+            static_cast<uint16_t>(call::math_atan2_fixed(target_x() - spot_x(), -spot_z() + -kHalfGoalWidth));
         const int32_t opening = static_cast<int16_t>(toSecondPost - toFirstPost);
         // Half the opening (a non-negative 16-bit value, so the compiler's signed halving is a plain shift).
         const int32_t halfOpening =
@@ -373,7 +373,7 @@ void action_support_point(uint32_t action, uint32_t player, ContextPointer conte
             static_cast<int32_t>(call::math_point_in_view_band(toTarget, x, z, spot_x(), spot_z(), 0.0f, targetDistance,
                                                                halfWidth * 2.0f));
         if (inside == 1) {
-            const uint32_t toPoint = static_cast<uint16_t>(context_angle(context, x - spot_x(), z - spot_z()));
+            const uint32_t toPoint = static_cast<uint16_t>(call::math_atan2_fixed(x - spot_x(), z - spot_z()));
             const int32_t side = static_cast<int16_t>(
                 toPoint - static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(action + kActionDirection))));
             const float lean = load<float>(team + (side >= 0 ? kTeamPostLeanA : kTeamPostLeanB));

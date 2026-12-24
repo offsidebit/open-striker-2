@@ -4,6 +4,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "match/functions.h"
+#include "math/functions.h"
 #include "player/events/functions.h"
 #include "player/fields.h"
 #include "player/team/functions.h"
@@ -128,7 +129,7 @@ void team_queue_target_events(uint32_t side, ContextPointer context) {
     pointX[2] = mode == kModeThree ? pointX[0] : load<float>(team + kDirection) * kNearX;
 
     const auto angleTo = [&](float dx, float dz) {
-        return static_cast<int16_t>(context_angle(context.address, dx, dz));
+        return static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
     };
     const float activeDx = load<float>(active + kPlayerX) - load<float>(receiver + kPlayerX);
     const float activeDz = load<float>(active + kPlayerZ) - load<float>(receiver + kPlayerZ);

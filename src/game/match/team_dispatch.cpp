@@ -179,8 +179,7 @@ void scene_events(ContextPointer context, uint32_t side) {
         store<float>(pointZ, load<float>(load<uint32_t>(context.address + kSlotRecords) + kSlotPointZ));
         const float dz = load<float>(pointZ) - load<float>(player + kPlayerZ);
         const float dx = load<float>(pointX) - load<float>(player + kPlayerX);
-        const uint32_t angleRoutine = load<uint32_t>(context.address);
-        const int32_t angle = static_cast<int16_t>(call_game<int32_t>(angleRoutine, dx, dz));
+        const int32_t angle = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
         call::math_polar_offset16(static_cast<uint32_t>(angle) & 0xFFFF, pointX, pointZ, load<float>(pointX),
                   load<float>(pointZ), kApproach);
         push_event_point(static_cast<uint32_t>(slotPlayer), 20, load<float>(pointX), load<float>(pointZ));
@@ -356,7 +355,7 @@ void pair_for_duel(uint32_t first, uint32_t second, ContextPointer context) {
     const float firstZ = load<float>(firstObject + kObjectZ), secondZ = load<float>(secondObject + kObjectZ);
     const float midX = (firstX + secondX) * kHalf;
     const float midZ = (firstZ + secondZ) * kHalf;
-    const int32_t heading = static_cast<int16_t>(context_angle(context, firstX - secondX, firstZ - secondZ));
+    const int32_t heading = static_cast<int16_t>(call::math_atan2_fixed(firstX - secondX, firstZ - secondZ));
     const uint16_t opposite = static_cast<uint16_t>(static_cast<uint32_t>(heading) + kHalfTurn);
     const auto team_mode = [&](uint32_t object) {
         const int32_t side = load<int8_t>(object + kObjectSide);

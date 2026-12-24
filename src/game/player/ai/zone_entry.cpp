@@ -5,6 +5,7 @@
 // angle comes from the routine the context object's first word points to). The context object is r14.
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
 #include "player/ai/functions.h"
 #include "player/functions.h"
 
@@ -60,10 +61,9 @@ float pair_metric(uint32_t player, uint32_t out) {
 // Turns `member` away from its previous position into the state `code`; also sets its mode flag when its side is
 // the match record's side.
 void turn_member(uint32_t ctx, uint32_t member, uint32_t profile, uint32_t code) {
-    const uint32_t routine = load<uint32_t>(ctx);
     const float dz = load<float>(member + kPlayerPosition + 8) - load<float>(member + kPlayerPrevious + 8);
     const float dx = load<float>(member + kPlayerPosition) - load<float>(member + kPlayerPrevious);
-    const int32_t angle = static_cast<int16_t>(call_game<int32_t>(routine, dx, dz));
+    const int32_t angle = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
     call::player_enter_state(profile + kProfileStateRecord, member, static_cast<uint32_t>(angle) & 0xFFFF, code);
     if (load<int32_t>(load<uint32_t>(ctx + kContextMatch) + kMatchSide) == load<int8_t>(member + kPlayerSide)) {
         call::ai_release_mode_flag(member, 1);

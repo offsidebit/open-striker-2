@@ -11,6 +11,7 @@
 #include "guest.h"
 #include "libc/runtime.h"
 #include "match/functions.h"
+#include "math/functions.h"
 #include "player/action_word.h"
 #include "player/ai/functions.h"
 #include "player/events/functions.h"
@@ -101,7 +102,7 @@ void pipeline_prepare_action(uint32_t slot, uint32_t player, uint32_t out, uint3
     };
     const auto set_flag = [&](uint8_t flag) { store<uint8_t>(out + 1, flag); };
     const auto angle_to = [&](float dx, float dz) {
-        return static_cast<uint32_t>(context_angle(ctx, dx, dz)) & 0xFFFF;
+        return static_cast<uint32_t>(call::math_atan2_fixed(dx, dz)) & 0xFFFF;
     };
     // Zone value of the cell in the direction of (dx, dz), relative to the player's heading.
     const auto cell_towards = [&](float dx, float dz) {
@@ -290,7 +291,7 @@ int32_t pipeline_choose_side(uint32_t slot, uint32_t player, uint32_t object, ui
     GuestFrame frame(72);   // r8, r10-r13, fr13-fr15, pr and 36 bytes of locals (the tracked point at +28)
 
     const auto angle_to = [&](float dx, float dz) {
-        return static_cast<uint32_t>(context_angle(ctx, dx, dz)) & 0xFFFF;
+        return static_cast<uint32_t>(call::math_atan2_fixed(dx, dz)) & 0xFFFF;
     };
     const auto kick = [&]() { return load<uint32_t>(ctx + kContextKick); };
     const auto kick_active = [&]() { return load<int32_t>(kick() + kKickActive) == 1; };

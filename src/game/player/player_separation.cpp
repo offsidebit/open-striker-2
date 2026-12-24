@@ -7,6 +7,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "math/functions.h"
 #include "player/ai/functions.h"
 #include "player/motion/functions.h"
 #include "player/zones/planar.h"
@@ -124,7 +125,7 @@ void separate_players(uint32_t pairs, ContextPointer context) {
 // other one takes the whole push; otherwise the contact point divides the segment between them in the ratio of the
 // radii and each player moves out of it by its own radius minus its distance to it. Only that one combination is
 // handled per call; the moved slots are marked as pushed.
-void push_apart_part_midpoints(uint32_t pairs, ContextPointer context) {
+void push_apart_part_midpoints(uint32_t pairs, ContextPointer /*context*/) {
     constexpr uint32_t kPairPlayerA = 8, kPairPlayerB = 12;  // player records of slots a and b
     constexpr uint32_t kPartMasks = 48;  // words per part of a: bit j set when it may touch part j of b
     constexpr uint32_t kPartRadii = 0x0C192914;  // floats per body part
@@ -158,12 +159,12 @@ void push_apart_part_midpoints(uint32_t pairs, ContextPointer context) {
 
             if (load<int8_t>(pairs + kPairSkip + slotA) != 0) {
                 const float distance = planar_distance(ax - bx, az - bz);
-                const uint32_t heading = static_cast<uint16_t>(context_angle(context, bx - ax, bz - az));
+                const uint32_t heading = static_cast<uint16_t>(call::math_atan2_fixed(bx - ax, bz - az));
                 push(playerB, heading, (radiusA + radiusB) - distance);
                 store<uint32_t>(pairs + kPairPushed + 4 * slotB, 1);
             } else if (load<int8_t>(pairs + kPairSkip + slotB) != 0) {
                 const float distance = planar_distance(bx - ax, bz - az);
-                const uint32_t heading = static_cast<uint16_t>(context_angle(context, ax - bx, az - bz));
+                const uint32_t heading = static_cast<uint16_t>(call::math_atan2_fixed(ax - bx, az - bz));
                 push(playerA, heading, (radiusA + radiusB) - distance);
                 store<uint32_t>(pairs + kPairPushed + 4 * slotA, 1);
             } else {
@@ -171,7 +172,7 @@ void push_apart_part_midpoints(uint32_t pairs, ContextPointer context) {
                 const float contactZ = ratio * (bz - az) + az;
                 const float contactX = ratio * (bx - ax) + ax;
                 const float pushA = radiusA - planar_distance(contactX - ax, contactZ - az);
-                const uint32_t heading = static_cast<uint16_t>(context_angle(context, ax - bx, az - bz));
+                const uint32_t heading = static_cast<uint16_t>(call::math_atan2_fixed(ax - bx, az - bz));
                 push(playerA, heading, pushA);
                 const float pushB = radiusB - planar_distance(contactX - bx, contactZ - bz);
                 push(playerB, heading + kHalfTurn, pushB);

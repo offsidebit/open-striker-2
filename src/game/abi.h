@@ -224,17 +224,6 @@ inline uint32_t set_interrupt_mask(uint32_t level) {
 // trapa to report fatal start-up failures to the debug monitor.
 inline void trap(uint32_t immediate, uint32_t address) { rc_trapa(&g_cpu, immediate, address); }
 
-// The match context's direction routine (the word at context + 0, math_atan2_fixed): the binary angle of the
-// vector (a, b), in 1/65536 turn. Callers cut it to 16 bits as the originals do (`exts.w` / `extu.w`).
-template <typename A, typename B>
-int32_t context_angle(uint32_t context, A a, B b) {
-    return call_game<int32_t>(load<uint32_t>(context), a, b);
-}
-template <typename A, typename B>
-int32_t context_angle(ContextPointer context, A a, B b) {
-    return context_angle(context.address, a, b);
-}
-
 // A tail call (`jmp` after the original popped its frame and pr): calls the
 // game function at `address` with the caller's own return address, as the
 // original did - some callees record their return address (handler

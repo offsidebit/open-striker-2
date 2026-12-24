@@ -9,6 +9,7 @@
 #include "guest.h"
 #include "libc/runtime.h"
 #include "math/fsca.h"
+#include "math/functions.h"
 #include "sh4ctx.h"
 
 namespace vs2::game::gfx {
@@ -185,7 +186,7 @@ void effect_setup_slot_from_table(uint32_t record, int32_t index, ContextPointer
     const LayoutEntry position = entry();
     const float x = position.x(), y = position.y(), mirroredZ = -position.z();
 
-    const auto atan2 = [&](float a, float b) { return context_angle(context.address, a, b); };
+    const auto atan2 = [&](float a, float b) { return call::math_atan2_fixed(a, b); };
     const int16_t bearing = static_cast<int16_t>(atan2(x, mirroredZ));
 
     const AnimatedEffect slot(record);

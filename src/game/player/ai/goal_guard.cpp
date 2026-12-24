@@ -8,6 +8,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
 #include "player/ai/functions.h"
 #include "player/motion/functions.h"
 
@@ -71,12 +72,11 @@ void press_owner(uint32_t ctx, uint32_t actor, uint32_t player, uint32_t owner) 
         x = load<float>(control + kControlSign) * kGoalLineX;
     }
     const bool ownerBetweenPosts = kGoalHalfWidth > std::fabs(load<float>(owner + kPlayerZ));
-    const uint32_t angleFunction = load<uint32_t>(ctx + kContextAngle);
     const float z = ownerBetweenPosts ? load<float>(owner + kPlayerZ) : pointZ;
 
     const float dz = pointZ - load<float>(player + kPlayerZ);
     const float dx = pointX - load<float>(player + kPlayerX);
-    const int16_t heading = static_cast<int16_t>(call_game<int32_t>(angleFunction, dx, dz));
+    const int16_t heading = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
     call::ai_steer_to_point(actor, kSteerMode, static_cast<uint32_t>(static_cast<uint16_t>(heading)), x, z);
 }
 

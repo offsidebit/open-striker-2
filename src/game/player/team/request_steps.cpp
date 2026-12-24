@@ -6,6 +6,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "math/functions.h"
 #include "player/ball/functions.h"
 #include "player/context.h"
 #include "player/fields.h"
@@ -75,7 +76,7 @@ void request_action_bit_step(uint32_t /*unused*/, uint32_t player, float x, floa
     const uint32_t aiKept = ai_of(focus);
     const float dz = load<float>(focus + kPlayerZ) - load<float>(player + kPlayerZ);
     const float dx = load<float>(focus + kPlayerX) - load<float>(player + kPlayerX);
-    const int16_t heading = static_cast<int16_t>(context_angle(context, dx, dz));
+    const int16_t heading = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
     const bool partner = load<int8_t>(player + kPlayerSlot) == load<int32_t>(aiKept + kAiPartner);
     call::player_request_action_with_bit(ai, partner ? 0x0C139010u : 0x0C139440u, 26, 13);
     store<uint32_t>(ai + kAiBusy, load<uint32_t>(ai + kAiBusy) | kBusyBits);

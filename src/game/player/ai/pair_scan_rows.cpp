@@ -8,6 +8,7 @@
 #include "abi.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
+#include "math/functions.h"
 #include "player/ai/functions.h"
 
 namespace vs2::game::player {
@@ -61,7 +62,7 @@ void pair_scan_team_rows(uint32_t pair, ContextPointer context) {
 
             const float dx = load<float>(frame[kFirstX]) - load<float>(frame[kSecondX]);
             const float dz = load<float>(frame[kFirstZ]) - load<float>(frame[kSecondZ]);
-            const uint32_t heading = static_cast<uint16_t>(context_angle(context.address, dx, dz));
+            const uint32_t heading = static_cast<uint16_t>(call::math_atan2_fixed(dx, dz));
 
             const uint32_t firstMask = pair + kPairMasks + 4 * i;
             store<uint32_t>(firstMask, load<uint32_t>(firstMask) | (1u << j));

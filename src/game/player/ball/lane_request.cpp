@@ -6,6 +6,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "math/functions.h"
 #include "player/ball/functions.h"
 #include "player/fields.h"
 #include "player/functions.h"
@@ -61,7 +62,7 @@ void request_lane_init(uint32_t side, uint32_t player, uint32_t playerTeam, Cont
     const uint32_t partnerTeam = load<uint32_t>(partner + kPlayerTeam);
     const float dz = load<float>(player + kPlayerZ) - load<float>(partner + kPlayerZ);
     const float dx = load<float>(player + kPlayerX) - load<float>(partner + kPlayerX);
-    const int32_t angle = static_cast<int16_t>(context_angle(context, dx, dz));
+    const int32_t angle = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
     store<uint32_t>(frame[0], static_cast<uint32_t>(angle));
     const float lean =
         -(load<float>(load<uint32_t>(context.address + kCtxTeams + load<uint32_t>(frame[4])) + kSideDirection) * kLeanScale);

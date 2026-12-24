@@ -3,6 +3,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -14,10 +15,10 @@ constexpr uint32_t kTeamFirstPost = 64, kTeamSecondPost = 68;  // floats: post z
 constexpr uint32_t kTeamGoalLine = 752;                   // float: x of the goal line
 constexpr float kHalfGoalWidth = 0x1.d47aep+1f;           // game value 3.66 (0x406A3D70)
 
-uint32_t post_heading(ContextPointer context, uint32_t player, uint32_t team, uint32_t post) {
+uint32_t post_heading(ContextPointer /*context*/, uint32_t player, uint32_t team, uint32_t post) {
     const float dz = load<float>(team + post) * kHalfGoalWidth - load<float>(player + kPlayerZ);
     const float dx = load<float>(team + kTeamGoalLine) - load<float>(player + kPlayerX);
-    return static_cast<uint16_t>(context_angle(context, dx, dz));
+    return static_cast<uint16_t>(call::math_atan2_fixed(dx, dz));
 }
 
 }  // namespace

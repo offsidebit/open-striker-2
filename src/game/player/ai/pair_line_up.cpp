@@ -7,6 +7,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "math/functions.h"
 #include "player/fields.h"
 #include "player/functions.h"
 
@@ -54,7 +55,7 @@ void pair_line_up(uint32_t firstNumber, uint32_t secondNumber, ContextPointer co
     call::ball_set_action_request(partnerAi, kPartnerActions, kRequestParam, kRequestExtra);
 
     const float facingX = load<int8_t>(lead + kPlayerSide) == 1 ? kFacingX : -kFacingX;
-    const uint32_t heading = static_cast<uint32_t>(context_angle(context, facingX - x, kFacingZ - z)) & 0xFFFF;
+    const uint32_t heading = static_cast<uint32_t>(call::math_atan2_fixed(facingX - x, kFacingZ - z)) & 0xFFFF;
     store<float>(lead + kPlayerX, x);
     store<float>(lead + kPlayerZ, z);
     g_cpu.fpul = heading;

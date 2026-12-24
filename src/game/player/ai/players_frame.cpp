@@ -156,7 +156,7 @@ uint32_t players_frame_step(uint32_t players, ContextPointer context) {
             const float dx = load<float>(ball() + kBallTargetX) - load<float>(sample + kSampleX);
             const float dz = load<float>(ball() + kBallTargetZ) - load<float>(sample + kSampleZ);
             const uint32_t direction =
-                static_cast<uint16_t>(call_game<int32_t>(context_word(kContextAngle), context, dx, dz));
+                static_cast<uint16_t>(call::math_atan2_fixed(dx, dz));
             const uint32_t sampleHeading = static_cast<uint32_t>(
                 static_cast<int32_t>(load<int16_t>(load<uint32_t>(world() + kWorldSample) + kSampleHeading)));
             const int32_t gap = static_cast<int16_t>(direction - sampleHeading);

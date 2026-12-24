@@ -101,3 +101,10 @@ vertex, meshes in RAM lists that go on with the face colours of the mesh before,
 C++ variables: words the original stored and never read are gone, a stored parameter is the parameter again, the rest got
 names from what is stored in them. Left are the frames whose address goes to another function (528) and a few whose
 words are read with different widths (10), through a computed offset (9) or without having been written (6).
+
+## The direction routine (2026-12-24)
+
+The original reaches `math_atan2_fixed` through the first word of the match context, which the main loop sets once and
+nothing changes. 188 places called whatever address that word held, with the arguments in the SH-4's registers; they
+now call `call::math_atan2_fixed`. 248 lines with a call by address
+are left; most pick their function from a table or from a record's callback.

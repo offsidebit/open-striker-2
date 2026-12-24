@@ -137,7 +137,7 @@ int32_t player_act_press_holder(uint32_t player, ContextPointer context) {
                                load<float>(holder + kPlayerZ)) != kProbeHit) {
             const float dz = -load<float>(holder + kPlayerZ) + 0.0f;
             const float dx = baseX - load<float>(holder + kPlayerX);
-            const int32_t direction = context_angle(context.address, dx, dz);
+            const int32_t direction = call::math_atan2_fixed(dx, dz);
             const uint32_t towardsPoint = static_cast<uint16_t>(direction);
             const int16_t relative = static_cast<int16_t>(load<int16_t>(holderAi + kAiAimAngle) - towardsPoint);
             const math::SineCosine sc = math::fsca_sin_cos(static_cast<uint32_t>(static_cast<int32_t>(relative)));

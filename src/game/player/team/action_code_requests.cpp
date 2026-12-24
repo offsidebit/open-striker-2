@@ -13,6 +13,7 @@
 #include "guest.h"
 #include "math/current_matrix.h"
 #include "math/fsca.h"
+#include "math/functions.h"
 #include "player/ball/functions.h"
 #include "player/fields.h"
 #include "player/functions.h"
@@ -98,7 +99,7 @@ int32_t try_request_action_30_31(uint32_t code, ContextPointer context) {
     const float x = (kFocusWeight * focusX + partnerX * kPartnerWeight) / kWeightSum;
     const float focusZ = load<float>(focus + kPlayerZ), partnerZ = load<float>(partner + kPlayerZ);
     const float z = (kFocusWeight * focusZ + partnerZ * kPartnerWeight) / kWeightSum;
-    const int32_t angle = static_cast<int16_t>(context_angle(context, partnerX - focusX, partnerZ - focusZ));
+    const int32_t angle = static_cast<int16_t>(call::math_atan2_fixed(partnerX - focusX, partnerZ - focusZ));
 
     g_cpu.fpul = static_cast<uint32_t>(angle);
     const math::SineCosine toPartner = math::fsca_sin_cos(static_cast<uint32_t>(angle));

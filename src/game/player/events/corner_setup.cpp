@@ -128,10 +128,9 @@ void set_piece_setup_corner(uint32_t event, ContextPointer context) {
     }
 
     // The direction from the spot to (aim x, 0).
-    const uint32_t routine = load<uint32_t>(context.address + kCtxDirection);
     const float dz = 0.0f - spot_z();
     const float dx = aimX - spot_x();
-    store<int16_t>(event + kEventDirection, static_cast<int16_t>(call_game<uint32_t>(routine, dx, dz)));
+    store<int16_t>(event + kEventDirection, static_cast<int16_t>(static_cast<uint32_t>(call::math_atan2_fixed(dx, dz))));
 
     // The slot order: entry i of the chosen table row names a slot byte; that byte's word gets i.
     const int8_t side = spot_z() > 0.0f ? load<int8_t>(team + kTeamSideA) : load<int8_t>(team + kTeamSideB);

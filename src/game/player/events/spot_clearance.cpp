@@ -120,7 +120,7 @@ void set_piece_clear_spot_area(uint32_t event, ContextPointer context) {
                     // Out along the line from the spot to 11.15, kept on the pitch.
                     const float awayX = load<float>(frame[kLocalX]) - load<float>(event + kEventSpotX);
                     const float awayZ = load<float>(frame[kLocalZ]) - load<float>(event + kEventSpotZ);
-                    const int32_t heading = context_angle(context, awayX, awayZ);
+                    const int32_t heading = call::math_atan2_fixed(awayX, awayZ);
                     call::math_polar_offset16(static_cast<uint32_t>(static_cast<uint16_t>(heading)), frame[kLocalX],
                               frame[kLocalZ], load<float>(event + kEventSpotX), load<float>(event + kEventSpotZ),
                               kClearance);

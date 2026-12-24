@@ -5,6 +5,7 @@
 // team in mode 3 it raises the speed by 30% instead when the record's heading is within 90 degrees of the team's.
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
 #include "math/heading.h"
 #include "player/ball/functions.h"
 
@@ -90,8 +91,7 @@ void boost_entry_speed(uint32_t record, uint32_t player, ContextPointer context)
         const uint32_t team = team_of(named);
         const float dz = load<float>(entry + kEntryZ) - load<float>(named + kPlayerZ);
         const float dx = load<float>(entry + kEntryX) - load<float>(named + kPlayerX);
-        const uint32_t angleFunction = load<uint32_t>(ctx + kContextAngle);
-        const uint32_t heading = static_cast<uint16_t>(call_game<int32_t>(angleFunction, dx, dz));
+        const uint32_t heading = static_cast<uint16_t>(call::math_atan2_fixed(dx, dz));
         const int8_t aiMode = load<int8_t>(namedAi + kAiMode);
         const int8_t side = load<int8_t>(named + kPlayerSide);
         if (load<uint8_t>(record + kLane) == 2) return;

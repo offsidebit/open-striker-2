@@ -5,6 +5,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
 #include "player/fields.h"
 
 namespace vs2::game::player {
@@ -42,7 +43,7 @@ void team_fit_heading_window(uint32_t record, ContextPointer context) {
         const float pointZ = scale * load<float>(ai + kAiZ);
         const float dz = pointZ - load<float>(record + kRecordZ);
         const float dx = pointX - load<float>(record + kRecordX);
-        const int32_t angle = static_cast<int16_t>(context_angle(context.address, dx, dz));
+        const int32_t angle = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
         const int32_t relative = static_cast<int16_t>(angle - load<int16_t>(record + kRecordHeading));
         const int16_t below = static_cast<int16_t>(relative - kMargin);
         const int16_t above = static_cast<int16_t>(relative + kMargin);
@@ -95,7 +96,7 @@ void team_set_heading_window(uint32_t record, ContextPointer context) {
                                                       : load<int8_t>(team + kTeamBandWithin);
     };
     const auto angle_to = [context](float dx, float dz) {
-        return static_cast<int16_t>(context_angle(context.address, dx, dz));
+        return static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
     };
     // The z offset of the circle of radius 9 at the x offset dx (0 outside it).
     const auto circle_offset = [](float dx) {

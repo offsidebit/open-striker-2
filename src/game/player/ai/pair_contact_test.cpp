@@ -9,6 +9,7 @@
 #include "guest.h"
 #include "last_float.h"
 #include "math/fsca.h"
+#include "math/functions.h"
 #include "player/ai/functions.h"
 
 namespace vs2::game::player {
@@ -59,14 +60,14 @@ constexpr uint32_t kLocalToRelative = 32;        // three floats: second point r
 constexpr uint32_t kLocalFromRelative = 48;      // three floats: first point relative to the player
 
 // Heading from the plan's first point to its second (both copied to the frame first, as the original does).
-uint32_t point_heading(ContextPointer context, uint32_t plan, const GuestFrame& frame) {
+uint32_t point_heading(ContextPointer /*context*/, uint32_t plan, const GuestFrame& frame) {
     const uint32_t to = load<uint32_t>(plan + kPlanTo);
     store<uint32_t>(frame[kLocalToPoint], to);
     const uint32_t from = load<uint32_t>(plan + kPlanFrom);
     store<uint32_t>(frame[kLocalFromPoint], from);
     const float dz = load<float>(to + kPointZ) - load<float>(from + kPointZ);
     const float dx = load<float>(to + kPointX) - load<float>(from + kPointX);
-    return static_cast<uint16_t>(context_angle(context, dx, dz));
+    return static_cast<uint16_t>(call::math_atan2_fixed(dx, dz));
 }
 
 // The candidate's direction: the unit vector of `heading` scaled by the length at `lengthAddress`, then the length
@@ -121,7 +122,7 @@ int32_t pair_contact_test(uint32_t player, uint32_t plan, uint32_t candidate, Co
     // it, and otherwise takes a frame word it never wrote.
     uint32_t heading;
     if (0.0f > load<float>(frame[kLocalDelta + 8])) {
-        heading = static_cast<uint16_t>(context_angle(context, load<float>(frame[kLocalDelta]) + kNegativeZero,
+        heading = static_cast<uint16_t>(call::math_atan2_fixed(load<float>(frame[kLocalDelta]) + kNegativeZero,
                                                       load<float>(frame[kLocalDelta + 4]) + kNegativeZero));
     } else {
         heading = load<uint32_t>(frame[kLocalUnwritten]);

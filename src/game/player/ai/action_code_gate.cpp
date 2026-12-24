@@ -147,9 +147,8 @@ int32_t action_code_position_gate(uint32_t ai, uint32_t player, uint32_t fallbac
             const float third = -1.0f;
             const auto heading = [&]() -> uint32_t {
                 if (0.0f > third) {
-                    const uint32_t angleRoutine = load<uint32_t>(context.address);
                     // The original adds -0.0 to both components on the way in (no change to the values).
-                    return static_cast<uint16_t>(call_game<int32_t>(angleRoutine, dx + -0.0f, dz + -0.0f));
+                    return static_cast<uint16_t>(call::math_atan2_fixed(dx + -0.0f, dz + -0.0f));
                 }
                 return load<uint32_t>(frame[kLocalStaleWord]);
             };

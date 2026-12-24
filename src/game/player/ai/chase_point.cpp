@@ -5,6 +5,7 @@
 // context (r14) is the match context.
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
 #include "player/ai/functions.h"
 #include "player/team/functions.h"
 
@@ -77,8 +78,7 @@ int32_t ai_chase_world_point(uint32_t actor, ContextPointer context) {
     const float dz = load<float>(pointWorld + kWorldPointZ) - side;
     const float dx = load<float>(pointWorld + kWorldPointX) - ahead;
     // The angle function gets the player in its first register, as the original leaves it.
-    const uint32_t angleFunction = load<uint32_t>(ctx + kContextAngle);
-    const int16_t heading = static_cast<int16_t>(call_game<int32_t>(angleFunction, player, dx, dz));
+    const int16_t heading = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
     store<int16_t>(local, heading);
     call::ai_steer_to_point(actor, kSteerMode, static_cast<uint32_t>(static_cast<uint16_t>(heading)), ahead,
                     side);

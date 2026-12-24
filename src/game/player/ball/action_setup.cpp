@@ -15,6 +15,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
 #include "player/ai/functions.h"
 #include "player/ball/functions.h"
 #include "player/motion/functions.h"
@@ -144,7 +145,7 @@ uint16_t spread(int32_t difference) { return static_cast<uint16_t>(difference >=
 uint32_t heading_to_target_point(const Setup& s) {
     const float dz = load<float>(s.side_entry() + kEntryTargetZ) - load<float>(s.player + kPlayerZ);
     const float dx = load<float>(s.side_entry() + kEntryTargetX) - load<float>(s.player + kPlayerX);
-    return static_cast<uint16_t>(static_cast<int16_t>(context_angle(s.context, dx, dz)));
+    return static_cast<uint16_t>(static_cast<int16_t>(call::math_atan2_fixed(dx, dz)));
 }
 
 // By how far the record's heading is from the AI facing: beyond 12287 one profile, else by whether the player is

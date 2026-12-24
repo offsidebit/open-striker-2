@@ -7,6 +7,7 @@
 #include "engine/functions.h"
 #include "guest.h"
 #include "match/functions.h"
+#include "math/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -38,8 +39,7 @@ uint32_t step_heading_to_track(uint32_t player, ContextPointer context) {
     }
     const float dz = load<float>(pointZ) - load<float>(player + kPlayerZ);
     const float dx = load<float>(pointX) - load<float>(player + kPlayerX);
-    const uint32_t angleFunction = load<uint32_t>(context.address + kContextAngle);
-    const int16_t angle = static_cast<int16_t>(call_game<int32_t>(angleFunction, dx, dz));
+    const int16_t angle = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
     return call::s16_step_toward_masked(load<uint32_t>(player + kPlayerHeading),
                                static_cast<uint32_t>(static_cast<uint16_t>(angle)), kMaxStep);
 }

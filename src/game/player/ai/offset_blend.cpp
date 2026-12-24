@@ -23,7 +23,7 @@ constexpr uint32_t kPlayerHeading = 44;  // word
 // the direction of the angle routine on the shifted row (added to or subtracted from the anchor's heading,
 // `reverse` selects the sign). While the clock is below 30 a second offset from the placed player's own position
 // toward that spot, scaled by clock / 30, refines it. Finally the placed player gets the anchor's heading.
-void blend_offset(uint32_t anchor, uint32_t placed, uint32_t reverse, ContextPointer context) {
+void blend_offset(uint32_t anchor, uint32_t placed, uint32_t reverse, ContextPointer /*context*/) {
     constexpr float kClockMax = 30.0f;
     constexpr float kClockMin = 1.0f;
     constexpr float kRampStart = 19.0f;
@@ -43,8 +43,7 @@ void blend_offset(uint32_t anchor, uint32_t placed, uint32_t reverse, ContextPoi
     const float squared = (0.0f - row_a) * (0.0f - row_a) + (0.0f - row_b) * (0.0f - row_b);
     const float length = kCoincident > squared ? 0.0f : std::sqrt(squared);
 
-    const uint32_t angle_routine = load<uint32_t>(context.address);
-    const int32_t routine_angle = static_cast<int16_t>(call_game<int32_t>(angle_routine, row_b, row_a));
+    const int32_t routine_angle = static_cast<int16_t>(call::math_atan2_fixed(row_b, row_a));
     const uint32_t heading = load<uint32_t>(anchor + kPlayerHeading);
     const uint32_t angle =
         reverse != 0 ? heading - static_cast<uint32_t>(routine_angle) : heading + static_cast<uint32_t>(routine_angle);
@@ -58,7 +57,7 @@ void blend_offset(uint32_t anchor, uint32_t placed, uint32_t reverse, ContextPoi
         const float gap = kCoincident > squared_b ? 0.0f : std::sqrt(squared_b);
         const float to_z = load<float>(frame[4]) - load<float>(placed + kPlayerZ);
         const float to_x = load<float>(frame[0]) - load<float>(placed + kPlayerX);
-        const int32_t second = static_cast<int16_t>(call_game<int32_t>(angle_routine, to_x, to_z));
+        const int32_t second = static_cast<int16_t>(call::math_atan2_fixed(to_x, to_z));
         const float fraction = clock / kClockMax;
         call::math_polar_offset16(static_cast<uint32_t>(second) & 0xFFFF, frame[0], frame[4],
                         load<float>(placed + kPlayerX), load<float>(placed + kPlayerZ), gap * fraction);

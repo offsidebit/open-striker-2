@@ -17,6 +17,7 @@
 #include "libc/runtime.h"
 #include "match/functions.h"
 #include "math/fsca.h"
+#include "math/functions.h"
 #include "player/action_word.h"
 #include "player/ai/functions.h"
 
@@ -115,9 +116,8 @@ int32_t action_decider_first(uint32_t slot, uint32_t player, ContextPointer cont
 
     const auto angle_of = [&](uint32_t direction) -> uint32_t {
         if (0.0f > load<float>(direction + kDirectionFlag)) {
-            const uint32_t angleFunction = load<uint32_t>(ctx + kContextAngle);
-            return call_game<uint32_t>(angleFunction, load<float>(direction + kDirectionX) + kMinusZero,
-                                       load<float>(direction + kDirectionZ) + kMinusZero) &
+            return static_cast<uint32_t>(call::math_atan2_fixed(load<float>(direction + kDirectionX) + kMinusZero,
+                                       load<float>(direction + kDirectionZ) + kMinusZero)) &
                    0xFFFF;
         }
         return load<uint32_t>(direction + kDirectionAngle);

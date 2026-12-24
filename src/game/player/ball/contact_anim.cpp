@@ -5,6 +5,7 @@
 #include "guest.h"
 #include "libc/runtime.h"
 #include "match/functions.h"
+#include "math/functions.h"
 #include "player/fields.h"
 #include "player/functions.h"
 
@@ -41,13 +42,12 @@ uint32_t ball_contact_anim_for_point(uint32_t player, uint32_t mirrorOut, float 
     const uint32_t sectors = key + kKeySectors;
 
     const uint32_t world = ctx.world();
-    const uint32_t routine = load<uint32_t>(context.address);  // the context's direction routine (dx, dz)
     store<uint32_t>(frame[kLocalWorld], world);
     const uint32_t ball = load<uint32_t>(world + kWorldBall);
     store<uint32_t>(frame[kLocalFirst], ball);
     const float dz = load<float>(ball + kSampleZ) - load<float>(frame[kLocalZ]);
     const float dx = load<float>(ball + kSampleX) - load<float>(frame[kLocalX]);
-    const int32_t direction = static_cast<int16_t>(call_game<int32_t>(routine, dx, dz));
+    const int32_t direction = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
     const int32_t relative = static_cast<int16_t>(direction - load<int16_t>(ai + kAiHeading));
     call::map_cell_lookup_pair(relative, frame[kLocalSector], frame[kLocalWord]);
 

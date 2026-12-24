@@ -205,7 +205,7 @@ void pick_aim(uint32_t record, uint32_t player, uint32_t team, ContextPointer co
         if (opponentDistance > kMateClearance) {
             const float dz = load<float>(mate + kPlayerZ) - load<float>(player + kPlayerZ);
             const float dx = load<float>(mate + kPlayerX) - load<float>(player + kPlayerX);
-            const int16_t heading = static_cast<int16_t>(context_angle(context, dx, dz));
+            const int16_t heading = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
             const int16_t side =
                 static_cast<int16_t>(static_cast<uint16_t>(heading) - load<int16_t>(team + kTeamHeadingRef));
             store<uint32_t>(record + kRecordAimHeading,

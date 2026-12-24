@@ -3,6 +3,7 @@
 // of the records are named by offset because their purpose has not been established beyond what is used here.
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
 #include "player/player.h"
 #include "player/zones/functions.h"
 
@@ -54,8 +55,7 @@ int32_t claim_decision(uint32_t first, uint32_t second, ContextPointer context) 
     // Angle from the first player's goal to its position, against the second team's heading.
     const float dz = load<float>(first + kPlayerZ) - load<float>(first + kPlayerGoalZ);
     const float dx = load<float>(first + kPlayerX) - load<float>(first + kPlayerGoalX);
-    const uint32_t angle_routine = load<uint32_t>(context.address);
-    const uint32_t angle = static_cast<uint16_t>(static_cast<int16_t>(call_game<int32_t>(angle_routine, dx, dz)));
+    const uint32_t angle = static_cast<uint16_t>(static_cast<int16_t>(call::math_atan2_fixed(dx, dz)));
     const int32_t heading = load<int16_t>(team_second + kTeamHeading);
     const int32_t difference = static_cast<int16_t>(heading - static_cast<int32_t>(angle));
     const uint32_t gap = static_cast<uint16_t>(difference >= 0 ? difference : -difference);

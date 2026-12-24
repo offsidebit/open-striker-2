@@ -1,6 +1,7 @@
 // Checks on whether a following record still has a usable target.
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
 #include "player/ai/functions.h"
 #include "player/fields.h"
 #include "player/player.h"
@@ -42,7 +43,7 @@ int32_t ai_follow_needs_retarget(uint32_t record, ContextPointer context) {
         const uint32_t other = load<uint32_t>(context.address + kCtxPlayers + 4 * load<uint32_t>(frame[kOutFirst]));
         const float dx = load<float>(other + kPlayerX) - load<float>(player + kPlayerX);
         const float dz = load<float>(other + kPlayerZ) - load<float>(player + kPlayerZ);
-        const int32_t angle = static_cast<int16_t>(context_angle(context, dx, dz));
+        const int32_t angle = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
         const int32_t heading = load<int16_t>(load<uint32_t>(frame[kSavedRecord]) + kRecordHeading);
         const int32_t turn = static_cast<int16_t>(angle - heading);
         if (static_cast<uint16_t>(turn >= 0 ? turn : -turn) > kTurnLimit) return 1;

@@ -53,8 +53,7 @@ void shot_choose_aim(uint32_t record, uint32_t player, ContextPointer context) {
     const uint32_t keeper =
         load<uint32_t>(context.address + kContextPlayers + 4 * load<uint32_t>(otherTeam + kTeamFirstListed));
     auto angle_to = [&](float dx, float dz) {
-        const uint32_t routine = load<uint32_t>(context.address);  // the context's direction routine (dx, dz)
-        return static_cast<uint32_t>(static_cast<uint16_t>(call_game<int32_t>(routine, dx, dz)));
+        return static_cast<uint32_t>(static_cast<uint16_t>(call::math_atan2_fixed(dx, dz)));
     };
     {
         const float postZ = load<float>(team + kTeamFirstPost) * kHalfGoalWidth;

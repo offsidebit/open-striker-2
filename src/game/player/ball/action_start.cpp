@@ -5,6 +5,7 @@
 // predicted point) and the update of the record's heading.
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
 #include "player/ai/functions.h"
 #include "player/ball/functions.h"
 #include "player/functions.h"
@@ -260,7 +261,6 @@ void ball_action_heading(uint32_t record, uint32_t player, ContextPointer contex
 
     // The heading from the ball to the float pair at `point` of this side's entry.
     const auto aim_from_ball = [&](uint32_t point, uint32_t sideSlot, uint32_t worldSlot, uint32_t ballSlot) {
-        const uint32_t angleFunction = load<uint32_t>(ctx + kContextAngle);
         const int32_t side = load<int8_t>(player + kPlayerTeamIndex);
         const uint32_t sideEntry =
             record + static_cast<uint32_t>(multiply_s16(kEntrySize, static_cast<uint32_t>(side)));
@@ -271,7 +271,7 @@ void ball_action_heading(uint32_t record, uint32_t player, ContextPointer contex
         store<uint32_t>(ballSlot, ball);
         const float dz = load<float>(sideEntry + point + 4) - load<float>(ball + kBallZ);
         const float dx = load<float>(sideEntry + point) - load<float>(ball + kBallX);
-        const int16_t angle = static_cast<int16_t>(call_game<int32_t>(angleFunction, dx, dz));
+        const int16_t angle = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
         store<uint32_t>(record + kRecordHeading, static_cast<uint16_t>(angle));
     };
 

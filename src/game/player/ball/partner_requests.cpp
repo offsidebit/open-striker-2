@@ -3,6 +3,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "math/functions.h"
 #include "player/ball/functions.h"
 #include "player/functions.h"
 #include "player/team/functions.h"
@@ -92,9 +93,8 @@ void player_request_partner_actions(uint32_t team_index, uint32_t player, uint32
     }
     const uint32_t mate = load<uint32_t>(context.address + kContextPlayers + 4 * static_cast<uint32_t>(partner));
     const uint32_t mate_record = load<uint32_t>(mate + kPlayerRecord);
-    const uint32_t angle_routine = load<uint32_t>(context.address + kContextAngleRoutine);
     const int32_t angle = static_cast<int16_t>(
-        call_game<int32_t>(angle_routine, load<float>(player + kPlayerX) - load<float>(mate + kPlayerX),
+        call::math_atan2_fixed(load<float>(player + kPlayerX) - load<float>(mate + kPlayerX),
                            load<float>(player + kPlayerZ) - load<float>(mate + kPlayerZ)));
     store<uint16_t>(frame[4], static_cast<uint16_t>(angle));
     call::player_request_action_with_bit(request, kRequestPartner, kPartnerParameter, kPartnerFlags);

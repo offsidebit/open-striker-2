@@ -142,8 +142,7 @@ int32_t step_turn_to_point(uint32_t record, uint32_t player, ContextPointer cont
     if (0.0f > load<float>(frame[kOffset + 8])) {
         const float z = load<float>(frame[kOffset + 4]) + kNegativeZero;
         const float x = load<float>(frame[kOffset]) + kNegativeZero;
-        const uint32_t angleFunction = load<uint32_t>(ctx + kContextAngle);
-        bearing = static_cast<uint16_t>(static_cast<int16_t>(call_game<int32_t>(angleFunction, x, z)));
+        bearing = static_cast<uint16_t>(static_cast<int16_t>(call::math_atan2_fixed(x, z)));
     } else {
         bearing = load<uint32_t>(frame[kOffset + 12]);
     }

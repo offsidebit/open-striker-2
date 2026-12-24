@@ -8,6 +8,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "match/functions.h"
+#include "math/functions.h"
 #include "math/heading.h"
 #include "player/ai/functions.h"
 #include "player/functions.h"
@@ -93,11 +94,10 @@ int32_t pick_point_and_move(uint32_t player, ContextPointer context) {
     const int32_t ease = static_cast<int32_t>(call::player_ease_heading_to_point(player, 0));
     int32_t mode = kMoveAligned;
     if (load<uint8_t>(ai + kAiStandFlag) != 1) {
-        const uint32_t angle_routine = load<uint32_t>(context.address + kCtxAngleRoutine);
         const float to_z = point_z - load<float>(player + kPlayerZ);
         const float to_x = point_x - load<float>(player + kPlayerX);
         const uint32_t heading =
-            static_cast<uint16_t>(static_cast<int16_t>(call_game<int32_t>(angle_routine, to_x, to_z)));
+            static_cast<uint16_t>(static_cast<int16_t>(call::math_atan2_fixed(to_x, to_z)));
         store<int8_t>(ai + kAiCodeCopy, point_code);
         store<uint32_t>(ai + kAiWordCopy, load<uint32_t>(ai + kAiPointWord));
 

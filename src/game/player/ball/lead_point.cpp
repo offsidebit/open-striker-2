@@ -186,8 +186,7 @@ void receiver_lead_point(uint32_t passerIndex, uint32_t receiverIndex, uint32_t 
             dz = laneZ - aimZ;
             dx = load<float>(frame[28]) - aimX;
         }
-        const uint32_t routine = load<uint32_t>(context.address);  // the context's direction routine (dx, dz)
-        heading = static_cast<uint16_t>(call_game<uint32_t>(routine, dx, dz));
+        heading = static_cast<uint16_t>(static_cast<uint32_t>(call::math_atan2_fixed(dx, dz)));
     }
 
     // While the receiver is marked into a tight spot, turn towards its aim heading and keep the run short.

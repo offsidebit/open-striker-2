@@ -7,6 +7,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "match/functions.h"
+#include "math/functions.h"
 #include "player/ai/functions.h"
 #include "player/fields.h"
 #include "player/functions.h"
@@ -88,9 +89,8 @@ void player_ai_pick_target_point(uint32_t player, ContextPointer context) {
     store<float>(ai + kAiDistance, planar_distance(load<float>(player + kPositionX) - load<float>(pointX),
                                                    load<float>(player + kPositionZ) - load<float>(pointZ)));
     const float towardsZ = load<float>(pointZ) - load<float>(player + kPositionZ);
-    const uint32_t angleRoutine = load<uint32_t>(context.address);
     const float towardsX = load<float>(pointX) - load<float>(player + kPositionX);
-    const int32_t heading = call_game<int32_t>(angleRoutine, towardsX, towardsZ);
+    const int32_t heading = call::math_atan2_fixed(towardsX, towardsZ);
     store<uint32_t>(ai + kAiHeading, static_cast<uint16_t>(heading));
     store<uint32_t>(ai + kAiPointX, load<uint32_t>(pointX));
     store<uint32_t>(ai + kAiPointZ, load<uint32_t>(pointZ));

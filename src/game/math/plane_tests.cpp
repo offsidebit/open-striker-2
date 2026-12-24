@@ -6,11 +6,12 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/fsca.h"
+#include "math/functions.h"
 
 namespace vs2::game::math {
 namespace {
 
-constexpr int32_t kQuarterTurn = 16383;               // binary angle, one less than a quarter turn
+constexpr int32_t kJustUnderQuarter = 16383;               // binary angle, one less than a quarter turn
 constexpr float kMinSquaredLength = 0x1.ad7f28p-24f;  // game value 9.99999941e-08 (0x33D6BF94)
 
 // |angle| of a signed 16-bit angle difference, as the 16-bit value the original compares.
@@ -41,26 +42,26 @@ uint32_t segments_cross(float ax, float az, float bx, float bz, float cx, float 
 // * near >= 0: in front (|relative| <= 16383) at a distance in [near, far];
 // * near < 0: in front within far, or behind within -near;
 // and in every case the sideways offset sin(relative) * distance must not exceed `side` (only that side is limited).
-uint32_t point_in_view_band(uint32_t heading, ContextPointer context, float targetX, float targetZ, float viewerX,
+uint32_t point_in_view_band(uint32_t heading, ContextPointer /*context*/, float targetX, float targetZ, float viewerX,
                             float viewerZ, float near, float far, float side) {
     // The original computes the direction of (dx, dz, -1) through a vector helper inlined here: the third component
     // is a constant -1, so its "planar vector" tests (0 > -1) always hold and are left out. It also adds -0.0 to both
     // components before the direction call, which leaves these differences unchanged.
     const float dx = targetX - viewerX, dz = targetZ - viewerZ;
-    const uint32_t direction = static_cast<uint16_t>(context_angle(context, dx, dz));
+    const uint32_t direction = static_cast<uint16_t>(call::math_atan2_fixed(dx, dz));
     const int32_t relative = static_cast<int16_t>(direction - heading);
     const float distance = kMinSquaredLength > dx * dx + dz * dz ? 0.0f : std::sqrt(dx * dx + dz * dz);
     const int32_t magnitude = angle_magnitude(relative);
 
     if (0.0f > far) {
-        if (magnitude < kQuarterTurn) return 0;
+        if (magnitude < kJustUnderQuarter) return 0;
         if (distance > -near) return 0;
         if (-far > distance) return 0;
     } else if (!(0.0f > near)) {
-        if (magnitude > kQuarterTurn) return 0;
+        if (magnitude > kJustUnderQuarter) return 0;
         if (near > distance) return 0;
         if (distance > far) return 0;
-    } else if (magnitude > kQuarterTurn) {
+    } else if (magnitude > kJustUnderQuarter) {
         if (distance > -near) return 0;
     } else {
         if (distance > far) return 0;
@@ -73,16 +74,16 @@ uint32_t point_in_view_band(uint32_t heading, ContextPointer context, float targ
 // sin(relative) * distance does not exceed `side`. The inlined vector helper's "is it planar" tests compare the
 // constant -1 it has just stored; the branches they never take would read a frame word nothing writes, and are left
 // out. The original keeps `side` and `heading` in its frame.
-uint32_t point_in_front_band(uint32_t target, uint32_t viewer, uint32_t heading, ContextPointer context, float near,
+uint32_t point_in_front_band(uint32_t target, uint32_t viewer, uint32_t heading, ContextPointer /*context*/, float near,
                              float far, float side) {
     const float dx = load<float>(target) - load<float>(viewer);
     const float dz = load<float>(target + 4) - load<float>(viewer + 4);
     const float distance = kMinSquaredLength > dx * dx + dz * dz ? 0.0f : std::sqrt(dx * dx + dz * dz);
     if (!(distance > near)) return 0;
     if (distance > far) return 0;
-    const uint32_t direction = static_cast<uint16_t>(context_angle(context, dx, dz));
+    const uint32_t direction = static_cast<uint16_t>(call::math_atan2_fixed(dx, dz));
     const int32_t relative = static_cast<int16_t>(direction - heading);
-    if (angle_magnitude(relative) >= kQuarterTurn) return 0;
+    if (angle_magnitude(relative) >= kJustUnderQuarter) return 0;
     return fsca_sin_cos(static_cast<uint16_t>(relative)).sin * distance > side ? 0 : 1;
 }
 

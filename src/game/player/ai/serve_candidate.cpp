@@ -82,7 +82,7 @@ int32_t polar_candidate_scan(uint32_t player, uint32_t x, uint32_t z, ContextPoi
         const uint32_t ball = load<uint32_t>(world + kWorldBall);
         const float dz = ballZ - load<float>(frame[kLocalZ]);
         const float dx = load<float>(ball + kBallX) - load<float>(frame[kLocalX]);
-        const uint32_t angle = static_cast<uint16_t>(context_angle(context, dx, dz));
+        const uint32_t angle = static_cast<uint16_t>(call::math_atan2_fixed(dx, dz));
         store<uint32_t>(frame[kLocalAi], angle);
         const math::SineCosine toward = math::fsca_sin_cos(angle);
         store<float>(frame[kLocalSin], toward.sin);

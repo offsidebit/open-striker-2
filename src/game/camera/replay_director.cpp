@@ -601,7 +601,7 @@ Flow place_high_behind_goal(Shot& s) {
 uint16_t heading_past_ball(const Shot& s) {
     constexpr int32_t kTurn = 2048;
     const ReplayCamera& cam = s.camera;
-    const int32_t angle = context_angle(s.context, ball_z(s.context) - cam.look_z(), ball_x(s.context) - cam.look_x());
+    const int32_t angle = call::math_atan2_fixed(ball_z(s.context) - cam.look_z(), ball_x(s.context) - cam.look_x());
     return static_cast<uint16_t>(static_cast<int16_t>(angle) + kTurn);
 }
 

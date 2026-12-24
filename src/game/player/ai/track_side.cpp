@@ -7,6 +7,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "match/functions.h"
+#include "math/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -70,7 +71,7 @@ int32_t ai_track_side_test(uint32_t record, ContextPointer context) {
         if (!(0.0f > load<float>(vector + 8))) return load<uint32_t>(vector + 12);
         const float z = load<float>(vector + 4) + kMinusZero;
         const float x = load<float>(vector) + kMinusZero;
-        const int32_t angle = context_angle(ctx, x, z);
+        const int32_t angle = call::math_atan2_fixed(x, z);
         return static_cast<uint16_t>(static_cast<int16_t>(angle));
     };
     store<int32_t>(difference, static_cast<int16_t>(angle_of(toBall) - heading));

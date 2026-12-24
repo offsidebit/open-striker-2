@@ -165,7 +165,7 @@ int32_t start_move_probe_target(uint32_t player, uint32_t descriptor, ContextPoi
                   frame[kSecondZ]);
         const float dz = load<float>(frame[kSecondZ]) - load<float>(frame[kFirstZ]);
         const float dx = load<float>(frame[kSecondX]) - load<float>(frame[kFirstX]);
-        store<uint32_t>(frame[kSlot0], static_cast<uint16_t>(static_cast<int16_t>(context_angle(ctx, dx, dz))));
+        store<uint32_t>(frame[kSlot0], static_cast<uint16_t>(static_cast<int16_t>(call::math_atan2_fixed(dx, dz))));
         constexpr float kTwo = 2.0f;
         store<float>(frame[kResultZ], (load<float>(frame[kFirstZ]) + load<float>(frame[kSecondZ])) / kTwo);
         store<float>(frame[kResultX], (load<float>(frame[kFirstX]) + load<float>(frame[kSecondX])) / kTwo);

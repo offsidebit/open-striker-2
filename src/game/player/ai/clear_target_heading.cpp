@@ -6,6 +6,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "match/functions.h"
+#include "math/functions.h"
 #include "player/ai/functions.h"
 #include "player/zones/functions.h"
 
@@ -26,8 +27,8 @@ constexpr int32_t kLaneFlag = 1;
 constexpr int32_t kNoPlayer = -2;
 constexpr int32_t kWideWindow = 16383, kNarrowWindow = 12287, kFineWindow = 4095;
 
-uint32_t heading(ContextPointer context, float dx, float dz) {
-    return static_cast<uint16_t>(context_angle(context, dx, dz));
+uint32_t heading(ContextPointer /*context*/, float dx, float dz) {
+    return static_cast<uint16_t>(call::math_atan2_fixed(dx, dz));
 }
 
 int32_t aim_difference(uint32_t ai, uint32_t direction) {

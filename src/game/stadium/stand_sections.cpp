@@ -55,7 +55,7 @@ uint16_t view_heading(ContextPointer context, int32_t offset) {
     const uint32_t camera = load<uint32_t>(context.address + kCamera);
     const float dz = load<float>(camera + kCameraTarget + 8) - load<float>(camera + kCameraPosition + 8);
     const float dx = load<float>(camera + kCameraTarget) - load<float>(camera + kCameraPosition);
-    const int32_t angle = context_angle(context.address, dx, dz);
+    const int32_t angle = call::math_atan2_fixed(dx, dz);
     return static_cast<uint16_t>(static_cast<int16_t>(angle) + offset);
 }
 
