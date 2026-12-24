@@ -5,7 +5,10 @@
 #include <cstdlib>
 #include <cstring>
 #include <map>
-#include <memory>
+#include <new>
+#include <vector>
+#include <emmintrin.h>
+#include <sys/mman.h>
 
 #include "guest.h"
 
@@ -20,20 +23,18 @@ constexpr uint32_t kInlineRecord = 1;       // bit 0 of a record's first word; e
 constexpr uint32_t kBlockTriangles = 0x08;  // separate triangles instead of strips
 constexpr uint32_t kBlockContinues = 0x80;  // after a strip: another one follows, with a count but no flags
 
-struct Entry {
-    std::vector<uint8_t> source;   // the mesh's body as it was when `mesh` was made
-    NativeMesh mesh;
-    bool usable = false;
-    uint32_t load = 0;             // g_load when it was last compared with the game's memory
-    uint32_t usesLeft = 0;         // before it is compared again although nobody announced a change
-    bool unannounced = false;      // it once changed like that: compared every time since
+// A mesh as read_body collects it.
+struct Collected {
+    std::vector<NativeMesh::Block> blocks;
+    std::vector<render::MeshTriangle> triangles;
+    std::vector<uint32_t> records;   // where every vertex's record is
 };
-std::map<uint32_t, std::unique_ptr<Entry>> g_entries;   // by address of the mesh in RAM (offset)
-uint32_t g_load = 1;
 
-// Reads the body of a mesh into `mesh`. Returns false when it does not end where its header says.
-bool read_body(const std::vector<uint8_t>& body, NativeMesh& mesh) {
-    mesh = NativeMesh();
+// Reads the body of a mesh. Returns false when it does not end where its header says.
+bool read_body(const std::vector<uint8_t>& body, Collected& mesh) {
+    mesh.blocks.clear();
+    mesh.triangles.clear();
+    mesh.records.clear();
     const uint32_t size = static_cast<uint32_t>(body.size());
     const auto word_at = [&](uint32_t at) {
         uint32_t w;
@@ -41,9 +42,7 @@ bool read_body(const std::vector<uint8_t>& body, NativeMesh& mesh) {
         return w;
     };
     static std::vector<int32_t> vertexAt;   // by a record's position in words: its vertex, or -1
-    static std::vector<uint32_t> records;   // where every vertex's record is
     vertexAt.assign(size / 4 + 1, -1);
-    records.clear();
 
     uint32_t cursor = 0;
     while (cursor < size) {
@@ -70,9 +69,9 @@ bool read_body(const std::vector<uint8_t>& body, NativeMesh& mesh) {
                 if (data % 4 != 0 || data > size || size - data < kRecordBytes) return false;
                 int32_t& vertex = vertexAt[data / 4];
                 if (vertex < 0) {
-                    if (records.size() > 0xFFFF) return false;
-                    vertex = static_cast<int32_t>(records.size());
-                    records.push_back(data);
+                    if (mesh.records.size() > 0xFFFF) return false;
+                    vertex = static_cast<int32_t>(mesh.records.size());
+                    mesh.records.push_back(data);
                 }
                 corner[0] = corner[1];
                 corner[1] = corner[2];
@@ -100,14 +99,83 @@ bool read_body(const std::vector<uint8_t>& body, NativeMesh& mesh) {
         block.triangles = static_cast<uint32_t>(mesh.triangles.size()) - block.firstTriangle;
         mesh.blocks.push_back(block);
     }
-    if (cursor != size || records.empty()) return false;
+    return cursor == size && !mesh.records.empty();
+}
 
-    mesh.vertexCount = static_cast<uint32_t>(records.size());
-    mesh.vertices.resize((records.size() + 3) / 4);
-    for (size_t i = 0; i < mesh.vertices.size() * 4; ++i) {
+// The meshes' memory, in large pages: a frame visits hundreds of them, each on a page of its own otherwise.
+class MeshMemory {
+public:
+    // `bytes` for a mesh, or null when it is full.
+    NativeMesh* allocate(uint32_t bytes) {
+        const uint32_t lines = (bytes + kLine - 1) / kLine;
+        if (lines < free_.size() && !free_[lines].empty()) {
+            void* const at = free_[lines].back();
+            free_[lines].pop_back();
+            return new (at) NativeMesh();
+        }
+        if (!start_) {
+            // Reserved here and given memory by the system as it is used.
+            void* const area = mmap(nullptr, kBytes + kLargePage, PROT_READ | PROT_WRITE,
+                                    MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+            if (area == MAP_FAILED) return nullptr;
+            start_ = reinterpret_cast<uint8_t*>((reinterpret_cast<uintptr_t>(area) + kLargePage - 1) & ~(kLargePage - 1));
+            madvise(start_, kBytes, MADV_HUGEPAGE);
+        }
+        if (kBytes - used_ < lines * kLine) return nullptr;
+        void* const at = start_ + used_;
+        used_ += lines * kLine;
+        return new (at) NativeMesh();
+    }
+    // The mesh is not used any more, except by lists built in RAM that were not sent yet: they are sent within the
+    // frame, so its memory waits for many more to be released before it is used again.
+    void release(NativeMesh* mesh) {
+        mesh->address = 0;
+        NativeMesh*& waiting = waiting_[next_++ % kWaiting];
+        if (waiting) {
+            const uint32_t lines = (waiting->bytes + kLine - 1) / kLine;
+            if (free_.size() <= lines) free_.resize(lines + 1);
+            free_[lines].push_back(waiting);
+        }
+        waiting = mesh;
+    }
+
+private:
+    static constexpr size_t kLine = 64, kLargePage = 2u << 20, kBytes = 64u << 20, kWaiting = 4096;
+    uint8_t* start_ = nullptr;
+    size_t used_ = 0;
+    std::vector<std::vector<void*>> free_;   // by size in lines
+    NativeMesh* waiting_[kWaiting] = {};
+    size_t next_ = 0;
+};
+MeshMemory g_memory;
+
+// Makes the mesh from its body, or one that says it does not have the usual form. Null when there is no memory left.
+NativeMesh* make_mesh(const std::vector<uint8_t>& body) {
+    static Collected from;   // storage reused
+    const bool usual = read_body(body, from);
+    if (!usual) from = Collected();
+    const auto aligned = [](size_t bytes) { return static_cast<uint32_t>((bytes + 15) & ~size_t{15}); };
+    const size_t groups = (from.records.size() + 3) / 4;
+    const uint32_t trianglesAt = aligned(sizeof(NativeMesh) + from.blocks.size() * sizeof(NativeMesh::Block));
+    const uint32_t verticesAt = aligned(trianglesAt + from.triangles.size() * sizeof(render::MeshTriangle));
+    const uint32_t bytes = static_cast<uint32_t>(verticesAt + groups * sizeof(NativeMesh::Vertices));
+    NativeMesh* const mesh = g_memory.allocate(bytes);
+    if (!mesh) return nullptr;
+    mesh->bytes = bytes;
+    mesh->vertexCount = static_cast<uint32_t>(from.records.size());
+    mesh->blockCount = static_cast<uint32_t>(from.blocks.size());
+    mesh->trianglesAt = trianglesAt;
+    mesh->verticesAt = verticesAt;
+    if (!usual) return mesh;
+    uint8_t* const start = reinterpret_cast<uint8_t*>(mesh);
+    std::memcpy(start + sizeof(NativeMesh), from.blocks.data(), from.blocks.size() * sizeof(NativeMesh::Block));
+    if (!from.triangles.empty())
+        std::memcpy(start + trianglesAt, from.triangles.data(), from.triangles.size() * sizeof(render::MeshTriangle));
+    auto* const vertices = reinterpret_cast<NativeMesh::Vertices*>(start + verticesAt);
+    for (size_t i = 0; i < groups * 4; ++i) {
         float f[8];
-        std::memcpy(f, &body[records[std::min(i, records.size() - 1)]], sizeof f);
-        NativeMesh::Vertices& v = mesh.vertices[i / 4];
+        std::memcpy(f, &body[from.records[std::min(i, from.records.size() - 1)]], sizeof f);
+        NativeMesh::Vertices& v = vertices[i / 4];
         const size_t lane = i % 4;
         v.x[lane] = f[0];
         v.y[lane] = f[1];
@@ -118,66 +186,111 @@ bool read_body(const std::vector<uint8_t>& body, NativeMesh& mesh) {
         v.u[lane] = f[6];
         v.v[lane] = f[7];
     }
-    return true;
+    return mesh;
 }
+
+struct Entry {
+    std::vector<uint8_t> source;   // the mesh's body as it was when `mesh` was made
+    NativeMesh* mesh = nullptr;
+    bool unannounced = false;      // it once changed without notice: compared every time since
+};
+std::map<uint32_t, Entry> g_entries;   // by address in RAM
+uint32_t g_load = 1;
+NativeMesh* g_previous = nullptr;      // the mesh asked for last
+
+// Compares the entry with the game's memory and makes the mesh again if it differs.
+NativeMesh* refresh(uint32_t at, const uint8_t* body, uint32_t size, bool alwaysCompare) {
+    constexpr uint32_t kUsesUnchecked = 32;
+    Entry& entry = g_entries[at];
+    if (!entry.mesh || entry.source.size() != size || std::memcmp(entry.source.data(), body, size) != 0) {
+        if (entry.mesh) {
+            if (entry.mesh->load == g_load) {
+                entry.unannounced = true;
+                if (alwaysCompare) std::fprintf(stderr, "[mesh] %08X changed without notice\n", at);
+            }
+            if (g_previous == entry.mesh) g_previous = nullptr;
+            g_memory.release(entry.mesh);
+        }
+        entry.source.assign(body, body + size);
+        entry.mesh = make_mesh(entry.source);
+        if (!entry.mesh) return nullptr;
+        entry.mesh->address = at;
+    }
+    entry.mesh->load = g_load;
+    entry.mesh->usesLeft = entry.unannounced ? 0 : kUsesUnchecked + (at >> 4) % kUsesUnchecked;   // not all at once
+    return entry.mesh;
+}
+
+// The disc drive filled this stretch: what was there is gone.
+void disc_data_arrived(uint32_t address, uint32_t bytes);
 
 }  // namespace
 
 const NativeMesh* native_mesh_at(uint32_t address) {
-    struct Recent {
-        uint32_t address = 0;
-        Entry* entry = nullptr;
-    };
-    static Recent recent[8192];
     static const bool alwaysCompare = std::getenv("VS2_MESH_CHECK") != nullptr;
-    constexpr uint32_t kUsesUnchecked = 32;
-
-    Recent& slot = recent[((address >> 3) ^ (address >> 15)) % 8192];
-    if (slot.address == address && slot.entry->load == g_load && slot.entry->usesLeft != 0 && !alwaysCompare) {
-        --slot.entry->usesLeft;
-        return slot.entry->usable ? &slot.entry->mesh : nullptr;
-    }
-    const uint32_t size = load<uint32_t>(address + kBodySizeOffset);
-    const uint32_t start = (address + kBodyOffset) & kRamMask;
-    if (!is_ram(address) || size == 0 || size > kMaxBody || size % 4 != 0 || start + size > kRamBytes) return nullptr;
-    const uint8_t* const body = g_ram + start;
-
-    if (slot.address != address) {
-        std::unique_ptr<Entry>& entry = g_entries[address & kRamMask];
-        if (!entry) entry = std::make_unique<Entry>();
-        slot = {address, entry.get()};
-    }
-    Entry& entry = *slot.entry;
-    if (entry.source.size() != size || std::memcmp(entry.source.data(), body, size) != 0) {
-        if (entry.load == g_load) {
-            entry.unannounced = true;
-            if (alwaysCompare) std::fprintf(stderr, "[mesh] %08X changed without notice\n", address);
+    if (!is_ram(address)) return nullptr;
+    const uint32_t at = address & kRamMask;
+    // The game draws much the same meshes in the same order every frame.
+    NativeMesh* mesh = g_previous ? g_previous->next : nullptr;
+    if (!mesh || mesh->address != at) {
+        static NativeMesh* recent[8192];
+        NativeMesh*& slot = recent[((at >> 3) ^ (at >> 15)) % 8192];
+        if (!slot || slot->address != at) {
+            const auto found = g_entries.find(at);
+            slot = found == g_entries.end() ? nullptr : found->second.mesh;
         }
-        // Lists built in RAM may still refer to the triangles until they are sent, within the frame.
-        static std::vector<NativeMesh> replaced(4096);
-        static size_t next = 0;
-        replaced[next++ % replaced.size()] = std::move(entry.mesh);
-        entry.source.assign(body, body + size);
-        entry.usable = read_body(entry.source, entry.mesh);
+        mesh = slot;
     }
-    entry.load = g_load;
-    entry.usesLeft = entry.unannounced ? 0 : kUsesUnchecked + (address >> 4) % kUsesUnchecked;   // not all at once
-    return entry.usable ? &entry.mesh : nullptr;
+    if (!mesh || mesh->load != g_load || mesh->usesLeft == 0 || alwaysCompare) {
+        const uint32_t size = load<uint32_t>(address + kBodySizeOffset);
+        if (size == 0 || size > kMaxBody || size % 4 != 0 || at + kBodyOffset + size > kRamBytes) return nullptr;
+        mesh = refresh(at, g_ram + at + kBodyOffset, size, alwaysCompare);
+        if (!mesh) return nullptr;
+    } else {
+        --mesh->usesLeft;
+    }
+    if (g_previous) g_previous->next = mesh;
+    g_previous = mesh;
+    if (const char* const following = reinterpret_cast<const char*>(mesh->next)) {
+        _mm_prefetch(following, _MM_HINT_T0);
+        _mm_prefetch(following + 64, _MM_HINT_T0);
+        _mm_prefetch(following + 128, _MM_HINT_T0);
+    }
+    return mesh->vertexCount != 0 ? mesh : nullptr;
 }
 
-void native_meshes_written(uint32_t address, uint32_t bytes) {
+namespace {
+
+// Calls `f` with every entry whose mesh has some of the bytes.
+template <typename F>
+void for_entries_at(uint32_t address, uint32_t bytes, F f) {
     const uint32_t begin = address & kRamMask, end = begin + bytes;
     auto it = g_entries.lower_bound(begin < kMaxBody + kBodyOffset ? 0 : begin - kMaxBody - kBodyOffset);
-    for (; it != g_entries.end() && it->first < end; ++it) {
-        Entry& entry = *it->second;
-        if (it->first + kBodyOffset + entry.source.size() > begin) entry.load = 0;
+    while (it != g_entries.end() && it->first < end) {
+        const auto entry = it++;
+        if (entry->first + kBodyOffset + entry->second.source.size() > begin) f(entry);
     }
+}
+
+void disc_data_arrived(uint32_t address, uint32_t bytes) {
+    for_entries_at(address, bytes, [](auto entry) {
+        if (NativeMesh* const mesh = entry->second.mesh) {
+            if (g_previous == mesh) g_previous = nullptr;
+            g_memory.release(mesh);
+        }
+        g_entries.erase(entry);
+    });
+}
+[[maybe_unused]] const bool g_registered = (g_discDataArrived = disc_data_arrived, true);
+
+}  // namespace
+
+void native_meshes_written(uint32_t address, uint32_t bytes) {
+    for_entries_at(address, bytes, [](auto entry) {
+        if (entry->second.mesh) entry->second.mesh->load = 0;
+    });
 }
 
 void native_meshes_loaded() { ++g_load; }
-
-namespace {
-[[maybe_unused]] const bool g_registered = (g_discDataArrived = native_meshes_written, true);
-}
 
 }  // namespace vs2::game::gfx

@@ -1092,8 +1092,8 @@ bool ModelDrawer::transform_mesh() {
     const __m128 highX = _mm_set1_ps(highlight_.x), highY = _mm_set1_ps(highlight_.y), highZ = _mm_set1_ps(highlight_.z);
     __m128 nearest = zero;
     float* out = &space.vertices[0].x;
-    for (size_t group = 0; group < mesh.vertices.size(); ++group) {
-        const NativeMesh::Vertices& in = mesh.vertices[group];
+    for (size_t group = 0; group < (mesh.vertexCount + 3) / 4; ++group) {
+        const NativeMesh::Vertices& in = mesh.vertices()[group];
         const __m128 px = _mm_load_ps(in.x), py = _mm_load_ps(in.y), pz = _mm_load_ps(in.z);
         __m128 inverseW = _mm_div_ps(one, row(0, px, py, pz));
         __m128 x = _mm_mul_ps(row(1, px, py, pz), inverseW), y = _mm_mul_ps(row(2, px, py, pz), inverseW);
@@ -1152,22 +1152,22 @@ bool ModelDrawer::transform_mesh() {
 bool ModelDrawer::emit_mesh_block() {
     const NativeMesh& mesh = *mesh_;
     // The blocks before this one may have been clipped instead.
-    while (meshBlock_ < mesh.blocks.size() && meshBody_ + mesh.blocks[meshBlock_].begin < cursor_) ++meshBlock_;
-    if (meshBlock_ >= mesh.blocks.size() || meshBody_ + mesh.blocks[meshBlock_].begin != cursor_ ||
+    while (meshBlock_ < mesh.blockCount && meshBody_ + mesh.blocks()[meshBlock_].begin < cursor_) ++meshBlock_;
+    if (meshBlock_ >= mesh.blockCount || meshBody_ + mesh.blocks()[meshBlock_].begin != cursor_ ||
         (!meshReady_ && !transform_mesh())) {
         mesh_ = nullptr;
         return false;
     }
     meshReady_ = true;
-    const NativeMesh::Block& block = mesh.blocks[meshBlock_++];
+    const NativeMesh::Block& block = mesh.blocks()[meshBlock_++];
     const Shading mode = shading();
     if (mode != Shading::Highlight) {   // what the original's registers hold afterwards (see emit_vertices)
         const MatrixColumns matrix;
         const auto transformed = [&](uint16_t i) {
-            const NativeMesh::Vertices& v = mesh.vertices[i / 4];
+            const NativeMesh::Vertices& v = mesh.vertices()[i / 4];
             return matrix.transform(v.x[i % 4], v.y[i % 4], v.z[i % 4]);
         };
-        const float u = mesh.vertices[block.last / 4].u[block.last % 4];
+        const float u = mesh.vertices()[block.last / 4].u[block.last % 4];
         if (block.records % 2 == 0) {
             const Vec4 t = transformed(block.last);
             highlight_ = {t.x, t.y, mode == Shading::Lit ? u : t.z};
@@ -1179,7 +1179,7 @@ bool ModelDrawer::emit_mesh_block() {
             if (mode == Shading::Lit) highlight_.z = u;
         }
     }
-    const render::MeshTriangle* const triangles = mesh.triangles.data() + block.firstTriangle;
+    const render::MeshTriangle* const triangles = mesh.triangles() + block.firstTriangle;
     if (fifo_)
         ta_native_mesh_triangles(meshFirst_, triangles, block.triangles, meshNearest_);
     else
