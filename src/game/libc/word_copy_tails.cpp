@@ -17,7 +17,7 @@ namespace {
 // (untouched by the empty entry), r3 popped.
 void copy_ladder_tail(Sh4Ctx& cpu, uint32_t words) {
     if (words != 0) cpu.r[0] = copy_words_unrolled(cpu.r[1], cpu.r[2], 4 * words);
-    cpu.r[3] = load<uint32_t>(cpu.r[15]);
+    cpu.r[3] = bus::load<uint32_t>(cpu.r[15]);
     cpu.r[15] += 4;
 }
 

@@ -24,8 +24,8 @@ constexpr uint32_t kDisplayBit = 8;
 // Points both store-queue area registers at the list write position, copies `bytes` bytes of vertex data from
 // `source` into the queue and flushes it (twice for a 64-byte copy: both 32-byte queues).
 void copy_to_queue(uint32_t writePosition, uint32_t source, uint32_t bytes) {
-    store<uint32_t>(kQueueAreaControl0, writePosition >> kQueueAreaShift);
-    store<uint32_t>(kQueueAreaControl1, writePosition >> kQueueAreaShift);
+    bus::store<uint32_t>(kQueueAreaControl0, writePosition >> kQueueAreaShift);
+    bus::store<uint32_t>(kQueueAreaControl1, writePosition >> kQueueAreaShift);
     uint32_t queue = (kStoreQueueOffsetMask & writePosition) | kStoreQueueBase;
     call::sq_copy_vertex_block(queue, source, bytes);
     mem_pref(queue);
@@ -40,32 +40,32 @@ void copy_to_queue(uint32_t writePosition, uint32_t source, uint32_t bytes) {
 // kmStartVertexStrip @0C0515E0(strip): `strip` is {write positions, source pointer, pointer to {list index, byte
 // count}}; copies the source's `count` bytes to the list. Returns 0.
 uint32_t km_start_vertex_strip(uint32_t strip) {
-    const uint32_t request = load<uint32_t>(strip + 8);
-    const uint32_t slotWord = load<uint32_t>(request);
-    const uint32_t bytes = load<uint32_t>(request + 4);
+    const uint32_t request = bus::load<uint32_t>(strip + 8);
+    const uint32_t slotWord = bus::load<uint32_t>(request);
+    const uint32_t bytes = bus::load<uint32_t>(request + 4);
     const uint32_t slot = slotWord << 2;
-    const uint32_t table = load<uint32_t>(strip);
-    const uint32_t source = load<uint32_t>(strip + 4);
-    const uint32_t writePosition = load<uint32_t>(slot + table);
+    const uint32_t table = bus::load<uint32_t>(strip);
+    const uint32_t source = bus::load<uint32_t>(strip + 4);
+    const uint32_t writePosition = bus::load<uint32_t>(slot + table);
     copy_to_queue(writePosition, source, bytes);
     const uint32_t advance = (bytes >> 2) << 2;
-    const uint32_t listBase = load<uint32_t>(strip);
+    const uint32_t listBase = bus::load<uint32_t>(strip);
     const uint32_t address = slot + listBase;
-    store<uint32_t>(address, load<uint32_t>(address) + advance);
+    bus::store<uint32_t>(address, bus::load<uint32_t>(address) + advance);
     return 0;
 }
 
 // kmSetVertex @0C051644(strip, source, owner, bytes): as kmStartVertexStrip for the list the first word of the
 // request designates and `bytes` of vertex data at `source`; also stores `owner` in the word at 0C20F38C. Returns 0.
 uint32_t km_set_vertex(uint32_t strip, uint32_t source, uint32_t owner, uint32_t bytes) {
-    store<uint32_t>(kStripOwnerWord, owner);
-    const uint32_t slot = load<uint32_t>(load<uint32_t>(strip + 8)) << 2;
-    const uint32_t writePosition = load<uint32_t>(slot + load<uint32_t>(strip));
+    bus::store<uint32_t>(kStripOwnerWord, owner);
+    const uint32_t slot = bus::load<uint32_t>(bus::load<uint32_t>(strip + 8)) << 2;
+    const uint32_t writePosition = bus::load<uint32_t>(slot + bus::load<uint32_t>(strip));
     copy_to_queue(writePosition, source, bytes);
     const uint32_t advance = static_cast<uint32_t>(static_cast<int32_t>(bytes) >> 2) << 2;
-    const uint32_t listBase = load<uint32_t>(strip);
+    const uint32_t listBase = bus::load<uint32_t>(strip);
     const uint32_t address = slot + listBase;
-    store<uint32_t>(address, load<uint32_t>(address) + advance);
+    bus::store<uint32_t>(address, bus::load<uint32_t>(address) + advance);
     return 0;
 }
 
@@ -92,28 +92,28 @@ uint32_t tex_free_memory_list(uint32_t firstBank, uint32_t secondBank, uint32_t 
     const auto walk = [](uint32_t bank) {
         Bank total;
         const auto add = [&](uint32_t piece, uint32_t& sum) {
-            const uint32_t size = load<uint32_t>(piece + kPieceSize);
+            const uint32_t size = bus::load<uint32_t>(piece + kPieceSize);
             if (static_cast<int32_t>(size) > total.largest) total.largest = static_cast<int32_t>(size);
             sum += size;
         };
-        for (uint32_t piece = load<uint32_t>(bank + kBankFreeList); piece != 0; piece = load<uint32_t>(piece + kPieceNext))
+        for (uint32_t piece = bus::load<uint32_t>(bank + kBankFreeList); piece != 0; piece = bus::load<uint32_t>(piece + kPieceNext))
             add(piece, total.free);
-        for (uint32_t piece = load<uint32_t>(bank); piece != 0; piece = load<uint32_t>(piece + kPieceNext))
-            if ((load<uint16_t>(piece) & kPieceKept) == 0) add(piece, total.reclaimable);
+        for (uint32_t piece = bus::load<uint32_t>(bank); piece != 0; piece = bus::load<uint32_t>(piece + kPieceNext))
+            if ((bus::load<uint16_t>(piece) & kPieceKept) == 0) add(piece, total.reclaimable);
         return total;
     };
     const Bank first = walk(kFirstBank), second = walk(kSecondBank);
     uint32_t emptyCells = 0;
-    for (uint32_t block = load<uint32_t>(kBlockList); block != 0; block = load<uint32_t>(block + kBlockNext)) {
-        const uint32_t kind = load<uint16_t>(block) >> 12;
+    for (uint32_t block = bus::load<uint32_t>(kBlockList); block != 0; block = bus::load<uint32_t>(block + kBlockNext)) {
+        const uint32_t kind = bus::load<uint16_t>(block) >> 12;
         const CellKind cells = kind < 9 ? kCells[kind] : kCells[0];
         for (uint32_t cell = 0; cell < cells.count; ++cell)
-            if (load<uint32_t>(block + kBlockCells + 4 * cell) == 0) emptyCells += cells.bytes;
+            if (bus::load<uint32_t>(block + kBlockCells + 4 * cell) == 0) emptyCells += cells.bytes;
     }
-    store<uint32_t>(firstBank, first.free + first.reclaimable);
-    store<uint32_t>(secondBank, second.free + second.reclaimable);
-    store<uint32_t>(inBlocks, emptyCells);
-    store<int32_t>(largest, first.largest >= second.largest ? first.largest : second.largest);
+    bus::store<uint32_t>(firstBank, first.free + first.reclaimable);
+    bus::store<uint32_t>(secondBank, second.free + second.reclaimable);
+    bus::store<uint32_t>(inBlocks, emptyCells);
+    bus::store<int32_t>(largest, first.largest >= second.largest ? first.largest : second.largest);
     return 0;
 }
 
@@ -121,12 +121,12 @@ uint32_t tex_free_memory_list(uint32_t firstBank, uint32_t secondBank, uint32_t 
 // three added up and *second the fourth. Returns the list walk's result.
 uint32_t km_get_free_texture_mem(uint32_t total, uint32_t second) {
     GuestFrame frame(28);   // pr, then 24 bytes: four output words and the two destination pointers
-    store<uint32_t>(frame[20], total);
-    store<uint32_t>(frame[16], second);
+    bus::store<uint32_t>(frame[20], total);
+    bus::store<uint32_t>(frame[16], second);
     const uint32_t result = call::tex_get_free_memory_list(frame[0], frame[4], frame[8], frame[12]);
-    const uint32_t sum = load<uint32_t>(frame[0]) + load<uint32_t>(frame[4]) + load<uint32_t>(frame[8]);
-    store<uint32_t>(load<uint32_t>(frame[20]), sum);
-    store<uint32_t>(load<uint32_t>(frame[16]), load<uint32_t>(frame[12]));
+    const uint32_t sum = bus::load<uint32_t>(frame[0]) + bus::load<uint32_t>(frame[4]) + bus::load<uint32_t>(frame[8]);
+    bus::store<uint32_t>(bus::load<uint32_t>(frame[20]), sum);
+    bus::store<uint32_t>(bus::load<uint32_t>(frame[16]), bus::load<uint32_t>(frame[12]));
     return result;
 }
 
@@ -135,16 +135,16 @@ uint32_t km_get_free_texture_mem(uint32_t total, uint32_t second) {
 // registers, waits for the frame counter to change and sets the stop flag. Returns 0.
 uint32_t km_stop_display_frame_buffer() {
     const auto write_registers = [] {
-        static_cast<uint32_t>(call::pvr_write_reg(kRegisterFramebuffer, load<uint32_t>(kFramebufferControl) & ~1u));
-        static_cast<uint32_t>(call::pvr_write_reg(kRegisterDisplay, load<uint32_t>(kDisplayControl) | kDisplayBit));
+        static_cast<uint32_t>(call::pvr_write_reg(kRegisterFramebuffer, bus::load<uint32_t>(kFramebufferControl) & ~1u));
+        static_cast<uint32_t>(call::pvr_write_reg(kRegisterDisplay, bus::load<uint32_t>(kDisplayControl) | kDisplayBit));
     };
     write_registers();
     call::ta_reset_state();
     static_cast<uint32_t>(call::pvr_soft_reset_ta_core());
     write_registers();
-    const uint32_t counter = load<uint32_t>(kFrameCounter);
-    while (load<uint32_t>(kFrameCounter) == counter) loop_back_edge(0x0C04A746);
-    store<uint32_t>(kStopFlag, 1);
+    const uint32_t counter = bus::load<uint32_t>(kFrameCounter);
+    while (bus::load<uint32_t>(kFrameCounter) == counter) loop_back_edge(0x0C04A746);
+    bus::store<uint32_t>(kStopFlag, 1);
     return 0;
 }
 

@@ -16,7 +16,7 @@ constexpr uint32_t kMipmapped = 0x1;
 constexpr uint32_t kMipmapPadding = 10;            // bytes added for mipmapped textures
 constexpr uint32_t kCodebookBytes = 2048;
 
-uint32_t table_word(uint32_t table, uint32_t code) { return load<uint32_t>(table + 4 * code); }
+uint32_t table_word(uint32_t table, uint32_t code) { return bus::load<uint32_t>(table + 4 * code); }
 
 }  // namespace
 
@@ -25,14 +25,14 @@ uint32_t table_word(uint32_t table, uint32_t code) { return load<uint32_t>(table
 // table's bytes. With mipmaps the halved levels are added down to a side of 1 (2 bytes for the 1x1 level, else
 // its block count), then 10 and the mipmapped table's bytes. MACL is left holding the last product.
 uint32_t gfx_tex_size_from_header(uint32_t header) {
-    const uint32_t width = load<uint32_t>(header + 12), height = load<uint32_t>(header + 16);
+    const uint32_t width = bus::load<uint32_t>(header + 12), height = bus::load<uint32_t>(header + 16);
     uint32_t blocksWide = width >> 1, blocksHigh = height >> 1;
     uint32_t bytes = multiply_32(blocksHigh, blocksWide);
     uint32_t code;
     {
         code = static_cast<uint32_t>(call::tex_size_log2_code(width, height));
     }
-    if ((load<uint32_t>(header + 24) & kMipmapped) == 0) return bytes + table_word(kBytesPlain, code);
+    if ((bus::load<uint32_t>(header + 24) & kMipmapped) == 0) return bytes + table_word(kBytesPlain, code);
 
     blocksWide >>= 1;
     blocksHigh >>= 1;

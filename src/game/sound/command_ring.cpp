@@ -63,47 +63,47 @@ constexpr uint32_t kLogLoad = 0x7F000000;            // ORed with the sound id; 
 class LogRecord : public GuestRecord {
 public:
     using GuestRecord::GuestRecord;
-    void set_command(uint32_t v) const { store<uint32_t>(at(0), v); }     // command (or sound id)
-    void set_argument(uint32_t v) const { store<uint32_t>(at(4), v); }    // resolved argument
-    void set_param_a(uint16_t v) const { store<uint16_t>(at(8), v); }
-    void set_param_b(uint16_t v) const { store<uint16_t>(at(10), v); }
-    void set_param_c(uint16_t v) const { store<uint16_t>(at(12), v); }
-    void set_frame(uint16_t v) const { store<uint16_t>(at(14), v); }      // frame counter at the time
+    void set_command(uint32_t v) const { bus::store<uint32_t>(at(0), v); }     // command (or sound id)
+    void set_argument(uint32_t v) const { bus::store<uint32_t>(at(4), v); }    // resolved argument
+    void set_param_a(uint16_t v) const { bus::store<uint16_t>(at(8), v); }
+    void set_param_b(uint16_t v) const { bus::store<uint16_t>(at(10), v); }
+    void set_param_c(uint16_t v) const { bus::store<uint16_t>(at(12), v); }
+    void set_frame(uint16_t v) const { bus::store<uint16_t>(at(14), v); }      // frame counter at the time
 };
 
 // A 16-byte channel record.
 class ChannelRecord : public GuestRecord {
 public:
     using GuestRecord::GuestRecord;
-    uint32_t sound() const { return load<uint32_t>(at(0)); }  // sound loaded in the channel, -1 when free
-    void set_sound(uint32_t v) const { store<uint32_t>(at(0), v); }
-    int32_t in_use() const { return load<int8_t>(at(4)); }
-    void set_in_use(uint8_t v) const { store<uint8_t>(at(4), v); }
-    void set_flag_byte(uint32_t index, uint8_t v) const { store<uint8_t>(at(kChannelFlagsFirst + index), v); }
-    void clear_byte(uint32_t offset) const { store<uint8_t>(at(offset), 0); }  // +4..+10 on release
-    int32_t stop_voice_13() const { return load<int8_t>(at(5)); }  // on release, voice command 0x1300A0
-    int32_t stop_voice_12() const { return load<int8_t>(at(6)); }  // on release, voice command 0x1200A0
-    int32_t broadcasts() const { return load<int8_t>(at(8)); }  // takes part in the broadcasts (reset on release)
-    int32_t stop_voice_11() const { return load<int8_t>(at(9)); }  // on release, voice command 0x1100A0
+    uint32_t sound() const { return bus::load<uint32_t>(at(0)); }  // sound loaded in the channel, -1 when free
+    void set_sound(uint32_t v) const { bus::store<uint32_t>(at(0), v); }
+    int32_t in_use() const { return bus::load<int8_t>(at(4)); }
+    void set_in_use(uint8_t v) const { bus::store<uint8_t>(at(4), v); }
+    void set_flag_byte(uint32_t index, uint8_t v) const { bus::store<uint8_t>(at(kChannelFlagsFirst + index), v); }
+    void clear_byte(uint32_t offset) const { bus::store<uint8_t>(at(offset), 0); }  // +4..+10 on release
+    int32_t stop_voice_13() const { return bus::load<int8_t>(at(5)); }  // on release, voice command 0x1300A0
+    int32_t stop_voice_12() const { return bus::load<int8_t>(at(6)); }  // on release, voice command 0x1200A0
+    int32_t broadcasts() const { return bus::load<int8_t>(at(8)); }  // takes part in the broadcasts (reset on release)
+    int32_t stop_voice_11() const { return bus::load<int8_t>(at(9)); }  // on release, voice command 0x1100A0
 };
 
-LogRecord record() { return LogRecord(kRing + (load<uint32_t>(kRingWriteIndex) << kRecordShift)); }
+LogRecord record() { return LogRecord(kRing + (bus::load<uint32_t>(kRingWriteIndex) << kRecordShift)); }
 ChannelRecord channel_record(uint32_t channel) { return ChannelRecord(kChannels + (channel << kChannelShift)); }
-uint32_t sound_argument(uint32_t id) { return load<uint32_t>(load<uint32_t>(kArgumentTablePointer) + id * 4); }
-uint32_t last_frame_slot(uint32_t id) { return load<uint32_t>(kLastFrameTablePointer) + id * 4; }
+uint32_t sound_argument(uint32_t id) { return bus::load<uint32_t>(bus::load<uint32_t>(kArgumentTablePointer) + id * 4); }
+uint32_t last_frame_slot(uint32_t id) { return bus::load<uint32_t>(kLastFrameTablePointer) + id * 4; }
 
 // A sound id may be sent when it has a table entry whose argument is a plain non-negative value, not all of
 // the excluded bits are set, and it has not been sent in this frame yet.
 bool sound_sendable(int32_t id) {
-    if (id < 0 || id > load<int32_t>(kSoundCount)) return false;
+    if (id < 0 || id > bus::load<int32_t>(kSoundCount)) return false;
     const uint32_t slot = static_cast<uint32_t>(id);
     if (static_cast<int32_t>(sound_argument(slot)) < 0) return false;
     if (static_cast<int32_t>(sound_argument(slot)) >= kFirstDriverCommand) return false;
     if ((sound_argument(slot) & kExcludedArgumentBits) == kExcludedArgumentBits) return false;
-    return load<uint32_t>(last_frame_slot(slot)) != load<uint32_t>(kFrameCounter);
+    return bus::load<uint32_t>(last_frame_slot(slot)) != bus::load<uint32_t>(kFrameCounter);
 }
 
-void mark_sent_this_frame(uint32_t id) { store<uint32_t>(last_frame_slot(id), load<uint32_t>(kFrameCounter)); }
+void mark_sent_this_frame(uint32_t id) { bus::store<uint32_t>(last_frame_slot(id), bus::load<uint32_t>(kFrameCounter)); }
 
 // Sends `code` with `value` to every channel in use that takes part in broadcasts and logs each send; any
 // failure ends in fatal_error. The original keeps seven registers and its return address on the stack.
@@ -132,10 +132,10 @@ void stop_voice(uint32_t channel, uint32_t code) {
 // every field, as in the original.
 void log_command(uint32_t command, uint32_t param) {
     record().set_command(command);
-    record().set_frame(load<uint16_t>(kFrameCounter));
+    record().set_frame(bus::load<uint16_t>(kFrameCounter));
     const LogRecord entry = record();
     const int32_t id = static_cast<int32_t>(command);
-    if (id < load<int32_t>(kSoundCount)) {
+    if (id < bus::load<int32_t>(kSoundCount)) {
         entry.set_argument(sound_argument(command));
     } else if (id >= kFirstDriverCommand) {
         entry.set_argument(command);
@@ -145,7 +145,7 @@ void log_command(uint32_t command, uint32_t param) {
     record().set_param_a(kNoParam);
     record().set_param_b(static_cast<uint16_t>(param));
     record().set_param_c(kNoParam);
-    store<uint32_t>(kRingWriteIndex, (load<uint32_t>(kRingWriteIndex) + 1) & kRingIndexMask);
+    bus::store<uint32_t>(kRingWriteIndex, (bus::load<uint32_t>(kRingWriteIndex) + 1) & kRingIndexMask);
 }
 
 // The full logger: command `command` with parameters A, B and C. Sound ids get their
@@ -153,10 +153,10 @@ void log_command(uint32_t command, uint32_t param) {
 // `paramC`, which is what the original leaves in its result register.
 uint32_t log_command_full(uint32_t command, uint32_t argument, uint32_t paramA, uint32_t paramC, uint32_t paramB) {
     record().set_command(command);
-    record().set_frame(load<uint16_t>(kFrameCounter));
+    record().set_frame(bus::load<uint16_t>(kFrameCounter));
     const LogRecord entry = record();
     const int32_t id = static_cast<int32_t>(command);
-    if (id < load<int32_t>(kSoundCount)) {
+    if (id < bus::load<int32_t>(kSoundCount)) {
         entry.set_argument(sound_argument(command));
     } else if (id >= kFirstDriverCommand) {
         entry.set_argument(argument);
@@ -166,22 +166,22 @@ uint32_t log_command_full(uint32_t command, uint32_t argument, uint32_t paramA, 
     record().set_param_a(static_cast<uint16_t>(paramA));
     record().set_param_b(static_cast<uint16_t>(paramB));
     record().set_param_c(static_cast<uint16_t>(paramC));
-    store<uint32_t>(kRingWriteIndex, (load<uint32_t>(kRingWriteIndex) + 1) & kRingIndexMask);
+    bus::store<uint32_t>(kRingWriteIndex, (bus::load<uint32_t>(kRingWriteIndex) + 1) & kRingIndexMask);
     return paramC;
 }
 
 // Once a frame: advances the frame counter, tracks the peak number of commands sent in one frame (printing a
 // debug warning while it is above 12) and resets this frame's count.
 void command_frame_tick() {
-    store<uint32_t>(kFrameCounter, load<uint32_t>(kFrameCounter) + 1);
-    const int32_t count = load<int32_t>(kCommandsThisFrame);
-    if (load<int32_t>(kCommandsPeak) < count) store<int32_t>(kCommandsPeak, count);
-    if (load<int32_t>(kCommandsPeak) > kCommandsWarnAbove) {
+    bus::store<uint32_t>(kFrameCounter, bus::load<uint32_t>(kFrameCounter) + 1);
+    const int32_t count = bus::load<int32_t>(kCommandsThisFrame);
+    if (bus::load<int32_t>(kCommandsPeak) < count) bus::store<int32_t>(kCommandsPeak, count);
+    if (bus::load<int32_t>(kCommandsPeak) > kCommandsWarnAbove) {
         call::gfx_update_viewport_from_window(kWarningColumn, kWarningRow);
         call::gfx_fetch_state_block_and_apply_registers(
-            PrintfWords{kWarningFormat, {load<uint32_t>(kCommandsPeak), load<uint32_t>(kCommandsThisFrame)}});
+            PrintfWords{kWarningFormat, {bus::load<uint32_t>(kCommandsPeak), bus::load<uint32_t>(kCommandsThisFrame)}});
     }
-    store<uint32_t>(kCommandsThisFrame, 0);
+    bus::store<uint32_t>(kCommandsThisFrame, 0);
 }
 
 // Loads sound `sound` into channel `channel` (releasing what the channel held), sets the channel's flag bytes
@@ -193,11 +193,11 @@ int channel_load_sound(uint32_t sound, uint32_t channel, uint32_t flags) {
     const ChannelRecord entry = channel_record(channel);
     if (entry.sound() == sound) return 2;
     if (entry.in_use() != 0) call::snd_channel_release(channel);
-    if (call::asset_load(sound, load<uint32_t>(kBankBufferPointer)) != 0) {
+    if (call::asset_load(sound, bus::load<uint32_t>(kBankBufferPointer)) != 0) {
         call::fatal_error(kSiteAfterLoad, kErrorLoad);
         return 1;
     }
-    if (static_cast<uint32_t>(call::snd_slot_upload(load<uint32_t>(kBankBufferPointer), channel)) != 0) return 3;
+    if (static_cast<uint32_t>(call::snd_slot_upload(bus::load<uint32_t>(kBankBufferPointer), channel)) != 0) return 3;
     entry.set_sound(sound);
     entry.set_in_use(1);
     for (uint32_t i = 0; i < sizeof kChannelFlagBits / sizeof kChannelFlagBits[0]; ++i) {
@@ -257,7 +257,7 @@ void sound_send_global(int32_t id) {
     const uint32_t result = static_cast<uint32_t>(call::snd_global_command(0u, kSoundGlobalCode, sound_argument(slot)));
     {
         GuestFrame word(4);
-        store<uint32_t>(word[0], result);
+        bus::store<uint32_t>(word[0], result);
         call::snd_log_command_3p(kLogSoundGlobal, kSoundGlobalCode, sound_argument(slot), word[0], result);
     }
     if (result == 0) {
@@ -347,9 +347,9 @@ void sound_command(uint32_t command, int32_t value) {
 
     const uint32_t index = command & 0xFFFF;
     const uint32_t last_frame = kCommandLastFrame + 4 * index;
-    const uint32_t frame_number = load<uint32_t>(kFrameCounter);
-    if (index != kRepeatableA && index != kRepeatableB && load<uint32_t>(last_frame) == frame_number) return;
-    store<uint32_t>(last_frame, frame_number);
+    const uint32_t frame_number = bus::load<uint32_t>(kFrameCounter);
+    if (index != kRepeatableA && index != kRepeatableB && bus::load<uint32_t>(last_frame) == frame_number) return;
+    bus::store<uint32_t>(last_frame, frame_number);
     if (index >= kCommandCount) return;
 
     const uint32_t argument = static_cast<uint32_t>(value);

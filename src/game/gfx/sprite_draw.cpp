@@ -223,8 +223,8 @@ int32_t draw_sprite(uint32_t spriteAddress) {
     if (list == kBlendByTranslucency) list = translucent ? kTranslucentList : kOpaqueList;
     const uint32_t listAddress = load<uint32_t>(load<uint32_t>(kListAddresses) + static_cast<uint32_t>(list) * 4);
     const uint32_t areaBits = listAddress >> kQueueAreaShift;
-    store<uint32_t>(kQueueAreaControl0, areaBits);
-    store<uint32_t>(kQueueAreaControl1, areaBits);
+    bus::store<uint32_t>(kQueueAreaControl0, areaBits);
+    bus::store<uint32_t>(kQueueAreaControl1, areaBits);
     uint32_t queue = (listAddress & kQueueAddressMask) | kStoreQueueArea;
 
     // The sprite as the tile accelerator will see it, for the renderer: the header's words, the quad and its
@@ -258,27 +258,27 @@ int32_t draw_sprite(uint32_t spriteAddress) {
         queue += kStoreQueueBytes * kTaSpriteBlocks;
     } else {
         // The header: five words (the rest of the queue goes out as it was).
-        store<uint32_t>(queue + 0, descriptor.control() | load<uint32_t>(kHeaderMasks));
-        store<uint32_t>(queue + 4, descriptor.isp());
-        store<uint32_t>(queue + 8, descriptor.tsp() | load<uint32_t>(kHeaderMasks + 4));
-        store<uint32_t>(queue + 12, descriptor.texture_control());
-        store<uint32_t>(queue + 16, descriptor.colour());
+        bus::store<uint32_t>(queue + 0, descriptor.control() | load<uint32_t>(kHeaderMasks));
+        bus::store<uint32_t>(queue + 4, descriptor.isp());
+        bus::store<uint32_t>(queue + 8, descriptor.tsp() | load<uint32_t>(kHeaderMasks + 4));
+        bus::store<uint32_t>(queue + 12, descriptor.texture_control());
+        bus::store<uint32_t>(queue + 16, descriptor.colour());
         mem_pref(queue);
         queue += kStoreQueueBytes;
 
         // The sprite vertex (two queues): corners A, B, C with x, y, 1/depth, corner D with x, y, then the texture
         // coordinates.
-        store<uint32_t>(queue + 0, kVertexParameterWord);
+        bus::store<uint32_t>(queue + 0, kVertexParameterWord);
         for (uint32_t corner = 0; corner < kCorners; ++corner) {
             const uint32_t out = queue + 4 + 12 * corner;
             store<uint32_t>(out, load<uint32_t>(xs + 4 * corner));
             store<uint32_t>(out + 4, load<uint32_t>(ys + 4 * corner));
             if (corner + 1 < kCorners) store<float>(out + 8, inverseDepth);
         }
-        store<uint32_t>(queue + 48, static_cast<uint32_t>(texture) | kTextureTag);
-        store<uint32_t>(queue + 52, v0High | u0High);
-        store<uint32_t>(queue + 56, v0High | u1High);
-        store<uint32_t>(queue + 60, v1High | u1High);
+        bus::store<uint32_t>(queue + 48, static_cast<uint32_t>(texture) | kTextureTag);
+        bus::store<uint32_t>(queue + 52, v0High | u0High);
+        bus::store<uint32_t>(queue + 56, v0High | u1High);
+        bus::store<uint32_t>(queue + 60, v1High | u1High);
         mem_pref(queue);
         queue += kStoreQueueBytes;
         mem_pref(queue);

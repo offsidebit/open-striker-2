@@ -38,7 +38,7 @@ uint32_t record_offset(uint32_t index, uint32_t stride) {
 }  // namespace
 
 // Writes bit 0x1000 to the ASIC interrupt status register, acknowledging it.
-void ack_asic_interrupt() { store<uint32_t>(kAsicInterruptStatus, kMapleInterruptBit); }
+void ack_asic_interrupt() { bus::store<uint32_t>(kAsicInterruptStatus, kMapleInterruptBit); }
 
 // The handler of the second ASIC interrupt source of the Maple driver (2592): counts the interrupt in the driver's
 // counters (word +24, and the halfword +52 of the frame buffer in use, 0C1B1F1C), then acknowledges it by writing
@@ -48,10 +48,10 @@ void count_asic_interrupt() {
     constexpr uint32_t kInterruptCount = 24, kBufferCounts = 52;   // a word; one halfword per frame buffer
     constexpr uint32_t kCurrentBuffer = 0x0C1B1F1C;               // word: the frame buffer in use
     constexpr uint32_t kSecondInterruptBit = 0x2000;
-    store<uint32_t>(kCounters + kInterruptCount, load<uint32_t>(kCounters + kInterruptCount) + 1);
-    const uint32_t count = kCounters + kBufferCounts + (load<uint32_t>(kCurrentBuffer) << 1);
-    store<uint16_t>(count, static_cast<uint16_t>(load<uint16_t>(count) + 1));
-    store<uint32_t>(kAsicInterruptStatus, kSecondInterruptBit);
+    bus::store<uint32_t>(kCounters + kInterruptCount, bus::load<uint32_t>(kCounters + kInterruptCount) + 1);
+    const uint32_t count = kCounters + kBufferCounts + (bus::load<uint32_t>(kCurrentBuffer) << 1);
+    bus::store<uint16_t>(count, static_cast<uint16_t>(bus::load<uint16_t>(count) + 1));
+    bus::store<uint32_t>(kAsicInterruptStatus, kSecondInterruptBit);
 }
 
 // Copies the interesting parts of every port record of the context into the
@@ -80,7 +80,7 @@ uint32_t shadow_port_entry(uint32_t index) {
 // Marks the bus busy: sets the busy word and clears the byte the holder points to.
 int set_busy_flag() {
     context().set_busy_flag(1);
-    store<uint8_t>(load<uint32_t>(kBusyByteHolder), 0);
+    bus::store<uint8_t>(bus::load<uint32_t>(kBusyByteHolder), 0);
     return 0;
 }
 
@@ -94,7 +94,7 @@ int ring_advance(int32_t count) {
     const uint32_t previous = context().ring_count();
     context().set_ring_pointer(context().ring_pointer() + previous * 4);
     uint32_t fill = context().ring_pointer();
-    for (int32_t i = 0; i < count; ++i, fill += 4) store<uint32_t>(fill, kRingFillValue);
+    for (int32_t i = 0; i < count; ++i, fill += 4) bus::store<uint32_t>(fill, kRingFillValue);
     context().set_ring_count(static_cast<uint32_t>(count));
     context().set_ring_total(context().ring_total() + static_cast<uint32_t>(count) * 4);
     return 0;
@@ -103,14 +103,14 @@ int ring_advance(int32_t count) {
 // Sets the done bit in the word the ring pointer designates.
 int set_done_flag() {
     const uint32_t word = context().ring_pointer();
-    store<uint32_t>(word, load<uint32_t>(word) | kRingDoneBit);
+    bus::store<uint32_t>(word, bus::load<uint32_t>(word) | kRingDoneBit);
     return 0;
 }
 
 // Stores `value` in `count` consecutive words from `address`; returns `count`.
 // (Despite the earlier name, nothing here waits.)
 int32_t fill_words(uint32_t address, uint32_t value, int32_t count) {
-    for (int32_t i = 0; i < count; ++i, address += 4) store<uint32_t>(address, value);
+    for (int32_t i = 0; i < count; ++i, address += 4) bus::store<uint32_t>(address, value);
     return count;
 }
 

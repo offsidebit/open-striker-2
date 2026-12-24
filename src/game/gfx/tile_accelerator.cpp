@@ -62,18 +62,18 @@ constexpr uint32_t kDefaultBlock = 0x0C23A700;
 
 // Resets DMA channel 2 and enables the DMA controller, waiting for the enable bit to read back.
 void dma_reset_ch2() {
-    store<uint32_t>(kDmaSar2, 0);
-    store<uint32_t>(kDmaChcr2, kDmaChcr2Reset);
-    store<uint32_t>(kDmaOr, kDmaOrEnable);
-    while (load<uint32_t>(kDmaOr) != kDmaOrEnable) {
+    bus::store<uint32_t>(kDmaSar2, 0);
+    bus::store<uint32_t>(kDmaChcr2, kDmaChcr2Reset);
+    bus::store<uint32_t>(kDmaOr, kDmaOrEnable);
+    while (bus::load<uint32_t>(kDmaOr) != kDmaOrEnable) {
         for (volatile uint32_t delay = 0; delay < kDmaOrRetryDelay; delay = delay + 1) {}
-        store<uint32_t>(kDmaOr, kDmaOrEnable);
+        bus::store<uint32_t>(kDmaOr, kDmaOrEnable);
     }
 }
 
 // Writes a TA header word, (param << 16) | 0x00800000, at the TA write pointer. The first argument is not used.
 void ta_write_header_word(uint32_t /*unused*/, uint32_t param) {
-    store<uint32_t>(load<uint32_t>(kTaWritePointerVariable), (param << 16) | kTaHeaderCommand);
+    bus::store<uint32_t>(bus::load<uint32_t>(kTaWritePointerVariable), (param << 16) | kTaHeaderCommand);
 }
 
 // Composes the G2 DMA protection register from two addresses: bits 20..26 of `first` become the start field
@@ -83,8 +83,8 @@ int32_t sb_g2apro_set(uint32_t first, uint32_t second) {
     const uint32_t start = ((first & kG2AddressMask) >> kG2AddressShift) << kG2StartFieldShift;
     const uint32_t end = (second & kG2AddressMask) >> kG2AddressShift;
     const uint32_t value = start | end | kG2AproKey;
-    store<uint32_t>(kSbG2Apro, value);
-    store<uint32_t>(kG2AproShadow, value);
+    bus::store<uint32_t>(kSbG2Apro, value);
+    bus::store<uint32_t>(kG2AproShadow, value);
     return 0;
 }
 
@@ -100,7 +100,7 @@ int32_t ta_set_clip_rect(int32_t x0, int32_t y0, int32_t x1, int32_t y1) {
     if (x0 > x1 || y0 > y1) return kClipErrorResult;
     if (x1 > kClipLimit) x1 = kClipLimit;
     if (y1 > kClipLimit) y1 = kClipLimit;
-    if (load<uint32_t>(kTaMode) == kTaModeNeedsEvenCoordinates) {
+    if (bus::load<uint32_t>(kTaMode) == kTaModeNeedsEvenCoordinates) {
         x0 += 1;
         y0 += 1;
         x1 &= ~1;
@@ -111,14 +111,14 @@ int32_t ta_set_clip_rect(int32_t x0, int32_t y0, int32_t x1, int32_t y1) {
     const auto pack = [](int32_t high, int32_t low) {
         return ((static_cast<uint32_t>(high) & kClipLimit) << 16) | (static_cast<uint32_t>(low) & kClipLimit);
     };
-    store<uint32_t>(kClipRegisterX, pack(x1, x0));
-    store<uint32_t>(kClipRegisterY, pack(y1, y0));
+    bus::store<uint32_t>(kClipRegisterX, pack(x1, x0));
+    bus::store<uint32_t>(kClipRegisterY, pack(y1, y0));
     return 0;
 }
 
 // Stores `count - 1` (the tile count minus one). Returns 0.
 int32_t ta_set_tile_count_minus1(int32_t count) {
-    store<int32_t>(kTileCountMinus1, count - 1);
+    bus::store<int32_t>(kTileCountMinus1, count - 1);
     return 0;
 }
 
@@ -136,21 +136,21 @@ int32_t tex_size_log2_code(int32_t width, int32_t height) {
 // Number of words written so far to TA list `list`: (write pointer - start pointer) / 4, rounded toward zero.
 int32_t ta_list_remaining_words(int32_t list) {
     const uint32_t offset = static_cast<uint32_t>(list) << 2;
-    const int32_t written = load<int32_t>(load<uint32_t>(kTaListWritePointers) + offset);
-    const int32_t start = load<int32_t>(kTaListStartPointers + offset);
+    const int32_t written = bus::load<int32_t>(bus::load<uint32_t>(kTaListWritePointers) + offset);
+    const int32_t start = bus::load<int32_t>(kTaListStartPointers + offset);
     int32_t difference = static_cast<int32_t>(static_cast<uint32_t>(written) - static_cast<uint32_t>(start));
     if (difference < 0) difference = static_cast<int32_t>(static_cast<uint32_t>(difference) + 3);
     return difference >> 2;
 }
 
-int32_t ta_get_init_state() { return load<int32_t>(kTaInitFlag); }
+int32_t ta_get_init_state() { return bus::load<int32_t>(kTaInitFlag); }
 
 // Builds the ISP flag word from the mode (bits 24..26) and two optional flags; the original always stores the
 // mode first and then ORs the flags in.
 void ta_set_isp_flags(uint32_t mode, uint32_t flagB, uint32_t flagA) {
-    store<uint32_t>(kIspFlagWord, (mode & kIspModeMask) << kIspModeShift);
-    if (flagA != 0) store<uint32_t>(kIspFlagWord, load<uint32_t>(kIspFlagWord) | kIspFlagA);
-    if (flagB != 0) store<uint32_t>(kIspFlagWord, load<uint32_t>(kIspFlagWord) | kIspFlagB);
+    bus::store<uint32_t>(kIspFlagWord, (mode & kIspModeMask) << kIspModeShift);
+    if (flagA != 0) bus::store<uint32_t>(kIspFlagWord, bus::load<uint32_t>(kIspFlagWord) | kIspFlagA);
+    if (flagB != 0) bus::store<uint32_t>(kIspFlagWord, bus::load<uint32_t>(kIspFlagWord) | kIspFlagB);
 }
 
 // Classifies a polygon type 1..4 from the ISP bits: 1 when the textured bit is clear; otherwise 2, +1 for the
@@ -189,8 +189,8 @@ int32_t ta_init_default_state() {
     block.set_word(12, kFloat260);
     block.set_word(13, kFloatSmall);
     block.set_word(14, kColorBlack);
-    store<uint32_t>(kIspFlagWordNext, block.word(5));  // the small float, copied
-    store<uint32_t>(kIspFlagWord, kIspWordDefault);
+    bus::store<uint32_t>(kIspFlagWordNext, block.word(5));  // the small float, copied
+    bus::store<uint32_t>(kIspFlagWord, kIspWordDefault);
     return 0;
 }
 

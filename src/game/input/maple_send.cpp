@@ -29,15 +29,15 @@ constexpr uint32_t kDescriptorWords = 3;  // DMA descriptor (2 words) and frame 
 class PortRecord : public GuestRecord {
 public:
     using GuestRecord::GuestRecord;
-    int8_t command() const { return load<int8_t>(at(6)); }  // the command in flight, 0 when idle
-    void set_command(int8_t v) const { store<int8_t>(at(6), v); }
-    uint32_t tag() const { return load<uint32_t>(at(24)); }
-    void set_tag(uint32_t v) const { store<uint32_t>(at(24), v); }
+    int8_t command() const { return bus::load<int8_t>(at(6)); }  // the command in flight, 0 when idle
+    void set_command(int8_t v) const { bus::store<int8_t>(at(6), v); }
+    uint32_t tag() const { return bus::load<uint32_t>(at(24)); }
+    void set_tag(uint32_t v) const { bus::store<uint32_t>(at(24), v); }
 };
 
 constexpr int32_t kErrorBusy = -1;
 
-uint32_t context() { return load<uint32_t>(kMapleContextPointer); }
+uint32_t context() { return bus::load<uint32_t>(kMapleContextPointer); }
 
 uint32_t byte_swapped(uint32_t word) {
     return ((word << 24) & 0xFF000000) | ((word << 8) & 0x00FF0000) |
@@ -46,7 +46,7 @@ uint32_t byte_swapped(uint32_t word) {
 
 // A word assembled from four bytes, the first one highest.
 uint32_t big_endian_word(uint32_t address) {
-    const auto byte = [address](uint32_t i) { return static_cast<uint32_t>(load<int8_t>(address + i)); };
+    const auto byte = [address](uint32_t i) { return static_cast<uint32_t>(bus::load<int8_t>(address + i)); };
     return ((byte(1) << 16) & 0x00FF0000) | ((byte(2) << 8) & 0x0000FF00) | ((byte(0) << 24) & 0xFF000000) |
            (byte(3) & 0xFF);
 }
@@ -70,62 +70,62 @@ uint32_t maple_send_command(uint32_t port, uint32_t code, uint32_t arguments, in
     record().set_command(static_cast<int8_t>(code));
 
     const uint32_t words = static_cast<uint32_t>(count + extraCount);
-    const uint32_t unitAddress = static_cast<uint8_t>(load<int8_t>(kUnitAddresses + port));
+    const uint32_t unitAddress = static_cast<uint8_t>(bus::load<int8_t>(kUnitAddresses + port));
     const uint32_t portAddress = unitAddress & 0xC0;
     const uint32_t portBits = (portAddress >> 6) & 3;
 
     const uint32_t ctx = context();
-    if (load<int32_t>(ctx + kFillerWords) > 0 && load<int32_t>(ctx + kLastCommandWords) > 0) {
-        const uint32_t previousDescriptor = load<uint32_t>(load<uint32_t>(ctx + kWritePosition));
+    if (bus::load<int32_t>(ctx + kFillerWords) > 0 && bus::load<int32_t>(ctx + kLastCommandWords) > 0) {
+        const uint32_t previousDescriptor = bus::load<uint32_t>(bus::load<uint32_t>(ctx + kWritePosition));
         if (((previousDescriptor >> 16) & 3) == portBits) {
-            static_cast<uint32_t>(call::maple_ring_advance(load<uint32_t>(ctx + kFillerWords)));
+            static_cast<uint32_t>(call::maple_ring_advance(bus::load<uint32_t>(ctx + kFillerWords)));
         }
     }
 
     // Step past the previous command.
-    store<uint32_t>(context() + kWritePosition,
-                    load<uint32_t>(context() + kWritePosition) + (load<uint32_t>(context() + kLastCommandWords) << 2));
+    bus::store<uint32_t>(context() + kWritePosition,
+                    bus::load<uint32_t>(context() + kWritePosition) + (bus::load<uint32_t>(context() + kLastCommandWords) << 2));
     const uint32_t lengthByte = words & 0xFF;
-    uint32_t out = load<uint32_t>(context() + kWritePosition);
-    store<uint32_t>(out, (portBits << 16) | lengthByte);
+    uint32_t out = bus::load<uint32_t>(context() + kWritePosition);
+    bus::store<uint32_t>(out, (portBits << 16) | lengthByte);
     const uint32_t replyAddressWord = out + 4;
     out += 8;
     {
-        const uint32_t bank = static_cast<uint32_t>(load<int8_t>(context() + kReplyBank) * kReplyBankBytes) & 0xFF;
-        const uint32_t reply = load<uint32_t>(context() + kReplyBuffers + bank + 4 * port);
+        const uint32_t bank = static_cast<uint32_t>(bus::load<int8_t>(context() + kReplyBank) * kReplyBankBytes) & 0xFF;
+        const uint32_t reply = bus::load<uint32_t>(context() + kReplyBuffers + bank + 4 * port);
         const uint32_t physical = call::maple_mask_addr_28(reply);
-        store<uint32_t>(replyAddressWord, physical);
+        bus::store<uint32_t>(replyAddressWord, physical);
     }
 
     const uint32_t codeByte = code & 0xFF;
     if (MapleContext::current().byte_order_flag() == 1) {
-        store<uint32_t>(out, ((codeByte << 24) & 0xFF000000) | ((unitAddress << 16) & 0x00FF0000) |
+        bus::store<uint32_t>(out, ((codeByte << 24) & 0xFF000000) | ((unitAddress << 16) & 0x00FF0000) |
                                  ((portAddress << 8) & 0x0000FF00) | lengthByte);
         out += 4;
-        for (int32_t i = 0; i < count; ++i, out += 4) store<uint32_t>(out, load<uint32_t>(arguments + 4 * i));
+        for (int32_t i = 0; i < count; ++i, out += 4) bus::store<uint32_t>(out, bus::load<uint32_t>(arguments + 4 * i));
     } else {
-        store<uint32_t>(out, ((portAddress << 16) & 0x00FF0000) | ((unitAddress << 8) & 0x0000FF00) |
+        bus::store<uint32_t>(out, ((portAddress << 16) & 0x00FF0000) | ((unitAddress << 8) & 0x0000FF00) |
                                  ((words << 24) & 0xFF000000) | codeByte);
         out += 4;
         for (int32_t i = 0; i < count; ++i, out += 4) {
-            store<uint32_t>(out, byte_swapped(load<uint32_t>(arguments + 4 * i)));
+            bus::store<uint32_t>(out, byte_swapped(bus::load<uint32_t>(arguments + 4 * i)));
         }
     }
 
     if (MapleContext::current().byte_order_flag() == 1) {
-        for (int32_t i = 0; i < extraCount; ++i, out += 4) store<uint32_t>(out, big_endian_word(extra + 4 * i));
+        for (int32_t i = 0; i < extraCount; ++i, out += 4) bus::store<uint32_t>(out, big_endian_word(extra + 4 * i));
     } else {
-        for (int32_t i = 0; i < extraCount; ++i, out += 4) store<uint32_t>(out, load<uint32_t>(extra + 4 * i));
+        for (int32_t i = 0; i < extraCount; ++i, out += 4) bus::store<uint32_t>(out, bus::load<uint32_t>(extra + 4 * i));
     }
 
     const uint32_t commandWords = words + kDescriptorWords;
-    store<uint32_t>(context() + kLastCommandWords, commandWords);
-    store<uint32_t>(context() + kQueuedBytes, load<uint32_t>(context() + kQueuedBytes) + (commandWords << 2));
-    const uint32_t tag = load<uint32_t>(context() + kNextTag);
-    store<uint32_t>(context() + kNextTag, tag + 1);
+    bus::store<uint32_t>(context() + kLastCommandWords, commandWords);
+    bus::store<uint32_t>(context() + kQueuedBytes, bus::load<uint32_t>(context() + kQueuedBytes) + (commandWords << 2));
+    const uint32_t tag = bus::load<uint32_t>(context() + kNextTag);
+    bus::store<uint32_t>(context() + kNextTag, tag + 1);
     record().set_tag(tag);
-    store<uint32_t>(context() + kNextTag, load<uint32_t>(context() + kNextTag) & kTagMask);
-    if (load<uint32_t>(context() + kNextTag) == 0) store<uint32_t>(context() + kNextTag, 1);
+    bus::store<uint32_t>(context() + kNextTag, bus::load<uint32_t>(context() + kNextTag) & kTagMask);
+    if (bus::load<uint32_t>(context() + kNextTag) == 0) bus::store<uint32_t>(context() + kNextTag, 1);
     return record().tag();
 }
 

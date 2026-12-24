@@ -49,7 +49,7 @@ public:
     uint32_t start_pixel() const { return word(62); }
 
 private:
-    uint32_t word(uint32_t index) const { return load<uint32_t>(at(4 * index)); }
+    uint32_t word(uint32_t index) const { return bus::load<uint32_t>(at(4 * index)); }
 };
 
 }  // namespace
@@ -80,32 +80,32 @@ void pvr_set_video_timing() {
     constexpr uint32_t kSpgStatusReg = reg::kPvrSpgStatus - reg::kPvrId;
     const VideoTiming timing(g_cpu.r[15]);
 
-    store<uint32_t>(kStartPixel, timing.start_pixel());
-    store<uint32_t>(kField1Start, timing.field1_start_line());
-    store<uint32_t>(kField2Start, timing.field2_start_line());
-    store<uint32_t>(kSpgControl, timing.vsync_polarity() << 1 | timing.hsync_polarity() | timing.csync_polarity() << 2 |
+    bus::store<uint32_t>(kStartPixel, timing.start_pixel());
+    bus::store<uint32_t>(kField1Start, timing.field1_start_line());
+    bus::store<uint32_t>(kField2Start, timing.field2_start_line());
+    bus::store<uint32_t>(kSpgControl, timing.vsync_polarity() << 1 | timing.hsync_polarity() | timing.csync_polarity() << 2 |
                                      timing.spg_lock() << 3 | timing.interlace() << 4 | timing.force_field2() << 5 |
                                      timing.ntsc() << 6 | timing.pal() << 7 | timing.sync_direction() << 8 |
                                      timing.csync_on_hsync() << 9);
-    store<uint32_t>(kSpgHblank, (timing.hblank_end() & kCount11) << 16 | (timing.hblank_start() & kCount11));
-    store<uint32_t>(kSpgHblankInt, (timing.hblank_start() & kCount11) << 16);
-    store<uint32_t>(kSpgLoad, (timing.frame_lines() & kCount11) << 16 | (timing.line_length() & kCount11));
-    store<uint32_t>(kSpgVblank, (timing.vblank_end() & kCount11) << 16 | (timing.vblank_start() & kCount11));
-    store<uint32_t>(kSpgVblankInt,
+    bus::store<uint32_t>(kSpgHblank, (timing.hblank_end() & kCount11) << 16 | (timing.hblank_start() & kCount11));
+    bus::store<uint32_t>(kSpgHblankInt, (timing.hblank_start() & kCount11) << 16);
+    bus::store<uint32_t>(kSpgLoad, (timing.frame_lines() & kCount11) << 16 | (timing.line_length() & kCount11));
+    bus::store<uint32_t>(kSpgVblank, (timing.vblank_end() & kCount11) << 16 | (timing.vblank_start() & kCount11));
+    bus::store<uint32_t>(kSpgVblankInt,
                     (timing.vblank_interrupt_in() & kCount11) | (timing.vblank_interrupt_out() & kCount11) << 16);
-    store<uint32_t>(kSpgWidth, (timing.hsync_width() & kWidth7) | (timing.vsync_width() & kWidth4) << 8 |
+    bus::store<uint32_t>(kSpgWidth, (timing.hsync_width() & kWidth7) | (timing.vsync_width() & kWidth4) << 8 |
                                    (timing.back_porch_width() & kCount10) << 12 |
                                    (timing.equalizing_width() & kWidth7) << 22);
-    store<uint32_t>(kVoControl, (timing.out_hsync_polarity() & 1) | (timing.out_vsync_polarity() & 1) << 1 |
+    bus::store<uint32_t>(kVoControl, (timing.out_hsync_polarity() & 1) | (timing.out_vsync_polarity() & 1) << 1 |
                                     (timing.out_blank_polarity() & 1) << 2 | (timing.out_blank_video() & 1) << 3 |
                                     (timing.out_field_mode() & kWidth4) << 4 | (timing.pixel_double() & 1) << 8 |
                                     (timing.pixel_clock_delay() & kWidth6) << 16);
-    store<uint32_t>(kVoStartX, load<uint32_t>(kStartPixel) + load<uint32_t>(kOffsetX));
-    const uint32_t field1 = load<uint32_t>(kField1Start) + load<uint32_t>(kOffsetY);
-    const uint32_t field2 = load<uint32_t>(kField2Start) + load<uint32_t>(kOffsetY);
-    store<uint32_t>(kVoStartY, field1 | field2 << 16);
+    bus::store<uint32_t>(kVoStartX, bus::load<uint32_t>(kStartPixel) + bus::load<uint32_t>(kOffsetX));
+    const uint32_t field1 = bus::load<uint32_t>(kField1Start) + bus::load<uint32_t>(kOffsetY);
+    const uint32_t field2 = bus::load<uint32_t>(kField2Start) + bus::load<uint32_t>(kOffsetY);
+    bus::store<uint32_t>(kVoStartY, field1 | field2 << 16);
 
-    if (load<uint32_t>(kSkipFrameWait) != 1 && (load<uint32_t>(kLibraryFlags) & kWaitForFrame) != 0) {
+    if (bus::load<uint32_t>(kSkipFrameWait) != 1 && (bus::load<uint32_t>(kLibraryFlags) & kWaitForFrame) != 0) {
         while ((call::pvr_read_reg(kSpgStatusReg) & kScanlineMask) == 0) {
             loop_back_edge(0x0C05A306);
         }
@@ -114,18 +114,18 @@ void pvr_set_video_timing() {
         }
     }
     const auto write = [](uint32_t offset, uint32_t value) { call::pvr_write_reg_thunk(offset, value); };
-    write(kVoControlReg, load<uint32_t>(kVoControl) | kBlankVideo);
-    write(kFbReadControl, (load<uint32_t>(kTimingChoice) & kPixelClockHalf) != 0 ? kVclkDivider : 0);
+    write(kVoControlReg, bus::load<uint32_t>(kVoControl) | kBlankVideo);
+    write(kFbReadControl, (bus::load<uint32_t>(kTimingChoice) & kPixelClockHalf) != 0 ? kVclkDivider : 0);
     write(kFbReadSize, 0);
-    write(kSpgControlReg, load<uint32_t>(kSpgControl));
-    write(kSpgLoadReg, load<uint32_t>(kSpgLoad));
-    write(kSpgVblankIntReg, load<uint32_t>(kSpgVblankInt));
-    write(kSpgHblankReg, load<uint32_t>(kSpgHblank));
-    write(kSpgVblankReg, load<uint32_t>(kSpgVblank));
-    write(kSpgWidthReg, load<uint32_t>(kSpgWidth));
-    write(kVoStartXReg, load<uint32_t>(kVoStartX));
-    write(kVoStartYReg, load<uint32_t>(kVoStartY));
-    write(kSpgHblankIntReg, load<uint32_t>(kSpgHblankInt));
+    write(kSpgControlReg, bus::load<uint32_t>(kSpgControl));
+    write(kSpgLoadReg, bus::load<uint32_t>(kSpgLoad));
+    write(kSpgVblankIntReg, bus::load<uint32_t>(kSpgVblankInt));
+    write(kSpgHblankReg, bus::load<uint32_t>(kSpgHblank));
+    write(kSpgVblankReg, bus::load<uint32_t>(kSpgVblank));
+    write(kSpgWidthReg, bus::load<uint32_t>(kSpgWidth));
+    write(kVoStartXReg, bus::load<uint32_t>(kVoStartX));
+    write(kVoStartYReg, bus::load<uint32_t>(kVoStartY));
+    write(kSpgHblankIntReg, bus::load<uint32_t>(kSpgHblankInt));
 }
 
 }  // namespace vs2::game::gfx

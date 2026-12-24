@@ -18,20 +18,20 @@ void init_system_timer(Sh4Ctx& cpu) {
     uint32_t* const r = cpu.r;
     r[2] = kTimerOutputControl;
     r[3] = 0;
-    store<uint8_t>(kTimerOutputControl, 0);
+    bus::store<uint8_t>(kTimerOutputControl, 0);
     r[4] = kTimerStart;
-    r[0] = static_cast<uint32_t>(load<int8_t>(kTimerStart)) & 0xFE;
-    store<uint8_t>(kTimerStart, static_cast<uint8_t>(r[0]));
+    r[0] = static_cast<uint32_t>(bus::load<int8_t>(kTimerStart)) & 0xFE;
+    bus::store<uint8_t>(kTimerStart, static_cast<uint8_t>(r[0]));
     r[1] = kTimerControl0;
     r[3] = kPeripheralClockBy64;
-    store<uint16_t>(kTimerControl0, kPeripheralClockBy64);
+    bus::store<uint16_t>(kTimerControl0, kPeripheralClockBy64);
     r[3] = kTimerConstant0;
     r[5] = 0xFFFFFFFF;
-    store<uint32_t>(kTimerConstant0, r[5]);
+    bus::store<uint32_t>(kTimerConstant0, r[5]);
     r[2] += 12;
-    store<uint32_t>(r[2], r[5]);
-    r[0] = static_cast<uint32_t>(load<int8_t>(kTimerStart)) | 1;
-    store<uint8_t>(kTimerStart, static_cast<uint8_t>(r[0]));
+    bus::store<uint32_t>(r[2], r[5]);
+    r[0] = static_cast<uint32_t>(bus::load<int8_t>(kTimerStart)) | 1;
+    bus::store<uint8_t>(kTimerStart, static_cast<uint8_t>(r[0]));
 }
 
 }  // namespace vs2::game::sdk

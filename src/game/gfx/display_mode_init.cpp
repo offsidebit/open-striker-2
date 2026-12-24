@@ -53,55 +53,55 @@ uint32_t init_display_mode(uint32_t mode, uint32_t flags, uint32_t tileCount) {
     cpu.r[7] = 0;
     loop_back_edge(0x0C025D50);   // the entry branch into the shared body is a safe point of the original
 
-    store<uint32_t>(kModeIsZero, 0);
-    if (mode == 0) store<uint32_t>(kModeIsZero, 1);
-    store<uint32_t>(kStretchEnabled, 0);
-    if (mode == 25 || mode == 24 || mode == 26 || mode == 27) store<uint32_t>(kStretchEnabled, 1);
+    bus::store<uint32_t>(kModeIsZero, 0);
+    if (mode == 0) bus::store<uint32_t>(kModeIsZero, 1);
+    bus::store<uint32_t>(kStretchEnabled, 0);
+    if (mode == 25 || mode == 24 || mode == 26 || mode == 27) bus::store<uint32_t>(kStretchEnabled, 1);
 
     set_interrupt_mask(14);
-    store<uint32_t>(kNewBusRevision,
-                    static_cast<int32_t>(load<uint32_t>(kBusRevision)) >= kRevisionThreshold ? 1 : 0);
+    bus::store<uint32_t>(kNewBusRevision,
+                    static_cast<int32_t>(bus::load<uint32_t>(kBusRevision)) >= kRevisionThreshold ? 1 : 0);
     cpu.gbr = kLibraryData;
     call::dma_reset_ch2();   // r4 as the original leaves it
 
-    store<uint16_t>(kDisplayMode + 8, 0);
-    store<uint16_t>(kDisplayMode + 10, 0);
-    if (flags & kFlagWideFlag) store<uint16_t>(kDisplayMode + 8, 1);
-    if (flags & kFlagDoubleFlag) store<uint16_t>(kDisplayMode + 10, 1);
+    bus::store<uint16_t>(kDisplayMode + 8, 0);
+    bus::store<uint16_t>(kDisplayMode + 10, 0);
+    if (flags & kFlagWideFlag) bus::store<uint16_t>(kDisplayMode + 8, 1);
+    if (flags & kFlagDoubleFlag) bus::store<uint16_t>(kDisplayMode + 10, 1);
 
     const uint32_t entryOffset = kModeEntryBytes * mode;
-    store<uint32_t>(kClipMode, load<uint32_t>(kClipModes + 4 * (flags & kFlagClipModeBits)));
+    bus::store<uint32_t>(kClipMode, bus::load<uint32_t>(kClipModes + 4 * (flags & kFlagClipModeBits)));
     uint32_t keptEntryOffset = entryOffset;
-    call::gfx_init_kamui_mode(load<uint32_t>(kModeTable + entryOffset));
-    if (load<uint32_t>(kStretchEnabled) == 1) call::sdk_table_set_entry_9(kGfxStoreGlobalWordInField4);
+    call::gfx_init_kamui_mode(bus::load<uint32_t>(kModeTable + entryOffset));
+    if (bus::load<uint32_t>(kStretchEnabled) == 1) call::sdk_table_set_entry_9(kGfxStoreGlobalWordInField4);
 
     const uint32_t entry = keptEntryOffset + kModeTable;
-    const int32_t wide = load<int16_t>(kDisplayMode + 8), doubled = load<int16_t>(kDisplayMode + 10);
-    call::gfx_apply_display_config(load<uint32_t>(entry + 4), load<uint32_t>(kClipMode), wide, doubled);
-    store<uint16_t>(kDisplayMode + 4, load<uint16_t>(entry + 8));
-    store<uint16_t>(kDisplayMode + 6, load<uint16_t>(entry + 10));
+    const int32_t wide = bus::load<int16_t>(kDisplayMode + 8), doubled = bus::load<int16_t>(kDisplayMode + 10);
+    call::gfx_apply_display_config(bus::load<uint32_t>(entry + 4), bus::load<uint32_t>(kClipMode), wide, doubled);
+    bus::store<uint16_t>(kDisplayMode + 4, bus::load<uint16_t>(entry + 8));
+    bus::store<uint16_t>(kDisplayMode + 6, bus::load<uint16_t>(entry + 10));
     call::gfx_state_default_to_packed_colours(kPackedColoursState);
     keptEntryOffset = kPolygonHeaderState;
     call::gfx_state_default_to_polygon_header(kPolygonHeaderState);
-    store<uint32_t>(kDefaultState, keptEntryOffset);
+    bus::store<uint32_t>(kDefaultState, keptEntryOffset);
 
-    store<uint32_t>(kResetWordA, 0);
-    store<int32_t>(kResetMinusOne, -1);
-    store<uint32_t>(kResetWordB, 0);
-    store<uint32_t>(kResetWordC, 0);
-    store<uint32_t>(kResetWordD, 0);
-    for (uint32_t i = 0; i < 4; ++i) store<float>(kResetFloats + 4 * i, 0.0f);
-    for (uint32_t i = 0; i < 4; ++i) store<uint32_t>(kResetWords + 4 * i, 0);
+    bus::store<uint32_t>(kResetWordA, 0);
+    bus::store<int32_t>(kResetMinusOne, -1);
+    bus::store<uint32_t>(kResetWordB, 0);
+    bus::store<uint32_t>(kResetWordC, 0);
+    bus::store<uint32_t>(kResetWordD, 0);
+    for (uint32_t i = 0; i < 4; ++i) bus::store<float>(kResetFloats + 4 * i, 0.0f);
+    for (uint32_t i = 0; i < 4; ++i) bus::store<uint32_t>(kResetWords + 4 * i, 0);
     cpu.fr.f[3] = 1.0f;   // the original's fr3 keeps it
-    store<float>(kLibraryData + 40, cpu.fr.f[3]);
-    store<uint32_t>(kLibraryData + 68, 0);
+    bus::store<float>(kLibraryData + 40, cpu.fr.f[3]);
+    bus::store<uint32_t>(kLibraryData + 68, 0);
 
-    const int32_t height = load<int16_t>(kDisplayMode + 6);
-    const int32_t width = load<int16_t>(kDisplayMode + 4);
+    const int32_t height = bus::load<int16_t>(kDisplayMode + 6);
+    const int32_t width = bus::load<int16_t>(kDisplayMode + 4);
     cpu.fpul = static_cast<uint32_t>(width);
     if (kDoubledHeightViewport) {
         int32_t shownHeight = height;
-        if (load<int16_t>(kDisplayMode + 10) == 1) {
+        if (bus::load<int16_t>(kDisplayMode + 10) == 1) {
             shownHeight += shownHeight;
             if (shownHeight > kMaxDoubledHeight) shownHeight = kMaxDoubledHeight;
         }
@@ -113,14 +113,14 @@ uint32_t init_display_mode(uint32_t mode, uint32_t flags, uint32_t tileCount) {
     }
     call::pvr_set_reg_0x78(kCullValue);
 
-    store<uint32_t>(kQueueAddressControl0, kQueueArea);
-    store<uint32_t>(kQueueAddressControl1, kQueueArea);
-    store<uint32_t>(kTileCount, tileCount);
+    bus::store<uint32_t>(kQueueAddressControl0, kQueueArea);
+    bus::store<uint32_t>(kQueueAddressControl1, kQueueArea);
+    bus::store<uint32_t>(kTileCount, tileCount);
     call::ta_set_tile_count_minus1(tileCount);
     call::gfx_setup_ctx_block(kContextBlockParameter);
     call::gfx_set_fn_pair(0u);
 
-    store<uint32_t>(kBuiltinTextureLoaded, 0);
+    bus::store<uint32_t>(kBuiltinTextureLoaded, 0);
     return set_interrupt_mask(0);
 }
 

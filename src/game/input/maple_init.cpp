@@ -19,9 +19,9 @@ constexpr uint32_t kPortCount = 4;
 
 // Rounds a context word up to the next multiple of 32 (a no-op when aligned).
 void align_word(uint32_t address) {
-    if (load<uint32_t>(address) & (kBufferAlignment - 1)) {
-        store<uint32_t>(address, load<uint32_t>(address) + kBufferAlignment);
-        store<uint32_t>(address, load<uint32_t>(address) & ~(kBufferAlignment - 1));
+    if (bus::load<uint32_t>(address) & (kBufferAlignment - 1)) {
+        bus::store<uint32_t>(address, bus::load<uint32_t>(address) + kBufferAlignment);
+        bus::store<uint32_t>(address, bus::load<uint32_t>(address) & ~(kBufferAlignment - 1));
     }
 }
 
@@ -30,22 +30,22 @@ void align_word(uint32_t address) {
 // Points the driver at its context, installs the two DMA buffers (aligned and made uncached), sets up the bus,
 // sends the first command to each port that is marked active, and fills the configuration block. Returns 0.
 uint32_t maple_init_context(uint32_t send_buffer, uint32_t /*unused*/, uint32_t receive_buffer) {
-    store<uint32_t>(kMapleContextPointer, kContext);
-    store<uint32_t>(MapleContext(kContext).send_buffer_address(), send_buffer);
-    store<uint32_t>(MapleContext::current().receive_buffer_address(), receive_buffer);
+    bus::store<uint32_t>(kMapleContextPointer, kContext);
+    bus::store<uint32_t>(MapleContext(kContext).send_buffer_address(), send_buffer);
+    bus::store<uint32_t>(MapleContext::current().receive_buffer_address(), receive_buffer);
     align_word(MapleContext::current().send_buffer_address());
     align_word(MapleContext::current().receive_buffer_address());
     for (const bool receive : {false, true}) {
         const MapleContext context = MapleContext::current();
         const uint32_t word = receive ? context.receive_buffer_address() : context.send_buffer_address();
-        store<uint32_t>(word, load<uint32_t>(word) | kUncachedBase);
+        bus::store<uint32_t>(word, bus::load<uint32_t>(word) | kUncachedBase);
     }
 
     call::maple_reset_ports_and_rings();
     for (uint32_t i = 0; i < kPortCount; ++i) {
-        const uint32_t port = load<uint32_t>(kPortTable + 4 * i);
+        const uint32_t port = bus::load<uint32_t>(kPortTable + 4 * i);
         if (MapleContext::current().port_active(port) != 0) {
-            call::maple_cmd_send_cmd1(load<uint32_t>(kPortTable + 4 * i));
+            call::maple_cmd_send_cmd1(bus::load<uint32_t>(kPortTable + 4 * i));
         }
     }
     call::maple_set_done_flag();

@@ -122,11 +122,11 @@ void delay_loop(Sh4Ctx& cpu, int reg, uint32_t count, uint32_t loopHead) {
 
 void push(Sh4Ctx& cpu, uint32_t value) {
     cpu.r[15] -= 4;
-    store<uint32_t>(cpu.r[15], value);
+    bus::store<uint32_t>(cpu.r[15], value);
 }
 
 uint32_t pop(Sh4Ctx& cpu) {
-    const uint32_t value = load<uint32_t>(cpu.r[15]);
+    const uint32_t value = bus::load<uint32_t>(cpu.r[15]);
     cpu.r[15] += 4;
     return value;
 }
@@ -140,8 +140,8 @@ NeverReturns relocate_boot_shims(Sh4Ctx& cpu) {
     cpu.r[1] = 0xAC014000;
     cpu.r[2] = kResetEntry;
     for (;;) {
-        cpu.r[3] = load<uint32_t>(cpu.r[0]);
-        store<uint32_t>(cpu.r[2], cpu.r[3]);
+        cpu.r[3] = bus::load<uint32_t>(cpu.r[0]);
+        bus::store<uint32_t>(cpu.r[2], cpu.r[3]);
         cpu.r[0] += 4;
         cpu.r[2] += 4;
         cpu.t = cpu.r[1] == cpu.r[0];
@@ -159,10 +159,10 @@ NeverReturns reset_entry(Sh4Ctx& cpu) {
     uint32_t* const r = cpu.r;
     r[0] = kResetCacheControl;
     r[1] = kCacheControl;
-    store<uint32_t>(kCacheControl, kResetCacheControl);
+    bus::store<uint32_t>(kCacheControl, kResetCacheControl);
     r[0] = 0;
     r[1] = kMmuControl;
-    store<uint32_t>(kMmuControl, 0);
+    bus::store<uint32_t>(kMmuControl, 0);
     r[15] = kBootStack;
     r[0] = kVectorBase;
     cpu.vbr = kVectorBase;
@@ -195,19 +195,19 @@ NeverReturns reset_entry(Sh4Ctx& cpu) {
 
     r[1] = kBootStage;
     r[3] = 2;
-    store<uint32_t>(kBootStage, 2);
+    bus::store<uint32_t>(kBootStage, 2);
     r[4] = kBoardId;
     r[2] = kSystemId;
-    r[3] = static_cast<uint32_t>(load<int16_t>(kSystemId));
+    r[3] = static_cast<uint32_t>(bus::load<int16_t>(kSystemId));
     r[0] = kRetailSystemId;
     cpu.t = r[3] == r[0];
     if (cpu.t) {
         r[1] = kRetailBoardId;
-        store<uint32_t>(kBoardId, r[1]);
+        bus::store<uint32_t>(kBoardId, r[1]);
     } else {
         r[1] = kBoardIdPort;
-        r[3] = load<uint8_t>(kBoardIdPort);
-        store<uint32_t>(kBoardId, r[3]);
+        r[3] = bus::load<uint8_t>(kBoardIdPort);
+        bus::store<uint32_t>(kBoardId, r[3]);
     }
     r[2] = 0xAC004000;
     r[0] = 0xAC0040C4;
@@ -215,14 +215,14 @@ NeverReturns reset_entry(Sh4Ctx& cpu) {
     r[1] = 0xAC005AB0;
     r[2] = kMonitorTable0;
     r[0] = 0xAC0040D4;
-    store<uint32_t>(kMonitorTable0, r[1]);
+    bus::store<uint32_t>(kMonitorTable0, r[1]);
     r[3] = 0xAC004000;
     r[0] = 6904;
     r[10] = 0;
     r[2] = kMonitorTable1;
     r[9] = kLedBlinks;
     r[3] = 0xAC005AF8;
-    store<uint32_t>(kMonitorTable1, r[3]);
+    bus::store<uint32_t>(kMonitorTable1, r[3]);
     r[12] = kLedDelay;
     r[13] = kAllLeds;
     // Blink all LEDs three times.
@@ -250,11 +250,11 @@ NeverReturns reset_entry(Sh4Ctx& cpu) {
     jump_to_subroutine(kProbeDevices, 0xAC004174);
     r[2] = kLedPattern;
     r[12] = 1;
-    store<uint8_t>(kLedPattern, 1);
+    bus::store<uint8_t>(kLedPattern, 1);
     r[11] = kGameStarted;
     r[8] = kSerialPresent0;
-    store<uint32_t>(kGameStarted, r[10]);
-    store<uint32_t>(r[15], r[10]);  // the pass counter
+    bus::store<uint32_t>(kGameStarted, r[10]);
+    bus::store<uint32_t>(r[15], r[10]);  // the pass counter
 
     for (;;) {
         r[2] = kHeartbeat;
@@ -263,7 +263,7 @@ NeverReturns reset_entry(Sh4Ctx& cpu) {
         jump_to_subroutine(kHeartbeat, 0xAC004190);
         r[3] = kProbeDispatch;
         r[0] = 0xAC00419C;
-        r[10] = load<uint32_t>(r[15]);
+        r[10] = bus::load<uint32_t>(r[15]);
         r[9] = r[13];
         r[10] &= r[12];
         r[2] = kProbeDispatch;
@@ -291,14 +291,14 @@ NeverReturns reset_entry(Sh4Ctx& cpu) {
             r[4] = r[9];
             jump_to_subroutine(kMonitorHandle, 0xAC0041D0);
         }
-        r[2] = load<uint32_t>(r[11]);
+        r[2] = bus::load<uint32_t>(r[11]);
         cpu.t = r[2] == 0;
         if (cpu.t) {
             r[3] = kBoardId;
-            r[0] = load<uint32_t>(kBoardId);
+            r[0] = bus::load<uint32_t>(kBoardId);
             cpu.t = (r[0] & 0x80) == 0;
             if (!cpu.t) {
-                r[1] = load<uint32_t>(r[8]);
+                r[1] = bus::load<uint32_t>(r[8]);
                 cpu.t = r[1] == 0;
                 if (!cpu.t) {
                     r[2] = kMonitorBefore;
@@ -315,7 +315,7 @@ NeverReturns reset_entry(Sh4Ctx& cpu) {
                 r[0] = 0xAC004204;
                 r[3] = kSwitchToEntry;
                 jump_to_subroutine(kSwitchToEntry, 0xAC00420E);
-                r[2] = load<uint32_t>(r[8]);
+                r[2] = bus::load<uint32_t>(r[8]);
                 cpu.t = r[2] == 0;
                 if (!cpu.t) {
                     r[2] = kMonitorAfter;
@@ -323,11 +323,11 @@ NeverReturns reset_entry(Sh4Ctx& cpu) {
                     r[3] = kMonitorAfter;
                     jump_to_subroutine(kMonitorAfter, 0xAC004222);
                 }
-                store<uint32_t>(r[11], r[12]);
+                bus::store<uint32_t>(r[11], r[12]);
             }
         }
-        r[2] = load<uint32_t>(r[15]) + 1;
-        store<uint32_t>(r[15], r[2]);
+        r[2] = bus::load<uint32_t>(r[15]) + 1;
+        bus::store<uint32_t>(r[15], r[2]);
         loop_back_edge(0xAC004182);
     }
 }
@@ -339,10 +339,10 @@ ExitsThroughPc tick_heartbeat(Sh4Ctx& cpu) {
     push(cpu, r[14]);
     r[4] = kHeartbeatCounter;
     r[2] = kHeartbeatPeriodMask;
-    r[3] = load<uint32_t>(kHeartbeatCounter);
+    r[3] = bus::load<uint32_t>(kHeartbeatCounter);
     cpu.t = (r[2] & r[3]) == 0;
     r[3] += 1;
-    store<uint32_t>(kHeartbeatCounter, r[3]);
+    bus::store<uint32_t>(kHeartbeatCounter, r[3]);
     if (!cpu.t) {
         r[14] = pop(cpu);
         cpu.pc = cpu.pr;
@@ -350,28 +350,28 @@ ExitsThroughPc tick_heartbeat(Sh4Ctx& cpu) {
     }
     r[4] = kLedDirection;
     r[14] = kLedPattern;
-    r[3] = load<uint32_t>(kLedDirection);
+    r[3] = bus::load<uint32_t>(kLedDirection);
     cpu.t = r[3] == 0;
     if (cpu.t) {
-        r[3] = static_cast<uint32_t>(load<int8_t>(kLedPattern)) << 1;
-        store<uint8_t>(kLedPattern, static_cast<uint8_t>(r[3]));
+        r[3] = static_cast<uint32_t>(bus::load<int8_t>(kLedPattern)) << 1;
+        bus::store<uint8_t>(kLedPattern, static_cast<uint8_t>(r[3]));
     } else {
-        r[0] = load<uint8_t>(kLedPattern) >> 1;
-        store<uint8_t>(kLedPattern, static_cast<uint8_t>(r[0]));
+        r[0] = bus::load<uint8_t>(kLedPattern) >> 1;
+        bus::store<uint8_t>(kLedPattern, static_cast<uint8_t>(r[0]));
     }
-    r[3] = static_cast<uint32_t>(load<int8_t>(kLedPattern));
+    r[3] = static_cast<uint32_t>(bus::load<int8_t>(kLedPattern));
     cpu.t = r[3] == 0;
     if (cpu.t) {  // the bit fell off one end: restart from the other and turn round
-        r[2] = load<uint32_t>(kLedDirection);
+        r[2] = bus::load<uint32_t>(kLedDirection);
         cpu.t = r[2] == 0;
         r[3] = cpu.t ? 128 : 1;
-        store<uint8_t>(kLedPattern, static_cast<uint8_t>(r[3]));
-        r[1] = ~load<uint32_t>(kLedDirection);
-        store<uint32_t>(kLedDirection, r[1]);
+        bus::store<uint8_t>(kLedPattern, static_cast<uint8_t>(r[3]));
+        r[1] = ~bus::load<uint32_t>(kLedDirection);
+        bus::store<uint32_t>(kLedDirection, r[1]);
     }
     r[3] = 1034;
     r[0] = 0xAC00451C;
-    r[4] = static_cast<uint32_t>(load<int8_t>(kLedPattern));
+    r[4] = static_cast<uint32_t>(bus::load<int8_t>(kLedPattern));
     r[3] = kWriteLedPort;
     r[2] = kP2;
     r[1] = r[3];
@@ -389,11 +389,11 @@ void probe_devices(Sh4Ctx& cpu) {
     push(cpu, cpu.pr);
     r[3] = kSerialPresent0;
     r[4] = 0;
-    store<uint32_t>(kSerialPresent0, 0);
+    bus::store<uint32_t>(kSerialPresent0, 0);
     r[2] = kSerialPresent1;
-    store<uint32_t>(kSerialPresent1, 0);
+    bus::store<uint32_t>(kSerialPresent1, 0);
     r[1] = kBoardId;
-    r[0] = load<uint32_t>(kBoardId) & 7;
+    r[0] = bus::load<uint32_t>(kBoardId) & 7;
     cpu.t = r[0] == 7;
     r[4] = r[0];
     if (!cpu.t) {
@@ -406,7 +406,7 @@ void probe_devices(Sh4Ctx& cpu) {
         if (cpu.t) {
             r[2] = kSerialPresent0;
             r[3] = 1;
-            store<uint32_t>(kSerialPresent0, 1);
+            bus::store<uint32_t>(kSerialPresent0, 1);
         }
     }
     r[1] = 5164;
@@ -421,7 +421,7 @@ void probe_devices(Sh4Ctx& cpu) {
     if (cpu.t) {
         r[3] = kSerialPresent1;
         r[2] = 1;
-        store<uint32_t>(kSerialPresent1, 1);
+        bus::store<uint32_t>(kSerialPresent1, 1);
     }
     cpu.pr = pop(cpu);
 }
@@ -433,12 +433,12 @@ void probe_dispatch(Sh4Ctx& cpu) {
     push(cpu, cpu.pr);
     r[15] -= 4;
     r[2] = kSerialPresent0;
-    store<uint32_t>(r[15], r[4]);
-    r[3] = load<uint32_t>(kSerialPresent0);
+    bus::store<uint32_t>(r[15], r[4]);
+    r[3] = bus::load<uint32_t>(kSerialPresent0);
     cpu.t = r[3] == 0;
     r[4] = 0;
     if (!cpu.t) {
-        r[3] = load<uint32_t>(r[15]);
+        r[3] = bus::load<uint32_t>(r[15]);
         cpu.t = r[3] == 0;
         if (cpu.t) {
             r[3] = 2166;
@@ -451,10 +451,10 @@ void probe_dispatch(Sh4Ctx& cpu) {
         }
     }
     r[2] = kSerialPresent1;
-    r[3] = load<uint32_t>(kSerialPresent1);
+    r[3] = bus::load<uint32_t>(kSerialPresent1);
     cpu.t = r[3] == 0;
     if (!cpu.t) {
-        r[0] = load<uint32_t>(r[15]);
+        r[0] = bus::load<uint32_t>(r[15]);
         cpu.t = r[0] == 1;
         if (cpu.t) {
             r[2] = 4268;
@@ -509,15 +509,15 @@ void init_handler_tables(Sh4Ctx& cpu) {
     r[0] = 0xAC0049E8;
     r[3] = kReturnRoutineLiteral;
     r[2] = kSavedWords;
-    store<uint32_t>(kReturnRoutineLiteral, kSavedWords);
+    bus::store<uint32_t>(kReturnRoutineLiteral, kSavedWords);
     r[0] = 0xAC0049F4;
     r[3] = kReturnRoutineAddress;
     r[2] = kSavedWordsEndAddress;
     r[0] = 0xAC0049FC;
-    store<uint32_t>(kReturnRoutineAddress, r[13]);
+    bus::store<uint32_t>(kReturnRoutineAddress, r[13]);
     r[3] = kSavedWordsEnd;
     r[0] = 0xAC004A08;
-    store<uint32_t>(kSavedWordsEndAddress, kSavedWordsEnd);
+    bus::store<uint32_t>(kSavedWordsEndAddress, kSavedWordsEnd);
     // The vector stub, three times.
     r[2] = kCopyWords;
     r[13] = kVectorStubSource;
@@ -552,18 +552,18 @@ void init_handler_tables(Sh4Ctx& cpu) {
     r[4] = kVectorEntryWord;
     r[3] = r[6] & r[5];
     r[2] += r[4];
-    store<uint32_t>(r[2], r[3]);
+    bus::store<uint32_t>(r[2], r[3]);
     r[6] &= r[5];
     r[2] = kTlbVector;
     r[0] = 0xAC004A70;
     r[2] += r[4];
-    store<uint32_t>(r[2], r[6]);
+    bus::store<uint32_t>(r[2], r[6]);
     r[2] = kInterruptEntry;
     r[3] = kInterruptVector;
     r[4] += r[3];
     r[1] = r[2];
     r[5] &= r[1];
-    store<uint32_t>(r[4], r[5]);
+    bus::store<uint32_t>(r[4], r[5]);
     // Every handler slot gets the default handler.
     r[6] = kHandlerCount;
     r[4] = kHandlerTable;
@@ -574,7 +574,7 @@ void init_handler_tables(Sh4Ctx& cpu) {
         r[5] += 1;
         cpu.t = static_cast<int32_t>(r[5]) >= static_cast<int32_t>(r[6]);
         r[2] = r[3];
-        store<uint32_t>(r[4], r[3]);
+        bus::store<uint32_t>(r[4], r[3]);
         r[4] += 4;
         if (cpu.t) break;
         loop_back_edge(0xAC004A7C);
@@ -606,7 +606,7 @@ void init_context_slots(Sh4Ctx& cpu) {
         r[5] += 1;
         r[3] += r[4];
         cpu.t = static_cast<int32_t>(r[5]) >= static_cast<int32_t>(r[6]);
-        store<uint32_t>(r[3], r[12]);
+        bus::store<uint32_t>(r[3], r[12]);
         r[4] += 4;
         if (cpu.t) break;
         loop_back_edge(0xAC004B32);
@@ -615,16 +615,16 @@ void init_context_slots(Sh4Ctx& cpu) {
     r[0] = kSlotVbr;
     r[2] = kInitialSsr;
     r[11] = kContextSlotCount;
-    store<uint32_t>(r[14] + kSlotVbr, r[3]);
+    bus::store<uint32_t>(r[14] + kSlotVbr, r[3]);
     r[0] = kSlotSsr;
     r[3] = kInitialFpscr;
     r[8] = 1;
     r[13] = kContextSlotBytes;
-    store<uint32_t>(r[14] + kSlotSsr, r[2]);
+    bus::store<uint32_t>(r[14] + kSlotSsr, r[2]);
     r[0] = kSlotFpscr;
     r[9] = kP2;
     r[10] = r[13];
-    store<uint32_t>(r[14] + kSlotFpscr, r[3]);
+    bus::store<uint32_t>(r[14] + kSlotFpscr, r[3]);
     // Slots 1..7 start as copies of slot 0.
     for (;;) {
         r[2] = kCopyWords;
@@ -652,7 +652,7 @@ void init_context_slots(Sh4Ctx& cpu) {
         r[0] = r[14];
         r[2] += r[7];
         r[3] += r[4];
-        store<uint32_t>(r[3], r[2]);  // the slot's stack starts at the next slot
+        bus::store<uint32_t>(r[3], r[2]);  // the slot's stack starts at the next slot
         r[0] += kSlotSpc;
         r[3] = kContextSlots;
         r[10] += 1;
@@ -660,13 +660,13 @@ void init_context_slots(Sh4Ctx& cpu) {
         cpu.t = static_cast<int32_t>(r[10]) >= static_cast<int32_t>(r[11]);
         r[3] += r[4];
         r[3] += r[5];
-        store<uint32_t>(r[0] + r[4], r[3]);
+        bus::store<uint32_t>(r[0] + r[4], r[3]);
         r[2] = kContextSlots;
         r[3] = kTaskWordBase;
         r[2] += r[4];
         r[3] |= r[6];
         r[2] += r[5];
-        store<uint32_t>(r[2], r[3]);
+        bus::store<uint32_t>(r[2], r[3]);
         r[6] += r[8];
         r[4] += r[13];
         if (cpu.t) break;
@@ -675,14 +675,14 @@ void init_context_slots(Sh4Ctx& cpu) {
     r[3] = kVectorBaseCached;
     r[0] = 0xAC004BCC;
     r[1] = kTrapContext;
-    store<uint32_t>(r[14] + kSlotStackPointer, r[3]);
+    bus::store<uint32_t>(r[14] + kSlotStackPointer, r[3]);
     r[3] = kEventCode;
     r[2] = kContextSlots;
-    store<uint32_t>(kTrapContext, r[2]);
-    store<uint32_t>(kEventCode, r[12]);
+    bus::store<uint32_t>(kTrapContext, r[2]);
+    bus::store<uint32_t>(kEventCode, r[12]);
     r[3] = kSaveEventCode;
     r[1] = kCurrentContext;
-    store<uint32_t>(kCurrentContext, r[2]);
+    bus::store<uint32_t>(kCurrentContext, r[2]);
     r[2] = r[3];
     r[9] |= r[2];
     jump_to_subroutine(kSaveEventCode, 0xAC004BD4);

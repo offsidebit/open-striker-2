@@ -13,10 +13,10 @@ constexpr uint32_t kWriteBlockHook = 0x0C18AB50;  // word: optional callback io_
 }  // namespace
 
 // Port D data register masked with 0x0300.
-uint32_t read_port_d_masked() { return load<uint16_t>(kPortDRegister) & kPortDMask; }
+uint32_t read_port_d_masked() { return bus::load<uint16_t>(kPortDRegister) & kPortDMask; }
 
 // Removes the optional callback of io_port_write_blocks.
-void clear_write_hook() { store<uint32_t>(kWriteBlockHook, 0); }
+void clear_write_hook() { bus::store<uint32_t>(kWriteBlockHook, 0); }
 
 }  // namespace vs2::game::engine
 

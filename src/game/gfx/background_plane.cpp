@@ -21,12 +21,12 @@ constexpr uint32_t kFrameBytes = 116;
 constexpr uint32_t kVertices = 12;
 
 void store_vertex(uint32_t vertex, uint32_t parameter, float x, float y, float inverseW, uint32_t colour) {
-    store<uint32_t>(vertex + kVertexParameter, parameter);
-    store<float>(vertex + kVertexX, x);
-    store<float>(vertex + kVertexY, y);
-    store<float>(vertex + kVertexInverseW, inverseW);
-    store<uint32_t>(vertex + kVertexColour, colour);
-    store<uint32_t>(vertex + kVertexOffsetColour, colour);
+    bus::store<uint32_t>(vertex + kVertexParameter, parameter);
+    bus::store<float>(vertex + kVertexX, x);
+    bus::store<float>(vertex + kVertexY, y);
+    bus::store<float>(vertex + kVertexInverseW, inverseW);
+    bus::store<uint32_t>(vertex + kVertexColour, colour);
+    bus::store<uint32_t>(vertex + kVertexOffsetColour, colour);
 }
 
 }  // namespace
@@ -35,29 +35,29 @@ void store_vertex(uint32_t vertex, uint32_t parameter, float x, float y, float i
 void gfx_set_two_bit_mode_word_1_maps_to_0(uint32_t mode) {
     mode &= 3;
     if (mode == 1) mode = 0;
-    store<uint32_t>(kBackgroundMode, mode);
+    bus::store<uint32_t>(kBackgroundMode, mode);
 }
 
 // Sets the background plane at depth `w`: a triangle at (0, 0), (width, 0) and (0, height) of the display mode
 // (width doubled when +10 is set) with the colours `topLeft`, `topRight` and `bottomLeft`, which are also kept.
 void gfx_set_background_plane_with_corner_colours(uint32_t topLeft, uint32_t topRight, uint32_t bottomLeft, float w) {
     const GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[112], g_cpu.r[12]);
-    store<uint32_t>(frame[108], g_cpu.pr);
+    bus::store<uint32_t>(frame[112], g_cpu.r[12]);
+    bus::store<uint32_t>(frame[108], g_cpu.pr);
     const float inverseW = 1.0f / w;
     const uint32_t first = frame[kVertices], second = first + kVertexBytes, third = second + kVertexBytes;
-    store<uint32_t>(kBackgroundColours + 0, topLeft);
-    store<uint32_t>(kBackgroundColours + 4, topRight);
-    store<uint32_t>(kBackgroundColours + 8, bottomLeft);
+    bus::store<uint32_t>(kBackgroundColours + 0, topLeft);
+    bus::store<uint32_t>(kBackgroundColours + 4, topRight);
+    bus::store<uint32_t>(kBackgroundColours + 8, bottomLeft);
     store_vertex(first, kVertexWord, 0.0f, 0.0f, inverseW, topLeft);
-    int32_t width = load<int16_t>(kDisplayMode + 4);
-    if (load<int16_t>(kDisplayMode + 10) != 0) width = static_cast<int32_t>(static_cast<uint32_t>(width) << 1);
+    int32_t width = bus::load<int16_t>(kDisplayMode + 4);
+    if (bus::load<int16_t>(kDisplayMode + 10) != 0) width = static_cast<int32_t>(static_cast<uint32_t>(width) << 1);
     store_vertex(second, kVertexWord, static_cast<float>(width), 0.0f, inverseW, topRight);
-    const int32_t height = load<int16_t>(kDisplayMode + 6);
+    const int32_t height = bus::load<int16_t>(kDisplayMode + 6);
     store_vertex(third, kLastVertexWord, 0.0f, static_cast<float>(height), inverseW, bottomLeft);
-    store<uint32_t>(frame[0], first);
-    store<uint32_t>(frame[4], second);
-    store<uint32_t>(frame[8], third);
+    bus::store<uint32_t>(frame[0], first);
+    bus::store<uint32_t>(frame[4], second);
+    bus::store<uint32_t>(frame[8], third);
     // The original leaves its last conversion in FPUL, which the next task created records.
     g_cpu.fpul = static_cast<uint32_t>(height);
     call::kmSetBackGroundPlane(frame[0], 0u);

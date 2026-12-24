@@ -30,8 +30,8 @@ using Lists = uint32_t[kListCount];
 
 // Stores one region entry (control word and the five list pointers) at `entry` in the frame.
 void put_entry(uint32_t entry, uint32_t control, const Lists& lists) {
-    store<uint32_t>(entry, control);
-    for (uint32_t list = 0; list < kListCount; ++list) store<uint32_t>(entry + 4 + 4 * list, lists[list]);
+    bus::store<uint32_t>(entry, control);
+    for (uint32_t list = 0; list < kListCount; ++list) bus::store<uint32_t>(entry + 4 + 4 * list, lists[list]);
 }
 
 }  // namespace
@@ -71,8 +71,8 @@ void ta_build_region_array(uint32_t width, uint32_t height, uint32_t arrayIndex,
     constexpr uint32_t kTileYWord = 16, kDummyObjectWord = 20;
     GuestFrame frame(kFrameBytes);
 
-    const uint32_t presortBit = load<uint32_t>(kPresortMode) == 1 ? kPresort : 0;
-    if (load<uint32_t>(kTileRegistersHeld) == 0) call::pvr_set_tile_regs(width, height, parity);
+    const uint32_t presortBit = bus::load<uint32_t>(kPresortMode) == 1 ? kPresort : 0;
+    if (bus::load<uint32_t>(kTileRegistersHeld) == 0) call::pvr_set_tile_regs(width, height, parity);
     const uint32_t tiles = multiply_32(width, height);
     const uint32_t arrayBytes = kEntryBytes * tiles;
     const TaBuffers buffers(TaBuffers::kBase + TaBuffers::kBytes * parity);
@@ -82,24 +82,24 @@ void ta_build_region_array(uint32_t width, uint32_t height, uint32_t arrayIndex,
     // dummy translucent object (built behind four entries per tile) instead of the empty opaque list.
     bool dummyAsOpaque = false, dummyBuilt = false;
     uint32_t dummyObject = 0;
-    if ((load<uint32_t>(kPassFlags) & kMultiPass) && load<uint32_t>(kFourPasses) != 0) {
-        const uint32_t parameters = load<uint32_t>(kParameterBases + TaBuffers::kBytes * parity);
+    if ((bus::load<uint32_t>(kPassFlags) & kMultiPass) && bus::load<uint32_t>(kFourPasses) != 0) {
+        const uint32_t parameters = bus::load<uint32_t>(kParameterBases + TaBuffers::kBytes * parity);
         dummyBuilt = true;
         dummyObject = call::kmiCreateDummyTranslucentObject(buffers.region_base() + 4 * arrayBytes, parameters);
-        dummyAsOpaque = load<uint32_t>(kBlockSizeCodes + 4 * kOpaque) == 0 &&
-                        load<uint32_t>(kBlockSizeCodes + 4 * kTranslucent) != 0 && presortBit != 0;
+        dummyAsOpaque = bus::load<uint32_t>(kBlockSizeCodes + 4 * kOpaque) == 0 &&
+                        bus::load<uint32_t>(kBlockSizeCodes + 4 * kTranslucent) != 0 && presortBit != 0;
     }
-    if (load<uint32_t>(kPassFlags) & kLeadingDummy) {
+    if (bus::load<uint32_t>(kPassFlags) & kLeadingDummy) {
         call::ta_write_dummy_object(region);
         region += kEntryBytes;
     }
 
     Lists emptyFlag, blockBytes, listBase;
     for (uint32_t list = 0; list < kListCount; ++list) {
-        emptyFlag[list] = load<uint32_t>(kBlockSizeCodes + 4 * list) == 0 ? kEmptyList : 0;
+        emptyFlag[list] = bus::load<uint32_t>(kBlockSizeCodes + 4 * list) == 0 ? kEmptyList : 0;
     }
     const auto block_words = [](uint32_t list) {
-        return load<uint32_t>(kBlockWords + 4 * load<uint32_t>(kBlockSizeCodes + 4 * list));
+        return bus::load<uint32_t>(kBlockWords + 4 * bus::load<uint32_t>(kBlockSizeCodes + 4 * list));
     };
     for (uint32_t list = 0; list < kListCount; ++list) blockBytes[list] = block_words(list) << 2;
     listBase[0] = buffers.list_base();
@@ -110,25 +110,25 @@ void ta_build_region_array(uint32_t width, uint32_t height, uint32_t arrayIndex,
     uint32_t tileX = arrayIndex, tileY = 0;
     for (uint32_t index = 0; index < tiles; ++index) {
         if (tileOrder == kColumnOrder) {
-            tileX = game_udiv(index, load<uint32_t>(kTilesY));
-            tileY = game_umod(index, load<uint32_t>(kTilesY));
+            tileX = game_udiv(index, bus::load<uint32_t>(kTilesY));
+            tileY = game_umod(index, bus::load<uint32_t>(kTilesY));
         } else if (tileOrder == kRowOrder) {
-            tileX = game_umod(index, load<uint32_t>(kTilesX));
-            tileY = game_udiv(index, load<uint32_t>(kTilesX));
+            tileX = game_umod(index, bus::load<uint32_t>(kTilesX));
+            tileY = game_udiv(index, bus::load<uint32_t>(kTilesX));
         } else {
             // The original keeps the row in a frame word that only the two orders above write: here it reads
             // whatever the word held.
-            tileY = load<uint32_t>(frame[kTileYWord]);
+            tileY = bus::load<uint32_t>(frame[kTileYWord]);
         }
         uint32_t clipped = 0;
-        if (load<uint32_t>(kClipOn) == 1) {
-            if (load<uint32_t>(kClipTileX) < tileX) {
+        if (bus::load<uint32_t>(kClipOn) == 1) {
+            if (bus::load<uint32_t>(kClipTileX) < tileX) {
                 clipped = kEmptyList;
-            } else if (load<uint32_t>(kClipTileY) < tileY) {
+            } else if (bus::load<uint32_t>(kClipTileY) < tileY) {
                 clipped = kEmptyList;
             }
         }
-        const uint32_t tile = multiply_32(tileY, load<uint32_t>(kTilesX)) + tileX;
+        const uint32_t tile = multiply_32(tileY, bus::load<uint32_t>(kTilesX)) + tileX;
         const uint32_t control = (index == tiles - 1 ? kLastRegion : 0) | ((tileY & kTileFieldMask) << kTileYShift) |
                                  ((tileX & kTileFieldMask) << kTileXShift) | presortBit;
         Lists lists;
@@ -137,19 +137,19 @@ void ta_build_region_array(uint32_t width, uint32_t height, uint32_t arrayIndex,
         };
         for (uint32_t list = kOpaque; list < kPunchThrough; ++list) lists[list] = pointer(list);
         lists[kPunchThrough] =
-            load<uint32_t>(kPunchThroughAsTranslucent) != 0 ? lists[kTranslucent] : pointer(kPunchThrough);
-        if (load<uint32_t>(kShareModifier) != 0) {
-            if (load<uint32_t>(kModifierFromOpaque) == 1) {
+            bus::load<uint32_t>(kPunchThroughAsTranslucent) != 0 ? lists[kTranslucent] : pointer(kPunchThrough);
+        if (bus::load<uint32_t>(kShareModifier) != 0) {
+            if (bus::load<uint32_t>(kModifierFromOpaque) == 1) {
                 lists[kTranslucentModifier] = lists[kOpaqueModifier];
             } else {
                 lists[kOpaqueModifier] = lists[kTranslucentModifier];
             }
         }
 
-        if (!(load<uint32_t>(kPassFlags) & kMultiPass)) {
+        if (!(bus::load<uint32_t>(kPassFlags) & kMultiPass)) {
             put_entry(frame[kFirstEntry], control, lists);
             call::ta_write_fifo_word(region + kEntryBytes * index, frame[kFirstEntry], kEntryBytes);
-        } else if (load<uint32_t>(kFourPasses) == 0) {
+        } else if (bus::load<uint32_t>(kFourPasses) == 0) {
             const uint32_t entries = region + 2 * kEntryBytes * index;
             const Lists none = {kEmptyList, kEmptyList, kEmptyList, kEmptyList, kEmptyList};
             put_entry(frame[kFirstEntry], (control & ~kLastRegion & ~kKeepDepth) | kFlushAccumulate, lists);
@@ -160,7 +160,7 @@ void ta_build_region_array(uint32_t width, uint32_t height, uint32_t arrayIndex,
             const uint32_t entries = region + 4 * kEntryBytes * index;
             // Like the tile row, the dummy object lives in a frame word; when the setup above did not build it (the
             // pass flags changed since), the original reads whatever that word held.
-            if (!dummyBuilt) dummyObject = load<uint32_t>(frame[kDummyObjectWord]);
+            if (!dummyBuilt) dummyObject = bus::load<uint32_t>(frame[kDummyObjectWord]);
             const uint32_t passControl = (control & ~kLastRegion) | kKeepDepth | kFlushAccumulate;
             const Lists first = {dummyAsOpaque ? dummyObject : lists[kOpaque], lists[kOpaqueModifier], kEmptyList,
                                  kEmptyList, lists[kPunchThrough]};

@@ -28,24 +28,24 @@ int32_t km_change_latency_model(uint32_t singleBuffer, uint32_t latency) {
     constexpr uint32_t kSlotStates = 0x0C23A9A8, kSlotCount = 4, kSlotFree = 0;
     constexpr int32_t kSlotUnused = -1;
     constexpr uint32_t kFillingSlot = 0x0C23A9B8, kRenderSlot = 0x0C23A9BC, kCurrentSlot = 0x0C23A9C0;
-    store<uint32_t>(kVblankCount, 0);
-    if (load<uint32_t>(kListEndPending) != 0) {
+    bus::store<uint32_t>(kVblankCount, 0);
+    if (bus::load<uint32_t>(kListEndPending) != 0) {
         for (;;) {
-            const uint32_t hook = load<uint32_t>(kIdleHook);
-            call_game(hook, load<uint32_t>(kIdleHookArgument));
-            if (load<uint32_t>(kVblankCount) > kWaitVblanks) break;
-            if (load<uint32_t>(kListEndPending) == 0) break;
+            const uint32_t hook = bus::load<uint32_t>(kIdleHook);
+            call_game(hook, bus::load<uint32_t>(kIdleHookArgument));
+            if (bus::load<uint32_t>(kVblankCount) > kWaitVblanks) break;
+            if (bus::load<uint32_t>(kListEndPending) == 0) break;
             loop_back_edge(0x0C05041C);
         }
     }
-    store<uint32_t>(kSingleBuffer, singleBuffer);
-    store<uint32_t>(kDirectMode, latency);
-    store<uint32_t>(kDirectList, latency & kDirectListBits);
-    store<uint32_t>(kSlotStates, kSlotFree);
-    for (uint32_t slot = 1; slot < kSlotCount; ++slot) store<int32_t>(kSlotStates + 4 * slot, kSlotUnused);
-    store<uint32_t>(kFillingSlot, 0);
-    store<uint32_t>(kRenderSlot, 0);
-    store<uint32_t>(kCurrentSlot, 0);
+    bus::store<uint32_t>(kSingleBuffer, singleBuffer);
+    bus::store<uint32_t>(kDirectMode, latency);
+    bus::store<uint32_t>(kDirectList, latency & kDirectListBits);
+    bus::store<uint32_t>(kSlotStates, kSlotFree);
+    for (uint32_t slot = 1; slot < kSlotCount; ++slot) bus::store<int32_t>(kSlotStates + 4 * slot, kSlotUnused);
+    bus::store<uint32_t>(kFillingSlot, 0);
+    bus::store<uint32_t>(kRenderSlot, 0);
+    bus::store<uint32_t>(kCurrentSlot, 0);
     return 0;
 }
 
@@ -59,10 +59,10 @@ void kmi_ex_callback_func(uint32_t callback, uint32_t argument) {
     uint32_t sp = cpu.r[15];
     const auto push = [&sp](uint32_t word) {
         sp -= 4;
-        store<uint32_t>(sp, word);
+        bus::store<uint32_t>(sp, word);
     };
     const auto pop = [&sp] {
-        const uint32_t word = load<uint32_t>(sp);
+        const uint32_t word = bus::load<uint32_t>(sp);
         sp += 4;
         return word;
     };
@@ -103,13 +103,13 @@ void kmi_register_ph_int_handler(uint32_t handler) {
     constexpr uint32_t kPvrNormalSources = 0x002807EC, kPvrErrorSources = 0xE;
     const uint32_t savedLevel = interrupt_mask();
     set_interrupt_mask(kAllMasked);
-    store<uint32_t>(g_cpu.vbr + kHandlerSlot, handler);
-    store<uint32_t>(kIml6Normal, 0);
-    store<uint32_t>(kIml6Error, 0);
-    store<uint32_t>(kStatusNormal, kAcknowledgeAll);
-    store<uint32_t>(kStatusError, kAcknowledgeAll);
-    store<uint32_t>(kIml6Normal, kPvrNormalSources);
-    store<uint32_t>(kIml6Error, kPvrErrorSources);
+    bus::store<uint32_t>(g_cpu.vbr + kHandlerSlot, handler);
+    bus::store<uint32_t>(kIml6Normal, 0);
+    bus::store<uint32_t>(kIml6Error, 0);
+    bus::store<uint32_t>(kStatusNormal, kAcknowledgeAll);
+    bus::store<uint32_t>(kStatusError, kAcknowledgeAll);
+    bus::store<uint32_t>(kIml6Normal, kPvrNormalSources);
+    bus::store<uint32_t>(kIml6Error, kPvrErrorSources);
     set_interrupt_mask(savedLevel);
 }
 

@@ -6,7 +6,7 @@
 // On any other address `pref` is only a cache prefetch hint and has no effect on the emulated state.
 //
 // Every store into the queue area and every flushing `pref` stays a hardware access, in the original's order: the
-// queue words go through `store<uint32_t>` (W32 routes the area to the queue buffers) and the flush through
+// queue words go through `bus::store<uint32_t>` (W32 routes the area to the queue buffers) and the flush through
 // mem_pref, exactly as the recompiled code does.
 #include <cstdint>
 
@@ -30,19 +30,19 @@ void sq_copy_vertex_block(uint32_t destination, uint32_t source, uint32_t bytes)
     if (((destination | source | bytes) & kPairAlignment) == 0) {
         uint32_t pairs = bytes >> 3;
         do {
-            const uint32_t first = load<uint32_t>(source), second = load<uint32_t>(source + 4);
+            const uint32_t first = bus::load<uint32_t>(source), second = bus::load<uint32_t>(source + 4);
             source += 8;
-            store<uint32_t>(destination, first);
-            store<uint32_t>(destination + 4, second);
+            bus::store<uint32_t>(destination, first);
+            bus::store<uint32_t>(destination + 4, second);
             destination += 8;
         } while (--pairs != 0);
         return;
     }
     uint32_t words = bytes >> 2;
     do {
-        const uint32_t word = load<uint32_t>(source);
+        const uint32_t word = bus::load<uint32_t>(source);
         source += 4;
-        store<uint32_t>(destination, word);
+        bus::store<uint32_t>(destination, word);
         destination += 4;
     } while (--words != 0);
 }

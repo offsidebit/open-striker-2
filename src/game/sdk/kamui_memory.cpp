@@ -24,9 +24,9 @@ constexpr uint32_t kFlagTwoBanks = 0x04;                // allocations go to the
 class MemoryBlock : public GuestRecord {
 public:
     using GuestRecord::GuestRecord;
-    uint16_t flags() const { return load<uint16_t>(at(0)); }
-    uint32_t next() const { return load<uint32_t>(at(8)); }
-    int32_t size() const { return load<int32_t>(at(16)); }
+    uint16_t flags() const { return bus::load<uint16_t>(at(0)); }
+    uint32_t next() const { return bus::load<uint32_t>(at(8)); }
+    int32_t size() const { return bus::load<int32_t>(at(16)); }
 };
 constexpr uint16_t kBlockHeld = 0x04;   // an allocated block with this flag is not counted as reclaimable (meaning
                                         // of the flag not established)
@@ -35,13 +35,13 @@ constexpr uint16_t kBlockHeld = 0x04;   // an allocated block with this flag is 
 class Surface : public GuestRecord {
 public:
     using GuestRecord::GuestRecord;
-    uint16_t kind() const { return static_cast<uint16_t>(load<uint32_t>(at(0))); }   // 3: a small-VQ texture
-    uint32_t width() const { return load<uint32_t>(at(12)); }
-    uint32_t bytes() const { return load<uint32_t>(at(20)); }
-    void set_bytes(uint32_t v) const { store<uint32_t>(at(20), v); }
-    uint32_t flags() const { return load<uint32_t>(at(24)); }
-    uint32_t video_address() const { return load<uint32_t>(at(28)); }
-    void set_video_address(uint32_t v) const { store<uint32_t>(at(28), v); }
+    uint16_t kind() const { return static_cast<uint16_t>(bus::load<uint32_t>(at(0))); }   // 3: a small-VQ texture
+    uint32_t width() const { return bus::load<uint32_t>(at(12)); }
+    uint32_t bytes() const { return bus::load<uint32_t>(at(20)); }
+    void set_bytes(uint32_t v) const { bus::store<uint32_t>(at(20), v); }
+    uint32_t flags() const { return bus::load<uint32_t>(at(24)); }
+    uint32_t video_address() const { return bus::load<uint32_t>(at(28)); }
+    void set_video_address(uint32_t v) const { bus::store<uint32_t>(at(28), v); }
 };
 
 }  // namespace
@@ -64,24 +64,24 @@ int32_t kmi_fb_alloc(int32_t size, uint32_t surface) {
     if (remainder != 0) rounded += static_cast<uint32_t>(kAlignment - remainder);
     const Surface target(surface);
 
-    if (load<uint32_t>(kPairSize) == rounded) {
+    if (bus::load<uint32_t>(kPairSize) == rounded) {
         target.set_bytes(rounded);
-        target.set_video_address(call::tex_encode_addr(load<uint32_t>(kPairBlock) + kOtherHalf));
-        store<uint32_t>(kPairSize, 0);
-        store<uint32_t>(kPairBlock, 0);
+        target.set_video_address(call::tex_encode_addr(bus::load<uint32_t>(kPairBlock) + kOtherHalf));
+        bus::store<uint32_t>(kPairSize, 0);
+        bus::store<uint32_t>(kPairBlock, 0);
         return 0;
     }
 
     uint32_t bank = 0;
-    if ((load<uint32_t>(kLibraryFlags) & kFlagTwoBanks) != 0) {
-        const uint32_t first = load<uint32_t>(kBankLists + kBankSizeWord);
-        const uint32_t second = load<uint32_t>(kBankLists + kBankListsBytes + kBankSizeWord);
+    if ((bus::load<uint32_t>(kLibraryFlags) & kFlagTwoBanks) != 0) {
+        const uint32_t first = bus::load<uint32_t>(kBankLists + kBankSizeWord);
+        const uint32_t second = bus::load<uint32_t>(kBankLists + kBankListsBytes + kBankSizeWord);
         bank = first >= second ? 0 : 1;
     }
     const int32_t status = call::tex_bank_alloc_kind_block(bank, rounded << 1, surface, kFrameBufferKind);
     if (status != 0) return status;
-    store<uint32_t>(kPairSize, rounded);
-    store<uint32_t>(kPairBlock, target.video_address());
+    bus::store<uint32_t>(kPairSize, rounded);
+    bus::store<uint32_t>(kPairBlock, target.video_address());
     const uint32_t block = target.video_address();
     target.set_bytes(rounded);
     target.set_video_address(call::tex_encode_addr(block));
@@ -92,7 +92,7 @@ int32_t kmi_fb_alloc(int32_t size, uint32_t surface) {
 // with the larger free block gets it (bank 0 on a tie); otherwise bank 1. Returns the allocator's status.
 int32_t kmi_tx_alloc(uint32_t size, uint32_t surface) {
     uint32_t bank = 1;
-    if ((load<uint32_t>(kLibraryFlags) & kFlagTwoBanks) != 0) {
+    if ((bus::load<uint32_t>(kLibraryFlags) & kFlagTwoBanks) != 0) {
         int32_t largestFirst = 0, largestSecond = 0;
         call::kmiFBgetfreememEx(largestFirst, largestSecond);
         bank = largestFirst >= largestSecond ? 0 : 1;
@@ -106,10 +106,10 @@ int32_t kmi_fb_get_free_mem_ex(int32_t& largestFirst, int32_t& largestSecond) {
     int32_t largest[kBanks] = {0, 0};
     for (uint32_t bank = 0; bank < kBanks; ++bank) {
         const uint32_t lists = kBankLists + kBankListsBytes * bank;
-        for (MemoryBlock block(load<uint32_t>(lists + kFreeList)); block; block = MemoryBlock(block.next())) {
+        for (MemoryBlock block(bus::load<uint32_t>(lists + kFreeList)); block; block = MemoryBlock(block.next())) {
             if (block.size() > largest[bank]) largest[bank] = block.size();
         }
-        for (MemoryBlock block(load<uint32_t>(lists + kAllocatedList)); block; block = MemoryBlock(block.next())) {
+        for (MemoryBlock block(bus::load<uint32_t>(lists + kAllocatedList)); block; block = MemoryBlock(block.next())) {
             if ((block.flags() & kBlockHeld) == 0 && block.size() > largest[bank]) largest[bank] = block.size();
         }
     }
@@ -178,8 +178,8 @@ void hand_texture_to_renderer(uint32_t surface, std::initializer_list<LoadRun> r
     constexpr uint32_t kFlagMipmap = 1, kFlagTwiddled = 4, kFlagVq = 8, kFlagStride = 16;
     constexpr uint32_t kPixelFormatBits = 0x38000000;
     constexpr uint32_t kRamBase = 0x0C000000, kPhysicalMask = 0x1FFFFFFF;
-    const int widthCode = size_code(load<uint32_t>(surface + kWidth));
-    const int heightCode = size_code(load<uint32_t>(surface + kHeight));
+    const int widthCode = size_code(bus::load<uint32_t>(surface + kWidth));
+    const int heightCode = size_code(bus::load<uint32_t>(surface + kHeight));
     render::TexelRun hostRuns[2];
     int count = 0;
     for (const LoadRun& run : runs) {
@@ -193,10 +193,10 @@ void hand_texture_to_renderer(uint32_t surface, std::initializer_list<LoadRun> r
         ++render::texture_upload_stats().rejected;
         return;
     }
-    const uint32_t flags = load<uint32_t>(surface + kFlags), address = load<uint32_t>(surface + kAddress);
+    const uint32_t flags = bus::load<uint32_t>(surface + kFlags), address = bus::load<uint32_t>(surface + kAddress);
     uint32_t control = (flags & kFlagMipmap) << 31;
     control |= (flags & kFlagVq) << 27;
-    control |= load<uint32_t>(surface + kFormat) & kPixelFormatBits;
+    control |= bus::load<uint32_t>(surface + kFormat) & kPixelFormatBits;
     control |= (~flags & kFlagTwiddled) << 24;
     control |= (flags & kFlagStride) << 21;
     control |= address >> 3;
@@ -214,8 +214,8 @@ void hand_small_vq_to_renderer(uint32_t surface, uint32_t address, uint32_t texe
     if (width >= 1 && width <= 1024 && (width & (width - 1)) == 0)
         for (code = 0; (1u << code) < width;) ++code;
     const bool mipmapped = (flags & kMipmapped) != 0;
-    const uint32_t first = load<uint32_t>((mipmapped ? kBytesMipmapped : kBytesPlain) + 4 * code);
-    const uint32_t second = load<uint32_t>((mipmapped ? kIndexBytesMipmapped : kIndexBytesPlain) + 4 * code) +
+    const uint32_t first = bus::load<uint32_t>((mipmapped ? kBytesMipmapped : kBytesPlain) + 4 * code);
+    const uint32_t second = bus::load<uint32_t>((mipmapped ? kIndexBytesMipmapped : kIndexBytesPlain) + 4 * code) +
                             (mipmapped ? kMipmapPadding : 0);
     hand_texture_to_renderer(surface, {{address, texels, first}, {address + kCodebookBytes, texels + first, second}});
 }
@@ -247,7 +247,7 @@ int32_t km_load_texture(uint32_t surface, uint32_t texels, uint32_t optionA, uin
         const int code = size_code(target.width());
         if (code >= 0)
             hand_texture_to_renderer(surface, {{target.video_address() + kLevelsOffset, texels,
-                                                load<uint32_t>(kMipmappedBytes + 4 * (code + 3)) + kLevelsOffset}});
+                                                bus::load<uint32_t>(kMipmappedBytes + 4 * (code + 3)) + kLevelsOffset}});
         else
             hand_texture_to_renderer(surface, {});
     } else {

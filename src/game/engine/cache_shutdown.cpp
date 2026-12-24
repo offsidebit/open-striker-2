@@ -16,16 +16,16 @@ void cpu_disable_caches() {
     constexpr uint32_t kLineBytes = 32;
     constexpr uint32_t kInvalidateInstructions = 0x800;   // CCR.ICI
     constexpr uint32_t kLoopHead = 0x0C0499E0;
-    store<uint32_t>(kCacheControl, 0);
+    bus::store<uint32_t>(kCacheControl, 0);
     uint32_t entry = kOperandArray;
     for (;;) {
-        store<uint32_t>(entry, 0);
+        bus::store<uint32_t>(entry, 0);
         entry += kLineBytes;
         if (static_cast<int32_t>(entry) >= static_cast<int32_t>(kOperandArrayEnd)) break;
         loop_back_edge(kLoopHead);
     }
-    store<uint32_t>(kCacheControl, kInvalidateInstructions);
-    store<uint32_t>(kCacheControl, 0);
+    bus::store<uint32_t>(kCacheControl, kInvalidateInstructions);
+    bus::store<uint32_t>(kCacheControl, 0);
 }
 
 // Continues into cpu_disable_caches through its P2 (uncached) mirror. The original keeps the target address in a
@@ -34,7 +34,7 @@ void cpu_disable_caches_uncached() {
     constexpr uint32_t kUncached = 0xA0000000;
     constexpr uint32_t kDisableCaches = 0x0C0499D6;
     const uint32_t target = kDisableCaches | kUncached;
-    store<uint32_t>(g_cpu.r[15] - 4, target);
+    bus::store<uint32_t>(g_cpu.r[15] - 4, target);
     tail_call_game(target);
 }
 

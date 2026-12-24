@@ -110,19 +110,19 @@ uint32_t corner_for(uint32_t number) { return (number & 1) ? kCornerC : kCornerA
 
 // A corner {x, y, z} written from the top down, as the original's single moves do.
 void put_corner(uint32_t address, float x, float y, float z) {
-    store<float>(address + 8, z);
-    store<float>(address + 4, y);
-    store<float>(address + 0, x);
+    bus::store<float>(address + 8, z);
+    bus::store<float>(address + 4, y);
+    bus::store<float>(address + 0, x);
 }
 
 // A corner written as two register pairs (64-bit moves, the first register at the lower address): {y, z} first,
 // then {lead, x} - `lead` lands on the word before the corner (the control word for A, B's z for C) and is
 // overwritten before the block is flushed.
 void put_corner_pairs(uint32_t address, float lead, float x, float y, float z) {
-    store<float>(address + 4, y);
-    store<float>(address + 8, z);
-    store<float>(address - 4, lead);
-    store<float>(address + 0, x);
+    bus::store<float>(address + 4, y);
+    bus::store<float>(address + 8, z);
+    bus::store<float>(address - 4, lead);
+    bus::store<float>(address + 0, x);
 }
 
 // Where a vertex record's data is (its first three words are x, y, z).
@@ -145,7 +145,7 @@ public:
     uint32_t volume_control() const { return load<uint32_t>(at(20)); }
     uint32_t volume_isp() const { return load<uint32_t>(at(24)); }    // culling of the last opened volume
     uint32_t last_polygon_isp() const { return load<uint32_t>(at(28)); }
-    void set_volume_isp(uint32_t isp) const { store<uint32_t>(at(24), isp); }
+    void set_volume_isp(uint32_t isp) const { bus::store<uint32_t>(at(24), isp); }
 
     uint32_t word(uint32_t offset) const { return at(offset); }
 };
@@ -294,11 +294,11 @@ private:
     }
     void end_b(uint32_t x, uint32_t y, uint32_t z) {
         const uint32_t corner = queue_ - kBlockBytes + kCornerB;
-        store<uint32_t>(corner + 8, z);
+        bus::store<uint32_t>(corner + 8, z);
         queue_ += kBlockBytes;
-        store<uint32_t>(corner + 4, y);
+        bus::store<uint32_t>(corner + 4, y);
         listWrite_ += kTriangleBytes;
-        store<uint32_t>(corner + 0, x);
+        bus::store<uint32_t>(corner + 0, x);
         flush_triangle(corner);
     }
     void end_b_with_output() { end_b(float_bits(out_.x), float_bits(out_.y), float_bits(out_.inverseW)); }
@@ -432,9 +432,9 @@ void ModifierVolumeEmitter::open_volume(uint32_t flags) {
         if (static_cast<int32_t>(masks) < 0) culling ^= 1;
     }
     const uint32_t isp = culling << kCullingShift;
-    store<uint32_t>(queue_, frame_.volume_control());
+    bus::store<uint32_t>(queue_, frame_.volume_control());
     listWrite_ += kBlockBytes;
-    store<uint32_t>(queue_ + 4, isp);
+    bus::store<uint32_t>(queue_ + 4, isp);
     flush_header(queue_);
     queue_ += kBlockBytes;
     frame_.set_volume_isp(isp);
@@ -461,11 +461,11 @@ void ModifierVolumeEmitter::close_volume() {
     }
     flush_triangle(next);  // sent again, 64 bytes further on
     if (!native()) mem_pref(next + kBlockBytes);
-    store<uint32_t>(next - 64, control);
-    store<uint32_t>(next - 60, isp);
+    bus::store<uint32_t>(next - 64, control);
+    bus::store<uint32_t>(next - 60, isp);
     flush_header(next - 64);
-    store<uint32_t>(next - 32, control | kVolumeBit);
-    store<uint32_t>(next - 28, lastPolygonIsp);
+    bus::store<uint32_t>(next - 32, control | kVolumeBit);
+    bus::store<uint32_t>(next - 28, lastPolygonIsp);
     flush_header(next - 32);
     queue_ = next + kTriangleBytes;
     capX_ = lastPolygonIsp;  // the original leaves this word in the held point's x register
@@ -520,7 +520,7 @@ void ModifierVolumeEmitter::unclipped_strip(uint32_t flags) {
     number_ = flags + 1;
     put_projected(corner_for(number_), transform_vertex());
     put_projected(corner_for(number_ + 1), transform_vertex());
-    store<uint32_t>(queue_, kTriangleControl);
+    bus::store<uint32_t>(queue_, kTriangleControl);
     for (;;) {
         ++number_;
         const Vec4 v = transform_vertex();
@@ -541,7 +541,7 @@ void ModifierVolumeEmitter::unclipped_triangles(uint32_t flags) {
     for (;;) {
         put_projected(corner_for(number_), transform_vertex());
         put_projected(corner_for(number_ + 1), transform_vertex());
-        store<uint32_t>(queue_, kTriangleControl);
+        bus::store<uint32_t>(queue_, kTriangleControl);
         ++number_;
         const Vec4 v = transform_vertex();
         const bool last = --remaining_ == 0;
@@ -676,13 +676,13 @@ void ModifierVolumeEmitter::emit_cap_as_b() {
 // 0C03C3A8: the held cap point into A or C completes a cap triangle, which is sent (second block first).
 void ModifierVolumeEmitter::emit_cap_triangle(uint32_t number) {
     const uint32_t corner = queue_ + corner_for(number);
-    store<uint32_t>(corner + 8, nearZBits_);
+    bus::store<uint32_t>(corner + 8, nearZBits_);
     queue_ += kBlockBytes;
-    store<uint32_t>(corner + 4, capY_);
+    bus::store<uint32_t>(corner + 4, capY_);
     listWrite_ += kTriangleBytes;
     flush_half(queue_);
     queue_ += kBlockBytes;
-    store<uint32_t>(corner + 0, capX_);
+    bus::store<uint32_t>(corner + 0, capX_);
     flush_triangle(corner);
 }
 
@@ -696,24 +696,24 @@ Sides ModifierVolumeEmitter::start_clipped_pair(bool triangles) {
         put_divided_pair(corner_for(number_), older_);
         if (in_front(newer_)) {
             put_divided_pair(corner_for(number_ + 1), newer_);
-            store<uint32_t>(queue_, kTriangleControl);
+            bus::store<uint32_t>(queue_, kTriangleControl);
             return Sides::FrontFront;
         }
         ++number_;
         near_pair_to_corner();
         --number_;
-        store<uint32_t>(queue_, kTriangleControl);
+        bus::store<uint32_t>(queue_, kTriangleControl);
         if (cap_pending()) hold_cap_point();
         return Sides::FrontBehind;
     }
     if (in_front(newer_)) {
         put_divided_pair(corner_for(number_ + 1), newer_);
         near_pair_to_corner();
-        store<uint32_t>(queue_, kTriangleControl);
+        bus::store<uint32_t>(queue_, kTriangleControl);
         if (cap_pending()) hold_cap_point();
         return Sides::BehindFront;
     }
-    if (!triangles) store<uint32_t>(queue_, kTriangleControl);
+    if (!triangles) bus::store<uint32_t>(queue_, kTriangleControl);
     return Sides::BehindBehind;
 }
 

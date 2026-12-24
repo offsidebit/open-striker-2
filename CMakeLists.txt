@@ -49,6 +49,10 @@ target_include_directories(vs2 PRIVATE src/platform src/render src/game ${SDL2_I
 target_link_libraries(vs2 PRIVATE vs2hw ${SDL2_LIBRARIES} GL z)
 # Game code must round every float operation like the SH-4: never fuse a * b + c into one FMA, whatever the target.
 target_compile_options(vs2 PRIVATE -ffp-contract=off -Wall -Wextra -Wshadow)
+option(VS2_ADDRESS_CHECK "List loads and stores of game memory whose address is a device's (src/game/guest.h)" OFF)
+if(VS2_ADDRESS_CHECK)
+    target_compile_definitions(vs2 PRIVATE VS2_ADDRESS_CHECK)
+endif()
 
 # Asset inspection tool (validates the extraction and the asset database: run tools/gen_asset_db.py first).
 add_executable(vs2tool EXCLUDE_FROM_ALL

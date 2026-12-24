@@ -33,13 +33,13 @@ void cpu_invalidate_operand_cache() {
     const auto clear_entries = [](uint32_t begin, uint32_t end, uint32_t loopHead) {
         uint32_t offset = begin;
         for (;;) {
-            store<uint32_t>(kOperandAddressArray | offset, 0);
+            bus::store<uint32_t>(kOperandAddressArray | offset, 0);
             offset += kLineBytes;
             if (offset >= end) break;
             loop_back_edge(loopHead);
         }
     };
-    if (((load<uint32_t>(kCacheControl) >> kOnChipRamShift) & 1) == 1) {
+    if (((bus::load<uint32_t>(kCacheControl) >> kOnChipRamShift) & 1) == 1) {
         clear_entries(0, kRamModeFirstEnd, 0x0C051F4C);
         clear_entries(kRamModeSecondBegin, kRamModeSecondEnd, 0x0C051F5C);
     } else {
@@ -74,7 +74,7 @@ void sys_cache_invalidate_arrays(uint32_t which) {
         const uint32_t end = region.begin + kQuarterBytes;
         uint32_t entry = region.begin;
         for (;;) {
-            store<uint32_t>(entry, load<uint32_t>(entry) & region.keep);
+            bus::store<uint32_t>(entry, bus::load<uint32_t>(entry) & region.keep);
             entry += kLineBytes;
             if (entry >= end) break;
             loop_back_edge(region.loopHead);
@@ -111,7 +111,7 @@ bool scan_entries(Sh4Ctx& cpu, uint32_t first, uint32_t end, uint32_t stop, bool
         cpu.t = r[2] > r[0];
         if (!cpu.t) return true;
         loop_back_edge(loopHead);
-        r[1] = load<uint32_t>(r[0] | r[8]) & r[9];
+        r[1] = bus::load<uint32_t>(r[0] | r[8]) & r[9];
         r[1] |= r[0];
         if (withIndex) {
             r[11] = r[0] & r[10];
@@ -132,11 +132,11 @@ bool scan_entries(Sh4Ctx& cpu, uint32_t first, uint32_t end, uint32_t stop, bool
 
 void push(Sh4Ctx& cpu, uint32_t value) {
     cpu.r[15] -= 4;
-    store<uint32_t>(cpu.r[15], value);
+    bus::store<uint32_t>(cpu.r[15], value);
 }
 
 uint32_t pop(Sh4Ctx& cpu) {
-    const uint32_t value = load<uint32_t>(cpu.r[15]);
+    const uint32_t value = bus::load<uint32_t>(cpu.r[15]);
     cpu.r[15] += 4;
     return value;
 }
@@ -150,7 +150,7 @@ ExitsThroughPc invalidate_range_lines(Sh4Ctx& cpu) {
     uint32_t* const r = cpu.r;
     r[0] = interrupt_mask();
     r[3] = 0xFFFFFF0F;
-    store<uint16_t>(r[15], static_cast<uint16_t>(r[0]));
+    bus::store<uint16_t>(r[15], static_cast<uint16_t>(r[0]));
     r[0] = set_interrupt_mask(kAllMasked);
     r[0] = 0x0C0518E8;  // continues in the uncached mirror
     r[1] = 0xAC0518E8;
@@ -158,12 +158,12 @@ ExitsThroughPc invalidate_range_lines(Sh4Ctx& cpu) {
     r[12] += r[13];
     r[1] = static_cast<uint32_t>(-7);
     r[3] = kLineAddressMask;
-    r[4] = load<uint32_t>(kCacheControl);
+    r[4] = bus::load<uint32_t>(kCacheControl);
     r[5] = 1;
     r[12] -= 1;
     r[13] = r[4] >> 5;
     r[4] = (r[4] >> 7) & r[5];
-    store<uint32_t>(r[15] + 4, r[4]);
+    bus::store<uint32_t>(r[15] + 4, r[4]);
     r[12] &= r[3];
     r[4] = r[14];
     r[13] &= r[5];
@@ -176,7 +176,7 @@ ExitsThroughPc invalidate_range_lines(Sh4Ctx& cpu) {
     r[8] = pop(cpu);
     r[9] = pop(cpu);
     r[10] = pop(cpu);
-    r[3] = load<uint32_t>(r[15] + 4);
+    r[3] = bus::load<uint32_t>(r[15] + 4);
     cpu.t = r[3] == 0;
     if (cpu.t) {
         r[3] = kGuardedInvalidate;
@@ -210,7 +210,7 @@ void invalidate_range_lines_upper(Sh4Ctx& cpu) {
     push(cpu, r[8]);
     scan_entries(cpu, 8192, 16384, 12256, false, 0x0C051A38);
     for (int reg = 8; reg <= 11; ++reg) r[reg] = pop(cpu);
-    r[0] = load<uint16_t>(r[15]);
+    r[0] = bus::load<uint16_t>(r[15]);
     r[2] = 0xFFFFFF0F;
     r[0] = set_interrupt_mask(r[0]);
     r[3] = get_sr(&cpu) & r[2];

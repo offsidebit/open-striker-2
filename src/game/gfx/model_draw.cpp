@@ -147,8 +147,8 @@ void gfx_draw_submit(uint32_t entry) {
         const ModelEntry model(entry);
         const uint32_t attributes = model.attributes();
         if (model.first_word() >= 0 && attributes != 0) {
-            store<uint32_t>(kStoreQueueA, kStoreQueueValue);
-            store<uint32_t>(kStoreQueueB, kStoreQueueValue);
+            bus::store<uint32_t>(kStoreQueueA, kStoreQueueValue);
+            bus::store<uint32_t>(kStoreQueueB, kStoreQueueValue);
             const uint32_t merged = ((attributes | load<uint32_t>(kBaseFlags)) & kAttributeMask) | kAttributeAdd;
             const DrawParameters block(kBlock);
             block.set_attributes(merged);

@@ -52,7 +52,7 @@ constexpr uint32_t kLockedBit = 0x80;
 
 uint32_t context_address() { return MapleContext::current().address(); }
 
-void store_context_word(uint32_t offset, uint32_t value) { store<uint32_t>(context_address() + offset, value); }
+void store_context_word(uint32_t offset, uint32_t value) { bus::store<uint32_t>(context_address() + offset, value); }
 
 // Rounds a buffer address up to the 32-byte DMA alignment: `if (a & 31) a = (a + 32) & -32`.
 uint32_t align_buffer(uint32_t address) {
@@ -62,9 +62,9 @@ uint32_t align_buffer(uint32_t address) {
 
 // test-and-set on the lock byte: sets bit 7 and reports whether it was clear.
 bool take_busy_lock() {
-    const uint32_t address = load<uint32_t>(kBusyByteHolder);
-    const uint8_t previous = load<uint8_t>(address);
-    store<uint8_t>(address, static_cast<uint8_t>(previous | kLockedBit));
+    const uint32_t address = bus::load<uint32_t>(kBusyByteHolder);
+    const uint8_t previous = bus::load<uint8_t>(address);
+    bus::store<uint8_t>(address, static_cast<uint8_t>(previous | kLockedBit));
     return previous == 0;
 }
 
@@ -97,8 +97,8 @@ void store_context_0fbc(uint32_t value) { store_context_word(0x0FBC, value); }
 // maple_ctx_store_10e0 @0C03D9B0: the value goes into both words 0x10E0 and 0x10E4.
 void store_context_10e0_pair(uint32_t value) {
     const uint32_t context = context_address();
-    store<uint32_t>(context + 0x10E0, value);
-    store<uint32_t>(context + 0x10E4, value);
+    bus::store<uint32_t>(context + 0x10E0, value);
+    bus::store<uint32_t>(context + 0x10E4, value);
 }
 
 // maple_ctx_at_offset @0C03D88E: the address of entry `index` of the 8-byte records that start at +4.
@@ -106,8 +106,8 @@ uint32_t context_entry_address(uint32_t index) { return context_address() + 4 + 
 
 // maple_read_two_globals @0C03D970: copies the two globals to the destinations that are not null.
 void read_two_globals(uint32_t first, uint32_t second) {
-    if (first != 0) store<uint32_t>(first, load<uint32_t>(kGlobalA));
-    if (second != 0) store<uint32_t>(second, load<uint32_t>(kGlobalB));
+    if (first != 0) bus::store<uint32_t>(first, bus::load<uint32_t>(kGlobalA));
+    if (second != 0) bus::store<uint32_t>(second, bus::load<uint32_t>(kGlobalB));
 }
 
 // maple_cmd_common_prepare @0C031800: records (port, callback, count) in the 12-byte command record the port's
@@ -115,14 +115,14 @@ void read_two_globals(uint32_t first, uint32_t second) {
 uint32_t prepare_command_record(uint32_t port, uint32_t callback, uint32_t count) {
     const uint32_t context = context_address();
     uint32_t slot = port << 1;
-    slot += static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(context + kOffsetFlag)));
+    slot += static_cast<uint32_t>(static_cast<int32_t>(bus::load<int16_t>(context + kOffsetFlag)));
     uint32_t record = slot + (slot << 1);
     record <<= 2;
     record = static_cast<uint32_t>(static_cast<int32_t>(static_cast<int16_t>(record)));
     record += kPrepareTable;
-    store<uint32_t>(record + 8, callback);
-    store<uint32_t>(record + 4, count);
-    store<uint32_t>(record, port);
+    bus::store<uint32_t>(record + 8, callback);
+    bus::store<uint32_t>(record + 4, count);
+    bus::store<uint32_t>(record, port);
     return 0;
 }
 
@@ -143,7 +143,7 @@ int32_t send_cmd10_checked(uint32_t port, uint32_t function, uint32_t count, uin
     const int32_t result = call::maple_cmd_send_cmd10(port, function, count);
     if (result > 0) call::maple_cmd_common_prepare(port, callback,
                                                    static_cast<uint32_t>(result));
-    store<uint8_t>(load<uint32_t>(kBusyByteHolder), 0);
+    bus::store<uint8_t>(bus::load<uint32_t>(kBusyByteHolder), 0);
     if (MapleContext::current().poll_pending() != 0) static_cast<uint32_t>(call::maple_service_poll());
     return result;
 }
@@ -152,21 +152,21 @@ int32_t send_cmd10_checked(uint32_t port, uint32_t function, uint32_t count, uin
 // first up to 100000 counts, then, after writing the block's three clear words, the key, the 0xC3500000 control word
 // and the 0x0CFF0000 buffer word, up to 17000 counts. Returns 0.
 uint32_t wait_for_hardware_idle() {
-    const auto hardware = [] { return load<uint32_t>(context_address() + kOffsetHardware); };
+    const auto hardware = [] { return bus::load<uint32_t>(context_address() + kOffsetHardware); };
     uint32_t start = call::tmr_read_counter0();
-    while ((load<uint32_t>(hardware() + 24) & kHardwareBusyBit) != 0) {
+    while ((bus::load<uint32_t>(hardware() + 24) & kHardwareBusyBit) != 0) {
         loop_back_edge(0x0C03D79C);
         const uint32_t now = call::tmr_read_counter0();
         if (static_cast<int32_t>(call::tmr_read_counter0_diff(start, now)) > static_cast<int32_t>(kTimeoutLong)) break;
     }
-    store<uint32_t>(hardware() + 24, 0);
-    store<uint32_t>(hardware() + 20, 0);
-    store<uint32_t>(hardware() + 16, 0);
-    store<uint32_t>(hardware() + 140, kHardwareKey);
-    store<uint32_t>(hardware() + 128, 0xC3500000);
-    store<uint32_t>(hardware() + 4, 0x0CFF0000);
+    bus::store<uint32_t>(hardware() + 24, 0);
+    bus::store<uint32_t>(hardware() + 20, 0);
+    bus::store<uint32_t>(hardware() + 16, 0);
+    bus::store<uint32_t>(hardware() + 140, kHardwareKey);
+    bus::store<uint32_t>(hardware() + 128, 0xC3500000);
+    bus::store<uint32_t>(hardware() + 4, 0x0CFF0000);
     start = call::tmr_read_counter0();
-    while ((load<uint32_t>(hardware() + 24) & kHardwareBusyBit) != 0) {
+    while ((bus::load<uint32_t>(hardware() + 24) & kHardwareBusyBit) != 0) {
         loop_back_edge(0x0C03D7F4);
         const uint32_t now = call::tmr_read_counter0();
         if (static_cast<int32_t>(call::tmr_read_counter0_diff(start,
@@ -181,11 +181,11 @@ uint32_t wait_for_hardware_idle() {
 uint32_t clear_ram_region() {
     const uint32_t savedMask = interrupt_mask();
     set_interrupt_mask(15);
-    store<uint32_t>(kDmaControl, load<uint32_t>(kDmaControl) & kDmaControlMask);
-    call::util_cb_remove_masked(load<uint32_t>(kHandleTable + 12));
-    call::util_cb_remove_masked(load<uint32_t>(kHandleTable + 16));
-    call::util_cb_remove_masked(load<uint32_t>(kHandleTable + 8));
-    call::util_cb_remove_masked(load<uint32_t>(kHandleTable + 4));
+    bus::store<uint32_t>(kDmaControl, bus::load<uint32_t>(kDmaControl) & kDmaControlMask);
+    call::util_cb_remove_masked(bus::load<uint32_t>(kHandleTable + 12));
+    call::util_cb_remove_masked(bus::load<uint32_t>(kHandleTable + 16));
+    call::util_cb_remove_masked(bus::load<uint32_t>(kHandleTable + 8));
+    call::util_cb_remove_masked(bus::load<uint32_t>(kHandleTable + 4));
     call::maple_timer_wait_counter();
     call::mem_set_bytes(kDmaRegion, 0, kDmaRegionBytes);
     return set_interrupt_mask(savedMask & 15);
@@ -200,20 +200,20 @@ uint32_t clear_ram_region() {
 uint32_t start_driver(uint32_t ports, uint32_t buffers, uint32_t sendBuffer, uint32_t count) {
     uint32_t keptPorts = ports;
     uint32_t keptBuffers = buffers;
-    store<uint32_t>(kMapleContextPointer, kContextBase);
+    bus::store<uint32_t>(kMapleContextPointer, kContextBase);
     uint32_t context = kContextBase;
-    store<uint32_t>(context + kOffsetSendBuffer, sendBuffer);
-    store<uint32_t>(context + kOffsetReceiveBuffer, keptBuffers);
+    bus::store<uint32_t>(context + kOffsetSendBuffer, sendBuffer);
+    bus::store<uint32_t>(context + kOffsetReceiveBuffer, keptBuffers);
     // Round the two DMA buffer words up to the alignment, then mark them uncached.
-    store<uint32_t>(context + kOffsetSendBuffer, align_buffer(load<uint32_t>(context + kOffsetSendBuffer)));
-    store<uint32_t>(context + kOffsetReceiveBuffer, align_buffer(load<uint32_t>(context + kOffsetReceiveBuffer)));
-    store<uint32_t>(context + kOffsetSendBuffer, load<uint32_t>(context + kOffsetSendBuffer) | kMaplePort);
-    store<uint32_t>(context + kOffsetReceiveBuffer, load<uint32_t>(context + kOffsetReceiveBuffer) | kMaplePort);
+    bus::store<uint32_t>(context + kOffsetSendBuffer, align_buffer(bus::load<uint32_t>(context + kOffsetSendBuffer)));
+    bus::store<uint32_t>(context + kOffsetReceiveBuffer, align_buffer(bus::load<uint32_t>(context + kOffsetReceiveBuffer)));
+    bus::store<uint32_t>(context + kOffsetSendBuffer, bus::load<uint32_t>(context + kOffsetSendBuffer) | kMaplePort);
+    bus::store<uint32_t>(context + kOffsetReceiveBuffer, bus::load<uint32_t>(context + kOffsetReceiveBuffer) | kMaplePort);
     call::maple_reset_ports_and_rings();
-    context = load<uint32_t>(kMapleContextPointer);   // every access of the original reloads the global
+    context = bus::load<uint32_t>(kMapleContextPointer);   // every access of the original reloads the global
     for (uint32_t i = 0;;) {
-        store<uint32_t>(context + kOffsetBufferTable + 4 * i, 0);
-        store<uint32_t>(context + kOffsetBufferTable + 4 * i + 96, 0);
+        bus::store<uint32_t>(context + kOffsetBufferTable + 4 * i, 0);
+        bus::store<uint32_t>(context + kOffsetBufferTable + 4 * i + 96, 0);
         if (++i >= kPortCount) break;
         loop_back_edge(0x0C03D21C);
     }
@@ -224,59 +224,59 @@ uint32_t start_driver(uint32_t ports, uint32_t buffers, uint32_t sendBuffer, uin
         for (uint32_t i = 0;;) {
             uint32_t buffer = keptBuffers;
             keptBuffers = buffer + 4;
-            buffer = load<uint32_t>(buffer);
+            buffer = bus::load<uint32_t>(buffer);
             if ((buffer & (kAlign - 1)) != 0) buffer = (buffer + kAlign) & ~(kAlign - 1);
             const uint32_t portsCursor = keptPorts;
             buffer |= kMaplePort;
             ++i;
             keptPorts = portsCursor + 4;
-            const uint32_t port = load<uint32_t>(portsCursor);
+            const uint32_t port = bus::load<uint32_t>(portsCursor);
             const uint32_t slot = context + kOffsetBufferTable + (port << 2);
-            store<uint32_t>(slot, buffer);
-            store<uint32_t>(slot + 96, buffer + kBufferStride);
+            bus::store<uint32_t>(slot, buffer);
+            bus::store<uint32_t>(slot + 96, buffer + kBufferStride);
             if (static_cast<int32_t>(i) >= static_cast<int32_t>(count)) break;
             loop_back_edge(0x0C03D24A);
         }
     }
-    store<uint32_t>(context + kOffsetReceiveCopy, load<uint32_t>(context + kOffsetSendBuffer));
-    store<uint32_t>(context + kOffsetReceiveEnd, (count << 10) + load<uint32_t>(context + kOffsetSendBuffer));
-    store<uint32_t>(context + kOffsetReceiveStart, load<uint32_t>(context + kOffsetReceiveCopy));
+    bus::store<uint32_t>(context + kOffsetReceiveCopy, bus::load<uint32_t>(context + kOffsetSendBuffer));
+    bus::store<uint32_t>(context + kOffsetReceiveEnd, (count << 10) + bus::load<uint32_t>(context + kOffsetSendBuffer));
+    bus::store<uint32_t>(context + kOffsetReceiveStart, bus::load<uint32_t>(context + kOffsetReceiveCopy));
     for (uint32_t i = 0;;) {
-        store<uint8_t>(context + kOffsetPortActive + i, 0);
+        bus::store<uint8_t>(context + kOffsetPortActive + i, 0);
         if (++i >= kPortCount) break;
         loop_back_edge(0x0C03D2BC);
     }
     uint32_t cursor = savedPorts;
     if (static_cast<int32_t>(count) > 0) {
         for (uint32_t i = 0;;) {
-            const uint32_t port = load<uint32_t>(cursor);
+            const uint32_t port = bus::load<uint32_t>(cursor);
             cursor += 4;
             const bool controllerPort = port == 0 || port == 6 || port == 12 || port == 18;
-            store<uint8_t>(context + kOffsetPortActive + port, static_cast<uint8_t>(controllerPort ? kActiveByte : kPresentByte));
+            bus::store<uint8_t>(context + kOffsetPortActive + port, static_cast<uint8_t>(controllerPort ? kActiveByte : kPresentByte));
             if (static_cast<int32_t>(++i) >= static_cast<int32_t>(count)) break;
             loop_back_edge(0x0C03D2D8);
         }
     }
     for (uint32_t i = 0;;) {
-        const uint32_t port = load<uint32_t>(kCmd1PortTable + 4 * i);
-        if (load<int8_t>(context + kOffsetPortActive + port) != 0) {
-            call::maple_cmd_send_cmd1(load<uint32_t>(kCmd1PortTable + 4 * i));
-            context = load<uint32_t>(kMapleContextPointer);
+        const uint32_t port = bus::load<uint32_t>(kCmd1PortTable + 4 * i);
+        if (bus::load<int8_t>(context + kOffsetPortActive + port) != 0) {
+            call::maple_cmd_send_cmd1(bus::load<uint32_t>(kCmd1PortTable + 4 * i));
+            context = bus::load<uint32_t>(kMapleContextPointer);
         }
         if (++i >= kCmd1PortCount) break;
         loop_back_edge(0x0C03D33E);
     }
     static_cast<uint32_t>(call::maple_set_done_flag());
-    context = load<uint32_t>(kMapleContextPointer);
-    store<uint32_t>(context + kOffsetFlag, 1);
-    uint32_t hardware = load<uint32_t>(context + kOffsetHardware);
-    store<uint32_t>(hardware + 140, kHardwareKey);
-    hardware = load<uint32_t>(context + kOffsetHardware);
-    store<uint32_t>(hardware + 16, 0);
-    hardware = load<uint32_t>(context + kOffsetHardware);
-    store<uint32_t>(hardware + 128, load<uint32_t>(context + kOffsetConfigA) | load<uint32_t>(context + kOffsetConfigB));
-    hardware = load<uint32_t>(context + kOffsetHardware);
-    store<uint32_t>(hardware + 20, 1);
+    context = bus::load<uint32_t>(kMapleContextPointer);
+    bus::store<uint32_t>(context + kOffsetFlag, 1);
+    uint32_t hardware = bus::load<uint32_t>(context + kOffsetHardware);
+    bus::store<uint32_t>(hardware + 140, kHardwareKey);
+    hardware = bus::load<uint32_t>(context + kOffsetHardware);
+    bus::store<uint32_t>(hardware + 16, 0);
+    hardware = bus::load<uint32_t>(context + kOffsetHardware);
+    bus::store<uint32_t>(hardware + 128, bus::load<uint32_t>(context + kOffsetConfigA) | bus::load<uint32_t>(context + kOffsetConfigB));
+    hardware = bus::load<uint32_t>(context + kOffsetHardware);
+    bus::store<uint32_t>(hardware + 20, 1);
     return 0;
 }
 
@@ -292,7 +292,7 @@ uint32_t start_driver_masked(uint32_t ports, uint32_t buffers, uint32_t sendBuff
                                                 sendBuffer, keptCount);
     keptCount = result;
     call::maple_snapshot_ports();
-    store<uint32_t>(kReadyFlagWord, 1);
+    bus::store<uint32_t>(kReadyFlagWord, 1);
     set_interrupt_mask(interruptMask & 15);
     return keptCount;
 }

@@ -15,16 +15,16 @@ int32_t entry_table_reset(uint32_t index_pointer) {
     constexpr uint32_t kClearedFields[] = {40, 44, 48, 4, 8, 12, 16, 20};
     constexpr uint32_t kClearedAfterState[] = {28, 32};
     const auto entry = [index_pointer] {
-        return multiply_32(load<uint32_t>(index_pointer), kEntryBytes) + load<uint32_t>(kTablePointer) + kEntriesOffset;
+        return multiply_32(bus::load<uint32_t>(index_pointer), kEntryBytes) + bus::load<uint32_t>(kTablePointer) + kEntriesOffset;
     };
-    const uint32_t index = load<uint32_t>(index_pointer);
-    store<uint32_t>(multiply_32(kEntryBytes, index) + load<uint32_t>(kTablePointer) + kEntriesOffset, index);
-    for (uint32_t field : kClearedFields) store<uint32_t>(entry() + field, 0);
-    store<uint32_t>(entry() + kStateOffset, kInitialState);
-    for (uint32_t field : kClearedAfterState) store<uint32_t>(entry() + field, 0);
-    const uint32_t companions = load<uint32_t>(load<uint32_t>(kTablePointer));
-    const uint32_t companion = load<uint32_t>(index_pointer) * kCompanionBytes + companions;
-    store<uint32_t>(companion + kCompanionField, 0);
+    const uint32_t index = bus::load<uint32_t>(index_pointer);
+    bus::store<uint32_t>(multiply_32(kEntryBytes, index) + bus::load<uint32_t>(kTablePointer) + kEntriesOffset, index);
+    for (uint32_t field : kClearedFields) bus::store<uint32_t>(entry() + field, 0);
+    bus::store<uint32_t>(entry() + kStateOffset, kInitialState);
+    for (uint32_t field : kClearedAfterState) bus::store<uint32_t>(entry() + field, 0);
+    const uint32_t companions = bus::load<uint32_t>(bus::load<uint32_t>(kTablePointer));
+    const uint32_t companion = bus::load<uint32_t>(index_pointer) * kCompanionBytes + companions;
+    bus::store<uint32_t>(companion + kCompanionField, 0);
     return 0;
 }
 

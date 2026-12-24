@@ -39,25 +39,25 @@ void ta_flush_pending_lists_except(uint32_t skippedList) {
     constexpr uint32_t kListTypeKeep = 0xF0FFFFFF, kListTypeShift = 24;
     constexpr uint32_t kBurstWords = 16;
     uint32_t entryOut = 0;
-    const uint32_t slotIndex = 4 * load<uint32_t>(kFillingSlot);
+    const uint32_t slotIndex = 4 * bus::load<uint32_t>(kFillingSlot);
     for (uint32_t list = 0;;) {
         const uint32_t lengthWord = kListLengths + slotIndex + list * kListTableBytes;
         const uint32_t sourceWord = kListSources + slotIndex + list * kListTableBytes;
-        if (load<uint32_t>(lengthWord) != 0 && skippedList != list) {
-            if (load<uint32_t>(kSharedHeaderEnabled) == 1 && (list == kModifierListA || list == kModifierListB)) {
-                const uint32_t header = load<uint32_t>(kSharedHeader);
-                const uint32_t headerWord = load<uint32_t>(load<uint32_t>(kSharedHeader));
-                store<uint32_t>(header, (headerWord & kListTypeKeep) | list << kListTypeShift);
+        if (bus::load<uint32_t>(lengthWord) != 0 && skippedList != list) {
+            if (bus::load<uint32_t>(kSharedHeaderEnabled) == 1 && (list == kModifierListA || list == kModifierListB)) {
+                const uint32_t header = bus::load<uint32_t>(kSharedHeader);
+                const uint32_t headerWord = bus::load<uint32_t>(bus::load<uint32_t>(kSharedHeader));
+                bus::store<uint32_t>(header, (headerWord & kListTypeKeep) | list << kListTypeShift);
                 for (;;) {
-                    const uint32_t length = load<uint32_t>(kSharedHeaderLength);
-                    const uint32_t source = load<uint32_t>(kSharedHeader);
+                    const uint32_t length = bus::load<uint32_t>(kSharedHeaderLength);
+                    const uint32_t source = bus::load<uint32_t>(kSharedHeader);
                     if (send_block(kTaFifo, source, length, kBurstWords, entryOut) != kQueueBusy) break;
                     loop_back_edge(0x0C04BB44);
                 }
             }
             for (;;) {
-                const uint32_t length = load<uint32_t>(lengthWord) + kListHeaderBytes;
-                const uint32_t source = load<uint32_t>(sourceWord);
+                const uint32_t length = bus::load<uint32_t>(lengthWord) + kListHeaderBytes;
+                const uint32_t source = bus::load<uint32_t>(sourceWord);
                 if (send_block(kTaFifo, source, length, kBurstWords, entryOut) != kQueueBusy) break;
                 loop_back_edge(0x0C04BB5C);
             }
@@ -89,15 +89,15 @@ int32_t ta_dma_copy_block(uint32_t destination, uint32_t source, uint32_t bytes)
         while (send_block(kDmaArea + destination, source, wholeBytes, kBurstWords, entryOut) == kQueueBusy) {
             loop_back_edge(0x0C058BA8);
         }
-        store<uint32_t>(kLastKey, load<uint32_t>(entryOut));
+        bus::store<uint32_t>(kLastKey, bus::load<uint32_t>(entryOut));
     } else {
-        store<uint32_t>(kLastKey, 0);
+        bus::store<uint32_t>(kLastKey, 0);
     }
     const uint32_t tailBytes = bytes & kBlockMask;
     if (tailBytes != 0) {
         call::sq_copy_words(kStoreQueueArea + destination + wholeBytes, source + wholeBytes, tailBytes);
     }
-    if (load<uint32_t>(kWaitForCopies) == 1) call::ta_dma_wait_key_idle(load<uint32_t>(kLastKey));
+    if (bus::load<uint32_t>(kWaitForCopies) == 1) call::ta_dma_wait_key_idle(bus::load<uint32_t>(kLastKey));
     return 1;
 }
 
@@ -112,30 +112,30 @@ void ta_reset_state() {
     constexpr uint32_t kVblankCount = 0x0C23A9CC, kWaitVblanks = 10;
     constexpr uint32_t kRenderBusy = 0x0C23A864, kListEndPending = 0x0C23A868, kSingleBuffer = 0x0C23A9A0;
     constexpr uint32_t kIdleHook = 0x0C23A8C4, kIdleHookArgument = 0x0C23A8C8;
-    store<uint32_t>(kSlotStates, kSlotFree);
-    for (uint32_t slot = 1; slot < kSlotCount; ++slot) store<int32_t>(kSlotStates + 4 * slot, kSlotUnused);
-    store<uint32_t>(kFillingSlot, 0);
-    store<uint32_t>(kRenderSlot, 0);
-    store<uint32_t>(kCurrentSlot, 0);
-    store<uint32_t>(kVblankCount, 0);
+    bus::store<uint32_t>(kSlotStates, kSlotFree);
+    for (uint32_t slot = 1; slot < kSlotCount; ++slot) bus::store<int32_t>(kSlotStates + 4 * slot, kSlotUnused);
+    bus::store<uint32_t>(kFillingSlot, 0);
+    bus::store<uint32_t>(kRenderSlot, 0);
+    bus::store<uint32_t>(kCurrentSlot, 0);
+    bus::store<uint32_t>(kVblankCount, 0);
     // Runs the idle hook while `flag` is set, giving up once the V-blank counter passes the limit.
     const auto wait_while = [&](uint32_t flag, uint32_t loopHead) {
-        if (load<uint32_t>(flag) == 0) return;
+        if (bus::load<uint32_t>(flag) == 0) return;
         for (;;) {
-            const uint32_t hook = load<uint32_t>(kIdleHook);
-            call_game(hook, load<uint32_t>(kIdleHookArgument));
-            if (load<uint32_t>(kVblankCount) > kWaitVblanks) return;
-            if (load<uint32_t>(flag) == 0) return;
+            const uint32_t hook = bus::load<uint32_t>(kIdleHook);
+            call_game(hook, bus::load<uint32_t>(kIdleHookArgument));
+            if (bus::load<uint32_t>(kVblankCount) > kWaitVblanks) return;
+            if (bus::load<uint32_t>(flag) == 0) return;
             loop_back_edge(loopHead);
         }
     };
     wait_while(kRenderBusy, 0x0C051542);
-    if (load<uint32_t>(kSingleBuffer) == 0) {
-        store<uint32_t>(kVblankCount, 0);
+    if (bus::load<uint32_t>(kSingleBuffer) == 0) {
+        bus::store<uint32_t>(kVblankCount, 0);
         wait_while(kListEndPending, 0x0C05156E);
     }
-    store<uint32_t>(kListEndPending, 0);
-    store<uint32_t>(kRenderBusy, 0);
+    bus::store<uint32_t>(kListEndPending, 0);
+    bus::store<uint32_t>(kRenderBusy, 0);
 }
 
 }  // namespace vs2::game::gfx

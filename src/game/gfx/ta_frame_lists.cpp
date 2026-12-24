@@ -28,10 +28,10 @@ constexpr uint32_t kWordBytes = 4;
 constexpr uint32_t kListTypeKeep = 0xF0FFFFFF;    // the header's list-type field is bits 24..27
 constexpr uint32_t kListTypeShift = 24;
 
-bool list_enabled(uint32_t list) { return (load<uint32_t>(kEnabledLists) & (1u << list)) != 0; }
+bool list_enabled(uint32_t list) { return (bus::load<uint32_t>(kEnabledLists) & (1u << list)) != 0; }
 
 // The word holding the list's write address.
-uint32_t write_address_word(uint32_t list) { return load<uint32_t>(kListAddresses) + 4 * list; }
+uint32_t write_address_word(uint32_t list) { return bus::load<uint32_t>(kListAddresses) + 4 * list; }
 
 // The list's entries in the start and length tables for the current frame slot.
 struct ListWords {
@@ -43,31 +43,31 @@ struct ListWords {
 // built in RAM gets the end of list as a value instead (the DMA applies it where the word would have been).
 void close_list(uint32_t list, ListWords words) {
     const int32_t written =
-        static_cast<int32_t>(load<uint32_t>(write_address_word(list)) - load<uint32_t>(words.source));
-    store<uint32_t>(words.length, static_cast<uint32_t>(written / 4) << 2);
-    const uint32_t at = load<uint32_t>(write_address_word(list));
+        static_cast<int32_t>(bus::load<uint32_t>(write_address_word(list)) - bus::load<uint32_t>(words.source));
+    bus::store<uint32_t>(words.length, static_cast<uint32_t>(written / 4) << 2);
+    const uint32_t at = bus::load<uint32_t>(write_address_word(list));
     if (ta_native_enabled() && ta_ram_list(at))
         ta_native_run_end_of_list(ta_list_destination(at));
     else
         call::sq_copy_words(at, kEndOfList, kWordBytes);
     const uint32_t address = write_address_word(list);
-    store<uint32_t>(address, load<uint32_t>(address) + kParameterBytes);
+    bus::store<uint32_t>(address, bus::load<uint32_t>(address) + kParameterBytes);
 }
 
 // Keeps the largest length seen for the list and tells whether the list has outgrown its area (unsigned).
 bool record_peak_and_check_overflow(uint32_t list, ListWords words) {
     const uint32_t peak = kPeakLengths + 4 * list;
-    if (load<uint32_t>(words.length) > load<uint32_t>(peak)) store<uint32_t>(peak, load<uint32_t>(words.length));
-    return load<uint32_t>(words.length) > load<uint32_t>(kListCapacity + 4 * list);
+    if (bus::load<uint32_t>(words.length) > bus::load<uint32_t>(peak)) bus::store<uint32_t>(peak, bus::load<uint32_t>(words.length));
+    return bus::load<uint32_t>(words.length) > bus::load<uint32_t>(kListCapacity + 4 * list);
 }
 
 // Makes the list an empty one: the polygon header block `header` with the list's type, then the end-of-list word,
 // at the list's start; its length becomes one parameter.
 void reset_list(uint32_t list, ListWords words, uint32_t header) {
-    store<uint32_t>(header, (load<uint32_t>(header) & kListTypeKeep) | (list << kListTypeShift));
-    call::sq_copy_words(load<uint32_t>(words.source), header, kParameterBytes);
-    call::sq_copy_words(load<uint32_t>(words.source) + kParameterBytes, kEndOfList, kWordBytes);
-    store<uint32_t>(words.length, kParameterBytes);
+    bus::store<uint32_t>(header, (bus::load<uint32_t>(header) & kListTypeKeep) | (list << kListTypeShift));
+    call::sq_copy_words(bus::load<uint32_t>(words.source), header, kParameterBytes);
+    call::sq_copy_words(bus::load<uint32_t>(words.source) + kParameterBytes, kEndOfList, kWordBytes);
+    bus::store<uint32_t>(words.length, kParameterBytes);
 }
 
 }  // namespace
@@ -109,28 +109,28 @@ int32_t ta_queue_frame_lists() {
     GuestFrame frame(kFrameBytes);
     const uint32_t header = frame[kHeaderBlock];
     for (uint32_t i = 0; i < kHeaderWords; ++i) {
-        store<uint32_t>(header + 4 * i, load<uint32_t>(kHeaderTemplate + 4 * i));
+        bus::store<uint32_t>(header + 4 * i, bus::load<uint32_t>(kHeaderTemplate + 4 * i));
     }
-    if ((load<uint32_t>(kPassFlags) & kOpaqueDummy) != 0 && load<uint32_t>(kBlockSizeCodes) != 0 &&
-        load<uint32_t>(kTranslucentBlockSize) != 0 && load<uint32_t>(kPresortMode) != 0) {
+    if ((bus::load<uint32_t>(kPassFlags) & kOpaqueDummy) != 0 && bus::load<uint32_t>(kBlockSizeCodes) != 0 &&
+        bus::load<uint32_t>(kTranslucentBlockSize) != 0 && bus::load<uint32_t>(kPresortMode) != 0) {
         call::kmiSetOpaqueDummy();
     }
 
-    const uint32_t slotOffset = load<uint32_t>(kFillingSlot) << 2;
+    const uint32_t slotOffset = bus::load<uint32_t>(kFillingSlot) << 2;
     const auto words = [slotOffset](uint32_t list) {
         return ListWords{kListSources + kListTableBytes * list + slotOffset,
                          kListLengths + kListTableBytes * list + slotOffset};
     };
     for (uint32_t list = 0; list < kListCount; ++list) {
-        store<uint32_t>(words(list).source, load<uint32_t>(load<uint32_t>(kActiveBlock) + 4 * list));
+        bus::store<uint32_t>(words(list).source, bus::load<uint32_t>(bus::load<uint32_t>(kActiveBlock) + 4 * list));
     }
 
-    if (load<uint32_t>(kSingleBuffer) == 0) {
+    if (bus::load<uint32_t>(kSingleBuffer) == 0) {
         for (uint32_t list = 0; list < kListCount; ++list) {
             if (list_enabled(list)) close_list(list, words(list));
         }
         for (uint32_t list = 0; list < kListCount; ++list) {
-            if (!list_enabled(list)) store<uint32_t>(words(list).length, 0);
+            if (!list_enabled(list)) bus::store<uint32_t>(words(list).length, 0);
         }
         for (uint32_t list = 0; list < kListCount; ++list) {
             if (!list_enabled(list) || !record_peak_and_check_overflow(list, words(list))) continue;
@@ -140,19 +140,19 @@ int32_t ta_queue_frame_lists() {
             call::gfx_indirect_dispatch_pointer(kOverflowKind);
             break;
         }
-    } else if ((load<uint32_t>(kDirectMode) & kDirectModeBit) != 0) {
-        const auto skipped = [](uint32_t list) { return list == load<uint32_t>(kDirectList) || !list_enabled(list); };
+    } else if ((bus::load<uint32_t>(kDirectMode) & kDirectModeBit) != 0) {
+        const auto skipped = [](uint32_t list) { return list == bus::load<uint32_t>(kDirectList) || !list_enabled(list); };
         for (uint32_t list = 0; list < kListCount; ++list) {
-            if (list == load<uint32_t>(kDirectList)) continue;
+            if (list == bus::load<uint32_t>(kDirectList)) continue;
             if (!list_enabled(list)) {
-                store<uint32_t>(words(list).length, 0);
+                bus::store<uint32_t>(words(list).length, 0);
                 continue;
             }
             close_list(list, words(list));
             if (!record_peak_and_check_overflow(list, words(list))) continue;
             for (uint32_t other = 0; other < kListCount; ++other) {
                 if (skipped(other))
-                    store<uint32_t>(words(other).length, 0);
+                    bus::store<uint32_t>(words(other).length, 0);
                 else
                     reset_list(other, words(other), header);
             }
@@ -161,20 +161,20 @@ int32_t ta_queue_frame_lists() {
         }
         // The original looks the direct list's start up in its local copy of the five start entries; the number
         // is a list number (0..4).
-        const uint32_t direct = load<uint32_t>(kDirectList);
-        if (load<uint32_t>(write_address_word(direct)) == load<uint32_t>(words(direct).source)) {
-            store<uint32_t>(kQueueAreaControl0, kTaFifoArea);
-            store<uint32_t>(kQueueAreaControl1, kTaFifoArea);
-            const uint32_t listType = (load<uint32_t>(kDirectList) & kListTypeBits) << kListTypeShift;
-            store<uint32_t>(header, (load<uint32_t>(header) & kListTypeKeep) | listType);
-            const uint32_t target = load<uint32_t>(write_address_word(load<uint32_t>(kDirectList)));
+        const uint32_t direct = bus::load<uint32_t>(kDirectList);
+        if (bus::load<uint32_t>(write_address_word(direct)) == bus::load<uint32_t>(words(direct).source)) {
+            bus::store<uint32_t>(kQueueAreaControl0, kTaFifoArea);
+            bus::store<uint32_t>(kQueueAreaControl1, kTaFifoArea);
+            const uint32_t listType = (bus::load<uint32_t>(kDirectList) & kListTypeBits) << kListTypeShift;
+            bus::store<uint32_t>(header, (bus::load<uint32_t>(header) & kListTypeKeep) | listType);
+            const uint32_t target = bus::load<uint32_t>(write_address_word(bus::load<uint32_t>(kDirectList)));
             const uint32_t queue = (target & kQueueAddressMask) | kStoreQueueArea;
             call::sq_copy_words(queue, header, kParameterBytes);
             const uint32_t destination = ta_queue_destination(queue);
             if (ta_native_enabled() && ta_fifo_destination(destination)) {
                 // The header as values (the queue keeps its words, as after the original's flush).
-                const TaHeader native{load<uint32_t>(header), load<uint32_t>(header + 4), load<uint32_t>(header + 8),
-                                      load<uint32_t>(header + 12), false, {}};
+                const TaHeader native{bus::load<uint32_t>(header), bus::load<uint32_t>(header + 4), bus::load<uint32_t>(header + 8),
+                                      bus::load<uint32_t>(header + 12), false, {}};
                 ta_native_header_direct(native);
             } else {
                 mem_pref(queue);
@@ -184,22 +184,22 @@ int32_t ta_queue_frame_lists() {
         call::gfx_ta_dma_key_idle_wait();
         for (uint32_t list = 0; list < kListCount; ++list) {
             close_list(list, words(list));
-            if (!list_enabled(list)) store<uint32_t>(words(list).length, 0);
+            if (!list_enabled(list)) bus::store<uint32_t>(words(list).length, 0);
             if (!list_enabled(list) || !record_peak_and_check_overflow(list, words(list))) continue;
             for (uint32_t other = 0; other < kListCount; ++other) {
                 if (list_enabled(other))
                     reset_list(other, words(other), header);
                 else
-                    store<uint32_t>(words(other).length, 0);
+                    bus::store<uint32_t>(words(other).length, 0);
             }
             call::gfx_indirect_dispatch_pointer(kOverflowKind);
             break;
         }
     }
 
-    store<uint32_t>(kListStateWord, 0);
-    const uint32_t parity = (load<uint32_t>(kSlotParity) + 1) & 1;
-    store<uint32_t>(kSlotParity, parity);
+    bus::store<uint32_t>(kListStateWord, 0);
+    const uint32_t parity = (bus::load<uint32_t>(kSlotParity) + 1) & 1;
+    bus::store<uint32_t>(kSlotParity, parity);
     call::ta_select_list_block(parity);
     return 0;
 }

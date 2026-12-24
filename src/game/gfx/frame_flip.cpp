@@ -50,7 +50,7 @@ constexpr uint32_t kFirstWaitReturn = 0x0C04BD40, kTimeoutWaitReturn = 0x0C04BD8
 
 void call_wait_callback(uint32_t returnAddress) {
     const uint32_t savedReturn = g_cpu.pr;
-    call_game_returning_to(returnAddress, load<uint32_t>(kWaitCallback), load<uint32_t>(kWaitCallback + 4));
+    call_game_returning_to(returnAddress, bus::load<uint32_t>(kWaitCallback), bus::load<uint32_t>(kWaitCallback + 4));
     g_cpu.pr = savedReturn;
 }
 
@@ -62,25 +62,25 @@ void call_wait_callback(uint32_t returnAddress) {
 // first call keeps the r0 the path before left.)
 template <typename Limit>
 bool wait_for_render(uint32_t returnAddress, uint32_t loopHead, Limit limit) {
-    if (load<uint32_t>(kRenderPending) == 0) return false;
+    if (bus::load<uint32_t>(kRenderPending) == 0) return false;
     Sh4Ctx& cpu = g_cpu;
     const bool timeoutWait = returnAddress == kTimeoutWaitReturn;
     LentRegister r11(11, timeoutWait ? 20 : cpu.r[11]), r12(12, 0), r13(13, 0), r14(14, 1);
     for (bool first = true;; first = false) {
         if (timeoutWait) {
             cpu.r[0] = kRenderPending;
-            cpu.r[1] = first ? load<uint32_t>(kRenderPending) : load<uint32_t>(kWaitCount);
+            cpu.r[1] = first ? bus::load<uint32_t>(kRenderPending) : bus::load<uint32_t>(kWaitCount);
         } else {
             if (!first) cpu.r[0] = kWaitLimitExtra;
             cpu.r[1] = kWaitCount;
         }
         cpu.r[3] = kWaitCallback;
-        cpu.r[2] = load<uint32_t>(kWaitCallback);
+        cpu.r[2] = bus::load<uint32_t>(kWaitCallback);
         cpu.t = 0;
         call_wait_callback(returnAddress);
         const uint32_t bound = limit();
-        if (load<uint32_t>(kWaitCount) > bound) return true;
-        if (load<uint32_t>(kRenderPending) == 0) return false;
+        if (bus::load<uint32_t>(kWaitCount) > bound) return true;
+        if (bus::load<uint32_t>(kRenderPending) == 0) return false;
         loop_back_edge(loopHead);
     }
 }
@@ -89,11 +89,11 @@ void write_display_registers(uint32_t parity) {
     const uint32_t row = kDisplayRegisters + 32 * parity;
     call::pvr_write_reg(kSoftResetRegister, 1u);
     call::pvr_write_reg(kSoftResetRegister, 0u);
-    call::pvr_write_reg(kFbReadStart1, load<uint32_t>(row + 0));
-    call::pvr_write_reg(kFbReadStart2, load<uint32_t>(row + 4));
-    call::pvr_write_reg(kFbReadControl, load<uint32_t>(row + 12));
-    call::pvr_write_reg(kFbReadSize, load<uint32_t>(row + 16));
-    call::pvr_write_reg(kFbReadStartOffset, load<uint32_t>(row + 8));
+    call::pvr_write_reg(kFbReadStart1, bus::load<uint32_t>(row + 0));
+    call::pvr_write_reg(kFbReadStart2, bus::load<uint32_t>(row + 4));
+    call::pvr_write_reg(kFbReadControl, bus::load<uint32_t>(row + 12));
+    call::pvr_write_reg(kFbReadSize, bus::load<uint32_t>(row + 16));
+    call::pvr_write_reg(kFbReadStartOffset, bus::load<uint32_t>(row + 8));
     call::pvr_write_reg(kSpgLoadRegister, kSpgLoadValue);
     call::pvr_read_reg(kSpgLoadRegister);
 }
@@ -105,70 +105,70 @@ void write_display_registers(uint32_t parity) {
 // argument.
 uint32_t pvr_flip_wait() {
 
-    if (load<uint32_t>(kFlipDisabled) == 0) {
-        if (load<uint32_t>(kRenderEnabled) == 0) {
-            store<uint32_t>(kSlotStates + 4 * load<uint32_t>(kFillingSlot), 1);
-            store<uint32_t>(kRenderPending, 1);
+    if (bus::load<uint32_t>(kFlipDisabled) == 0) {
+        if (bus::load<uint32_t>(kRenderEnabled) == 0) {
+            bus::store<uint32_t>(kSlotStates + 4 * bus::load<uint32_t>(kFillingSlot), 1);
+            bus::store<uint32_t>(kRenderPending, 1);
         } else {
-            store<uint32_t>(kFrameTimes + 72, load<uint32_t>(kTimerCount));
-            const uint32_t slot = load<uint32_t>(kFillingSlot);
-            store<uint32_t>(kCurrentSlot, slot);
-            store<uint32_t>(kListEndPending, 1);
-            store<uint32_t>(kListsDone, 0);
-            store<uint32_t>(kListsExpected, load<uint32_t>(kListsPerFrame));
-            store<uint32_t>(kRenderPending, 1);
-            store<uint32_t>(kFrameTimes + 4, 0);
-            store<uint32_t>(kSlotStates + 4 * slot, 2);
-            if (load<uint32_t>(kFlipOptions) & kStoreQueueFlip) {
-                store<uint32_t>(kQueueAddressControl0, 16);
-                store<uint32_t>(kQueueAddressControl1, 16);
+            bus::store<uint32_t>(kFrameTimes + 72, bus::load<uint32_t>(kTimerCount));
+            const uint32_t slot = bus::load<uint32_t>(kFillingSlot);
+            bus::store<uint32_t>(kCurrentSlot, slot);
+            bus::store<uint32_t>(kListEndPending, 1);
+            bus::store<uint32_t>(kListsDone, 0);
+            bus::store<uint32_t>(kListsExpected, bus::load<uint32_t>(kListsPerFrame));
+            bus::store<uint32_t>(kRenderPending, 1);
+            bus::store<uint32_t>(kFrameTimes + 4, 0);
+            bus::store<uint32_t>(kSlotStates + 4 * slot, 2);
+            if (bus::load<uint32_t>(kFlipOptions) & kStoreQueueFlip) {
+                bus::store<uint32_t>(kQueueAddressControl0, 16);
+                bus::store<uint32_t>(kQueueAddressControl1, 16);
                 call::sq_copy_words(kStoreQueue, kFlipCommand, 4u);
                 if (ta_native_enabled() && ta_fifo_destination(ta_queue_destination(kStoreQueue)))
                     ta_native_end_of_list_direct();   // the direct list's end, as a value
                 else
                     mem_pref(kStoreQueue);
-                call::ta_flush_pending_lists_except(load<uint32_t>(kListParity));
+                call::ta_flush_pending_lists_except(bus::load<uint32_t>(kListParity));
             } else {
-                const uint32_t row = 16 * load<uint32_t>(kListParity);
-                const uint32_t source = kListSources + 4 * load<uint32_t>(kFillingSlot) + row;
-                const uint32_t size = kListSizes + 4 * load<uint32_t>(kFillingSlot) + row;
+                const uint32_t row = 16 * bus::load<uint32_t>(kListParity);
+                const uint32_t source = kListSources + 4 * bus::load<uint32_t>(kFillingSlot) + row;
+                const uint32_t size = kListSizes + 4 * bus::load<uint32_t>(kFillingSlot) + row;
                 for (;;) {
                     uint32_t entry = 0;
                     const uint32_t result = static_cast<uint32_t>(call::ta_dma_send_block(
-                        kTaFifo, load<uint32_t>(source), load<uint32_t>(size) + 32, 16u, entry));
+                        kTaFifo, bus::load<uint32_t>(source), bus::load<uint32_t>(size) + 32, 16u, entry));
                     if (result != kSendBlockFull) break;
                     loop_back_edge(0x0C04BD0E);
                 }
-                call::ta_flush_pending_lists_except(load<uint32_t>(kListParity));
+                call::ta_flush_pending_lists_except(bus::load<uint32_t>(kListParity));
             }
         }
     }
 
-    store<uint32_t>(kWaitCount, 0);
+    bus::store<uint32_t>(kWaitCount, 0);
     const bool timedOut = wait_for_render(kFirstWaitReturn, 0x0C04BD38, [] {
-        return load<uint32_t>(kWaitLimitBase) + load<uint32_t>(kWaitLimitExtra) + 1;
+        return bus::load<uint32_t>(kWaitLimitBase) + bus::load<uint32_t>(kWaitLimitExtra) + 1;
     });
     if (timedOut) {
         // The render did not finish in time: wait a little longer, then report the timeout.
-        store<uint32_t>(kRenderBusy, 0);
-        store<uint32_t>(kWaitCount, 0);
+        bus::store<uint32_t>(kRenderBusy, 0);
+        bus::store<uint32_t>(kWaitCount, 0);
         if (wait_for_render(kTimeoutWaitReturn, 0x0C04BD78, [] { return kTimeoutWaitLimit; }))
             call::gfx_indirect_dispatch_pointer(kRenderTimeoutEvent);
     }
 
-    store<uint32_t>(kFillingSlot, load<uint32_t>(kFillingSlot) + 1);
-    store<uint32_t>(kFillingSlot, load<uint32_t>(kFillingSlot) & 3);
-    store<uint32_t>(kSlotStates + 4 * load<uint32_t>(kFillingSlot), 0);
-    if (load<uint32_t>(kRenderEnabled) == 1 || load<uint32_t>(kFlipDisabled) == 1) {
-        const uint32_t fillingSlot = load<uint32_t>(kFillingSlot) & 1;
+    bus::store<uint32_t>(kFillingSlot, bus::load<uint32_t>(kFillingSlot) + 1);
+    bus::store<uint32_t>(kFillingSlot, bus::load<uint32_t>(kFillingSlot) & 3);
+    bus::store<uint32_t>(kSlotStates + 4 * bus::load<uint32_t>(kFillingSlot), 0);
+    if (bus::load<uint32_t>(kRenderEnabled) == 1 || bus::load<uint32_t>(kFlipDisabled) == 1) {
+        const uint32_t fillingSlot = bus::load<uint32_t>(kFillingSlot) & 1;
         write_display_registers(fillingSlot);
-        store<uint32_t>(kListsDone, 0);
-        store<uint32_t>(kListsExpected, load<uint32_t>(kListsPerFrame));
-        if (load<uint32_t>(kFlipDisabled) != 0) {
-            store<uint32_t>(kCurrentSlot, load<uint32_t>(kFillingSlot));
-            store<uint32_t>(kSlotStates + 4 * load<uint32_t>(kFillingSlot), 2);
-            store<uint32_t>(kListEndPending, 1);
-            store<uint32_t>(kRenderPendingAlt, 1);
+        bus::store<uint32_t>(kListsDone, 0);
+        bus::store<uint32_t>(kListsExpected, bus::load<uint32_t>(kListsPerFrame));
+        if (bus::load<uint32_t>(kFlipDisabled) != 0) {
+            bus::store<uint32_t>(kCurrentSlot, bus::load<uint32_t>(kFillingSlot));
+            bus::store<uint32_t>(kSlotStates + 4 * bus::load<uint32_t>(kFillingSlot), 2);
+            bus::store<uint32_t>(kListEndPending, 1);
+            bus::store<uint32_t>(kRenderPendingAlt, 1);
         }
     }
     return 0;

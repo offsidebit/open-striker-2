@@ -17,17 +17,17 @@ constexpr uint32_t kPvrCableMode = 0xA05F689C;   // read as a whole word
 // gfx_store_pair_or_global: stores both arguments; with a zero second argument sets the flag, otherwise sets it
 // for the cable modes 4, 5, 6 and 8 and clears it for every other mode. Returns 0.
 int32_t set_display_output(uint32_t first, uint32_t second) {
-    store<uint32_t>(kOutputFirst, first);
-    store<uint32_t>(kOutputSecond, second);
+    bus::store<uint32_t>(kOutputFirst, first);
+    bus::store<uint32_t>(kOutputSecond, second);
     if (second == 0) {
-        store<uint32_t>(kDisplayFlags, load<uint32_t>(kDisplayFlags) | kFlag);
+        bus::store<uint32_t>(kDisplayFlags, bus::load<uint32_t>(kDisplayFlags) | kFlag);
         return 0;
     }
-    const uint32_t mode = load<uint32_t>(kPvrCableMode);
+    const uint32_t mode = bus::load<uint32_t>(kPvrCableMode);
     if (mode == 4 || mode == 5 || mode == 6 || mode == 8)
-        store<uint32_t>(kDisplayFlags, load<uint32_t>(kDisplayFlags) | kFlag);
+        bus::store<uint32_t>(kDisplayFlags, bus::load<uint32_t>(kDisplayFlags) | kFlag);
     else
-        store<uint32_t>(kDisplayFlags, load<uint32_t>(kDisplayFlags) & ~kFlag);
+        bus::store<uint32_t>(kDisplayFlags, bus::load<uint32_t>(kDisplayFlags) & ~kFlag);
     return 0;
 }
 

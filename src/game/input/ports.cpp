@@ -34,9 +34,9 @@ constexpr int kErrorLockBusy = -2;
 
 // Test-and-set on the lock byte: sets bit 7 and reports whether it was clear.
 bool take_lock() {
-    const uint32_t lock = load<uint32_t>(kBusyByteHolder);
-    const uint8_t previous = load<uint8_t>(lock);
-    store<uint8_t>(lock, previous | 0x80);
+    const uint32_t lock = bus::load<uint32_t>(kBusyByteHolder);
+    const uint8_t previous = bus::load<uint8_t>(lock);
+    bus::store<uint8_t>(lock, previous | 0x80);
     return previous == 0;
 }
 
@@ -50,22 +50,22 @@ uint32_t touch_request_entry(uint32_t index) {
 // True when the port slot's entry is valid (first byte nonzero) and the
 // request entry's first word has bit 1 set.
 int port_is_ready(uint32_t slot) {
-    const uint32_t port = load<uint32_t>(kPortIndexTable + 4 * slot);
+    const uint32_t port = bus::load<uint32_t>(kPortIndexTable + 4 * slot);
     const uint32_t entry = call::maple_get_port_entry(port);
     const uint32_t request = call::maple_get_request_entry(port);
-    if (load<int8_t>(entry) == 0) return 0;
-    return (load<uint32_t>(request) & 2) != 0 ? 1 : 0;
+    if (bus::load<int8_t>(entry) == 0) return 0;
+    return (bus::load<uint32_t>(request) & 2) != 0 ? 1 : 0;
 }
 
 // Like port_is_ready, but additionally requires that claiming the port
 // (0x0C03D8F4) reports 0.
 int port_can_start(uint32_t slot) {
-    const uint32_t port = load<uint32_t>(kPortIndexTable + 4 * slot);
+    const uint32_t port = bus::load<uint32_t>(kPortIndexTable + 4 * slot);
     const uint32_t entry = call::maple_get_port_entry(port);
     const uint32_t request = call::maple_get_request_entry(port);
-    if (load<int8_t>(entry) == 0) return 0;
+    if (bus::load<int8_t>(entry) == 0) return 0;
     if (call::maple_device_entry_byte12_get(port) != 0) return 0;
-    return (load<uint32_t>(request) & 2) != 0 ? 1 : 0;
+    return (bus::load<uint32_t>(request) & 2) != 0 ? 1 : 0;
 }
 
 // Address of the 40-byte info record of slot `slot`.
@@ -110,7 +110,7 @@ uint32_t send_command_1(uint32_t port) { return call::maple_send_command(port, 1
 // Sends Maple command 9 with a single argument word (passed by pointer).
 uint32_t send_command_9(uint32_t port, uint32_t argument) {
     GuestFrame frame(8);  // pr and the argument word
-    store<uint32_t>(frame[0], argument);
+    bus::store<uint32_t>(frame[0], argument);
     return call::maple_send_command(port, 9u, frame[0], 1, 0u, 0);
 }
 
@@ -118,19 +118,19 @@ uint32_t send_command_9(uint32_t port, uint32_t argument) {
 // of the DMA buffer, marks the DMA as started and hands the frame to the
 // DMA starter. Does nothing when no frames are queued.
 void dma_start_frame() {
-    const uint32_t count = load<uint32_t>(kFrameCount);
+    const uint32_t count = bus::load<uint32_t>(kFrameCount);
     if (count == 0) return;
     const uint32_t last = count - 1;
     const uint32_t buffer = (kFrameBuffer & kBufferPhysicalMask) + kBufferHeader;
-    store<uint32_t>(kUncachedBase | buffer, (last << 16) | kDmaControlWord);
-    store<uint32_t>(kFrameStarted, 1);
+    bus::store<uint32_t>(kUncachedBase | buffer, (last << 16) | kDmaControlWord);
+    bus::store<uint32_t>(kFrameStarted, 1);
     const MapleContext context = MapleContext::current();
     MapleDmaState(context.dma_state()).set_command_buffer(buffer);
     MapleDmaState(context.dma_state()).set_enable(1);
     GuestFrame frame(16);  // saved r13, r14 and pr, and the word whose address is passed
-    store<uint32_t>(frame[0], 1);
+    bus::store<uint32_t>(frame[0], 1);
     call::maple_build_port_frames(last * 6, kStartDmaMode, frame[0], 1, 0u, 0);
-    store<uint32_t>(kFrameCountCopy, load<uint32_t>(kFrameCount));
+    bus::store<uint32_t>(kFrameCountCopy, bus::load<uint32_t>(kFrameCount));
 }
 
 // The driver's state words by operation code 0-9; -1 for anything else.

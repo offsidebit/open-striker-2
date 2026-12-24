@@ -39,35 +39,35 @@ void move_handler_page(uint32_t page) {
     constexpr uint32_t kCopyWords = 64;
     const uint32_t savedSr = get_sr(&g_cpu);
     set_sr(&g_cpu, savedSr | kBlockExceptions);
-    const uint32_t current = load<uint32_t>(kCurrentPage);
+    const uint32_t current = bus::load<uint32_t>(kCurrentPage);
     if (page == 0) {
         if (current == 0) {
             set_sr(&g_cpu, savedSr);
             return;
         }
-        page = load<uint32_t>(kFirstPage);
+        page = bus::load<uint32_t>(kFirstPage);
     }
     uint32_t handler, oldPage;
     if (current == 0) {
-        handler = load<uint32_t>(((g_cpu.vbr | kUncachedMirror) + kVectorOffset));
+        handler = bus::load<uint32_t>(((g_cpu.vbr | kUncachedMirror) + kVectorOffset));
         oldPage = (handler + (kPageBytes - 1)) & kPageMask;
-        store<uint32_t>(kFirstPage, oldPage);
+        bus::store<uint32_t>(kFirstPage, oldPage);
     } else {
-        handler = load<uint32_t>(kHandlerAddress);
+        handler = bus::load<uint32_t>(kHandlerAddress);
         oldPage = current;
     }
     const uint32_t source = oldPage + kPageMask;      // oldPage - 256
-    store<uint32_t>(kHandlerAddress, handler + page - oldPage);
+    bus::store<uint32_t>(kHandlerAddress, handler + page - oldPage);
     const uint32_t destination = page + kPageMask;    // page - 256
-    store<uint32_t>(kCurrentPage, page);
+    bus::store<uint32_t>(kCurrentPage, page);
     purge_page_lines(0x0C0521F8);
     purge_page_lines(0x0C052212);
     if (source != destination) {
         for (uint32_t i = 0; i < kCopyWords; ++i) {
             loop_back_edge(0x0C052228);
-            store<uint32_t>(destination + 4 * i, load<uint32_t>(source + 4 * i));
+            bus::store<uint32_t>(destination + 4 * i, bus::load<uint32_t>(source + 4 * i));
         }
-        store<uint32_t>((g_cpu.vbr + kVectorOffset) | kUncachedMirror, load<uint32_t>(kHandlerAddress));
+        bus::store<uint32_t>((g_cpu.vbr + kVectorOffset) | kUncachedMirror, bus::load<uint32_t>(kHandlerAddress));
     }
     set_sr(&g_cpu, savedSr);
 }
@@ -76,11 +76,11 @@ void move_handler_page(uint32_t page) {
 // (SR, then r12, r13, r14). Bound at register level.
 void restore_sr_and_return(Sh4Ctx& cpu) {
     uint32_t* const r = cpu.r;
-    r[3] = load<uint32_t>(r[15]);
+    r[3] = bus::load<uint32_t>(r[15]);
     set_sr(&cpu, r[3]);
     r[15] += 4;
     for (const int reg : {12, 13, 14}) {
-        r[reg] = load<uint32_t>(r[15]);
+        r[reg] = bus::load<uint32_t>(r[15]);
         r[15] += 4;
     }
 }

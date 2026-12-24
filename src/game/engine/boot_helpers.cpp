@@ -26,11 +26,11 @@ void copy_words(Sh4Ctx& cpu) {
     cpu.t = count > 0;
     if (cpu.t) {
         for (;;) {
-            cpu.r[3] = load<uint32_t>(source);
+            cpu.r[3] = bus::load<uint32_t>(source);
             source += 4;
             ++copied;
             cpu.t = copied >= count;
-            store<uint32_t>(destination, cpu.r[3]);
+            bus::store<uint32_t>(destination, cpu.r[3]);
             destination += 4;
             if (cpu.t) break;
             loop_back_edge(0xAC004900);
@@ -52,7 +52,7 @@ void fill_words(Sh4Ctx& cpu) {
     if (cpu.t) {
         for (;;) {
             ++filled;
-            store<uint32_t>(destination, value);
+            bus::store<uint32_t>(destination, value);
             cpu.t = filled >= count;
             destination += 4;
             if (cpu.t) break;
@@ -68,12 +68,12 @@ void fill_words(Sh4Ctx& cpu) {
 void write_led_port(Sh4Ctx& cpu) {
     cpu.r[1] = kBoardId;
     cpu.r[3] = kBoardWithoutLeds;
-    cpu.r[2] = load<uint32_t>(kBoardId);
+    cpu.r[2] = bus::load<uint32_t>(kBoardId);
     cpu.t = cpu.r[2] == kBoardWithoutLeds;
     if (cpu.t) return;
     cpu.r[3] = kLedPort;
     cpu.r[4] = ~cpu.r[4];
-    store<uint8_t>(kLedPort, static_cast<uint8_t>(cpu.r[4]));
+    bus::store<uint8_t>(kLedPort, static_cast<uint8_t>(cpu.r[4]));
 }
 
 // sys_clear_dmac_counts: zeroes the transfer counts of DMAC channels 0..2. Leaves the three register addresses in
@@ -81,11 +81,11 @@ void write_led_port(Sh4Ctx& cpu) {
 void clear_dma_counts(Sh4Ctx& cpu) {
     cpu.r[4] = 0;
     cpu.r[3] = kDmaTransferCount0;
-    store<uint32_t>(cpu.r[3], 0);
+    bus::store<uint32_t>(cpu.r[3], 0);
     cpu.r[2] = kDmaTransferCount0 + kDmaChannelStride;
-    store<uint32_t>(cpu.r[2], 0);
+    bus::store<uint32_t>(cpu.r[2], 0);
     cpu.r[1] = kDmaTransferCount0 + 2 * kDmaChannelStride;
-    store<uint32_t>(cpu.r[1], 0);
+    bus::store<uint32_t>(cpu.r[1], 0);
 }
 
 // The exception entry's saved context: a pointer at 8C00FA1C to the current context block, and the event code
@@ -109,10 +109,10 @@ void save_event_code(Sh4Ctx& cpu) {
     cpu.r[3] = kEventCode;
     cpu.r[2] = kTrapEvent;
     cpu.r[5] = kTrapImmediate;
-    uint32_t code = load<uint32_t>(kEventCode);
+    uint32_t code = bus::load<uint32_t>(kEventCode);
     cpu.t = code == kTrapEvent;
     if (cpu.t) {
-        const int32_t immediate = static_cast<int32_t>(load<uint32_t>(kTrapImmediate)) >> 2;
+        const int32_t immediate = static_cast<int32_t>(bus::load<uint32_t>(kTrapImmediate)) >> 2;
         cpu.r[0] = static_cast<uint32_t>(immediate) << 16;
         code |= cpu.r[0];
     }
@@ -121,21 +121,21 @@ void save_event_code(Sh4Ctx& cpu) {
     if (cpu.t) {
         cpu.r[2] = kDmaOperation;
         cpu.r[1] = ~kDmaNmiFlag;
-        cpu.r[0] = load<uint32_t>(kDmaOperation) & cpu.r[1];
-        store<uint32_t>(kDmaOperation, cpu.r[0]);
+        cpu.r[0] = bus::load<uint32_t>(kDmaOperation) & cpu.r[1];
+        bus::store<uint32_t>(kDmaOperation, cpu.r[0]);
     }
     cpu.r[6] = kExceptionEvent;
     cpu.t = code == 0;
-    if (cpu.t) code = load<uint32_t>(kExceptionEvent);
+    if (cpu.t) code = bus::load<uint32_t>(kExceptionEvent);
     cpu.r[3] = kCurrentContext;
     cpu.r[0] = kContextEventSlot;
-    cpu.r[2] = load<uint32_t>(kCurrentContext);
-    store<uint32_t>(cpu.r[2] + kContextEventSlot, code);
+    cpu.r[2] = bus::load<uint32_t>(kCurrentContext);
+    bus::store<uint32_t>(cpu.r[2] + kContextEventSlot, code);
     cpu.r[4] = 0;
-    store<uint32_t>(kExceptionEvent, 0);
+    bus::store<uint32_t>(kExceptionEvent, 0);
     cpu.r[2] = kInterruptEvent;
-    store<uint32_t>(kInterruptEvent, 0);
-    store<uint32_t>(kTrapImmediate, 0);
+    bus::store<uint32_t>(kInterruptEvent, 0);
+    bus::store<uint32_t>(kTrapImmediate, 0);
 }
 
 // SH-4 serial port with FIFO (SCIF).
@@ -156,24 +156,24 @@ constexpr int32_t kSettleIterations = 100000;
 void init_serial_port(Sh4Ctx& cpu) {
     const uint32_t baud = cpu.r[5];
     const uint32_t counter = cpu.r[15] - 4;  // the original's only local
-    store<uint16_t>(kScifControl, 0);
-    store<uint16_t>(kScifFifoControl, kScifFifoReset);
-    store<uint16_t>(kScifMode, 0);
+    bus::store<uint16_t>(kScifControl, 0);
+    bus::store<uint16_t>(kScifFifoControl, kScifFifoReset);
+    bus::store<uint16_t>(kScifMode, 0);
     if (baud == 115 || baud == 115200) {
-        store<uint8_t>(kScifBitRate, kBitRate115200);
+        bus::store<uint8_t>(kScifBitRate, kBitRate115200);
     } else if (baud == 384 || baud == 38400) {
-        store<uint8_t>(kScifBitRate, kBitRate38400);
+        bus::store<uint8_t>(kScifBitRate, kBitRate38400);
     }
 
     int32_t count = 0;
-    store<uint32_t>(counter, 0);
+    bus::store<uint32_t>(counter, 0);
     while (count < kSettleIterations) {
         loop_back_edge(0xAC0059D0);
         ++count;
     }
-    store<uint32_t>(counter, static_cast<uint32_t>(count));
-    store<uint16_t>(kScifFifoControl, 0);
-    store<uint16_t>(kScifControl, kScifTransmitReceive);
+    bus::store<uint32_t>(counter, static_cast<uint32_t>(count));
+    bus::store<uint16_t>(kScifFifoControl, 0);
+    bus::store<uint16_t>(kScifControl, kScifTransmitReceive);
 
     cpu.r[0] = 0;
     cpu.r[1] = kScifFifoControl;

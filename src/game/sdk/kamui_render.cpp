@@ -22,7 +22,7 @@ int32_t km_set_vsync_callback(uint32_t callback, uint32_t argument) {
     constexpr uint32_t kVSyncEntry = 1;
     // The library keeps both arguments in its frame across the calls; the words stay below the callees' frames.
     call::util_return_one();
-    call::sys_table_entry_set_masked(load<uint32_t>(kKamuiState), kVSyncEntry, callback, argument);
+    call::sys_table_entry_set_masked(bus::load<uint32_t>(kKamuiState), kVSyncEntry, callback, argument);
     return 0;
 }
 
@@ -32,8 +32,8 @@ int32_t km_set_vsync_callback(uint32_t callback, uint32_t argument) {
 int32_t km_set_background_plane(uint32_t vertices, uint32_t vertexType) {
     constexpr uint32_t kBuilders = 0x0C18ADBC;
     constexpr uint32_t kBackgroundPolygon = 0x0C23A700, kKeepHighBits = 0xFFF00000;
-    const int32_t status = call_game<int32_t>(load<uint32_t>(kBuilders + 4 * vertexType), vertices);
-    store<uint32_t>(kBackgroundPolygon, load<uint32_t>(kBackgroundPolygon) & kKeepHighBits);
+    const int32_t status = call_game<int32_t>(bus::load<uint32_t>(kBuilders + 4 * vertexType), vertices);
+    bus::store<uint32_t>(kBackgroundPolygon, bus::load<uint32_t>(kBackgroundPolygon) & kKeepHighBits);
     return status;
 }
 
@@ -58,25 +58,25 @@ void kmi_copy_dummy_global_data(uint32_t slotCount) {
     GuestFrame frame(kFrameBytes);
     const uint32_t header = frame[kHeaderOffset];
     for (uint32_t word = 0; word < kHeaderWords; ++word) {
-        store<uint32_t>(header + 4 * word, load<uint32_t>(kDummyHeader + 4 * word));
+        bus::store<uint32_t>(header + 4 * word, bus::load<uint32_t>(kDummyHeader + 4 * word));
     }
     for (uint32_t list = 0; list < kListTypes; ++list) {
-        if ((load<uint32_t>(kEnabledLists) & (1u << list)) == 0) continue;
+        if ((bus::load<uint32_t>(kEnabledLists) & (1u << list)) == 0) continue;
         // The template already is the opaque list's header (list type 0).
-        if (list != 0) store<uint32_t>(header, kGlobalParameter | list << kListTypeShift);
-        if (load<uint32_t>(kSingleBuffer) != 0 && load<uint32_t>(kDirectList) == kDirectListBase + list) continue;
+        if (list != 0) bus::store<uint32_t>(header, kGlobalParameter | list << kListTypeShift);
+        if (bus::load<uint32_t>(kSingleBuffer) != 0 && bus::load<uint32_t>(kDirectList) == kDirectListBase + list) continue;
         for (uint32_t slot = 0; slot < slotCount; ++slot) {
-            const uint32_t writePointer = load<uint32_t>(kSlotBlocks + kSlotBlockBytes * slot + 4 * list);
+            const uint32_t writePointer = bus::load<uint32_t>(kSlotBlocks + kSlotBlockBytes * slot + 4 * list);
             if (ta_native_enabled() && ta_ram_list(writePointer)) {
-                const TaHeader native{load<uint32_t>(header), load<uint32_t>(header + 4), load<uint32_t>(header + 8),
-                                      load<uint32_t>(header + 12), false, {}};
+                const TaHeader native{bus::load<uint32_t>(header), bus::load<uint32_t>(header + 4), bus::load<uint32_t>(header + 8),
+                                      bus::load<uint32_t>(header + 12), false, {}};
                 ta_native_static_header(ta_list_destination(writePointer), native);
             } else {
                 call::sq_copy_words(writePointer, header, kHeaderBytes);
             }
             if (slot + 1 < slotCount) loop_back_edge(kLoopHeads[list]);
         }
-        store<uint32_t>(kUsedWords + 4 * list, kHeaderWords);
+        bus::store<uint32_t>(kUsedWords + 4 * list, kHeaderWords);
     }
 }
 

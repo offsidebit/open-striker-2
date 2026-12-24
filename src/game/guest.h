@@ -22,6 +22,42 @@
 
 namespace vs2::game {
 
+// The game's data lives in main memory, and load and store read and write it there, whatever the upper address bits say
+// (cached and uncached addresses are the same memory). Anything else - the console's registers, video and sound
+// memory, the store queues - is on the bus: see bus::load and bus::store.
+#ifndef VS2_ADDRESS_CHECK
+template <typename T>
+inline T load(uint32_t address) {
+    static_assert(std::is_arithmetic_v<T> && sizeof(T) <= 4, "game memory holds 8/16/32-bit values");
+    T value;
+    std::memcpy(&value, g_ram + (address & 0xFFFFFF), sizeof value);
+    return value;
+}
+
+template <typename T>
+inline void store(uint32_t address, T value) {
+    static_assert(std::is_arithmetic_v<T> && sizeof(T) <= 4, "game memory holds 8/16/32-bit values");
+    std::memcpy(g_ram + (address & 0xFFFFFF), &value, sizeof value);
+}
+#else
+// A build with -DVS2_ADDRESS_CHECK=ON lists every load and store of an address outside main memory (once a line).
+void note_address(const char* file, int line, uint32_t address);
+template <typename T>
+inline T load(uint32_t address, const char* file = __builtin_FILE(), int line = __builtin_LINE()) {
+    if (!is_ram(address)) note_address(file, line, address);
+    T value;
+    std::memcpy(&value, g_ram + (address & 0xFFFFFF), sizeof value);
+    return value;
+}
+template <typename T>
+inline void store(uint32_t address, T value, const char* file = __builtin_FILE(), int line = __builtin_LINE()) {
+    if (!is_ram(address)) note_address(file, line, address);
+    std::memcpy(g_ram + (address & 0xFFFFFF), &value, sizeof value);
+}
+#endif
+
+// Any address: main memory or a device.
+namespace bus {
 template <typename T>
 T load(uint32_t address) {
     static_assert(std::is_arithmetic_v<T> && sizeof(T) <= 4, "game memory holds 8/16/32-bit values");
@@ -50,6 +86,7 @@ void store(uint32_t address, T value) {
         W32(address, bits);
     }
 }
+}  // namespace bus
 
 // The bit pattern of a float, as the game stores it in a 32-bit word.
 inline uint32_t float_bits(float value) {

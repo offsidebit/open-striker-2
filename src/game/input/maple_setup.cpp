@@ -65,11 +65,11 @@ void init_state() {
                               {kSourceAsic, kHandlerAsicSecond}};
     for (uint32_t i = 0; i < 4; ++i) {
         const uint32_t handle = call::irq_enable_source(sources[i].source, sources[i].handler,
-                                                    load<uint32_t>(kPriorityWords + 4 * i), 0u);
-        store<uint32_t>(kHandleTable + 4 * i, handle);
+                                                    bus::load<uint32_t>(kPriorityWords + 4 * i), 0u);
+        bus::store<uint32_t>(kHandleTable + 4 * i, handle);
     }
-    for (const uint32_t address : kStateWords) store<uint32_t>(address, 0);
-    store<uint32_t>(kStateWordMinusOne, 0xFFFFFFFF);
+    for (const uint32_t address : kStateWords) bus::store<uint32_t>(address, 0);
+    bus::store<uint32_t>(kStateWordMinusOne, 0xFFFFFFFF);
     for (const ClearedBlock& block : kClearedBlocks) call::mem_set_bytes(block.address, 0u, block.size);
 }
 
@@ -77,26 +77,26 @@ void init_state() {
 // clears the 24 port records (re-initialising each) and the per-port tables.
 // When both context arguments are given the context init is run too.
 void reset_tables(uint32_t context, uint32_t second, uint32_t third) {
-    store<uint32_t>(kContextWord, context);
-    store<uint32_t>(kFlagA, 0);
-    store<uint32_t>(kFlagB, 1);
-    store<uint32_t>(kFlagC, 0);
+    bus::store<uint32_t>(kContextWord, context);
+    bus::store<uint32_t>(kFlagA, 0);
+    bus::store<uint32_t>(kFlagB, 1);
+    bus::store<uint32_t>(kFlagC, 0);
     call::mem_set_bytes(kPortRecords, 0u, kPortRecordsSize);
     if (third != 0 && second != 0) {
-        store<uint32_t>(kFlagA, 1);
+        bus::store<uint32_t>(kFlagA, 1);
         call::maple_set_context_init(second, third);
     }
     for (uint32_t port = 0; port < kPortCount; ++port) {
         const int16_t offset = static_cast<int16_t>(multiply_s16(port, kPortRecordStride));
         const uint32_t record = kPortRecords + static_cast<uint32_t>(static_cast<int32_t>(offset));
-        store<uint32_t>(record + kPortRecordRequestWord, call::maple_touch_request_entry(port));
+        bus::store<uint32_t>(record + kPortRecordRequestWord, call::maple_touch_request_entry(port));
         call::maple_fill_pad_status(record);
-        store<uint32_t>(kPortWordTable + 4 * port, 0);
-        store<uint8_t>(kPortByteTableA + port, 0);
-        store<uint8_t>(kPortByteTableB + port, 0);
+        bus::store<uint32_t>(kPortWordTable + 4 * port, 0);
+        bus::store<uint8_t>(kPortByteTableA + port, 0);
+        bus::store<uint8_t>(kPortByteTableB + port, 0);
     }
-    store<uint8_t>(kSingleByteA, kSingleByteAValue);
-    store<uint8_t>(kSingleByteB, kSingleByteBValue);
+    bus::store<uint8_t>(kSingleByteA, kSingleByteAValue);
+    bus::store<uint8_t>(kSingleByteB, kSingleByteBValue);
 }
 
 // Starts the driver with all interrupts masked: resets its state tables, sets up its context with the two DMA
@@ -110,7 +110,7 @@ uint32_t maple_set_context_init(uint32_t receive_buffer, uint32_t send_buffer) {
     call::maple_init_state();
     const uint32_t result = call::maple_init_context(send_buffer, kUnusedSize, receive_buffer);
     call::maple_snapshot_ports();
-    store<uint32_t>(kDriverStarted, 1);
+    bus::store<uint32_t>(kDriverStarted, 1);
     set_sr(&g_cpu, (get_sr(&g_cpu) & ~kInterruptMaskBits) | savedLevel << kInterruptMaskShift);
     return result;
 }

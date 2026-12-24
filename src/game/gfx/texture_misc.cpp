@@ -24,16 +24,16 @@ uint32_t visit_slot_table(const GuestFrame& frame, uint32_t table, Visit visit) 
     uint32_t combined = 0;
     uint32_t slot = table;
     uint32_t index = 0;
-    store<uint32_t>(frame[4], combined);
-    store<uint32_t>(frame[0], index);
-    store<uint32_t>(frame[8], slot);
-    while (load<int32_t>(slot + kTerminatorOffset) != kTerminator) {
+    bus::store<uint32_t>(frame[4], combined);
+    bus::store<uint32_t>(frame[0], index);
+    bus::store<uint32_t>(frame[8], slot);
+    while (bus::load<int32_t>(slot + kTerminatorOffset) != kTerminator) {
         combined |= visit(index);
-        store<uint32_t>(frame[4], combined);
+        bus::store<uint32_t>(frame[4], combined);
         slot += kSlotBytes;
-        store<uint32_t>(frame[8], slot);
+        bus::store<uint32_t>(frame[8], slot);
         ++index;
-        store<uint32_t>(frame[0], index);
+        bus::store<uint32_t>(frame[0], index);
     }
     return combined;
 }
@@ -43,8 +43,8 @@ uint32_t visit_slot_table(const GuestFrame& frame, uint32_t table, Visit visit) 
 // Binds every slot of the table to `second`; returns the OR of the per-slot results.
 uint32_t gfx_tex_bind_all(uint32_t table, uint32_t second) {
     GuestFrame frame(24);  // pr and five local words: index, combined, slot, second, table
-    store<uint32_t>(frame[16], table);
-    store<uint32_t>(frame[12], second);
+    bus::store<uint32_t>(frame[16], table);
+    bus::store<uint32_t>(frame[12], second);
     return visit_slot_table(frame, table,
                             [&](uint32_t index) { return static_cast<uint32_t>(call::tex_slot_acquire_ref(table, second, index, 0u)); });
 }
@@ -52,8 +52,8 @@ uint32_t gfx_tex_bind_all(uint32_t table, uint32_t second) {
 // Releases every slot of the table; returns the OR of the per-slot results.
 uint32_t gfx_tex_release_all(uint32_t table, uint32_t second) {
     GuestFrame frame(24);  // pr and five local words: index, combined, slot, second, table
-    store<uint32_t>(frame[16], table);
-    store<uint32_t>(frame[12], second);
+    bus::store<uint32_t>(frame[16], table);
+    bus::store<uint32_t>(frame[12], second);
     return visit_slot_table(
         frame, table, [&](uint32_t index) {
             return static_cast<uint32_t>(call::gfx_tex_release_slot(table, second, index, 0u));
@@ -63,7 +63,7 @@ uint32_t gfx_tex_release_all(uint32_t table, uint32_t second) {
 // Queries every slot of the table; returns the OR of the per-slot attribute masks.
 uint32_t gfx_tex_query_all(uint32_t table) {
     GuestFrame frame(20);  // pr and four local words: index, combined, slot, table
-    store<uint32_t>(frame[12], table);
+    bus::store<uint32_t>(frame[12], table);
     return visit_slot_table(frame, table,
                             [&](uint32_t index) { return static_cast<uint32_t>(call::tex_reload_slot_attributes(table, index, 0u)); });
 }
@@ -74,9 +74,9 @@ void tex_refresh_all() {
     constexpr uint32_t kSlotTablePointer = 0x0C1BE578, kSlotCount = 0x0C1BE57C;
     constexpr uint32_t kSlotBytes = 60, kDataPointer = 40;
     call::tex_flush_sort_queues();
-    uint32_t slot = load<uint32_t>(kSlotTablePointer);
-    for (int32_t index = 0; index < load<int32_t>(kSlotCount); ++index, slot += kSlotBytes) {
-        if (load<uint32_t>(slot + kDataPointer) == 0) call::tex_slot_compute_regs(slot);
+    uint32_t slot = bus::load<uint32_t>(kSlotTablePointer);
+    for (int32_t index = 0; index < bus::load<int32_t>(kSlotCount); ++index, slot += kSlotBytes) {
+        if (bus::load<uint32_t>(slot + kDataPointer) == 0) call::tex_slot_compute_regs(slot);
     }
 }
 
@@ -85,10 +85,10 @@ void tex_refresh_all() {
 uint32_t tex_compute_data_size(uint32_t descriptor) {
     constexpr uint32_t kFlagCompressed = 0x08, kFlagPlanar = 0x20;
     uint32_t size;
-    if ((load<uint32_t>(descriptor) & kKindMask) == kBlockKind) {
+    if ((bus::load<uint32_t>(descriptor) & kKindMask) == kBlockKind) {
         size = call::gfx_tex_size_from_header(descriptor);
     } else {
-        const uint32_t flags = load<uint32_t>(descriptor + kFormatFlags);
+        const uint32_t flags = bus::load<uint32_t>(descriptor + kFormatFlags);
         if (flags & kFlagCompressed)
             size = call::tex_size_vq(descriptor);
         else if (flags & kFlagPlanar)
@@ -96,16 +96,16 @@ uint32_t tex_compute_data_size(uint32_t descriptor) {
         else
             size = call::tex_size_twiddled(descriptor);
     }
-    store<uint32_t>(descriptor + kDataSize, size);
+    bus::store<uint32_t>(descriptor + kDataSize, size);
     return size;
 }
 
 // Frees the memory behind a descriptor: the special kind through its own routine, the others by block handle.
 // Returns 0, or 7 when it is not found.
 int32_t tex_free_slot(uint32_t descriptor) {
-    if ((load<uint32_t>(descriptor) & kKindMask) == kBlockKind)
+    if ((bus::load<uint32_t>(descriptor) & kKindMask) == kBlockKind)
         return call::tex_bank_release_slot_block(descriptor);
-    return call::tex_free_block(load<uint32_t>(descriptor + kBlockHandle));
+    return call::tex_free_block(bus::load<uint32_t>(descriptor + kBlockHandle));
 }
 
 // Builds the descriptor of a texture (`type`: storage kind in bits 8-15, pixel format in bits 0-7) and, when that
@@ -116,10 +116,10 @@ uint32_t tex_alloc_by_format(uint32_t descriptor, uint32_t width, uint32_t heigh
     const int32_t unsupported = call::tex_compute_format_descriptor(descriptor, width, height, type);
     if (unsupported != 0) return static_cast<uint32_t>(unsupported);
     uint32_t result;
-    if ((load<uint32_t>(descriptor) & kKindMask) == kBlockKind) {
+    if ((bus::load<uint32_t>(descriptor) & kKindMask) == kBlockKind) {
         result = call::tex_fb_free_mem_query(descriptor);
     } else {
-        result = static_cast<uint32_t>(call::kmiTXalloc(load<uint32_t>(descriptor + kDataSize), descriptor));
+        result = static_cast<uint32_t>(call::kmiTXalloc(bus::load<uint32_t>(descriptor + kDataSize), descriptor));
     }
     if (result == kOutOfMemory) call::tex_index_table_lookup(kOutOfMemory);
     return result;

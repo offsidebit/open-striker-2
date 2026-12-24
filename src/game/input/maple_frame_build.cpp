@@ -35,7 +35,7 @@ uint32_t byte_swapped(uint32_t value) {
 }
 
 uint32_t big_endian_word(uint32_t bytes) {
-    const auto byte = [&](uint32_t i) { return static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(bytes + i))); };
+    const auto byte = [&](uint32_t i) { return static_cast<uint32_t>(static_cast<int32_t>(bus::load<int8_t>(bytes + i))); };
     return ((byte(1) << 16) & 0x00FF0000u) | ((byte(2) << 8) & 0x0000FF00u) | ((byte(0) << 24) & 0xFF000000u) |
            (byte(3) & 0xFFu);
 }
@@ -56,29 +56,29 @@ uint32_t maple_build_frame(uint32_t port, uint32_t code, uint32_t data, int32_t 
     uint32_t dataLocal = data;
     const uint32_t words = static_cast<uint32_t>(count + count2);
     const uint32_t wordsLocal = words + kHeaderWords;
-    const uint8_t addressLocal = load<uint8_t>(kPortAddressBytes + portLocal);
+    const uint8_t addressLocal = bus::load<uint8_t>(kPortAddressBytes + portLocal);
     const uint32_t portBits = static_cast<uint8_t>(static_cast<int8_t>(addressLocal) & 0xC0);
     const uint32_t portIndex = (portBits >> 6) & 3;
 
     {
         const uint32_t ctx = context();
-        if (load<int32_t>(ctx + kRingStride) > 0 && load<int32_t>(ctx + kLastFrameWords) > 0 &&
-            portIndex == ((load<uint32_t>(load<uint32_t>(ctx + kWritePointer)) >> 16) & 3))
-            call::maple_ring_advance(load<uint32_t>(ctx + kRingStride));
+        if (bus::load<int32_t>(ctx + kRingStride) > 0 && bus::load<int32_t>(ctx + kLastFrameWords) > 0 &&
+            portIndex == ((bus::load<uint32_t>(bus::load<uint32_t>(ctx + kWritePointer)) >> 16) & 3))
+            call::maple_ring_advance(bus::load<uint32_t>(ctx + kRingStride));
     }
     {
         const uint32_t ctx = context();
-        const uint32_t previousWords = load<uint32_t>(ctx + kLastFrameWords);
-        store<uint32_t>(ctx + kWritePointer, load<uint32_t>(ctx + kWritePointer) + (previousWords << 2));
+        const uint32_t previousWords = bus::load<uint32_t>(ctx + kLastFrameWords);
+        bus::store<uint32_t>(ctx + kWritePointer, bus::load<uint32_t>(ctx + kWritePointer) + (previousWords << 2));
     }
     const uint32_t countByte = words & 0xFF;
-    uint32_t out = load<uint32_t>(context() + kWritePointer);
-    store<uint32_t>(out, (portIndex << 16) | countByte);
+    uint32_t out = bus::load<uint32_t>(context() + kWritePointer);
+    bus::store<uint32_t>(out, (portIndex << 16) | countByte);
     {
         const uint32_t ctx = context();
-        const uint32_t bank = static_cast<uint8_t>(static_cast<uint32_t>(load<int8_t>(ctx + kReceiveBank)) * kReceiveBankBytes);
-        const uint32_t buffer = load<uint32_t>(ctx + kReceiveBuffers + bank + (portLocal << 2));
-        store<uint32_t>(out + 4, call::maple_mask_addr_28(buffer));
+        const uint32_t bank = static_cast<uint8_t>(static_cast<uint32_t>(bus::load<int8_t>(ctx + kReceiveBank)) * kReceiveBankBytes);
+        const uint32_t buffer = bus::load<uint32_t>(ctx + kReceiveBuffers + bank + (portLocal << 2));
+        bus::store<uint32_t>(out + 4, call::maple_mask_addr_28(buffer));
     }
     out += 8;
 
@@ -86,28 +86,28 @@ uint32_t maple_build_frame(uint32_t port, uint32_t code, uint32_t data, int32_t 
     uint32_t source = dataLocal;
     dataLocal = codeByte;
     portLocal = static_cast<uint8_t>(static_cast<int8_t>(addressLocal));
-    if (load<uint32_t>(context() + kByteOrderMode) == 1) {
-        store<uint32_t>(out, ((dataLocal << 24) & 0xFF000000u) |
+    if (bus::load<uint32_t>(context() + kByteOrderMode) == 1) {
+        bus::store<uint32_t>(out, ((dataLocal << 24) & 0xFF000000u) |
                                  ((portLocal << 16) & 0x00FF0000u) |
                                  ((portBits << 8) & 0x0000FF00u) | countByte);
         out += 4;
-        for (int32_t i = 0; i < count; ++i, source += 4, out += 4) store<uint32_t>(out, load<uint32_t>(source));
+        for (int32_t i = 0; i < count; ++i, source += 4, out += 4) bus::store<uint32_t>(out, bus::load<uint32_t>(source));
     } else {
-        store<uint32_t>(out, ((portBits << 16) & 0x00FF0000u) | ((portLocal << 8) & 0x0000FF00u) |
+        bus::store<uint32_t>(out, ((portBits << 16) & 0x00FF0000u) | ((portLocal << 8) & 0x0000FF00u) |
                                  ((words << 24) & 0xFF000000u) | dataLocal);
         out += 4;
-        for (int32_t i = 0; i < count; ++i, source += 4, out += 4) store<uint32_t>(out, byte_swapped(load<uint32_t>(source)));
+        for (int32_t i = 0; i < count; ++i, source += 4, out += 4) bus::store<uint32_t>(out, byte_swapped(bus::load<uint32_t>(source)));
     }
 
-    if (load<uint32_t>(context() + kByteOrderMode) == 1) {
-        for (int32_t i = 0; i < count2; ++i, out += 4) store<uint32_t>(out, big_endian_word(data2 + 4 * static_cast<uint32_t>(i)));
+    if (bus::load<uint32_t>(context() + kByteOrderMode) == 1) {
+        for (int32_t i = 0; i < count2; ++i, out += 4) bus::store<uint32_t>(out, big_endian_word(data2 + 4 * static_cast<uint32_t>(i)));
     } else {
-        for (int32_t i = 0; i < count2; ++i, out += 4) store<uint32_t>(out, load<uint32_t>(data2 + 4 * static_cast<uint32_t>(i)));
+        for (int32_t i = 0; i < count2; ++i, out += 4) bus::store<uint32_t>(out, bus::load<uint32_t>(data2 + 4 * static_cast<uint32_t>(i)));
     }
 
-    store<uint32_t>(context() + kLastFrameWords, wordsLocal);
+    bus::store<uint32_t>(context() + kLastFrameWords, wordsLocal);
     const uint32_t ctx = context();
-    store<uint32_t>(ctx + kWrittenBytes, load<uint32_t>(ctx + kWrittenBytes) + (wordsLocal << 2));
+    bus::store<uint32_t>(ctx + kWrittenBytes, bus::load<uint32_t>(ctx + kWrittenBytes) + (wordsLocal << 2));
     return 0;
 }
 

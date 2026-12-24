@@ -34,7 +34,7 @@ constexpr uint32_t kVramSecondHalf = 0x00800000;
 void sq_copy_words(uint32_t destination, uint32_t source, uint32_t bytes) {
     uint32_t words = bytes >> 2;
     do {
-        store<uint32_t>(destination, load<uint32_t>(source));
+        bus::store<uint32_t>(destination, bus::load<uint32_t>(source));
         source += 4;
         destination += 4;
     } while (--words != 0);
@@ -45,18 +45,18 @@ void cache_writeback_line(uint32_t) {}
 
 // Writes a 32-bit PVR register (offset from the register base). Returns 1.
 int32_t pvr_write_reg(uint32_t offset, uint32_t value) {
-    store<uint32_t>(kPvrRegisterBase + offset, value);
+    bus::store<uint32_t>(kPvrRegisterBase + offset, value);
     render::scene_note_register_write(offset, value);
     return 1;
 }
 
-uint32_t pvr_read_reg(uint32_t offset) { return load<uint32_t>(kPvrRegisterBase + offset); }
+uint32_t pvr_read_reg(uint32_t offset) { return bus::load<uint32_t>(kPvrRegisterBase + offset); }
 
 // Finds the first unused slot of the pool, marks it in use and returns its address; 0 when the pool is full.
 uint32_t tex_claim_free_slot() {
     for (uint32_t slot = kSlotPool; slot < kSlotPool + kSlotPoolBytes; slot += kSlotStride) {
-        if ((load<uint16_t>(slot) & kSlotInUse) == 0) {
-            store<uint16_t>(slot, kSlotInUse);
+        if ((bus::load<uint16_t>(slot) & kSlotInUse) == 0) {
+            bus::store<uint16_t>(slot, kSlotInUse);
             return slot;
         }
     }
@@ -68,7 +68,7 @@ void tex_release_slot(uint32_t slot) {
     constexpr uint32_t kKeepOtherBits = 0xFFFE;
     for (uint32_t candidate = kSlotPool; candidate < kSlotPool + kSlotPoolBytes; candidate += kSlotStride) {
         if (candidate == slot) {
-            store<uint16_t>(candidate, static_cast<uint16_t>(load<int16_t>(candidate) & kKeepOtherBits));
+            bus::store<uint16_t>(candidate, static_cast<uint16_t>(bus::load<int16_t>(candidate) & kKeepOtherBits));
         }
     }
 }
@@ -87,13 +87,13 @@ uint32_t tex_encode_addr(uint32_t address) {
 // Selects the bank by comparing `size` with the threshold (written to *bankOut as a halfword), then returns the
 // block of that bank's list whose size field equals `size`, or 0.
 uint32_t tex_find_bank_block(int32_t size, int16_t& bankOut) {
-    const uint16_t bank = size >= load<int32_t>(kBankSizeThreshold) ? 1 : 0;
+    const uint16_t bank = size >= bus::load<int32_t>(kBankSizeThreshold) ? 1 : 0;
     bankOut = static_cast<int16_t>(bank);
     const int16_t selected = bankOut;
-    uint32_t block = load<uint32_t>(kBankLists + kBankListStride * selected);
+    uint32_t block = bus::load<uint32_t>(kBankLists + kBankListStride * selected);
     while (block != 0) {
-        if (load<uint32_t>(block + kBlockSize) == static_cast<uint32_t>(size)) return block;
-        block = load<uint32_t>(block + kBlockNext);
+        if (bus::load<uint32_t>(block + kBlockSize) == static_cast<uint32_t>(size)) return block;
+        block = bus::load<uint32_t>(block + kBlockNext);
     }
     return 0;
 }

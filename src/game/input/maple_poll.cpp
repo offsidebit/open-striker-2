@@ -54,9 +54,9 @@ private:
 
 // Calls the error callback, if one is set, with error `code` and `detail`.
 void report_error(int32_t code, uint32_t detail) {
-    if (load<uint32_t>(kErrorCallback) == 0) return;
-    const uint32_t callback = load<uint32_t>(kErrorCallback);
-    call_game(callback, 1u, static_cast<uint32_t>(code), load<uint32_t>(kCounters + kDriverWord), detail);
+    if (bus::load<uint32_t>(kErrorCallback) == 0) return;
+    const uint32_t callback = bus::load<uint32_t>(kErrorCallback);
+    call_game(callback, 1u, static_cast<uint32_t>(code), bus::load<uint32_t>(kCounters + kDriverWord), detail);
 }
 
 }  // namespace
@@ -70,21 +70,21 @@ int32_t poll_frame_state() {
     constexpr uint32_t kFrameBytes = 24;  // r14..r10 and pr
     const CalleeSavedRegisters calleeSaved;
     GuestFrame frame(kFrameBytes);
-    for (int reg = 14, offset = 20; reg >= 10; --reg, offset -= 4) store<uint32_t>(frame[offset], g_cpu.r[reg]);
-    store<uint32_t>(frame[0], g_cpu.pr);
-    if (load<uint32_t>(kDriverStarted) == 0) return 0;
+    for (int reg = 14, offset = 20; reg >= 10; --reg, offset -= 4) bus::store<uint32_t>(frame[offset], g_cpu.r[reg]);
+    bus::store<uint32_t>(frame[0], g_cpu.pr);
+    if (bus::load<uint32_t>(kDriverStarted) == 0) return 0;
 
-    store<uint32_t>(kLastFrameNumber, load<uint32_t>(kFrameNumber) - 1);
-    store<uint32_t>(kFrameNumber, 0);
-    if (load<uint32_t>(kFrameCount) != 0) {
-        store<uint32_t>(kSampledPosition, load<uint32_t>(kMapleDmaPosition) & kPositionMask);
-        store<uint32_t>(kSampledPosition + 4, (load<uint32_t>(kMapleDmaPosition) >> 16) & kPositionMask);
+    bus::store<uint32_t>(kLastFrameNumber, bus::load<uint32_t>(kFrameNumber) - 1);
+    bus::store<uint32_t>(kFrameNumber, 0);
+    if (bus::load<uint32_t>(kFrameCount) != 0) {
+        bus::store<uint32_t>(kSampledPosition, bus::load<uint32_t>(kMapleDmaPosition) & kPositionMask);
+        bus::store<uint32_t>(kSampledPosition + 4, (bus::load<uint32_t>(kMapleDmaPosition) >> 16) & kPositionMask);
     }
-    store<uint32_t>(kFrameCount, 0);
-    if (load<uint32_t>(kDmaRestartPending) != 0) {
-        store<uint32_t>(kMapleDmaStart, load<uint32_t>(kDmaRestartAddress));
-        store<uint32_t>(kMapleDmaTrigger, load<uint32_t>(kMapleDmaTrigger) & ~8u);
-        store<uint32_t>(kDmaRestartPending, 0);
+    bus::store<uint32_t>(kFrameCount, 0);
+    if (bus::load<uint32_t>(kDmaRestartPending) != 0) {
+        bus::store<uint32_t>(kMapleDmaStart, bus::load<uint32_t>(kDmaRestartAddress));
+        bus::store<uint32_t>(kMapleDmaTrigger, bus::load<uint32_t>(kMapleDmaTrigger) & ~8u);
+        bus::store<uint32_t>(kDmaRestartPending, 0);
     }
 
     g_cpu.r[10] = kPositionMask;
@@ -93,18 +93,18 @@ int32_t poll_frame_state() {
     g_cpu.r[13] = kErrorCallback;
     g_cpu.r[14] = kCounters;
     int32_t result;
-    if ((load<uint32_t>(kMapleErrors) & kMapleErrorBits) != 0) {
+    if ((bus::load<uint32_t>(kMapleErrors) & kMapleErrorBits) != 0) {
         for (uint32_t i = 0; i < 4; ++i) {
-            if ((load<uint32_t>(kMapleErrors) & (0x800u >> i)) == 0) continue;
+            if ((bus::load<uint32_t>(kMapleErrors) & (0x800u >> i)) == 0) continue;
             const uint32_t count = kCounters + kErrorCounts + 4 * i;
-            store<uint32_t>(count, load<uint32_t>(count) + 1);
-            if (load<uint32_t>(kErrorCallback) == 0) continue;
-            const uint32_t callback = load<uint32_t>(kErrorCallback);
-            const uint32_t errors = load<uint32_t>(kMapleErrors);
+            bus::store<uint32_t>(count, bus::load<uint32_t>(count) + 1);
+            if (bus::load<uint32_t>(kErrorCallback) == 0) continue;
+            const uint32_t callback = bus::load<uint32_t>(kErrorCallback);
+            const uint32_t errors = bus::load<uint32_t>(kMapleErrors);
             call_game(callback, 1u, static_cast<uint32_t>(-2 - static_cast<int32_t>(i)),
-                      load<uint32_t>(kCounters + kDriverWord), errors);
+                      bus::load<uint32_t>(kCounters + kDriverWord), errors);
         }
-        store<uint32_t>(kMapleErrors, kMapleErrorBits);
+        bus::store<uint32_t>(kMapleErrors, kMapleErrorBits);
         call::maple_service_poll();
         result = call::maple_begin_frame();
         g_cpu.r[12] = static_cast<uint32_t>(result);
@@ -118,15 +118,15 @@ int32_t poll_frame_state() {
     result = call::maple_begin_frame();
     g_cpu.r[12] = static_cast<uint32_t>(result);
     if (result >= 0) {
-        store<uint32_t>(kFrameInFlight, 0);
-        store<uint16_t>(kCounters + kPortStates + 2 * load<uint32_t>(kCurrentPort), 0);
-        const uint32_t positionSlot = kCounters + kPortPositions + 2 * load<uint32_t>(kCurrentPort);
-        store<uint16_t>(positionSlot, static_cast<uint16_t>(load<uint32_t>(kVideoPosition) & kPositionMask));
+        bus::store<uint32_t>(kFrameInFlight, 0);
+        bus::store<uint16_t>(kCounters + kPortStates + 2 * bus::load<uint32_t>(kCurrentPort), 0);
+        const uint32_t positionSlot = kCounters + kPortPositions + 2 * bus::load<uint32_t>(kCurrentPort);
+        bus::store<uint16_t>(positionSlot, static_cast<uint16_t>(bus::load<uint32_t>(kVideoPosition) & kPositionMask));
         call::maple_snapshot_ports();
-        store<uint32_t>(kCounters + kFramesBegun, load<uint32_t>(kCounters + kFramesBegun) + 1);
+        bus::store<uint32_t>(kCounters + kFramesBegun, bus::load<uint32_t>(kCounters + kFramesBegun) + 1);
     } else {
         call::maple_service_poll();
-        store<uint32_t>(kCounters + kBeginFailures, load<uint32_t>(kCounters + kBeginFailures) + 1);
+        bus::store<uint32_t>(kCounters + kBeginFailures, bus::load<uint32_t>(kCounters + kBeginFailures) + 1);
         report_error(-7, static_cast<uint32_t>(result));
     }
     return result;

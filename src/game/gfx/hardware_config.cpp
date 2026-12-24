@@ -27,20 +27,20 @@ constexpr int32_t kLayoutFailed = 3;
 class BlockRecord : public GuestRecord {
 public:
     using GuestRecord::GuestRecord;
-    uint32_t previous() const { return load<uint32_t>(at(4)); }
-    void set_previous(uint32_t value) const { store<uint32_t>(at(4), value); }
-    uint32_t next() const { return load<uint32_t>(at(8)); }
-    void set_next(uint32_t value) const { store<uint32_t>(at(8), value); }
-    void set_base(uint32_t value) const { store<uint32_t>(at(12), value); }
-    void set_size(uint32_t value) const { store<uint32_t>(at(16), value); }
+    uint32_t previous() const { return bus::load<uint32_t>(at(4)); }
+    void set_previous(uint32_t value) const { bus::store<uint32_t>(at(4), value); }
+    uint32_t next() const { return bus::load<uint32_t>(at(8)); }
+    void set_next(uint32_t value) const { bus::store<uint32_t>(at(8), value); }
+    void set_base(uint32_t value) const { bus::store<uint32_t>(at(12), value); }
+    void set_size(uint32_t value) const { bus::store<uint32_t>(at(16), value); }
 };
 
 // Pushes `block` on the front of the list at `list` (head word at +8, tail word at +12).
 void list_push_front(uint32_t list, const BlockRecord& block) {
-    block.set_next(load<uint32_t>(list + 8));
-    store<uint32_t>(list + 8, block.address());
-    block.set_previous(load<uint32_t>(list + 12));
-    store<uint32_t>(list + 12, block.address());
+    block.set_next(bus::load<uint32_t>(list + 8));
+    bus::store<uint32_t>(list + 8, block.address());
+    block.set_previous(bus::load<uint32_t>(list + 12));
+    bus::store<uint32_t>(list + 12, block.address());
 }
 
 }  // namespace
@@ -50,52 +50,52 @@ void list_push_front(uint32_t list, const BlockRecord& block) {
 // claimed; otherwise two. Returns 0, or 3 when a record could not be claimed.
 int32_t gfx_init_hardware_config() {
 
-    const bool single_bank = load<uint32_t>(kMemoryMode) == 1;
+    const bool single_bank = bus::load<uint32_t>(kMemoryMode) == 1;
     const uint32_t option = call::kamui_config_lookup(kOptionName, kOptionFallback, 0u);
     const bool large = option == 1;
 
     if (single_bank) {
         // The first bank covers everything: 16 MB when the option asks for it, else 8 MB.
         const uint32_t size = large ? kSize16Mb : kSize8Mb;
-        store<uint32_t>(kTextureMemory, size);
-        store<uint32_t>(kBankSize, size);
-        store<uint32_t>(kBankBase, 0);
-        store<uint32_t>(kBankSecondSize, size);
-        store<uint32_t>(kBankSecondBase, size);
-        store<uint32_t>(kBankThirdBase, 0);
+        bus::store<uint32_t>(kTextureMemory, size);
+        bus::store<uint32_t>(kBankSize, size);
+        bus::store<uint32_t>(kBankBase, 0);
+        bus::store<uint32_t>(kBankSecondSize, size);
+        bus::store<uint32_t>(kBankSecondBase, size);
+        bus::store<uint32_t>(kBankThirdBase, 0);
     } else if (large) {
-        store<uint32_t>(kTextureMemory, kSize16Mb);
-        store<uint32_t>(kBankSize, kSize8Mb);
-        store<uint32_t>(kBankBase, 0);
-        store<uint32_t>(kBankSecondSize, kSize8Mb);
-        store<uint32_t>(kBankSecondBase, kSize8Mb);
-        store<uint32_t>(kBankThirdBase, kSize8Mb);
+        bus::store<uint32_t>(kTextureMemory, kSize16Mb);
+        bus::store<uint32_t>(kBankSize, kSize8Mb);
+        bus::store<uint32_t>(kBankBase, 0);
+        bus::store<uint32_t>(kBankSecondSize, kSize8Mb);
+        bus::store<uint32_t>(kBankSecondBase, kSize8Mb);
+        bus::store<uint32_t>(kBankThirdBase, kSize8Mb);
     } else {
-        store<uint32_t>(kTextureMemory, kSize8Mb);
-        store<uint32_t>(kBankSize, kSize4Mb);
-        store<uint32_t>(kBankBase, 0);
-        store<uint32_t>(kBankSecondSize, kSize4Mb);
-        store<uint32_t>(kBankSecondBase, kSize4Mb);
-        store<uint32_t>(kBankThirdBase, kSize4Mb);
+        bus::store<uint32_t>(kTextureMemory, kSize8Mb);
+        bus::store<uint32_t>(kBankSize, kSize4Mb);
+        bus::store<uint32_t>(kBankBase, 0);
+        bus::store<uint32_t>(kBankSecondSize, kSize4Mb);
+        bus::store<uint32_t>(kBankSecondBase, kSize4Mb);
+        bus::store<uint32_t>(kBankThirdBase, kSize4Mb);
     }
     call::pvr_write_reg(kMemoryRegister, 0u);
     call::tex_banks_reset();
 
-    store<uint32_t>(kBankLists + kListsSizeWord, load<uint32_t>(kBankSecondSize));
-    store<uint32_t>(kBankLists + kListsBaseWord, load<uint32_t>(kBankThirdBase));
+    bus::store<uint32_t>(kBankLists + kListsSizeWord, bus::load<uint32_t>(kBankSecondSize));
+    bus::store<uint32_t>(kBankLists + kListsBaseWord, bus::load<uint32_t>(kBankThirdBase));
 
     const BlockRecord first(call::tex_claim_free_slot());
     if (!first) return kLayoutFailed;
-    first.set_base(load<uint32_t>(kBankBase));
-    first.set_size(load<uint32_t>(kBankSecondSize));
+    first.set_base(bus::load<uint32_t>(kBankBase));
+    first.set_size(bus::load<uint32_t>(kBankSecondSize));
     list_push_front(kBankLists, first);
     if (single_bank) return 0;
 
     // Two-bank layouts claim a second record for the upper bank.
     const BlockRecord second(call::tex_claim_free_slot());
     if (!second) return kLayoutFailed;
-    second.set_base(load<uint32_t>(kBankSecondBase));
-    second.set_size(load<uint32_t>(kBankThirdBase));
+    second.set_base(bus::load<uint32_t>(kBankSecondBase));
+    second.set_size(bus::load<uint32_t>(kBankThirdBase));
     list_push_front(kBankLists + kListBytes, second);
     return 0;
 }

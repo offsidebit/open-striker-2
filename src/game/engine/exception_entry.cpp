@@ -55,11 +55,11 @@ uint32_t push_float(Sh4Ctx& cpu, uint32_t address, int reg) {
     if (cpu.fpscr & FPSCR_SZ) {
         const uint32_t* pair = dpair(&cpu, reg);
         address -= 8;
-        store<uint32_t>(address, pair[0]);
-        store<uint32_t>(address + 4, pair[1]);
+        bus::store<uint32_t>(address, pair[0]);
+        bus::store<uint32_t>(address + 4, pair[1]);
     } else {
         address -= 4;
-        store<uint32_t>(address, cpu.fr.u[reg]);
+        bus::store<uint32_t>(address, cpu.fr.u[reg]);
     }
     return address;
 }
@@ -68,11 +68,11 @@ uint32_t push_float(Sh4Ctx& cpu, uint32_t address, int reg) {
 uint32_t pop_float(Sh4Ctx& cpu, uint32_t address, int reg) {
     if (cpu.fpscr & FPSCR_SZ) {
         uint32_t* pair = dpair(&cpu, reg);
-        pair[0] = load<uint32_t>(address);
-        pair[1] = load<uint32_t>(address + 4);
+        pair[0] = bus::load<uint32_t>(address);
+        pair[1] = bus::load<uint32_t>(address + 4);
         return address + 8;
     }
-    cpu.fr.u[reg] = load<uint32_t>(address);
+    cpu.fr.u[reg] = bus::load<uint32_t>(address);
     return address + 4;
 }
 
@@ -83,39 +83,39 @@ void swap_float_banks(Sh4Ctx& cpu) { set_fpscr(&cpu, cpu.fpscr ^ FPSCR_FR); }
 // leaves with rte through the return routine, which reloads r2, r1, r0 last.
 void resume_current_context(Sh4Ctx& cpu) {
     cpu.r[0] = kContextSlots;
-    cpu.r[1] = load<uint32_t>(kCurrentSlotIndex) << kContextSlotShift;
+    cpu.r[1] = bus::load<uint32_t>(kCurrentSlotIndex) << kContextSlotShift;
     cpu.r[0] += cpu.r[1];
     cpu.r[1] = kCurrentContext;
-    store<uint32_t>(kCurrentContext, cpu.r[0]);
+    bus::store<uint32_t>(kCurrentContext, cpu.r[0]);
     uint32_t p = cpu.r[0] + kSlotBankedRegisters;
-    for (int reg = 0; reg < 8; ++reg, p += 4) cpu.rbank[reg] = load<uint32_t>(p);
+    for (int reg = 0; reg < 8; ++reg, p += 4) cpu.rbank[reg] = bus::load<uint32_t>(p);
     p += 32;  // kSlotFloatBank1
     for (int reg = 0; reg < 16; reg += 2) p = pop_float(cpu, p, reg);
     p += 8;   // kSlotFloatBank0
     swap_float_banks(cpu);
     for (int reg = 0; reg < 16; reg += 2) p = pop_float(cpu, p, reg);
     p -= 72;  // kSlotFloatComm
-    cpu.fpul = load<uint32_t>(p);
-    set_fpscr(&cpu, load<uint32_t>(p + 4));
+    cpu.fpul = bus::load<uint32_t>(p);
+    set_fpscr(&cpu, bus::load<uint32_t>(p + 4));
     p += 8 - 104;  // kSlotControl
-    cpu.mach = load<uint32_t>(p);
-    cpu.macl = load<uint32_t>(p + 4);
-    cpu.pr = load<uint32_t>(p + 8);
-    cpu.gbr = load<uint32_t>(p + 12);
-    cpu.vbr = load<uint32_t>(p + 16);
-    cpu.ssr = load<uint32_t>(p + 20);
-    cpu.spc = load<uint32_t>(p + 24);
+    cpu.mach = bus::load<uint32_t>(p);
+    cpu.macl = bus::load<uint32_t>(p + 4);
+    cpu.pr = bus::load<uint32_t>(p + 8);
+    cpu.gbr = bus::load<uint32_t>(p + 12);
+    cpu.vbr = bus::load<uint32_t>(p + 16);
+    cpu.ssr = bus::load<uint32_t>(p + 20);
+    cpu.spc = bus::load<uint32_t>(p + 24);
     p += 28 - 112;  // r3
-    for (int reg = 3; reg <= 15; ++reg, p += 4) cpu.r[reg] = load<uint32_t>(p);
+    for (int reg = 3; reg <= 15; ++reg, p += 4) cpu.r[reg] = bus::load<uint32_t>(p);
     p -= 64;        // r0
     // The return routine reloads r2, r1, r0 from the words below kSavedWordsEnd (r0 highest).
-    cpu.r[1] = load<uint32_t>(kSavedWordsEnd);
+    cpu.r[1] = bus::load<uint32_t>(kSavedWordsEnd);
     for (int word = 0; word < 3; ++word, p += 4) {
-        cpu.r[2] = load<uint32_t>(p);
+        cpu.r[2] = bus::load<uint32_t>(p);
         cpu.r[1] -= 4;
-        store<uint32_t>(cpu.r[1], cpu.r[2]);
+        bus::store<uint32_t>(cpu.r[1], cpu.r[2]);
     }
-    cpu.r[0] = load<uint32_t>(kReturnRoutineAddress);
+    cpu.r[0] = bus::load<uint32_t>(kReturnRoutineAddress);
     jump_game(cpu.r[0]);
 }
 
@@ -123,10 +123,10 @@ void resume_current_context(Sh4Ctx& cpu) {
 // to the entry that saves the context.
 ExitsThroughPc enter_event(Sh4Ctx& cpu) {
     cpu.r[15] -= 4;
-    store<uint32_t>(cpu.r[15], cpu.r[0]);
-    cpu.r[0] = load<uint32_t>(kSaveContextEntry);
+    bus::store<uint32_t>(cpu.r[15], cpu.r[0]);
+    cpu.r[0] = bus::load<uint32_t>(kSaveContextEntry);
     cpu.r[15] -= 4;
-    store<uint32_t>(cpu.r[15], cpu.r[1]);
+    bus::store<uint32_t>(cpu.r[15], cpu.r[1]);
     jump_game(cpu.r[0]);
     return {};
 }
@@ -136,34 +136,34 @@ ExitsThroughPc enter_event(Sh4Ctx& cpu) {
 // records the event and returns to the boot context.
 ExitsThroughPc save_context_and_dispatch(Sh4Ctx& cpu) {
     cpu.r[0] = kInterruptEvent;
-    cpu.r[1] = load<uint32_t>(kInterruptEvent);
+    cpu.r[1] = bus::load<uint32_t>(kInterruptEvent);
     cpu.r[0] = kEventCode;
-    store<uint32_t>(kEventCode, cpu.r[1]);
+    bus::store<uint32_t>(kEventCode, cpu.r[1]);
     cpu.r[1] = kCurrentContext;
-    uint32_t p = load<uint32_t>(kCurrentContext) + kSlotStackPointer;
+    uint32_t p = bus::load<uint32_t>(kCurrentContext) + kSlotStackPointer;
     for (int reg = 14; reg >= 2; --reg) {
         p -= 4;
-        store<uint32_t>(p, cpu.r[reg]);
+        bus::store<uint32_t>(p, cpu.r[reg]);
     }
     for (int pushed = 0; pushed < 2; ++pushed) {  // r1, then r0, as the vector stub pushed them
-        cpu.r[1] = load<uint32_t>(cpu.r[15]);
+        cpu.r[1] = bus::load<uint32_t>(cpu.r[15]);
         cpu.r[15] += 4;
         p -= 4;
-        store<uint32_t>(p, cpu.r[1]);
+        bus::store<uint32_t>(p, cpu.r[1]);
     }
     p += kSlotStackPointer;
-    store<uint32_t>(p, cpu.r[15]);
+    bus::store<uint32_t>(p, cpu.r[15]);
     p += 64;
     const uint32_t control[] = {cpu.spc, cpu.ssr, cpu.vbr, cpu.gbr, cpu.pr, cpu.macl, cpu.mach};
     for (const uint32_t value : control) {
         p -= 4;
-        store<uint32_t>(p, value);
+        bus::store<uint32_t>(p, value);
     }
     p += 104;
     p -= 4;
-    store<uint32_t>(p, cpu.fpscr);
+    bus::store<uint32_t>(p, cpu.fpscr);
     p -= 4;
-    store<uint32_t>(p, cpu.fpul);
+    bus::store<uint32_t>(p, cpu.fpul);
     cpu.r[1] = kFpuPairMoves;
     cpu.r[2] = cpu.fpscr | kFpuPairMoves;
     set_fpscr(&cpu, cpu.r[2]);
@@ -175,11 +175,11 @@ ExitsThroughPc save_context_and_dispatch(Sh4Ctx& cpu) {
     p -= 32;
     for (int reg = 7; reg >= 0; --reg) {
         p -= 4;
-        store<uint32_t>(p, cpu.rbank[reg]);
+        bus::store<uint32_t>(p, cpu.rbank[reg]);
     }
     cpu.r[0] = p;
     cpu.r[0] = kEventStackPointer;
-    cpu.r[15] = load<uint32_t>(kEventStackPointer);
+    cpu.r[15] = bus::load<uint32_t>(kEventStackPointer);
     cpu.r[0] = kVectorDispatch;
     jump_to_subroutine(kVectorDispatch, kAfterDispatch);
     cpu.t = cpu.r[0] == 0;
@@ -193,16 +193,16 @@ ExitsThroughPc save_context_and_dispatch(Sh4Ctx& cpu) {
     // Back to the boot context: r1..r14, then mach, macl, pr, gbr, vbr and SR (which may switch the register bank:
     // r0 holds the address of the SR word when it does, as in the recompiled original), and rts.
     p = kBootContext + 4;
-    for (int reg = 1; reg <= 14; ++reg, p += 4) cpu.r[reg] = load<uint32_t>(p);
+    for (int reg = 1; reg <= 14; ++reg, p += 4) cpu.r[reg] = bus::load<uint32_t>(p);
     p += 4;
-    cpu.mach = load<uint32_t>(p);
-    cpu.macl = load<uint32_t>(p + 4);
-    cpu.pr = load<uint32_t>(p + 8);
-    cpu.gbr = load<uint32_t>(p + 12);
-    cpu.vbr = load<uint32_t>(p + 16);
+    cpu.mach = bus::load<uint32_t>(p);
+    cpu.macl = bus::load<uint32_t>(p + 4);
+    cpu.pr = bus::load<uint32_t>(p + 8);
+    cpu.gbr = bus::load<uint32_t>(p + 12);
+    cpu.vbr = bus::load<uint32_t>(p + 16);
     cpu.r[0] = p + 20;
-    set_sr(&cpu, load<uint32_t>(p + 20));
-    cpu.r[0] = load<uint32_t>(kBootContext);
+    set_sr(&cpu, bus::load<uint32_t>(p + 20));
+    cpu.r[0] = bus::load<uint32_t>(kBootContext);
     cpu.pc = cpu.pr;
     return {};
 }
@@ -213,12 +213,12 @@ ExitsThroughPc dispatch_event(Sh4Ctx& cpu) {
     cpu.r[15] -= 4;
     cpu.r[3] = kEventCode;
     cpu.r[2] = kHandlerTable;
-    cpu.r[4] = load<uint32_t>(kEventCode) >> 2;
+    cpu.r[4] = bus::load<uint32_t>(kEventCode) >> 2;
     cpu.t = cpu.r[4] & 1;
     cpu.r[4] >>= 1;
-    cpu.r[4] = load<uint32_t>(cpu.r[4] + kHandlerTable);
+    cpu.r[4] = bus::load<uint32_t>(cpu.r[4] + kHandlerTable);
     cpu.r[0] = cpu.r[4];
-    store<uint32_t>(cpu.r[15], cpu.r[4]);
+    bus::store<uint32_t>(cpu.r[15], cpu.r[4]);
     cpu.r[15] += 4;
     jump_game(cpu.r[0]);
     return {};
@@ -227,9 +227,9 @@ ExitsThroughPc dispatch_event(Sh4Ctx& cpu) {
 // sys_event_return_with_saved_registers (8C00FA20): reloads r2, r1, r0 and returns from the exception.
 ExitsThroughPc return_from_event(Sh4Ctx& cpu) {
     cpu.r[0] = kSavedWords;
-    cpu.r[2] = load<uint32_t>(kSavedWords);
-    cpu.r[1] = load<uint32_t>(kSavedWords + 4);
-    cpu.r[0] = load<uint32_t>(kSavedWords + 8);
+    cpu.r[2] = bus::load<uint32_t>(kSavedWords);
+    cpu.r[1] = bus::load<uint32_t>(kSavedWords + 4);
+    cpu.r[0] = bus::load<uint32_t>(kSavedWords + 8);
     const uint32_t resume = cpu.spc;
     set_sr(&cpu, cpu.ssr);
     cpu.pc = resume;
@@ -242,28 +242,28 @@ ExitsThroughPc return_from_event(Sh4Ctx& cpu) {
 NeverReturns switch_to_game(Sh4Ctx& cpu) {
     cpu.r[3] = kGameEntry;
     cpu.r[2] = kGameEntrySpc;
-    store<uint32_t>(kGameEntrySpc, kGameEntry);
+    bus::store<uint32_t>(kGameEntrySpc, kGameEntry);
     cpu.r[3] = 0xA0000000;
     cpu.r[1] = kSwitchTail;
     cpu.r[0] = kSwitchTail;
     cpu.r[15] -= 4;
-    store<uint32_t>(cpu.r[15], cpu.r[0]);
+    bus::store<uint32_t>(cpu.r[15], cpu.r[0]);
     uint32_t p = kBootContext + 88;
     const uint32_t control[] = {get_sr(&cpu), cpu.vbr, cpu.gbr, cpu.pr, cpu.macl, cpu.mach};
     for (const uint32_t value : control) {
         p -= 4;
-        store<uint32_t>(p, value);
+        bus::store<uint32_t>(p, value);
     }
     p -= 4;
     for (int reg = 14; reg >= 1; --reg) {
         p -= 4;
-        store<uint32_t>(p, cpu.r[reg]);
+        bus::store<uint32_t>(p, cpu.r[reg]);
     }
-    cpu.r[1] = load<uint32_t>(cpu.r[15]);
+    cpu.r[1] = bus::load<uint32_t>(cpu.r[15]);
     cpu.r[15] += 4;
-    store<uint32_t>(p - 4, cpu.r[1]);
+    bus::store<uint32_t>(p - 4, cpu.r[1]);
     cpu.r[0] = kEventStackPointer;
-    store<uint32_t>(kEventStackPointer, cpu.r[15]);
+    bus::store<uint32_t>(kEventStackPointer, cpu.r[15]);
     resume_current_context(cpu);
     for (;;) jump_game(cpu.pc);
 }

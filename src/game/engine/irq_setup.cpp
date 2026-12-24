@@ -32,9 +32,9 @@ void irq_vsync_init() {
     const uint32_t savedLevel = interrupt_mask();
     set_interrupt_mask(kSetupLevel);
     call::util_cb_table_init();
-    store<uint32_t>(kPreviousLevel2Handler, call::irq_vector_swap(kHollyLevel2Code, kLevel2Handler));
+    bus::store<uint32_t>(kPreviousLevel2Handler, call::irq_vector_swap(kHollyLevel2Code, kLevel2Handler));
     if (call::kmSetVSyncCallback(kFrameRoutine, 0u) != 0) trap(kTrapVSyncFailed, kTrapVSyncFailedAt);
-    store<uint32_t>(kFrameHook, 0);
+    bus::store<uint32_t>(kFrameHook, 0);
     set_interrupt_mask(savedLevel);
 }
 
@@ -52,19 +52,19 @@ uint32_t irq_enable_source(int16_t event, uint32_t handler, uint32_t priority, u
     constexpr uint32_t kTrapUnknownEvent = 0x32, kTrapUnknownEventAt = 0x0C02231A;
     const uint32_t savedLevel = interrupt_mask();
     set_interrupt_mask(kSetupLevel);
-    if (load<uint32_t>(kVbrTableBasePending) != 0) {
-        store<uint32_t>(kVbrTableBasePending, 0);
+    if (bus::load<uint32_t>(kVbrTableBasePending) != 0) {
+        bus::store<uint32_t>(kVbrTableBasePending, 0);
         call::irq_store_vbr_table_base();
     }
     if (handler == 0) return 0;
     const uint32_t row = call::irq_find_slot(event);
     if (row == 0) trap(kTrapUnknownEvent, kTrapUnknownEventAt);
-    const uint32_t sources = load<uint32_t>(row + kRowMask);
-    const int8_t list = load<int8_t>(row + kRowList);
+    const uint32_t sources = bus::load<uint32_t>(row + kRowMask);
+    const int8_t list = bus::load<int8_t>(row + kRowList);
     if ((sources & kExternalSourceBits) != 0) {
-        store<uint32_t>(kIml2External, load<uint32_t>(kIml2External) | sources);
+        bus::store<uint32_t>(kIml2External, bus::load<uint32_t>(kIml2External) | sources);
     } else if (sources != 0) {
-        store<uint32_t>(kIml2Normal, load<uint32_t>(kIml2Normal) | sources);
+        bus::store<uint32_t>(kIml2Normal, bus::load<uint32_t>(kIml2Normal) | sources);
     }
     const uint32_t node = call::util_cb_add(static_cast<int32_t>(list), handler, priority, argument);
     set_interrupt_mask(savedLevel);

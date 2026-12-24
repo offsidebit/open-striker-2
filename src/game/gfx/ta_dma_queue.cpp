@@ -21,16 +21,16 @@ constexpr uint32_t kOptionCycleSteal = 0x04, kOptionIncrementSource = 0x10;
 class QueueEntry : public GuestRecord {
 public:
     using GuestRecord::GuestRecord;
-    uint32_t key() const { return load<uint32_t>(at(0)); }               // owner tag the waiters look for
-    uint32_t source() const { return load<uint32_t>(at(4)); }            // source address in main RAM
-    uint32_t destination() const { return load<uint32_t>(at(12)); }      // TA / texture memory address
-    uint32_t length() const { return load<uint32_t>(at(20)); }           // bytes
-    uint32_t state() const { return load<uint32_t>(at(24)); }
-    void set_state(uint32_t value) const { store<uint32_t>(at(24), value); }
-    void set_key(uint32_t value) const { store<uint32_t>(at(0), value); }
-    void set_source(uint32_t value) const { store<uint32_t>(at(4), value); }
-    void set_destination(uint32_t value) const { store<uint32_t>(at(12), value); }
-    void set_length(uint32_t value) const { store<uint32_t>(at(20), value); }
+    uint32_t key() const { return bus::load<uint32_t>(at(0)); }               // owner tag the waiters look for
+    uint32_t source() const { return bus::load<uint32_t>(at(4)); }            // source address in main RAM
+    uint32_t destination() const { return bus::load<uint32_t>(at(12)); }      // TA / texture memory address
+    uint32_t length() const { return bus::load<uint32_t>(at(20)); }           // bytes
+    uint32_t state() const { return bus::load<uint32_t>(at(24)); }
+    void set_state(uint32_t value) const { bus::store<uint32_t>(at(24), value); }
+    void set_key(uint32_t value) const { bus::store<uint32_t>(at(0), value); }
+    void set_source(uint32_t value) const { bus::store<uint32_t>(at(4), value); }
+    void set_destination(uint32_t value) const { bus::store<uint32_t>(at(12), value); }
+    void set_length(uint32_t value) const { bus::store<uint32_t>(at(20), value); }
 };
 
 QueueEntry queue_entry(uint32_t bank, uint32_t index) {
@@ -66,13 +66,13 @@ int32_t ta_dma_send_block(uint32_t destination, uint32_t source, uint32_t length
         return kEmptyTransfer;
     }
     const uint32_t bank = (options & kOptionBank) >> kBankShift;
-    const uint32_t index = load<uint32_t>(kWriteCursors + 4 * bank);
+    const uint32_t index = bus::load<uint32_t>(kWriteCursors + 4 * bank);
     int32_t result = kBankFull;
     if ((queue_entry(bank, index).state() & kStateMask) == 0) {
         if (source & kBlockMask) source = (source + kBlockMask) & ~kBlockMask;
         if (length & kBlockMask) length = (length + kBlockMask) & ~kBlockMask;
         const QueueEntry entry = queue_entry(bank, index);
-        entry.set_key(load<uint32_t>(kSequence));
+        entry.set_key(bus::load<uint32_t>(kSequence));
         entry.set_source(source);
         entry.set_destination(destination);
         entry.set_length(length);
@@ -80,25 +80,25 @@ int32_t ta_dma_send_block(uint32_t destination, uint32_t source, uint32_t length
         entryOut = entry.address();
         result = kQueued;
         const uint32_t writeCursor = kWriteCursors + 4 * bank;
-        store<uint32_t>(writeCursor, (load<uint32_t>(writeCursor) + 1) & (kEntriesPerBank - 1));
-        store<uint32_t>(kSequence, load<uint32_t>(kSequence) + 1);
+        bus::store<uint32_t>(writeCursor, (bus::load<uint32_t>(writeCursor) + 1) & (kEntriesPerBank - 1));
+        bus::store<uint32_t>(kSequence, bus::load<uint32_t>(kSequence) + 1);
 
-        const QueueEntry running = queue_entry(load<uint32_t>(kRunningBank), load<uint32_t>(kRunningEntry));
+        const QueueEntry running = queue_entry(bus::load<uint32_t>(kRunningBank), bus::load<uint32_t>(kRunningEntry));
         if ((running.state() & kStateMask) == 0 && (entry.state() & kStateMask) == kStateReady) {
             entry.set_state((entry.state() & ~kStateMask) | kStateRunning);
-            store<uint32_t>(kDmaSource, entry.source());
-            store<uint32_t>(kDmaDestination, (entry.destination() + kDestinationBias) << 1);
-            store<uint32_t>(kDmaCount, length >> kTransferUnitShift);
+            bus::store<uint32_t>(kDmaSource, entry.source());
+            bus::store<uint32_t>(kDmaDestination, (entry.destination() + kDestinationBias) << 1);
+            bus::store<uint32_t>(kDmaCount, length >> kTransferUnitShift);
             uint32_t control = (entry.state() & kOptionCycleSteal) ? kControlCycleSteal : kControlBurst;
             if (entry.state() & kOptionIncrementSource) control |= kControlIncrementSource;
-            store<uint32_t>(kDmaControl, control);
-            store<uint32_t>(kBusDmaAddress, entry.destination());
-            store<uint32_t>(kBusDmaLength, entry.length());
-            store<uint32_t>(kBusDmaStart, kStart);
-            store<uint32_t>(kRunningEntry, index);
-            store<uint32_t>(kRunningBank, bank);
+            bus::store<uint32_t>(kDmaControl, control);
+            bus::store<uint32_t>(kBusDmaAddress, entry.destination());
+            bus::store<uint32_t>(kBusDmaLength, entry.length());
+            bus::store<uint32_t>(kBusDmaStart, kStart);
+            bus::store<uint32_t>(kRunningEntry, index);
+            bus::store<uint32_t>(kRunningBank, bank);
             const uint32_t cursor = kBankCursors + 4 * bank;
-            store<uint32_t>(cursor, (load<uint32_t>(cursor) + 1) & (kEntriesPerBank - 1));
+            bus::store<uint32_t>(cursor, (bus::load<uint32_t>(cursor) + 1) & (kEntriesPerBank - 1));
         }
     }
     set_interrupt_mask(savedMask);
@@ -120,29 +120,29 @@ int32_t ta_dma_start_next() {
     constexpr uint32_t kControlIncrementSource = 0x1000;
     constexpr uint32_t kStart = 1;
 
-    const QueueEntry running = queue_entry(load<uint32_t>(kRunningBank), load<uint32_t>(kRunningEntry));
+    const QueueEntry running = queue_entry(bus::load<uint32_t>(kRunningBank), bus::load<uint32_t>(kRunningEntry));
     running.set_state(running.state() & ~kStateMask);
 
     for (uint32_t bank = 0; bank < kBanks; ++bank) {
-        const uint32_t index = load<uint32_t>(kBankCursors + 4 * bank);
+        const uint32_t index = bus::load<uint32_t>(kBankCursors + 4 * bank);
         if ((queue_entry(bank, index).state() & kStateMask) != kStateReady) continue;
 
         const QueueEntry entry = queue_entry(bank, index);
         entry.set_state((entry.state() & ~kStateMask) | kStateRunning);
-        store<uint32_t>(kDmaSource, entry.source());
-        store<uint32_t>(kDmaDestination, (entry.destination() + kDestinationBias) << 1);
-        store<uint32_t>(kDmaCount, entry.length() >> kTransferUnitShift);
+        bus::store<uint32_t>(kDmaSource, entry.source());
+        bus::store<uint32_t>(kDmaDestination, (entry.destination() + kDestinationBias) << 1);
+        bus::store<uint32_t>(kDmaCount, entry.length() >> kTransferUnitShift);
         uint32_t control = (entry.state() & kOptionCycleSteal) ? kControlCycleSteal : kControlBurst;
         if (entry.state() & kOptionIncrementSource) control |= kControlIncrementSource;
-        store<uint32_t>(kDmaControl, control);
-        store<uint32_t>(kBusDmaAddress, entry.destination());
-        store<uint32_t>(kBusDmaLength, entry.length());
-        store<uint32_t>(kBusDmaStart, kStart);
+        bus::store<uint32_t>(kDmaControl, control);
+        bus::store<uint32_t>(kBusDmaAddress, entry.destination());
+        bus::store<uint32_t>(kBusDmaLength, entry.length());
+        bus::store<uint32_t>(kBusDmaStart, kStart);
 
-        store<uint32_t>(kRunningEntry, index);
-        store<uint32_t>(kRunningBank, bank);
+        bus::store<uint32_t>(kRunningEntry, index);
+        bus::store<uint32_t>(kRunningBank, bank);
         const uint32_t cursor = kBankCursors + 4 * bank;
-        store<uint32_t>(cursor, (load<uint32_t>(cursor) + 1) & (kEntriesPerBank - 1));
+        bus::store<uint32_t>(cursor, (bus::load<uint32_t>(cursor) + 1) & (kEntriesPerBank - 1));
         return 1;
     }
     return 0;

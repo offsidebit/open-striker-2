@@ -16,9 +16,9 @@ namespace {
 class DateRecord : public GuestRecord {
 public:
     using GuestRecord::GuestRecord;
-    int32_t year() const { return load<int16_t>(at(0)); }
-    int32_t month() const { return load<int8_t>(at(2)); }
-    int32_t day() const { return load<int8_t>(at(3)); }
+    int32_t year() const { return bus::load<int16_t>(at(0)); }
+    int32_t month() const { return bus::load<int8_t>(at(2)); }
+    int32_t day() const { return bus::load<int8_t>(at(3)); }
 };
 
 constexpr uint32_t kRtcFlags = 0x0C1AB6B4;  // bit 0: read the clock hardware directly, bit 1: use consensus read
@@ -49,13 +49,13 @@ constexpr uint32_t kMinutesPerHour = 60, kSecondsPerMinute = 60;
 class ClockDate : public GuestRecord {
 public:
     using GuestRecord::GuestRecord;
-    uint32_t year() const { return load<uint16_t>(at(0)); }
-    uint32_t month() const { return load<uint8_t>(at(2)); }  // 1..12
-    uint32_t day() const { return load<uint8_t>(at(3)); }  // 1..31
-    uint32_t hour() const { return load<uint8_t>(at(4)); }
-    uint32_t minute() const { return load<uint8_t>(at(5)); }
-    uint32_t second() const { return load<uint8_t>(at(6)); }
-    uint32_t weekday() const { return load<uint8_t>(at(7)); }
+    uint32_t year() const { return bus::load<uint16_t>(at(0)); }
+    uint32_t month() const { return bus::load<uint8_t>(at(2)); }  // 1..12
+    uint32_t day() const { return bus::load<uint8_t>(at(3)); }  // 1..31
+    uint32_t hour() const { return bus::load<uint8_t>(at(4)); }
+    uint32_t minute() const { return bus::load<uint8_t>(at(5)); }
+    uint32_t second() const { return bus::load<uint8_t>(at(6)); }
+    uint32_t weekday() const { return bus::load<uint8_t>(at(7)); }
 };
 
 // Moon phase: a new moon at 1999-04-15 05:34:09 and the mean synodic month, both in seconds.
@@ -79,25 +79,25 @@ uint32_t bcd_to_decimal(uint32_t bcd) { return (bcd >> 4) * 10 + (bcd & 15); }
 uint32_t rtc_read_stable(uint32_t fallback) {
     GuestFrame frame(44);  // saved r8..r14 and pr, and 12 bytes of locals (the pointer at +0, the two samples)
     const uint32_t buffer = frame[4];
-    store<uint32_t>(frame[0], buffer);
+    bus::store<uint32_t>(frame[0], buffer);
     for (int i = 0; i < kReadAttempts; ++i) {
         const uint32_t slot = buffer + 4 * static_cast<uint32_t>(i);
-        if (static_cast<uint32_t>(call::rtc_read_raw(guest_ref<uint32_t>(slot))) != 0) store<uint32_t>(slot, fallback);
+        if (static_cast<uint32_t>(call::rtc_read_raw(guest_ref<uint32_t>(slot))) != 0) bus::store<uint32_t>(slot, fallback);
     }
-    if (load<uint32_t>(buffer) != load<uint32_t>(buffer + 4)) return fallback;
-    return load<uint32_t>(buffer);
+    if (bus::load<uint32_t>(buffer) != bus::load<uint32_t>(buffer + 4)) return fallback;
+    return bus::load<uint32_t>(buffer);
 }
 
 // Periodic clock update: bit 0 of the flags refreshes the last value with a
 // stable read, bit 1 replaces it with a consensus read.
 void rtc_tick() {
-    if ((load<uint32_t>(kRtcFlags) & 1) == 0) {
-        const uint32_t value = call::rtc_read_stable(load<uint32_t>(kRtcLastSeconds));
-        store<uint32_t>(kRtcLastSeconds, value);
+    if ((bus::load<uint32_t>(kRtcFlags) & 1) == 0) {
+        const uint32_t value = call::rtc_read_stable(bus::load<uint32_t>(kRtcLastSeconds));
+        bus::store<uint32_t>(kRtcLastSeconds, value);
     }
-    if ((load<uint32_t>(kRtcFlags) & 2) != 0) {
+    if ((bus::load<uint32_t>(kRtcFlags) & 2) != 0) {
         const uint32_t value = call::rtc_read_consensus();
-        store<uint32_t>(kRtcLastSeconds, value);
+        bus::store<uint32_t>(kRtcLastSeconds, value);
     }
 }
 
@@ -122,41 +122,41 @@ uint32_t rtc_weekday_formula(uint32_t year, uint32_t month, uint32_t day) {
 // then the weekday byte (+7) and the moon's age in days (+8) are computed from it.
 // Returns the flags word.
 uint32_t rtc_get_datetime(uint32_t date) {
-    if ((load<uint32_t>(kRtcFlags) & 1) == 1) {
+    if ((bus::load<uint32_t>(kRtcFlags) & 1) == 1) {
         const uint32_t seconds = call::rtc_read_consensus();
         call::rtc_seconds_to_date(seconds, date);
-        store<uint32_t>(kRtcLastSeconds, seconds);
+        bus::store<uint32_t>(kRtcLastSeconds, seconds);
     } else {
-        call::rtc_seconds_to_date(load<uint32_t>(kRtcLastSeconds), date);
+        call::rtc_seconds_to_date(bus::load<uint32_t>(kRtcLastSeconds), date);
     }
     const DateRecord decoded(date);
     const uint32_t year = static_cast<uint32_t>(decoded.year());
     const uint32_t month = static_cast<uint32_t>(decoded.month());
     const uint32_t day = static_cast<uint32_t>(decoded.day());
-    store<uint8_t>(date + kDateOffsetWeekday, static_cast<uint8_t>(rtc_weekday_formula(year, month, day)));
-    store<uint8_t>(date + kDateOffsetMoonAge, static_cast<uint8_t>(call::rtc_moon_age_days(date)));
-    return load<uint32_t>(kRtcFlags);
+    bus::store<uint8_t>(date + kDateOffsetWeekday, static_cast<uint8_t>(rtc_weekday_formula(year, month, day)));
+    bus::store<uint8_t>(date + kDateOffsetMoonAge, static_cast<uint8_t>(call::rtc_moon_age_days(date)));
+    return bus::load<uint32_t>(kRtcFlags);
 }
 
 // Decodes an 8-byte BCD date record `input` into `output`: a halfword year
 // (century byte * 100 + year byte), five decoded bytes at +2..+6 and a
 // mapped weekday byte at +7 (table lookup by the low 3 bits of input[7]).
 void rtc_decode_date(uint32_t output, uint32_t input) {
-    const uint32_t century = bcd_to_decimal(load<uint8_t>(input));
+    const uint32_t century = bcd_to_decimal(bus::load<uint8_t>(input));
     // mulu.w: only the low 16 bits of the decoded century take part, and the product stays in MACL
     uint32_t year = multiply_u16(century, 100);
-    year += bcd_to_decimal(load<uint8_t>(input + 1));
-    store<uint16_t>(output + kDecodeOutputYear, static_cast<uint16_t>(year));
+    year += bcd_to_decimal(bus::load<uint8_t>(input + 1));
+    bus::store<uint16_t>(output + kDecodeOutputYear, static_cast<uint16_t>(year));
     for (uint32_t i = 2; i <= 6; ++i) {
-        store<uint8_t>(output + i, static_cast<uint8_t>(bcd_to_decimal(load<uint8_t>(input + i))));
+        bus::store<uint8_t>(output + i, static_cast<uint8_t>(bcd_to_decimal(bus::load<uint8_t>(input + i))));
     }
-    store<uint8_t>(output + 7, load<uint8_t>(kWeekdayTable + (load<uint8_t>(input + 7) & 7)));
+    bus::store<uint8_t>(output + 7, bus::load<uint8_t>(kWeekdayTable + (bus::load<uint8_t>(input + 7) & 7)));
 }
 
 // Reads the clock counter: the high half from the first register, the low half from the second. Always 0.
 int32_t rtc_read_raw(uint32_t& seconds_out) {
-    const uint32_t high = load<uint32_t>(kRtcCounterHigh);
-    const uint32_t low = load<uint32_t>(kRtcCounterLow);
+    const uint32_t high = bus::load<uint32_t>(kRtcCounterHigh);
+    const uint32_t low = bus::load<uint32_t>(kRtcCounterLow);
     seconds_out = (high << 16) | (low & 0xFFFF);
     return 0;
 }
@@ -168,14 +168,14 @@ void rtc_date_to_seconds(uint32_t date_address, uint32_t& seconds_out) {
     const ClockDate date(date_address);
     GuestFrame frame(4 + kDaysBeforeMonthBytes);
     copy_struct_words(frame[0], kDaysBeforeMonth, kDaysBeforeMonthBytes);
-    store<uint32_t>(frame[kDaysBeforeMonthBytes], g_cpu.pr);
+    bus::store<uint32_t>(frame[kDaysBeforeMonthBytes], g_cpu.pr);
 
     const uint32_t years = date.year() - kEpochYear;
     const uint32_t yearsSinceLeap = years + kFirstLeapYearOffset;
     uint32_t days = (yearsSinceLeap >> 2) + multiply_32(years, kDaysPerYear);
     // The quotient above counts this year's leap day too; it only exists from March on.
     if ((yearsSinceLeap & 3) == 0 && static_cast<int32_t>(date.month()) <= kFebruary) days -= 1;
-    days += load<uint32_t>(frame[0] + ((date.month() - 1) << 2));
+    days += bus::load<uint32_t>(frame[0] + ((date.month() - 1) << 2));
     days += date.day() - 1;
 
     const uint32_t hours = days * 24 + date.hour();
@@ -192,10 +192,10 @@ int32_t rtc_init() {
     constexpr uint32_t kRtcTick = 0x0C0237DC;
     constexpr int16_t kTickEvent = 0x900;
     constexpr uint32_t kTickPriority = 92;
-    store<uint32_t>(kRtcLastSeconds, call::rtc_read_consensus());
-    store<uint32_t>(kRtcFlags, 0);
+    bus::store<uint32_t>(kRtcLastSeconds, call::rtc_read_consensus());
+    bus::store<uint32_t>(kRtcFlags, 0);
     call::rtc_tick_isr();
-    store<uint32_t>(kTickHandle, call::irq_enable_source(kTickEvent, kRtcTick, kTickPriority, 0u));
+    bus::store<uint32_t>(kTickHandle, call::irq_enable_source(kTickEvent, kRtcTick, kTickPriority, 0u));
     return 0;
 }
 
@@ -211,15 +211,15 @@ void rtc_seconds_to_date(uint32_t seconds, uint32_t date_address) {
     GuestFrame frame(4 + 4 + kDaysBeforeMonthBytes);  // r14, return address and the table copy
     const uint32_t daysBefore = frame[0];
     copy_struct_words(daysBefore, kDaysBeforeMonthTable, kDaysBeforeMonthBytes);
-    const auto days_before = [daysBefore](uint32_t month) { return load<uint32_t>(daysBefore + 4 * month); };
-    const auto leap_year = [date_address] { return game_mod(load<uint16_t>(date_address + kYear), 4) == 0; };
+    const auto days_before = [daysBefore](uint32_t month) { return bus::load<uint32_t>(daysBefore + 4 * month); };
+    const auto leap_year = [date_address] { return game_mod(bus::load<uint16_t>(date_address + kYear), 4) == 0; };
 
     // The divisions are made in this order with the runtime's division ladders (they leave the status bits).
-    store<uint8_t>(date_address + kSecond, static_cast<uint8_t>(game_umod(seconds, kSecondsPerMinuteU)));
+    bus::store<uint8_t>(date_address + kSecond, static_cast<uint8_t>(game_umod(seconds, kSecondsPerMinuteU)));
     uint32_t value = game_udiv(seconds, kSecondsPerMinuteU);
-    store<uint8_t>(date_address + kMinute, static_cast<uint8_t>(game_umod(value, kMinutesPerHourU)));
+    bus::store<uint8_t>(date_address + kMinute, static_cast<uint8_t>(game_umod(value, kMinutesPerHourU)));
     value = game_udiv(value, kMinutesPerHourU);
-    store<uint8_t>(date_address + kHour, static_cast<uint8_t>(game_umod(value, kHoursPerDay)));
+    bus::store<uint8_t>(date_address + kHour, static_cast<uint8_t>(game_umod(value, kHoursPerDay)));
     const uint32_t days = game_udiv(value, kHoursPerDay);
     const uint32_t years = game_udiv(days, kDaysPerYear);
     uint32_t dayOfYear = game_umod(days, kDaysPerYear);
@@ -227,11 +227,11 @@ void rtc_seconds_to_date(uint32_t seconds, uint32_t date_address) {
     const uint32_t leapDays = (years + 1) >> 2;
     if (leapDays > dayOfYear) {
         dayOfYear += kDaysPerYear - leapDays;
-        store<uint16_t>(date_address + kYear, static_cast<uint16_t>(years + kEpochYear - 1));
+        bus::store<uint16_t>(date_address + kYear, static_cast<uint16_t>(years + kEpochYear - 1));
         if (leap_year()) ++dayOfYear;
     } else {
         dayOfYear -= leapDays;
-        store<uint16_t>(date_address + kYear, static_cast<uint16_t>(years + kEpochYear));
+        bus::store<uint16_t>(date_address + kYear, static_cast<uint16_t>(years + kEpochYear));
     }
 
     uint32_t month = 1;
@@ -246,18 +246,18 @@ void rtc_seconds_to_date(uint32_t seconds, uint32_t date_address) {
             if (dayOfYear < days_before(month)) break;
         }
     }
-    store<uint8_t>(date_address + kMonth, static_cast<uint8_t>(month));
-    store<uint8_t>(date_address + kDay, static_cast<uint8_t>(dayOfYear - days_before(month - 1) + 1));
-    if (leap_year() && load<uint8_t>(date_address + kMonth) > static_cast<uint32_t>(kFebruary)) {
-        store<int8_t>(date_address + kDay, static_cast<int8_t>(load<int8_t>(date_address + kDay) - 1));
+    bus::store<uint8_t>(date_address + kMonth, static_cast<uint8_t>(month));
+    bus::store<uint8_t>(date_address + kDay, static_cast<uint8_t>(dayOfYear - days_before(month - 1) + 1));
+    if (leap_year() && bus::load<uint8_t>(date_address + kMonth) > static_cast<uint32_t>(kFebruary)) {
+        bus::store<int8_t>(date_address + kDay, static_cast<int8_t>(bus::load<int8_t>(date_address + kDay) - 1));
     }
 
-    const int16_t year = load<int16_t>(date_address + kYear);
-    const int8_t month8 = load<int8_t>(date_address + kMonth), day8 = load<int8_t>(date_address + kDay);
+    const int16_t year = bus::load<int16_t>(date_address + kYear);
+    const int8_t month8 = bus::load<int8_t>(date_address + kMonth), day8 = bus::load<int8_t>(date_address + kDay);
     const uint32_t weekday = call::rtc_weekday_formula(year, month8, day8);
-    store<uint8_t>(date_address + kDateOffsetWeekday, static_cast<uint8_t>(weekday));
+    bus::store<uint8_t>(date_address + kDateOffsetWeekday, static_cast<uint8_t>(weekday));
     const uint32_t moonAge = call::rtc_moon_age_days(date_address);
-    store<uint8_t>(date_address + kDateOffsetMoonAge, static_cast<uint8_t>(moonAge));
+    bus::store<uint8_t>(date_address + kDateOffsetMoonAge, static_cast<uint8_t>(moonAge));
 }
 
 // The moon's age in whole days (0..29) on a date: the time since the reference new moon, folded into one synodic
@@ -286,14 +286,14 @@ uint32_t rtc_to_bcd(uint32_t value) {
 // then the card's weekday code. The year halfword is read once for each of its two bytes.
 void rtc_read_date_bcd(uint32_t output, uint32_t date_address) {
     const ClockDate date(date_address);
-    store<uint8_t>(output, static_cast<uint8_t>(rtc_to_bcd(game_div(date.year(), kCenturyDivisor))));
-    store<uint8_t>(output + 1, static_cast<uint8_t>(rtc_to_bcd(game_mod(date.year(), kCenturyDivisor))));
-    store<uint8_t>(output + 2, static_cast<uint8_t>(rtc_to_bcd(date.month())));
-    store<uint8_t>(output + 3, static_cast<uint8_t>(rtc_to_bcd(date.day())));
-    store<uint8_t>(output + 4, static_cast<uint8_t>(rtc_to_bcd(date.hour())));
-    store<uint8_t>(output + 5, static_cast<uint8_t>(rtc_to_bcd(date.minute())));
-    store<uint8_t>(output + 6, static_cast<uint8_t>(rtc_to_bcd(date.second())));
-    store<int8_t>(output + 7, load<int8_t>(kBcdWeekdayTable + (date.weekday() & kWeekdayMask)));
+    bus::store<uint8_t>(output, static_cast<uint8_t>(rtc_to_bcd(game_div(date.year(), kCenturyDivisor))));
+    bus::store<uint8_t>(output + 1, static_cast<uint8_t>(rtc_to_bcd(game_mod(date.year(), kCenturyDivisor))));
+    bus::store<uint8_t>(output + 2, static_cast<uint8_t>(rtc_to_bcd(date.month())));
+    bus::store<uint8_t>(output + 3, static_cast<uint8_t>(rtc_to_bcd(date.day())));
+    bus::store<uint8_t>(output + 4, static_cast<uint8_t>(rtc_to_bcd(date.hour())));
+    bus::store<uint8_t>(output + 5, static_cast<uint8_t>(rtc_to_bcd(date.minute())));
+    bus::store<uint8_t>(output + 6, static_cast<uint8_t>(rtc_to_bcd(date.second())));
+    bus::store<int8_t>(output + 7, bus::load<int8_t>(kBcdWeekdayTable + (date.weekday() & kWeekdayMask)));
 }
 
 }  // namespace vs2::game::save

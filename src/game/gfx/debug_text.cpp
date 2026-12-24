@@ -46,60 +46,60 @@ uint32_t repeated_code(uint32_t code) { return code << 16 << 8 | code << 16 | co
 // queue at `queue`, sending each (pref), and returns the queue address after them. The original is a leaf with
 // seven saved registers and a 20-byte frame.
 uint32_t gfx_submit_glyph(uint32_t x, uint32_t y, uint32_t code, uint32_t queue) {
-    const uint32_t charWidth = load<uint32_t>(kCharWidth), lineHeight = load<uint32_t>(kLineHeight);
-    const float z = load<float>(kTextDepth);
+    const uint32_t charWidth = bus::load<uint32_t>(kCharWidth), lineHeight = bus::load<uint32_t>(kLineHeight);
+    const float z = bus::load<float>(kTextDepth);
     const uint32_t glyph = kGlyphs + 2 * signed_index(static_cast<int8_t>(code));
     const float width = to_float(charWidth);
     const uint32_t character = signed_index(static_cast<int8_t>(code));
-    const uint32_t first = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(glyph)));
-    const uint32_t second = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(glyph + 2)));
+    const uint32_t first = static_cast<uint32_t>(static_cast<int32_t>(bus::load<int16_t>(glyph)));
+    const uint32_t second = static_cast<uint32_t>(static_cast<int32_t>(bus::load<int16_t>(glyph + 2)));
     const uint32_t next = queue + kQueueBytes;
-    if (load<uint32_t>(kVerticalScreen) == 0) {
+    if (bus::load<uint32_t>(kVerticalScreen) == 0) {
         const float left = to_float(x), top = to_float(y);
         const float right = left + width;
         const float bottom = top + to_float(lineHeight);
         g_cpu.fpul = lineHeight;
-        store<uint32_t>(queue, kVertexEnd);
-        store<float>(queue + 4, left);
-        store<float>(queue + 8, top);
-        store<float>(queue + 12, z);
-        store<float>(queue + 16, right);
-        store<float>(queue + 20, top);
-        store<float>(queue + 24, z);
-        store<float>(queue + 28, right);
+        bus::store<uint32_t>(queue, kVertexEnd);
+        bus::store<float>(queue + 4, left);
+        bus::store<float>(queue + 8, top);
+        bus::store<float>(queue + 12, z);
+        bus::store<float>(queue + 16, right);
+        bus::store<float>(queue + 20, top);
+        bus::store<float>(queue + 24, z);
+        bus::store<float>(queue + 28, right);
         mem_pref(queue);
-        store<float>(next, bottom);
-        store<float>(next + 4, z);
-        store<float>(next + 8, left);
-        store<float>(next + 12, bottom);
-        store<uint32_t>(next + 16, repeated_code(character));
-        store<uint32_t>(next + 20, first);
-        store<uint32_t>(next + 24, first | kOneBits);
-        store<uint32_t>(next + 28, second | kOneBits);
+        bus::store<float>(next, bottom);
+        bus::store<float>(next + 4, z);
+        bus::store<float>(next + 8, left);
+        bus::store<float>(next + 12, bottom);
+        bus::store<uint32_t>(next + 16, repeated_code(character));
+        bus::store<uint32_t>(next + 20, first);
+        bus::store<uint32_t>(next + 24, first | kOneBits);
+        bus::store<uint32_t>(next + 28, second | kOneBits);
     } else {
-        const uint32_t flipped = 0 - y - lineHeight + static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(kScreenHeight)));
+        const uint32_t flipped = 0 - y - lineHeight + static_cast<uint32_t>(static_cast<int32_t>(bus::load<int16_t>(kScreenHeight)));
         const float top = to_float(flipped);
         const float bottom = top + to_float(lineHeight);
         const float left = to_float(x);
         const float right = left + width;
         g_cpu.fpul = x;
-        store<uint32_t>(queue, kVertexEnd);
-        store<float>(queue + 4, top);
-        store<float>(queue + 8, left);
-        store<float>(queue + 12, z);
-        store<float>(queue + 16, bottom);
-        store<float>(queue + 20, left);
-        store<float>(queue + 24, z);
-        store<float>(queue + 28, bottom);
+        bus::store<uint32_t>(queue, kVertexEnd);
+        bus::store<float>(queue + 4, top);
+        bus::store<float>(queue + 8, left);
+        bus::store<float>(queue + 12, z);
+        bus::store<float>(queue + 16, bottom);
+        bus::store<float>(queue + 20, left);
+        bus::store<float>(queue + 24, z);
+        bus::store<float>(queue + 28, bottom);
         mem_pref(queue);
-        store<float>(next, right);
-        store<float>(next + 4, z);
-        store<float>(next + 8, top);
-        store<float>(next + 12, right);
-        store<uint32_t>(next + 16, repeated_code(character));
-        store<uint32_t>(next + 20, second);
-        store<uint32_t>(next + 24, first);
-        store<uint32_t>(next + 28, first | kOneBits);
+        bus::store<float>(next, right);
+        bus::store<float>(next + 4, z);
+        bus::store<float>(next + 8, top);
+        bus::store<float>(next + 12, right);
+        bus::store<uint32_t>(next + 16, repeated_code(character));
+        bus::store<uint32_t>(next + 20, second);
+        bus::store<uint32_t>(next + 24, first);
+        bus::store<uint32_t>(next + 28, first | kOneBits);
     }
     mem_pref(next);
     return next + kQueueBytes;
@@ -111,42 +111,42 @@ uint32_t gfx_submit_glyph(uint32_t x, uint32_t y, uint32_t code, uint32_t queue)
 // back to the margin (or 0), a carriage return only back. The cursor and the list's head word are updated; returns
 // the new head word. The original keeps five registers, pr and the list offset on the stack (28 bytes).
 uint32_t gfx_print_text(uint32_t text) {
-    const uint32_t listOffset = load<uint32_t>(kSpriteHeader + kListSelector) != 0 ? 0 : 8;
-    const uint32_t head = load<uint32_t>(load<uint32_t>(kListHeads) + listOffset);
-    const uint32_t returnToMargin = load<uint32_t>(kTextFlags) & kReturnToMargin;
-    uint32_t x = load<uint32_t>(kCursorX), y = load<uint32_t>(kCursorY);
+    const uint32_t listOffset = bus::load<uint32_t>(kSpriteHeader + kListSelector) != 0 ? 0 : 8;
+    const uint32_t head = bus::load<uint32_t>(bus::load<uint32_t>(kListHeads) + listOffset);
+    const uint32_t returnToMargin = bus::load<uint32_t>(kTextFlags) & kReturnToMargin;
+    uint32_t x = bus::load<uint32_t>(kCursorX), y = bus::load<uint32_t>(kCursorY);
     const uint32_t area = head >> 24;
-    store<uint32_t>(kQacr0, area);
-    store<uint32_t>(kQacr1, area);
+    bus::store<uint32_t>(kQacr0, area);
+    bus::store<uint32_t>(kQacr1, area);
     uint32_t queue = (head & kAddressBits) | kQueueArea;
-    for (uint32_t i = 0; i < kHeaderWords; ++i) store<uint32_t>(queue + 4 * i, load<uint32_t>(kSpriteHeader + 4 * i));
+    for (uint32_t i = 0; i < kHeaderWords; ++i) bus::store<uint32_t>(queue + 4 * i, bus::load<uint32_t>(kSpriteHeader + 4 * i));
     mem_pref(queue);
     queue += kQueueBytes;
 
     for (;; ++text) {
-        const int8_t code = load<int8_t>(text);
+        const int8_t code = bus::load<int8_t>(text);
         if (code == 0) break;
         loop_back_edge(0x0C027F20);
         if (code == ' ') {
-            x += load<uint32_t>(kCharWidth);
+            x += bus::load<uint32_t>(kCharWidth);
             continue;
         }
-        const uint32_t margin = load<uint32_t>(kLeftMargin);
+        const uint32_t margin = bus::load<uint32_t>(kLeftMargin);
         if (code == '\n') {
             x = returnToMargin != 0 ? margin : 0;
-            y += load<uint32_t>(kLineHeight);
+            y += bus::load<uint32_t>(kLineHeight);
         } else if (code == '\r') {
             x = returnToMargin != 0 ? margin : 0;
         } else {
             queue = call::gfx_submit_sprite_quad_to_store_queue(x, y, signed_index(code), queue);
-            x += load<uint32_t>(kCharWidth);
+            x += bus::load<uint32_t>(kCharWidth);
         }
     }
-    store<uint32_t>(kCursorX, x);
-    store<uint32_t>(kCursorY, y);
-    const uint32_t headWord = listOffset + load<uint32_t>(kListHeads);
-    const uint32_t updated = (load<uint32_t>(headWord) & kAreaBits) | (queue & kAddressBits);
-    store<uint32_t>(headWord, updated);
+    bus::store<uint32_t>(kCursorX, x);
+    bus::store<uint32_t>(kCursorY, y);
+    const uint32_t headWord = listOffset + bus::load<uint32_t>(kListHeads);
+    const uint32_t updated = (bus::load<uint32_t>(headWord) & kAreaBits) | (queue & kAddressBits);
+    bus::store<uint32_t>(headWord, updated);
     return updated;
 }
 
@@ -154,7 +154,7 @@ uint32_t gfx_print_text(uint32_t text) {
 // text is formatted into the text buffer, which is then printed. Returns 0.
 uint32_t gfx_debug_printf(PrintfWords text) {
     const GuestFrame values(sizeof text.values);   // the formatter takes the values' address
-    for (uint32_t i = 0; i < std::size(text.values); ++i) store<uint32_t>(values[4 * i], text.values[i]);
+    for (uint32_t i = 0; i < std::size(text.values); ++i) bus::store<uint32_t>(values[4 * i], text.values[i]);
     call::engine_clear_block_helper(kTextBuffer, text.format, values[0]);
     call::gfx_setup_store_queue_and_submit_sprite_header(kTextBuffer);
     return 0;
@@ -165,24 +165,24 @@ uint32_t gfx_debug_printf(PrintfWords text) {
 // the bottom. MACL is saved and restored around the products.
 void gfx_text_locate(uint32_t column, uint32_t row) {
     SavedMacl savedMacl;
-    const float cellX = to_float(multiply_32(column, load<uint32_t>(kCharWidth)));
-    if (load<uint32_t>(kVerticalScreen) == 0) {
-        const uint32_t x = op_ftrc(cellX + load<float>(kViewportX0));
-        store<uint32_t>(kCursorX, x);
-        store<uint32_t>(kLeftMargin, x);
-        const float cellY = to_float(multiply_32(row, load<uint32_t>(kLineHeight)));
-        const uint32_t y = op_ftrc(cellY + load<float>(kViewportY0));
+    const float cellX = to_float(multiply_32(column, bus::load<uint32_t>(kCharWidth)));
+    if (bus::load<uint32_t>(kVerticalScreen) == 0) {
+        const uint32_t x = op_ftrc(cellX + bus::load<float>(kViewportX0));
+        bus::store<uint32_t>(kCursorX, x);
+        bus::store<uint32_t>(kLeftMargin, x);
+        const float cellY = to_float(multiply_32(row, bus::load<uint32_t>(kLineHeight)));
+        const uint32_t y = op_ftrc(cellY + bus::load<float>(kViewportY0));
         g_cpu.fpul = y;
-        store<uint32_t>(kCursorY, y);
+        bus::store<uint32_t>(kCursorY, y);
     } else {
-        const uint32_t x = op_ftrc(cellX + load<float>(kViewportY0));
-        store<uint32_t>(kCursorX, x);
-        store<uint32_t>(kLeftMargin, x);
-        const uint32_t cellY = multiply_32(row, load<uint32_t>(kLineHeight)) +
-                               static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(kScreenHeight)));
-        const uint32_t y = op_ftrc(to_float(cellY) - load<float>(kViewportX0) - load<float>(kViewportWidth));
+        const uint32_t x = op_ftrc(cellX + bus::load<float>(kViewportY0));
+        bus::store<uint32_t>(kCursorX, x);
+        bus::store<uint32_t>(kLeftMargin, x);
+        const uint32_t cellY = multiply_32(row, bus::load<uint32_t>(kLineHeight)) +
+                               static_cast<uint32_t>(static_cast<int32_t>(bus::load<int16_t>(kScreenHeight)));
+        const uint32_t y = op_ftrc(to_float(cellY) - bus::load<float>(kViewportX0) - bus::load<float>(kViewportWidth));
         g_cpu.fpul = y;
-        store<uint32_t>(kCursorY, y);
+        bus::store<uint32_t>(kCursorY, y);
     }
 }
 

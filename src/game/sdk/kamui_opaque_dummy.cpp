@@ -17,9 +17,9 @@ void kmi_set_opaque_dummy() {
     constexpr uint32_t kStoreQueueBase = 0xE0000000, kStoreQueueOffsetMask = 0x03FFFFFF;
     constexpr uint32_t kBlockBytes = 32, kBlockCount = 4;
 
-    const uint32_t target = load<uint32_t>(load<uint32_t>(kListAddresses));
-    store<uint32_t>(kQueueAreaControl0, target >> kQueueAreaShift);
-    store<uint32_t>(kQueueAreaControl1, target >> kQueueAreaShift);
+    const uint32_t target = bus::load<uint32_t>(bus::load<uint32_t>(kListAddresses));
+    bus::store<uint32_t>(kQueueAreaControl0, target >> kQueueAreaShift);
+    bus::store<uint32_t>(kQueueAreaControl1, target >> kQueueAreaShift);
     uint32_t queue = (target & kStoreQueueOffsetMask) | kStoreQueueBase;
     uint32_t source = kDummyObject;
     for (uint32_t block = 0; block < kBlockCount; ++block) {
@@ -28,8 +28,8 @@ void kmi_set_opaque_dummy() {
         queue += kBlockBytes;
         source += kBlockBytes;
     }
-    const uint32_t writePointer = load<uint32_t>(kListAddresses);
-    store<uint32_t>(writePointer, load<uint32_t>(writePointer) + kBlockCount * kBlockBytes);
+    const uint32_t writePointer = bus::load<uint32_t>(kListAddresses);
+    bus::store<uint32_t>(writePointer, bus::load<uint32_t>(writePointer) + kBlockCount * kBlockBytes);
 }
 
 }  // namespace vs2::game::sdk

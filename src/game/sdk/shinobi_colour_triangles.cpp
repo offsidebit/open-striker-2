@@ -107,7 +107,7 @@ void model_vc_emit_triangle_block(Sh4Ctx& cpu) {
             r[1] = record;
             cpu.fr.u[7] = kOneBits;
             r[1] += 16;   // u, v
-            r[0] = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(record + 7)));   // lit flag
+            r[0] = static_cast<uint32_t>(static_cast<int32_t>(bus::load<int8_t>(record + 7)));   // lit flag
             r[8] = R32(record + 8);   // ARGB
             cpu.t = static_cast<int32_t>(r[0]) > 0;
             r[0] = r[8] & 0xFF;

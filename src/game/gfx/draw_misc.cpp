@@ -21,7 +21,7 @@ constexpr uint32_t kSpriteLayerCount = 0x0C362310;   // pointer-sized cell: numb
 constexpr uint32_t kSpriteLayerTable = 0x0C362324;   // pointer to the 12-byte layer entries
 
 SpriteLayerEntry sprite_entry(uint32_t index) {
-    return SpriteLayerEntry(load<uint32_t>(kSpriteLayerTable) + index * SpriteLayerEntry::kBytes);
+    return SpriteLayerEntry(bus::load<uint32_t>(kSpriteLayerTable) + index * SpriteLayerEntry::kBytes);
 }
 
 }  // namespace
@@ -46,17 +46,17 @@ void gfx_flush_dirty_state_and_scale() {
 // Marks a frame as being flushed while the render submit runs, then waits for the flip.
 void gfx_flush_frame() {
     constexpr uint32_t kFlushing = 0x0C1BAF1C;
-    store<uint32_t>(kFlushing, 1);
+    bus::store<uint32_t>(kFlushing, 1);
     call::ta_queue_frame_lists();
-    store<uint32_t>(kFlushing, 0);
+    bus::store<uint32_t>(kFlushing, 0);
     call::pvr_flip_wait.tail();
 }
 
 // Uploads the palette when the dirty byte is set (and clears it first).
 void pal_flush() {
     constexpr uint32_t kPaletteDirty = 0x0C20E180, kPaletteData = 0x0C20E200;
-    if (load<int8_t>(kPaletteDirty) == 0) return;
-    store<uint8_t>(kPaletteDirty, 0);
+    if (bus::load<int8_t>(kPaletteDirty) == 0) return;
+    bus::store<uint8_t>(kPaletteDirty, 0);
     call::kmSetPaletteData.tail(kPaletteData);
 }
 
@@ -85,19 +85,19 @@ void gfx_mtx_copy16(uint32_t destination, uint32_t source) {
 
 // Applies the per-layer offset to every sprite layer. The count is re-read each time round.
 void sprite_layer_draw_all() {
-    for (int32_t index = 0; index < load<int32_t>(kSpriteLayerCount); ++index) call::sprite_layer_draw_with_offset(index);
+    for (int32_t index = 0; index < bus::load<int32_t>(kSpriteLayerCount); ++index) call::sprite_layer_draw_with_offset(index);
 }
 
 // Word at +4 of a layer entry, or 0 when the index is not a layer.
 uint32_t sprite_layer_get_checked(int32_t index) {
-    if (index >= load<int32_t>(kSpriteLayerCount)) return 0;
+    if (index >= bus::load<int32_t>(kSpriteLayerCount)) return 0;
     return sprite_entry(index).sprites();
 }
 
 // Clears bit 2 of the halfword the layer's first word points at, when the layer has a second word.
 void sprite_layer_clear_flag4(int32_t index) {
     constexpr uint16_t kFlagMask = 0xFFFB;
-    if (index >= load<int32_t>(kSpriteLayerCount)) return;
+    if (index >= bus::load<int32_t>(kSpriteLayerCount)) return;
     if (sprite_layer_get_checked(index) == 0) return;
     const SpriteLayerRecord layer(sprite_entry(index).layer());
     layer.set_flags(layer.flags() & kFlagMask);
@@ -108,7 +108,7 @@ void sprite_layer_clear_flag4(int32_t index) {
 float sprite_layer_get_scale(int32_t index) {
     constexpr int32_t kSmallRange = 5;
     constexpr float kStep = 0x1.4f8b58p-17f, kOffset = 0x1.0624dcp-9f, kLargeBase = 300.0f;
-    if (index >= load<int32_t>(kSpriteLayerCount)) return 0.0f;
+    if (index >= bus::load<int32_t>(kSpriteLayerCount)) return 0.0f;
     const int32_t value = SpriteLayerRecord(sprite_entry(index).layer()).value();
     if (value >= kSmallRange) return static_cast<float>(value - kSmallRange) + kLargeBase;
     return -(static_cast<float>(4 - value) * kStep) + kOffset;
@@ -150,7 +150,7 @@ void ta_write_strip_vertex(uint32_t destination, uint32_t source, uint32_t value
     constexpr uint32_t kHook = 0x0C0375AA;
     constexpr uint32_t kStripFlag = 0xE0000000, kEndFlag = 0xF0000000;
     constexpr uint32_t kVertexCount = 4;
-    const uint32_t value = load<uint32_t>(valueAddress);
+    const uint32_t value = bus::load<uint32_t>(valueAddress);
     const uint32_t landing = ta_queue_destination(destination);
     if (ta_native_enabled() && (ta_fifo_destination(landing) || ta_ram_destination(landing))) {
         // The vertices as values; the hook's only effect, the interrupt safe point of the call, is kept.
@@ -278,7 +278,7 @@ void effect_fade_slot(uint32_t owner, int32_t index) {
 // word; the count is the entry's third word, read afresh each time round).
 void sprite_layer_clear_flag0_all(int32_t index) {
     constexpr uint16_t kFlagMask = 0xFFFE;
-    if (index >= load<int32_t>(kSpriteLayerCount)) return;
+    if (index >= bus::load<int32_t>(kSpriteLayerCount)) return;
     uint32_t record = sprite_layer_get_checked(index);
     if (record == 0) return;
     for (int32_t pass = 0; pass < sprite_entry(index).signed_count(); ++pass) {
@@ -289,28 +289,28 @@ void sprite_layer_clear_flag0_all(int32_t index) {
 }
 
 void sprite_layer_clear_flags_all() {
-    for (int32_t index = 0; index < load<int32_t>(kSpriteLayerCount); ++index) sprite_layer_clear_flag0_all(index);
+    for (int32_t index = 0; index < bus::load<int32_t>(kSpriteLayerCount); ++index) sprite_layer_clear_flag0_all(index);
 }
 
 // Sets bit 0 of the layer's flag halfword for a non-zero `enable`; otherwise ORs in 0xFFFE (sic: the original
 // merges the mask with OR, which sets every other bit).
 void sprite_layer_set_flag0(int32_t index, int32_t enable) {
     constexpr uint16_t kBit0 = 0x0001, kOtherBits = 0xFFFE;
-    if (index >= load<int32_t>(kSpriteLayerCount)) return;
+    if (index >= bus::load<int32_t>(kSpriteLayerCount)) return;
     const SpriteLayerRecord layer(sprite_entry(index).layer());
     layer.set_flags(layer.flags() | (enable != 0 ? kBit0 : kOtherBits));
 }
 
 // Stores a halfword at +2 of the record the layer's first word points at.
 void sprite_layer_set_field2(int32_t index, uint32_t value) {
-    if (index >= load<int32_t>(kSpriteLayerCount)) return;
+    if (index >= bus::load<int32_t>(kSpriteLayerCount)) return;
     SpriteLayerRecord(sprite_entry(index).layer()).set_value(value);
 }
 
 // Marks the layer as positioned (bit 1) and stores the two floats at +24 and +28 of its record.
 void sprite_layer_set_offset(int32_t index, float x, float y) {
     constexpr uint16_t kPositioned = 0x0002;
-    if (index >= load<int32_t>(kSpriteLayerCount)) return;
+    if (index >= bus::load<int32_t>(kSpriteLayerCount)) return;
     if (sprite_layer_get_checked(index) == 0) return;
     const SpriteLayerRecord layer(sprite_entry(index).layer());
     layer.set_flags(layer.flags() | kPositioned);
@@ -328,7 +328,7 @@ void gfx_set_slot_position(uint32_t index, int32_t x, int32_t y) {
 // end point that lies behind it onto the plane. Returns 0 when both points are behind it, else 1.
 int32_t gfx_clip_line_near(uint32_t a, uint32_t b) {
     constexpr uint32_t kNearPlane = 0x0C20E19C;
-    const float near = load<float>(kNearPlane);
+    const float near = bus::load<float>(kNearPlane);
     if (near > Float3(a).z()) {
         if (near > Float3(b).z()) return 0;
         call::gfx_clip_intersect_near(a, b, a);
@@ -351,7 +351,7 @@ void gfx_store_entry(uint32_t index, float first, float second, float third) {
 // Runs the line-list core on the matrix one level below the stack top.
 void gfx_draw_lines_default() {
     constexpr uint32_t kMatrixBytes = 64;
-    call::gfx_mtx_post_multiply.tail(load<uint32_t>(MatrixStack::kAddress + MatrixStack::kTop) - kMatrixBytes);
+    call::gfx_mtx_post_multiply.tail(bus::load<uint32_t>(MatrixStack::kAddress + MatrixStack::kTop) - kMatrixBytes);
 }
 
 // Draws the model number held in field +24 of the effect record.
@@ -401,7 +401,7 @@ void gfx_compose_view_matrices() {
 // +44..+52.
 void sprite_layer_set_position(int32_t index, int32_t first, int32_t second, int32_t third) {
     constexpr float kMaximum = 31.0f;
-    if (index >= load<int32_t>(kSpriteLayerCount)) return;
+    if (index >= bus::load<int32_t>(kSpriteLayerCount)) return;
     const SpriteLayerRecord layer(sprite_entry(index).layer());
     layer.set_channel_first(first);
     layer.set_channel_second(second);
@@ -414,7 +414,7 @@ void sprite_layer_set_position(int32_t index, int32_t first, int32_t second, int
 // Stores `value` at +20 of the layer's record (when non-zero and the layer has a second word), then hands the
 // value on to the next stage.
 void sprite_layer_set_handler(int32_t index, uint32_t value) {
-    if (index >= load<int32_t>(kSpriteLayerCount)) return;
+    if (index >= bus::load<int32_t>(kSpriteLayerCount)) return;
     if (sprite_layer_get_checked(index) == 0) return;
     if (value != 0) SpriteLayerRecord(sprite_entry(index).layer()).set_handler(value);
     call::gfx_set_two_bit_mode_word_1_maps_to_0.tail(value);

@@ -98,76 +98,76 @@ void kamui_prepare_state() {
         return call::kamui_config_lookup(section, key, fallback);
     };
 
-    if (load<uint32_t>(kStatePointer) == 0) {
-        store<uint32_t>(kStatePointer, kStateBlock);
-        call::mem_set_bytes(load<uint32_t>(kStatePointer), 0u, kStateBytes);
+    if (bus::load<uint32_t>(kStatePointer) == 0) {
+        bus::store<uint32_t>(kStatePointer, kStateBlock);
+        call::mem_set_bytes(bus::load<uint32_t>(kStatePointer), 0u, kStateBytes);
     }
-    store<uint32_t>(kDescriptor + 0, 3);
-    store<uint32_t>(kDescriptor + 4, 2);
-    store<uint32_t>(kDescriptor + 8, 6);
-    store<uint32_t>(kDescriptor + 12, 0);
-    store<uint32_t>(kDescriptor + 16, kDescriptorTable);
-    store<uint32_t>(kStateBlock, kDescriptor);
+    bus::store<uint32_t>(kDescriptor + 0, 3);
+    bus::store<uint32_t>(kDescriptor + 4, 2);
+    bus::store<uint32_t>(kDescriptor + 8, 6);
+    bus::store<uint32_t>(kDescriptor + 12, 0);
+    bus::store<uint32_t>(kDescriptor + 16, kDescriptorTable);
+    bus::store<uint32_t>(kStateBlock, kDescriptor);
     for (const uint32_t word : {kHoldBase, kHoldBase + 4, kHoldBase + 8, kHoldBase + 28, kHoldBase + 32}) {
-        store<uint32_t>(word, 0);
+        bus::store<uint32_t>(word, 0);
     }
     for (uint32_t mode = 0; mode < kModeCount; ++mode) {
-        store<uint32_t>(kModeHeights + 4 * mode, kFirstModeHeight + kModeHeightStep * mode);
+        bus::store<uint32_t>(kModeHeights + 4 * mode, kFirstModeHeight + kModeHeightStep * mode);
     }
     call::engine_vector_table_init();
-    store<uint32_t>(kRenderBusy, 0);
-    store<uint32_t>(kListEndPending, 0);
-    store<uint32_t>(kVSyncDivider, config(kRender, kVSyncCount, 1) - 1);
-    store<uint32_t>(kVSyncCountdown, load<uint32_t>(kVSyncDivider));
-    store<uint32_t>(kWordA66C, 0x00010000);
-    store<uint32_t>(kTextureMemory, 0x00800000);
-    store<uint32_t>(kWordA674, 0x00800000);
-    store<uint32_t>(kClipOn, 0);
-    store<uint32_t>(kPresortMode, 0);
-    store<uint32_t>(kWordA81C, 0);
-    store<uint32_t>(kDefaultStripLength, 3);
-    store<uint32_t>(kWordA904, 1);
+    bus::store<uint32_t>(kRenderBusy, 0);
+    bus::store<uint32_t>(kListEndPending, 0);
+    bus::store<uint32_t>(kVSyncDivider, config(kRender, kVSyncCount, 1) - 1);
+    bus::store<uint32_t>(kVSyncCountdown, bus::load<uint32_t>(kVSyncDivider));
+    bus::store<uint32_t>(kWordA66C, 0x00010000);
+    bus::store<uint32_t>(kTextureMemory, 0x00800000);
+    bus::store<uint32_t>(kWordA674, 0x00800000);
+    bus::store<uint32_t>(kClipOn, 0);
+    bus::store<uint32_t>(kPresortMode, 0);
+    bus::store<uint32_t>(kWordA81C, 0);
+    bus::store<uint32_t>(kDefaultStripLength, 3);
+    bus::store<uint32_t>(kWordA904, 1);
     call::ta_init_default_state();
 
     const uint32_t regionBytes = config(kRender, kRegionSize, kDefaultRegionSize) & kAreaAlignmentMask;
     const uint32_t objectListBytes = config(kRender, kObjListSize, kDefaultObjListSize) & kAreaAlignmentMask;
     const uint32_t ispBytes = config(kRender, kIspParamSize, kDefaultParamSize) & kAreaAlignmentMask;
     const uint32_t tspBytes = config(kRender, kTspParamSize, kDefaultParamSize) & kAreaAlignmentMask;
-    store<uint32_t>(kIspAreaBytes, ispBytes);
-    store<uint32_t>(kTspAreaBytes, tspBytes);
+    bus::store<uint32_t>(kIspAreaBytes, ispBytes);
+    bus::store<uint32_t>(kTspAreaBytes, tspBytes);
     const uint32_t objectListStart = regionBytes, ispStart = regionBytes + objectListBytes;
     const uint32_t tspStart = ispStart + ispBytes;
     for (uint32_t parity = 0; parity < kParities; ++parity) {
         const uint32_t base = kParityStride * parity, starts = kAreaStarts + 16 * parity;
-        store<uint32_t>(starts + 0, base);
-        store<uint32_t>(starts + 4, base + objectListStart);
-        store<uint32_t>(starts + 8, base + ispStart);
-        store<uint32_t>(starts + 12, base + tspStart);
-        store<uint32_t>(kRoomLeft + 4 * parity, kParameterLimit - base);
+        bus::store<uint32_t>(starts + 0, base);
+        bus::store<uint32_t>(starts + 4, base + objectListStart);
+        bus::store<uint32_t>(starts + 8, base + ispStart);
+        bus::store<uint32_t>(starts + 12, base + tspStart);
+        bus::store<uint32_t>(kRoomLeft + 4 * parity, kParameterLimit - base);
         if (parity + 1 < kParities) loop_back_edge(kLayoutLoop);
     }
 
     // Frame slots: no single-buffer list, slot states 0, current slots -1, fill counters 0.
-    store<uint32_t>(kSingleBuffer, 0);
-    store<uint32_t>(kDirectList, 0);
-    store<uint32_t>(kSlotStates, 0);
-    for (const uint32_t word : kSlotsNone) store<uint32_t>(word, 0xFFFFFFFF);
-    for (const uint32_t word : kSlotsZero) store<uint32_t>(word, 0);
-    store<uint32_t>(kWordAA88, 0);
-    store<uint32_t>(kSharedHeaderEnabled, 0);
-    store<uint32_t>(kWordAA8C, 1);
-    store<uint32_t>(kVertexBufferBase, config(kVertexBuffer, kBufferBase, kDefaultBufferBase));
-    store<uint32_t>(kVertexBufferBytes, config(kVertexBuffer, kBufferSize, kDefaultBufferSize));
-    store<uint32_t>(kPoolTaStatus, config(kRender, kPoolingTaStatus, 0));
-    store<uint32_t>(kRenderTimeout, config(kRender, kRenderTimeOut, kDefaultTimeout));
-    store<uint32_t>(kVertexTimeout, config(kRender, kVertexTimeOut, kDefaultTimeout));
-    store<uint32_t>(kVSyncTimeout, config(kRender, kVSyncTimeOut, kDefaultTimeout));
-    store<uint32_t>(kShareModifier, 0);
-    store<uint32_t>(kModifierFromOpaque, 1);
-    store<uint32_t>(kOptionFlags, kDefaultListOptions);
-    store<uint32_t>(kOptionFlags, load<uint32_t>(kOptionFlags) | 0);   // the library ors in a zero flag word
-    store<uint32_t>(kOffsetFirst, 0);
-    store<uint32_t>(kOffsetSecond, 0);
+    bus::store<uint32_t>(kSingleBuffer, 0);
+    bus::store<uint32_t>(kDirectList, 0);
+    bus::store<uint32_t>(kSlotStates, 0);
+    for (const uint32_t word : kSlotsNone) bus::store<uint32_t>(word, 0xFFFFFFFF);
+    for (const uint32_t word : kSlotsZero) bus::store<uint32_t>(word, 0);
+    bus::store<uint32_t>(kWordAA88, 0);
+    bus::store<uint32_t>(kSharedHeaderEnabled, 0);
+    bus::store<uint32_t>(kWordAA8C, 1);
+    bus::store<uint32_t>(kVertexBufferBase, config(kVertexBuffer, kBufferBase, kDefaultBufferBase));
+    bus::store<uint32_t>(kVertexBufferBytes, config(kVertexBuffer, kBufferSize, kDefaultBufferSize));
+    bus::store<uint32_t>(kPoolTaStatus, config(kRender, kPoolingTaStatus, 0));
+    bus::store<uint32_t>(kRenderTimeout, config(kRender, kRenderTimeOut, kDefaultTimeout));
+    bus::store<uint32_t>(kVertexTimeout, config(kRender, kVertexTimeOut, kDefaultTimeout));
+    bus::store<uint32_t>(kVSyncTimeout, config(kRender, kVSyncTimeOut, kDefaultTimeout));
+    bus::store<uint32_t>(kShareModifier, 0);
+    bus::store<uint32_t>(kModifierFromOpaque, 1);
+    bus::store<uint32_t>(kOptionFlags, kDefaultListOptions);
+    bus::store<uint32_t>(kOptionFlags, bus::load<uint32_t>(kOptionFlags) | 0);   // the library ors in a zero flag word
+    bus::store<uint32_t>(kOffsetFirst, 0);
+    bus::store<uint32_t>(kOffsetSecond, 0);
     call::util_noop_hook();
 }
 
@@ -203,38 +203,38 @@ int32_t pvr_setup_core_registers() {
     auto write = [](uint32_t offset, uint32_t value) { call::pvr_write_reg(offset, value); };
 
     uint32_t sdramConfig = kSdramConfigClass5;
-    store<uint32_t>(kIspFeedShadow, 0);
+    bus::store<uint32_t>(kIspFeedShadow, 0);
     const uint32_t id = call::pvr_read_reg(kIdOffset);
     const uint32_t revision = call::pvr_read_reg(kRevisionOffset);
-    store<uint32_t>(kRevisionClass, kClass5);
+    bus::store<uint32_t>(kRevisionClass, kClass5);
     if (id != kGenuineId || revision == kBrokenRevision) {
-        store<uint32_t>(kRevisionClass, kClass5);
+        bus::store<uint32_t>(kRevisionClass, kClass5);
     } else if (revision >= kFirstClass6Revision) {
-        store<uint32_t>(kRevisionClass, kClass6);
-        store<uint32_t>(kIspFeedShadow, kIspFeedClass6);
+        bus::store<uint32_t>(kRevisionClass, kClass6);
+        bus::store<uint32_t>(kIspFeedShadow, kIspFeedClass6);
         sdramConfig = kSdramConfigClass6;
     }
 
     uint32_t spanSort = kSpanSortDefault;
-    switch (load<uint32_t>(kSystemBusRevision)) {
+    switch (bus::load<uint32_t>(kSystemBusRevision)) {
         case 0:
-            store<uint32_t>(kLibraryFlags, 0);
+            bus::store<uint32_t>(kLibraryFlags, 0);
             spanSort = 0;
             break;
         case 1:
-            store<uint32_t>(kLibraryFlags, 1);
+            bus::store<uint32_t>(kLibraryFlags, 1);
             spanSort = 0;
             break;
-        case 2: store<uint32_t>(kLibraryFlags, 3); break;
+        case 2: bus::store<uint32_t>(kLibraryFlags, 3); break;
         case 4:
         case 5:
         case 6:
-            store<uint32_t>(kLibraryFlags, 127);
+            bus::store<uint32_t>(kLibraryFlags, 127);
             spanSort = kSpanSortRevisions4To6;
             break;
-        case 8: store<uint32_t>(kLibraryFlags, 31); break;
-        case 9: store<uint32_t>(kLibraryFlags, 15); break;
-        default: store<uint32_t>(kLibraryFlags, 143); break;
+        case 8: bus::store<uint32_t>(kLibraryFlags, 31); break;
+        case 9: bus::store<uint32_t>(kLibraryFlags, 15); break;
+        default: bus::store<uint32_t>(kLibraryFlags, 143); break;
     }
 
     write(kSdramConfig, sdramConfig);
@@ -242,14 +242,14 @@ int32_t pvr_setup_core_registers() {
     write(kSoftReset, 0);
     write(kTextureControl, 3);
     write(kFbWriteControl, 9);
-    const bool divideClock = (load<uint32_t>(kHardwareOption) & kOptionClockDivider) != 0;
+    const bool divideClock = (bus::load<uint32_t>(kHardwareOption) & kOptionClockDivider) != 0;
     call::pvr_write_reg_thunk(kFbReadControl, divideClock ? kVclkDivider : 0u);
     write(kFbReadSize, 0);
     write(kFbClipX, kClipX640);
     write(kFbClipY, kClipY480);
-    if (load<uint32_t>(kRevisionClass) == kClass6) {
+    if (bus::load<uint32_t>(kRevisionClass) == kClass6) {
         write(kFbBurstControl, kBurstClass6);
-        write(kIspFeedConfig, load<uint32_t>(kIspFeedShadow));
+        write(kIspFeedConfig, bus::load<uint32_t>(kIspFeedShadow));
     } else {
         write(kFbBurstControl, kBurstClass5);
     }
@@ -266,12 +266,12 @@ int32_t pvr_setup_core_registers() {
     write(kBackgroundDepth, kBackgroundDepthValue);
     write(kBackgroundTag, kBackgroundTagValue);
     write(kShadowScale, 1);
-    if (load<uint32_t>(kRevisionClass) != kClass6) {
+    if (bus::load<uint32_t>(kRevisionClass) != kClass6) {
         for (;;) loop_back_edge(kHangLoop);
     }
-    write(kParamConfig, load<uint32_t>(kRevisionClass) == kClass6 ? kParamConfigClass6 : kParamConfigClass5);
+    write(kParamConfig, bus::load<uint32_t>(kRevisionClass) == kClass6 ? kParamConfigClass6 : kParamConfigClass5);
 
-    store<uint32_t>(frame[kZeroWord], 0);
+    bus::store<uint32_t>(frame[kZeroWord], 0);
     for (uint32_t word = 0; word < kTextureWords; ++word) {
         call::sq_copy_words(kTextureMemory32 + 4 * word, frame[kZeroWord], 4u);
         if (word + 1 < kTextureWords) loop_back_edge(kClearLoop);
@@ -297,25 +297,25 @@ void kmi_initialize_dma() {
     constexpr uint32_t kSecondBankState = 8;
     constexpr uint32_t kQueueLoop = 0x0C0545CE;
 
-    (void)load<uint32_t>(kControl2);                   // read and discarded by the library
-    store<uint32_t>(kSource2, 0);
-    store<uint32_t>(kDestination2, 0);
-    store<uint32_t>(kCount2, 0);
-    store<uint32_t>(kControl2, kChannel2Mode);
-    store<uint32_t>(reg::kSh4Dmaor, kDmaEnable);
-    store<uint32_t>(kTextureBus0, 0);
-    store<uint32_t>(reg::kSh4Qacr0, kQueueAreaTa);
-    store<uint32_t>(reg::kSh4Qacr1, kQueueAreaTa);
-    store<uint32_t>(kWriteCursors, 0);
-    store<uint32_t>(kWriteCursors + 4, 0);
-    store<uint32_t>(kBankCursors, 0);
-    store<uint32_t>(kBankCursors + 4, 0);
-    store<uint32_t>(kSequence, 0);
-    store<uint32_t>(kRunningEntry, 7);
-    store<uint32_t>(kRunningBank, 1);
+    (void)bus::load<uint32_t>(kControl2);                   // read and discarded by the library
+    bus::store<uint32_t>(kSource2, 0);
+    bus::store<uint32_t>(kDestination2, 0);
+    bus::store<uint32_t>(kCount2, 0);
+    bus::store<uint32_t>(kControl2, kChannel2Mode);
+    bus::store<uint32_t>(reg::kSh4Dmaor, kDmaEnable);
+    bus::store<uint32_t>(kTextureBus0, 0);
+    bus::store<uint32_t>(reg::kSh4Qacr0, kQueueAreaTa);
+    bus::store<uint32_t>(reg::kSh4Qacr1, kQueueAreaTa);
+    bus::store<uint32_t>(kWriteCursors, 0);
+    bus::store<uint32_t>(kWriteCursors + 4, 0);
+    bus::store<uint32_t>(kBankCursors, 0);
+    bus::store<uint32_t>(kBankCursors + 4, 0);
+    bus::store<uint32_t>(kSequence, 0);
+    bus::store<uint32_t>(kRunningEntry, 7);
+    bus::store<uint32_t>(kRunningBank, 1);
     for (uint32_t entry = 0; entry < kBankBytes; entry += kEntryBytes) {
-        store<uint32_t>(kQueueEntries + entry + kEntryState, 0);
-        store<uint32_t>(kQueueEntries + kBankBytes + entry + kEntryState, kSecondBankState);
+        bus::store<uint32_t>(kQueueEntries + entry + kEntryState, 0);
+        bus::store<uint32_t>(kQueueEntries + kBankBytes + entry + kEntryState, kSecondBankState);
         if (entry + kEntryBytes < kBankBytes) loop_back_edge(kQueueLoop);
     }
 }
@@ -330,12 +330,12 @@ void kmi_initialize_ta() {
     call::pvr_write_reg(kSoftReset, kResetTa);
     call::pvr_write_reg(kSoftReset, 0u);
     call::kmiInitializeDMA();
-    store<uint32_t>(kTaMemoryBytes, 0x00800000);
-    store<uint32_t>(kTaBufferBytes, 0x00600000);
-    store<uint32_t>(kTaBufferCopy, load<uint32_t>(kTaBufferBytes));
-    store<uint32_t>(kParameterBases, load<uint32_t>(kTaMemoryBytes) >> 1);
-    store<uint32_t>(kWordAAE8, 0);
-    store<uint32_t>(kDirection, 1);
+    bus::store<uint32_t>(kTaMemoryBytes, 0x00800000);
+    bus::store<uint32_t>(kTaBufferBytes, 0x00600000);
+    bus::store<uint32_t>(kTaBufferCopy, bus::load<uint32_t>(kTaBufferBytes));
+    bus::store<uint32_t>(kParameterBases, bus::load<uint32_t>(kTaMemoryBytes) >> 1);
+    bus::store<uint32_t>(kWordAAE8, 0);
+    bus::store<uint32_t>(kDirection, 1);
 }
 
 // kmiInitializeFog: default fog: density 0xFF07 (mantissa 255, exponent 7), grey table and vertex fog colours, and
@@ -369,11 +369,11 @@ void kmi_initialize_hardware() {
     call::gfx_init_hardware_config();
     call::kamui_init_state();
     call::kmiInitializeFog();
-    store<uint32_t>(kBufferBytes, kDefaultBufferBytes);
-    store<uint32_t>(kTilesX, 0);
-    store<uint32_t>(kTilesY, 0);
-    store<uint32_t>(kWordAAC0, 0);
-    call::ta_set_list_options(StackWord{load<uint32_t>(kOptionFlags)});
+    bus::store<uint32_t>(kBufferBytes, kDefaultBufferBytes);
+    bus::store<uint32_t>(kTilesX, 0);
+    bus::store<uint32_t>(kTilesY, 0);
+    bus::store<uint32_t>(kWordAAC0, 0);
+    call::ta_set_list_options(StackWord{bus::load<uint32_t>(kOptionFlags)});
 }
 
 }  // namespace vs2::game::sdk

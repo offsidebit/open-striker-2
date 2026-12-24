@@ -42,7 +42,7 @@ constexpr uint32_t kFbClipXShadow = 0x0C23A910, kFbClipYShadow = 0x0C23A914;
 constexpr uint32_t kPvrVblankInHandler = 0x0C0580C0;
 constexpr uint32_t kVblankSetMode4 = 0x0C058696, kVblankSetMode8 = 0x0C0586CA, kVblankSetMode2 = 0x0C0586F2;
 
-void set_event(uint32_t bits) { store<uint32_t>(kEventFlags, load<uint32_t>(kEventFlags) | bits); }
+void set_event(uint32_t bits) { bus::store<uint32_t>(kEventFlags, bus::load<uint32_t>(kEventFlags) | bits); }
 
 // A handler that returns an event code for the dispatcher (0: nothing to report).
 void run_and_dispatch(uint32_t handler) {
@@ -54,9 +54,9 @@ void run_and_dispatch(uint32_t handler) {
 // background polygon.
 void list_end(uint32_t status, uint32_t source, uint32_t listBit) {
     if ((status & source) == 0) return;
-    store<uint32_t>(kNormalStatus, source);
-    store<uint32_t>(kListsDone, load<uint32_t>(kListsDone) | listBit);
-    if (load<uint32_t>(kListsExpected) == load<uint32_t>(kListsDone)) call::ta_place_background_polygon();
+    bus::store<uint32_t>(kNormalStatus, source);
+    bus::store<uint32_t>(kListsDone, bus::load<uint32_t>(kListsDone) | listBit);
+    if (bus::load<uint32_t>(kListsExpected) == bus::load<uint32_t>(kListsDone)) call::ta_place_background_polygon();
 }
 
 }  // namespace
@@ -64,38 +64,38 @@ void list_end(uint32_t status, uint32_t source, uint32_t listBit) {
 // gfx_vblank_frame_handler: returns 0. The original keeps seven registers and pr on the stack.
 uint32_t vblank_frame_handler() {
 
-    const uint32_t status = load<uint32_t>(kNormalStatus);
+    const uint32_t status = bus::load<uint32_t>(kNormalStatus);
     if (status & kVblankIn) run_and_dispatch(kPvrVblankInHandler);
     if (status & kHblankIn) {
-        store<uint32_t>(kNormalStatus, kHblankIn);
+        bus::store<uint32_t>(kNormalStatus, kHblankIn);
         set_event(4);
     }
     if (status & kRenderDone) {
-        store<uint32_t>(kNormalStatus, kRenderDoneAll);
-        store<uint32_t>(kRenderBusy, 0);
-        store<uint32_t>(kFrameTimes, 0);
-        const uint32_t now = load<uint32_t>(kTimerCount);
-        store<uint32_t>(kFrameTimes + 68, load<uint32_t>(kFrameTimes + 64) - now);
-        if (load<uint32_t>(kPendingFbWrite) != 0) {
-            store<uint32_t>(kPendingFbWrite, 0);
-            store<uint32_t>(kFrameTimes + 24, 0);
-            store<uint32_t>(kFbWriteControl, load<uint32_t>(kFbWriteControlShadow));
-            store<uint32_t>(kFbWriteStride, load<uint32_t>(kFbWriteStrideShadow));
-            store<uint32_t>(kFbClipX, load<uint32_t>(kFbClipXShadow));
-            store<uint32_t>(kFbClipY, load<uint32_t>(kFbClipYShadow));
+        bus::store<uint32_t>(kNormalStatus, kRenderDoneAll);
+        bus::store<uint32_t>(kRenderBusy, 0);
+        bus::store<uint32_t>(kFrameTimes, 0);
+        const uint32_t now = bus::load<uint32_t>(kTimerCount);
+        bus::store<uint32_t>(kFrameTimes + 68, bus::load<uint32_t>(kFrameTimes + 64) - now);
+        if (bus::load<uint32_t>(kPendingFbWrite) != 0) {
+            bus::store<uint32_t>(kPendingFbWrite, 0);
+            bus::store<uint32_t>(kFrameTimes + 24, 0);
+            bus::store<uint32_t>(kFbWriteControl, bus::load<uint32_t>(kFbWriteControlShadow));
+            bus::store<uint32_t>(kFbWriteStride, bus::load<uint32_t>(kFbWriteStrideShadow));
+            bus::store<uint32_t>(kFbClipX, bus::load<uint32_t>(kFbClipXShadow));
+            bus::store<uint32_t>(kFbClipY, bus::load<uint32_t>(kFbClipYShadow));
         } else {
-            store<int32_t>(kSlotStates + 4 * load<uint32_t>(kCurrentSlot), kSlotRendered);
+            bus::store<int32_t>(kSlotStates + 4 * bus::load<uint32_t>(kCurrentSlot), kSlotRendered);
         }
         set_event(1);
-        store<uint32_t>(kRenderedCount, 0);
+        bus::store<uint32_t>(kRenderedCount, 0);
     }
     if (status & kTaDmaEnd) {
-        store<uint32_t>(kDmaControl2, load<uint32_t>(kDmaControl2) & ~3u);
-        store<uint32_t>(kNormalStatus, kTaDmaEnd);
+        bus::store<uint32_t>(kDmaControl2, bus::load<uint32_t>(kDmaControl2) & ~3u);
+        bus::store<uint32_t>(kNormalStatus, kTaDmaEnd);
         call::ta_dma_start_next();
     }
     if (status & kYuvDone) {
-        store<uint32_t>(kNormalStatus, kYuvDone);
+        bus::store<uint32_t>(kNormalStatus, kYuvDone);
         set_event(0x40);
     }
     list_end(status, kListEndOpaque, 1);
@@ -104,7 +104,7 @@ uint32_t vblank_frame_handler() {
     list_end(status, kListEndTranslucentModifier, 8);
     list_end(status, kListEndPunchThrough, 0x10);
 
-    const uint32_t errors = load<uint32_t>(kErrorStatus);
+    const uint32_t errors = bus::load<uint32_t>(kErrorStatus);
     if (errors & kErrorBit4) run_and_dispatch(kVblankSetMode4);
     if (errors & kErrorBit8) run_and_dispatch(kVblankSetMode8);
     if (errors & kErrorBit2) run_and_dispatch(kVblankSetMode2);
@@ -112,10 +112,10 @@ uint32_t vblank_frame_handler() {
     for (int32_t event = 0; event < kCallbackCount; ++event) {
         loop_back_edge(0x0C058994);
         const uint32_t bit = 1u << event;
-        if ((load<uint32_t>(kEventFlags) & bit) == 0) continue;
-        store<uint32_t>(kEventFlags, load<uint32_t>(kEventFlags) & ~bit);
+        if ((bus::load<uint32_t>(kEventFlags) & bit) == 0) continue;
+        bus::store<uint32_t>(kEventFlags, bus::load<uint32_t>(kEventFlags) & ~bit);
         const uint32_t callback = kCallbacks + 8 * static_cast<uint32_t>(event);
-        call::kmiExCallBackFunc(load<uint32_t>(callback), load<uint32_t>(callback + 4));
+        call::kmiExCallBackFunc(bus::load<uint32_t>(callback), bus::load<uint32_t>(callback + 4));
     }
     return 0;
 }

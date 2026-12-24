@@ -54,18 +54,18 @@ constexpr uint32_t kSecondHandler = 0x0C1223CA;
 void cpu_write_ccr(uint32_t value) {
     call::cpu_invalidate_operand_cache();
     const uint32_t first = (value & ~kCacheEnableBit) | kCacheEnableBit;
-    store<uint32_t>(kCacheControlRegister, first);
-    const uint32_t second = (load<uint32_t>(kCacheControlRegister) & ~kCacheSecondBit) | kCacheSecondBit;
-    store<uint32_t>(kCacheControlRegister, second);
+    bus::store<uint32_t>(kCacheControlRegister, first);
+    const uint32_t second = (bus::load<uint32_t>(kCacheControlRegister) & ~kCacheSecondBit) | kCacheSecondBit;
+    bus::store<uint32_t>(kCacheControlRegister, second);
 }
 
 // Hardware bring-up: interrupt registers, timer configuration, cache control
 // (through its uncached mirror), then the timer initialisation as a tail call.
 void hardware_init() {
     call::sys_interrupt_regs_init();
-    call::sys_icache_invalidate(load<uint32_t>(kTimerConfigWord), load<uint32_t>(kTimerConfigArgument));
+    call::sys_icache_invalidate(bus::load<uint32_t>(kTimerConfigWord), bus::load<uint32_t>(kTimerConfigArgument));
     call::sys_noop_hook();
-    call_game<void>(kCpuWriteCcr | kUncachedMirror, load<uint32_t>(kCcrValueWord));
+    call_game<void>(kCpuWriteCcr | kUncachedMirror, bus::load<uint32_t>(kCcrValueWord));
     tail_call_game<void>(kTimerInit);
 }
 
@@ -88,7 +88,7 @@ uint32_t map_drive_status_to_error(uint32_t mode) {
     } else if (status == kDriveStatusDisc) {
         error = mode == 1 ? kErrorNotReady : kErrorOpenTray;
     }
-    store<uint32_t>(kDriveErrorCode, error);
+    bus::store<uint32_t>(kDriveErrorCode, error);
     return error;
 }
 
@@ -109,8 +109,8 @@ uint32_t combined_drive_status() {
 // command wrapper; returns the wrapper's result.
 uint32_t gd_send_command_28(uint32_t argument) {
     GuestFrame frame(16);
-    store<uint32_t>(frame[0], argument);
-    store<uint32_t>(frame[4], 0);
+    bus::store<uint32_t>(frame[0], argument);
+    bus::store<uint32_t>(frame[4], 0);
     return call::gd_bios_call_0(kGdSendCommand, frame[0]);
 }
 
@@ -121,8 +121,8 @@ void reset_timers() {
     call::gfx_flush_frame();
     call::engine_reset_timer_record();
     call::mem_copy5_words();
-    store<uint32_t>(kTimerCounterA, 0);
-    store<uint32_t>(kTimerCounterB, 0);
+    bus::store<uint32_t>(kTimerCounterA, 0);
+    bus::store<uint32_t>(kTimerCounterB, 0);
 }
 
 // Installs the two timer/interrupt handlers: the first through its
@@ -138,9 +138,9 @@ void get_clock_year_month_day(uint32_t& year_out, uint32_t& month_out, uint32_t&
     GuestFrame frame(28);
     const uint32_t date = frame[12];
     call::rtc_get_datetime(date);
-    year_out = load<uint16_t>(date + kDateYear);
-    month_out = load<uint8_t>(date + kDateMonth);
-    day_out = load<uint8_t>(date + kDateDay);
+    year_out = bus::load<uint16_t>(date + kDateYear);
+    month_out = bus::load<uint8_t>(date + kDateMonth);
+    day_out = bus::load<uint8_t>(date + kDateDay);
 }
 
 // Two chained TA-guarded calls: the first one's result becomes the fourth

@@ -128,3 +128,13 @@ chose one. Every frame that leaves the emulated stack changes that garbage, whic
 Found by filling each new `GuestFrame` with a pattern: with these two fixed, 158,000 frames are the same for three
 different patterns, so nothing else the sessions reach depends on the old contents of the stack. About 60 more lines
 read such words, all harmless (they copy a structure whose unused fields were never set).
+
+## Game memory and the bus (2026-12-24)
+
+`load<T>` and `store<T>` mean the game's own data, and compile to one move on `g_ram`. What sits elsewhere on the
+console's bus (registers, video and sound memory, store queues, the RTC) is written `bus::load` / `bus::store`: whole
+files that drive a device, single lines in the drawing routines. A build configured with `-DVS2_ADDRESS_CHECK=ON`
+prints each line that uses the first kind on an address of the second. Run it over long sessions after touching such
+code: `g_ram` wraps, so a mistake is otherwise silent.
+
+What is left on `bus::` is the list of what still talks to the console's devices.

@@ -19,7 +19,7 @@ constexpr uint32_t kFrameHook = 0x0C1AB680;            // word: optional functio
 // +8 word. The next pointer is read after the call, so a callback may unlink
 // its own node's successor.
 void callback_run_list(uint32_t index) {
-    uint32_t node = load<uint32_t>(kCallbackHeads + 4 * index);
+    uint32_t node = bus::load<uint32_t>(kCallbackHeads + 4 * index);
     while (node != 0) {
         const CallbackNode callback(node);
         const uint32_t function = callback.function();
@@ -32,12 +32,12 @@ void callback_run_list(uint32_t index) {
 // Samples the hardware counter, runs callback list 0 and the optional frame
 // hook, then samples the counter again. Returns 0.
 int run_frame_callbacks_timed() {
-    store<uint32_t>(kCounterBefore, load<uint32_t>(kHardwareCounter));
+    bus::store<uint32_t>(kCounterBefore, bus::load<uint32_t>(kHardwareCounter));
     callback_run_list(0);
-    const uint32_t hook = load<uint32_t>(kFrameHook);
+    const uint32_t hook = bus::load<uint32_t>(kFrameHook);
     if (hook != 0)
         call_game<void>(hook, 0u, ContextPointer{hook});  // no arguments (r4 unspecified); the original has r14 = hook
-    store<uint32_t>(kCounterAfter, load<uint32_t>(kHardwareCounter));
+    bus::store<uint32_t>(kCounterAfter, bus::load<uint32_t>(kHardwareCounter));
     return 0;
 }
 

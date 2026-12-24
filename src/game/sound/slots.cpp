@@ -52,18 +52,18 @@ uint32_t mirror_address(int32_t index) {
 class SoundSlot : public GuestRecord {
 public:
     using GuestRecord::GuestRecord;
-    uint32_t value() const { return load<uint32_t>(at(0)); }
-    void set_value(uint32_t v) const { store<uint32_t>(at(0), v); }
-    uint32_t position() const { return load<uint32_t>(at(4)); }
-    void set_position(uint32_t v) const { store<uint32_t>(at(4), v); }
-    uint32_t byte_count() const { return load<uint32_t>(at(8)); }
-    void set_byte_count(int32_t v) const { store<int32_t>(at(8), v); }
+    uint32_t value() const { return bus::load<uint32_t>(at(0)); }
+    void set_value(uint32_t v) const { bus::store<uint32_t>(at(0), v); }
+    uint32_t position() const { return bus::load<uint32_t>(at(4)); }
+    void set_position(uint32_t v) const { bus::store<uint32_t>(at(4), v); }
+    uint32_t byte_count() const { return bus::load<uint32_t>(at(8)); }
+    void set_byte_count(int32_t v) const { bus::store<int32_t>(at(8), v); }
 };
 
 }  // namespace
 
 // 1 while the sound CPU's command word is nonzero.
-int poll_busy() { return load<uint32_t>(kBusyWord) != 0 ? 1 : 0; }
+int poll_busy() { return bus::load<uint32_t>(kBusyWord) != 0 ? 1 : 0; }
 
 // Checks that header `name` can be assigned slot `index`. Returns 0 when it
 // can, -1 for a bad index, -2 for a wrong tag, -3 when the slot is taken,
@@ -73,16 +73,16 @@ int check_slot_header(uint32_t name, int32_t index) {
     uint32_t expected = kExpectedTag;
     uint32_t actual = name;
     for (int i = 0; i < kTagLength; ++i) {
-        const int8_t e = load<int8_t>(expected++);
-        const int8_t a = load<int8_t>(actual++);
+        const int8_t e = bus::load<int8_t>(expected++);
+        const int8_t a = bus::load<int8_t>(actual++);
         if (a != e) return -2;
     }
     if (SoundSlot(slot_address(index)).value() != kFreeSlot) return -3;
-    const int32_t size = load<int32_t>(name + kHeaderSizeOffset);
-    const int32_t limit = load<int32_t>(kLimitWord);
-    const int32_t total = load<int32_t>(kTotalBytes);
+    const int32_t size = bus::load<int32_t>(name + kHeaderSizeOffset);
+    const int32_t limit = bus::load<int32_t>(kLimitWord);
+    const int32_t total = bus::load<int32_t>(kTotalBytes);
     if (static_cast<int32_t>(static_cast<uint32_t>(size) + static_cast<uint32_t>(total)) > limit) return -4;
-    if (load<uint32_t>(kSlotsLocked) != 0) return -5;
+    if (bus::load<uint32_t>(kSlotsLocked) != 0) return -5;
     return 0;
 }
 
@@ -92,11 +92,11 @@ int check_slot_header(uint32_t name, int32_t index) {
 // count of the later assigned slots (after they were moved on by
 // `byte_count`) to *later_total and returns the new slot's position.
 int32_t slot_assign(int32_t index, uint32_t value, int32_t byte_count, uint32_t& later_total) {
-    store<uint32_t>(kTotalBytes, load<uint32_t>(kTotalBytes) + static_cast<uint32_t>(byte_count));
+    bus::store<uint32_t>(kTotalBytes, bus::load<uint32_t>(kTotalBytes) + static_cast<uint32_t>(byte_count));
     const SoundSlot slot(slot_address(index));
     slot.set_value(value);
     slot.set_byte_count(byte_count);
-    store<uint32_t>(mirror_address(index), value);
+    bus::store<uint32_t>(mirror_address(index), value);
 
     uint32_t position = 0;
     for (int32_t i = index - 1; i >= 0; --i) {
@@ -105,7 +105,7 @@ int32_t slot_assign(int32_t index, uint32_t value, int32_t byte_count, uint32_t&
         position = earlier.position() + earlier.byte_count();
         break;
     }
-    if (position == 0) position = load<uint32_t>(kDefaultPosition);
+    if (position == 0) position = bus::load<uint32_t>(kDefaultPosition);
     slot.set_position(position);
 
     uint32_t moved = 0;
@@ -123,7 +123,7 @@ int32_t slot_assign(int32_t index, uint32_t value, int32_t byte_count, uint32_t&
 int slot_status(int32_t index) {
     if (index < 0 || index >= kSlotCount) return -1;
     if (SoundSlot(slot_address(index)).value() == kFreeSlot) return -2;
-    if (load<uint32_t>(kSlotsLocked) != 0) return -3;
+    if (bus::load<uint32_t>(kSlotsLocked) != 0) return -3;
     return 0;
 }
 
@@ -132,9 +132,9 @@ int slot_status(int32_t index) {
 // summed byte count at `later_total` and returns the first later slot's
 // previous position (0 if none).
 uint32_t slot_release(int32_t index, uint32_t byte_count, uint32_t& later_total) {
-    store<uint32_t>(kTotalBytes, load<uint32_t>(kTotalBytes) - byte_count);
+    bus::store<uint32_t>(kTotalBytes, bus::load<uint32_t>(kTotalBytes) - byte_count);
     SoundSlot(slot_address(index)).set_value(kFreeSlot);
-    store<uint32_t>(mirror_address(index), kFreeSlot);
+    bus::store<uint32_t>(mirror_address(index), kFreeSlot);
 
     uint32_t sum = 0;
     uint32_t first_position = 0;
@@ -153,23 +153,23 @@ uint32_t slot_release(int32_t index, uint32_t byte_count, uint32_t& later_total)
 // success, -1 when the ring is full, -2 when the command lacks the required
 // bit and -3 when another producer holds the ring.
 int queue_command(uint32_t command) {
-    if (load<uint32_t>(kRingLock) != 0) return -3;
-    store<uint32_t>(kRingLock, 0xFFFFFFFF);
+    if (bus::load<uint32_t>(kRingLock) != 0) return -3;
+    bus::store<uint32_t>(kRingLock, 0xFFFFFFFF);
     int result = 0;
     if ((kRingCommandMask & command) == 0) {
         result = -2;
     } else {
-        const uint32_t slot = load<uint32_t>(kRingWritePointer);
-        if (load<uint32_t>(slot) != 0) {
+        const uint32_t slot = bus::load<uint32_t>(kRingWritePointer);
+        if (bus::load<uint32_t>(slot) != 0) {
             result = -1;
         } else {
-            const uint32_t next = load<uint32_t>(kRingWritePointer) + 4;
-            store<uint32_t>(kRingWritePointer, next);
-            store<uint32_t>(next - 4, command);
-            if (load<uint32_t>(kRingWritePointer) == kRingEnd) store<uint32_t>(kRingWritePointer, kRingStart);
+            const uint32_t next = bus::load<uint32_t>(kRingWritePointer) + 4;
+            bus::store<uint32_t>(kRingWritePointer, next);
+            bus::store<uint32_t>(next - 4, command);
+            if (bus::load<uint32_t>(kRingWritePointer) == kRingEnd) bus::store<uint32_t>(kRingWritePointer, kRingStart);
         }
     }
-    store<uint32_t>(kRingLock, 0);
+    bus::store<uint32_t>(kRingLock, 0);
     return result;
 }
 

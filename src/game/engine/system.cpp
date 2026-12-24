@@ -53,8 +53,8 @@ constexpr uint32_t kBlockTableLimit = 3;
 // word after the last node gets a zero at +4 (one node past the pool), as the
 // original does.
 void callback_table_init() {
-    for (int i = 0; i < kCallbackHeadCount; ++i) store<uint32_t>(kCallbackHeads + 4 * i, 0);
-    store<uint32_t>(kCallbackFreeList, kCallbackNodes);
+    for (int i = 0; i < kCallbackHeadCount; ++i) bus::store<uint32_t>(kCallbackHeads + 4 * i, 0);
+    bus::store<uint32_t>(kCallbackFreeList, kCallbackNodes);
     uint32_t node = kCallbackNodes;
     for (int i = 0; i < kCallbackNodeCount; ++i) {
         CallbackNode(node).set_next(node + kCallbackNodeSize);
@@ -70,7 +70,7 @@ uint32_t irq_find_slot(int16_t event) {
     constexpr uint32_t kEventRows = 13, kEventRowSize = 8;
     uint32_t row = kEventTable;
     for (uint32_t i = 0; i < kEventRows; ++i, row += kEventRowSize) {
-        if (load<int16_t>(row) == event) return row;
+        if (bus::load<int16_t>(row) == event) return row;
     }
     return 0;
 }
@@ -81,7 +81,7 @@ void irq_store_vbr_table_base() {
     constexpr uint32_t kVectorTableBase = 0x0C1AB690;
     constexpr uint32_t kVectorTableOffset = 0x800;
     call::irq_vsync_init();
-    store<uint32_t>(kVectorTableBase, g_cpu.vbr + kVectorTableOffset);
+    bus::store<uint32_t>(kVectorTableBase, g_cpu.vbr + kVectorTableOffset);
 }
 
 // Takes a node from the free list and adds `function(argument)` to callback list `list` with `priority` (0 becomes
@@ -91,28 +91,28 @@ void irq_store_vbr_table_base() {
 uint32_t callback_add(uint32_t list, uint32_t function, uint32_t priority, uint32_t argument) {
     constexpr uint32_t kFunction = 0, kNext = 4, kArgument = 8, kHandle = 12;
     constexpr uint32_t kPriorityLimit = 0x10000, kMaxPriority = 0xFFFF;
-    const uint32_t node = load<uint32_t>(kCallbackFreeList);
+    const uint32_t node = bus::load<uint32_t>(kCallbackFreeList);
     if (node == 0) return 0;
-    store<uint32_t>(kCallbackFreeList, load<uint32_t>(node + kNext));
+    bus::store<uint32_t>(kCallbackFreeList, bus::load<uint32_t>(node + kNext));
     if (priority == 0) priority = 1;
-    store<uint32_t>(node + kFunction, function);
+    bus::store<uint32_t>(node + kFunction, function);
     if (priority >= kPriorityLimit) priority = kMaxPriority;
-    store<uint32_t>(node + kNext, 0);
-    store<uint32_t>(node + kArgument, argument);
-    store<uint32_t>(node + kHandle, list << 16 | priority);
+    bus::store<uint32_t>(node + kNext, 0);
+    bus::store<uint32_t>(node + kArgument, argument);
+    bus::store<uint32_t>(node + kHandle, list << 16 | priority);
 
     const uint32_t head = kCallbackHeads + 4 * list;
-    uint32_t after = load<uint32_t>(head);
+    uint32_t after = bus::load<uint32_t>(head);
     if (after == 0) {
-        store<uint32_t>(head, node);
+        bus::store<uint32_t>(head, node);
     } else {
-        while ((load<uint32_t>(after + kHandle) & 0xFFFF) < priority && load<uint32_t>(after + kNext) != 0) {
-            after = load<uint32_t>(after + kNext);
+        while ((bus::load<uint32_t>(after + kHandle) & 0xFFFF) < priority && bus::load<uint32_t>(after + kNext) != 0) {
+            after = bus::load<uint32_t>(after + kNext);
         }
-        store<uint32_t>(node + kNext, load<uint32_t>(after + kNext));
-        store<uint32_t>(after + kNext, node);
+        bus::store<uint32_t>(node + kNext, bus::load<uint32_t>(after + kNext));
+        bus::store<uint32_t>(after + kNext, node);
     }
-    return load<uint32_t>(node + kHandle);
+    return bus::load<uint32_t>(node + kHandle);
 }
 
 // Data-cache purge of `count` 32-byte blocks. The recompiled port keeps no
@@ -123,7 +123,7 @@ void cache_purge(uint32_t, uint32_t) {}
 // plus a fixed padding; returns -256 when either index is outside 1..3.
 int block_count(uint32_t a, uint32_t b, uint32_t extra) {
     if (a == 0 || a > kBlockTableLimit || b > kBlockTableLimit) return kBlockError;
-    const uint32_t total = load<uint32_t>(kBlockTableA + 4 * a) + load<uint32_t>(kBlockTableB + 4 * b) + extra +
+    const uint32_t total = bus::load<uint32_t>(kBlockTableA + 4 * a) + bus::load<uint32_t>(kBlockTableB + 4 * b) + extra +
                            static_cast<uint32_t>(kBlockPadding);
     const uint32_t remainder = (total & kBlockBytesMask) != 0 ? 1 : 0;
     return static_cast<int>(remainder + (total >> kBlockShift));
@@ -137,11 +137,11 @@ void mem_pool_init(uint32_t size_a, uint32_t size_b) {
     const PoolControl pools(kPoolControl);
     pools.set_a_size(a);
     pools.set_allocation_count(0);
-    store<uint32_t>(kPoolABase, a);
+    bus::store<uint32_t>(kPoolABase, a);
     pools.set_a_cursor(a);
     pools.set_a_limit(a);
     pools.set_b_size(b);
-    store<uint32_t>(kPoolBBase, b);
+    bus::store<uint32_t>(kPoolBBase, b);
     pools.set_b_cursor(b);
     pools.set_b_limit(b);
 }
@@ -150,43 +150,43 @@ void mem_pool_init(uint32_t size_a, uint32_t size_b) {
 void mem_pool_reset() {
     const PoolControl pools(kPoolControl);
     pools.set_allocation_count(0);
-    const uint32_t a = load<uint32_t>(kPoolABase);
+    const uint32_t a = bus::load<uint32_t>(kPoolABase);
     pools.set_a_cursor(a);
     pools.set_a_limit(a);
-    const uint32_t b = load<uint32_t>(kPoolBBase);
+    const uint32_t b = bus::load<uint32_t>(kPoolBBase);
     pools.set_b_cursor(b);
     pools.set_b_limit(b);
 }
 
 // Copies five words from the block the pointer at 0x0C20F398 designates into 0x0C1AC11C.
 void copy_five_words() {
-    uint32_t source = load<uint32_t>(kCopySourcePointer);
+    uint32_t source = bus::load<uint32_t>(kCopySourcePointer);
     uint32_t destination = kCopyDestination;
     for (int i = 0; i < kCopyWordCount; ++i) {
-        const uint32_t word = load<uint32_t>(source);
+        const uint32_t word = bus::load<uint32_t>(source);
         source += 4;
-        store<uint32_t>(destination, word);
+        bus::store<uint32_t>(destination, word);
         destination += 4;
     }
 }
 
-uint32_t read_timer_counter() { return load<uint32_t>(kTimerCounter0); }
+uint32_t read_timer_counter() { return bus::load<uint32_t>(kTimerCounter0); }
 
 // Linear congruential generator; returns bits 16..30 of the new state.
 uint32_t random_next() {
-    const uint32_t state = load<uint32_t>(kRandomState) * kRandomMultiplier + kRandomIncrement;
-    store<uint32_t>(kRandomState, state);
+    const uint32_t state = bus::load<uint32_t>(kRandomState) * kRandomMultiplier + kRandomIncrement;
+    bus::store<uint32_t>(kRandomState, state);
     return (state >> 16) & kRandomMask;
 }
 
-void random_seed(uint32_t seed) { store<uint32_t>(kRandomState, seed); }
+void random_seed(uint32_t seed) { bus::store<uint32_t>(kRandomState, seed); }
 
 uint32_t function_table_address() { return kFunctionTable; }
 
 // Stores a word into entry `index` of a 32-entry table; ignores larger indices.
 void store_word_by_index(uint32_t index, uint32_t value) {
     if (index > kWordTableEntries - 1) return;
-    store<uint32_t>(kWordTable + 4 * index, value);
+    bus::store<uint32_t>(kWordTable + 4 * index, value);
 }
 
 // Lower-case ASCII letters to upper case (the argument is judged as a signed byte,
@@ -200,8 +200,8 @@ uint32_t to_upper_char(uint32_t ch) {
 // Forward byte copy; does nothing for counts <= 0.
 void copy_bytes(uint32_t source, uint32_t destination, int32_t count) {
     for (; count > 0; --count) {
-        const uint8_t byte = load<uint8_t>(source++);
-        store<uint8_t>(destination++, byte);
+        const uint8_t byte = bus::load<uint8_t>(source++);
+        bus::store<uint8_t>(destination++, byte);
     }
 }
 

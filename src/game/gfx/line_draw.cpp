@@ -92,10 +92,10 @@ uint32_t gfx_begin_lines(uint32_t flags) {
 
     // The store queues take address bits 26-28 from QACR0/1 (written with bits 24-31 of the target here).
     const uint32_t areaBits = listAddress >> 16 >> 8;
-    store<uint32_t>(kQueueAreaControl0, areaBits);
-    store<uint32_t>(kQueueAreaControl1, areaBits);
+    bus::store<uint32_t>(kQueueAreaControl0, areaBits);
+    bus::store<uint32_t>(kQueueAreaControl1, areaBits);
     const uint32_t queue = (listAddress & kQueueAddressMask) | kStoreQueueArea;
-    for (uint32_t i = 0; i < kHeaderWords; ++i) store<uint32_t>(queue + 4 * i, load<uint32_t>(header + 4 * i));
+    for (uint32_t i = 0; i < kHeaderWords; ++i) bus::store<uint32_t>(queue + 4 * i, load<uint32_t>(header + 4 * i));
 
     const uint32_t destination = ta_queue_destination(queue);
     const bool fifo = ta_fifo_destination(destination);

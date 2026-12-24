@@ -56,22 +56,22 @@ void pvr_show_rendered_slot() {
     constexpr uint32_t kPendingFbControl = 0x0C23A924;
     for (uint32_t slot = 0; slot < kSlotCount; ++slot) {
         const uint32_t state = slot_state_address(slot);
-        if (load<int32_t>(state) != kRendered && load<int32_t>(state) != kRenderedAlt) continue;
-        store<int32_t>(state, kOnDisplay);
-        const uint32_t flags = load<uint32_t>(kDisplayFlags);
+        if (bus::load<int32_t>(state) != kRendered && bus::load<int32_t>(state) != kRenderedAlt) continue;
+        bus::store<int32_t>(state, kOnDisplay);
+        const uint32_t flags = bus::load<uint32_t>(kDisplayFlags);
         // (The original also tests a register it set to 1 at entry; that test is always true.)
-        if ((flags & 1) != 1 && (load<uint32_t>(kDisplayFlags) & kFixedBaseSelect) == kFixedBase) {
-            store<uint32_t>(kFbReadStart1, load<uint32_t>(kBaseFirst) + load<uint32_t>(kOffsetFirst));
-            store<uint32_t>(kFbReadStart2, load<uint32_t>(kBaseSecond) + load<uint32_t>(kOffsetSecond));
-        } else if (load<int32_t>(kHoldBase) != 1) {
+        if ((flags & 1) != 1 && (bus::load<uint32_t>(kDisplayFlags) & kFixedBaseSelect) == kFixedBase) {
+            bus::store<uint32_t>(kFbReadStart1, bus::load<uint32_t>(kBaseFirst) + bus::load<uint32_t>(kOffsetFirst));
+            bus::store<uint32_t>(kFbReadStart2, bus::load<uint32_t>(kBaseSecond) + bus::load<uint32_t>(kOffsetSecond));
+        } else if (bus::load<int32_t>(kHoldBase) != 1) {
             const uint32_t base = kBaseFirst + 4 * (slot & 1);
-            store<uint32_t>(kFbReadStart1, load<uint32_t>(base) + load<uint32_t>(kOffsetFirst));
-            store<uint32_t>(kFbReadStart2, load<uint32_t>(base) + load<uint32_t>(kOffsetSecond));
+            bus::store<uint32_t>(kFbReadStart1, bus::load<uint32_t>(base) + bus::load<uint32_t>(kOffsetFirst));
+            bus::store<uint32_t>(kFbReadStart2, bus::load<uint32_t>(base) + bus::load<uint32_t>(kOffsetSecond));
         }
-        if (load<int32_t>(state) != kRenderedAlt && load<int32_t>(kPendingVideo) == 1) {
-            store<uint32_t>(kVideoControl, load<uint32_t>(kPendingVideoControl));
-            store<uint32_t>(kFbReadControl, load<uint32_t>(kPendingFbControl));
-            store<uint32_t>(kPendingVideo, 0);
+        if (bus::load<int32_t>(state) != kRenderedAlt && bus::load<int32_t>(kPendingVideo) == 1) {
+            bus::store<uint32_t>(kVideoControl, bus::load<uint32_t>(kPendingVideoControl));
+            bus::store<uint32_t>(kFbReadControl, bus::load<uint32_t>(kPendingFbControl));
+            bus::store<uint32_t>(kPendingVideo, 0);
         }
         return;
     }
@@ -94,30 +94,30 @@ void ta_place_background_polygon() {
     constexpr uint32_t kBackgroundPolygon = 0x0C23A700, kBackgroundWords = 48;
     constexpr uint32_t kTimeSpent = 0x0C23ABB0;
 
-    if (load<int32_t>(slot_state_address(load<uint32_t>(kCurrentSlot))) != kSlotFree) {
-        if (load<uint32_t>(kEventSeen) == 0) {
-            store<uint32_t>(kEventFlags, load<uint32_t>(kEventFlags) | kEventFlag);
-            store<int32_t>(slot_state_address(load<uint32_t>(kCurrentSlot)), kSlotListDone);
+    if (bus::load<int32_t>(slot_state_address(bus::load<uint32_t>(kCurrentSlot))) != kSlotFree) {
+        if (bus::load<uint32_t>(kEventSeen) == 0) {
+            bus::store<uint32_t>(kEventFlags, bus::load<uint32_t>(kEventFlags) | kEventFlag);
+            bus::store<int32_t>(slot_state_address(bus::load<uint32_t>(kCurrentSlot)), kSlotListDone);
         }
-        const uint32_t parity_offset = (load<uint32_t>(kCurrentSlot) & 1) * kSlotListBytes;
-        const bool from_hardware = (load<uint32_t>(kPointerFromHardware) & 1) != 0;
+        const uint32_t parity_offset = (bus::load<uint32_t>(kCurrentSlot) & 1) * kSlotListBytes;
+        const bool from_hardware = (bus::load<uint32_t>(kPointerFromHardware) & 1) != 0;
         const uint32_t pointer =
-            from_hardware ? load<uint32_t>(kTaWritePointer) : load<uint32_t>(kListPointer + parity_offset);
-        store<uint32_t>(kRecordedPointers + 4 * (load<uint32_t>(kCurrentSlot) & 1), load<uint32_t>(kTaWritePointer));
-        const uint32_t keep = load<uint32_t>(kBackgroundTagSource) & kTagKeep;
-        const uint32_t list = load<uint32_t>(kListBase + (load<uint32_t>(kCurrentSlot) & 1) * kSlotListBytes);
-        store<uint32_t>(kBackgroundTag, keep | (((pointer - list) << 1) & kTagAddressMask));
+            from_hardware ? bus::load<uint32_t>(kTaWritePointer) : bus::load<uint32_t>(kListPointer + parity_offset);
+        bus::store<uint32_t>(kRecordedPointers + 4 * (bus::load<uint32_t>(kCurrentSlot) & 1), bus::load<uint32_t>(kTaWritePointer));
+        const uint32_t keep = bus::load<uint32_t>(kBackgroundTagSource) & kTagKeep;
+        const uint32_t list = bus::load<uint32_t>(kListBase + (bus::load<uint32_t>(kCurrentSlot) & 1) * kSlotListBytes);
+        bus::store<uint32_t>(kBackgroundTag, keep | (((pointer - list) << 1) & kTagAddressMask));
         for (uint32_t i = 0; i < kBackgroundWords; ++i) {
-            store<uint32_t>(pointer + kVideoMemory + 4 * i, load<uint32_t>(kBackgroundPolygon + 4 * i));
+            bus::store<uint32_t>(pointer + kVideoMemory + 4 * i, bus::load<uint32_t>(kBackgroundPolygon + 4 * i));
         }
         // The renderer clears the frame to the colour of the polygon's first vertex.
         uint32_t polygon[kBackgroundWords];
-        for (uint32_t i = 0; i < kBackgroundWords; ++i) polygon[i] = load<uint32_t>(kBackgroundPolygon + 4 * i);
+        for (uint32_t i = 0; i < kBackgroundWords; ++i) polygon[i] = bus::load<uint32_t>(kBackgroundPolygon + 4 * i);
         render::scene_set_background(list, polygon);
     }
-    store<uint32_t>(kListEndPending, 0);
-    const uint32_t count = load<uint32_t>(kTimerCount);
-    store<uint32_t>(kTimeSpent, load<uint32_t>(kTimeStart) - count);
+    bus::store<uint32_t>(kListEndPending, 0);
+    const uint32_t count = bus::load<uint32_t>(kTimerCount);
+    bus::store<uint32_t>(kTimeSpent, bus::load<uint32_t>(kTimeStart) - count);
 }
 
 // Starts rendering the first slot whose tile accelerator lists are complete (state 3) when no render is running
@@ -140,48 +140,48 @@ void pvr_start_render() {
     constexpr uint32_t kSpgFixedSlot0 = 0x00020000, kSpgOtherSlot = 0x00060000;
     constexpr uint32_t kRenderStart = 0x0C23ABA4, kRenderSlot = 0x0C23A9BC, kRenderStarted = 0x0C23ABB8;
     for (uint32_t slot = 0; slot < kSlotCount; ++slot) {
-        if (load<int32_t>(slot_state_address(slot)) != kListsDone) continue;
-        if (load<uint32_t>(kRenderBusy) != 0) continue;
+        if (bus::load<int32_t>(slot_state_address(slot)) != kListsDone) continue;
+        if (bus::load<uint32_t>(kRenderBusy) != 0) continue;
         const uint32_t parity = slot & 1;
         const uint32_t nextParity = parity + 1;
-        if (load<uint32_t>(kDummyPending) & (parity + 1)) {
-            call::ta_build_region_array(load<uint32_t>(kDummyArgA), load<uint32_t>(kDummyArgB), 0u, 0u, parity,
-                                        ~load<uint32_t>(kDummyFlagSource) & 1);
+        if (bus::load<uint32_t>(kDummyPending) & (parity + 1)) {
+            call::ta_build_region_array(bus::load<uint32_t>(kDummyArgA), bus::load<uint32_t>(kDummyArgB), 0u, 0u, parity,
+                                        ~bus::load<uint32_t>(kDummyFlagSource) & 1);
             const uint32_t done = ~nextParity;
-            store<uint32_t>(kDummyPending, done & load<uint32_t>(kDummyPending) & kDummyParityMask);
+            bus::store<uint32_t>(kDummyPending, done & bus::load<uint32_t>(kDummyPending) & kDummyParityMask);
         }
-        store<uint32_t>(kRenderBusy, 1);
-        store<int32_t>(slot_state_address(slot), kRendering);
-        if (load<uint32_t>(kResetFlags) & kResetCore) {
-            store<uint32_t>(kSoftReset, kSoftResetCore);
-            store<uint32_t>(kSoftReset, 0);
+        bus::store<uint32_t>(kRenderBusy, 1);
+        bus::store<int32_t>(slot_state_address(slot), kRendering);
+        if (bus::load<uint32_t>(kResetFlags) & kResetCore) {
+            bus::store<uint32_t>(kSoftReset, kSoftResetCore);
+            bus::store<uint32_t>(kSoftReset, 0);
         }
         const TaBuffers slot_buffers(kSlotLists + parity * kSlotListBytes);
-        store<uint32_t>(kRegionBase, slot_buffers.region_base());
-        store<uint32_t>(kParamBase, slot_buffers.isp_base());
-        if (load<int32_t>(kHoldBase) != 1) {
+        bus::store<uint32_t>(kRegionBase, slot_buffers.region_base());
+        bus::store<uint32_t>(kParamBase, slot_buffers.isp_base());
+        if (bus::load<int32_t>(kHoldBase) != 1) {
             // (The original also tests a register it set to 1 at entry; that test is always true.)
-            const bool fixed = (load<uint32_t>(kDisplayFlags) & 1) != 1 &&
-                               (load<uint32_t>(kDisplayFlags) & kFixedBaseSelect) == kFixedBase;
-            const uint32_t base = fixed ? load<uint32_t>(kFrameBases + 4 * load<uint32_t>(kFixedSlot))
-                                        : load<uint32_t>(kFrameBases + 4 * parity);
-            store<uint32_t>(kFbWriteStart, base);
+            const bool fixed = (bus::load<uint32_t>(kDisplayFlags) & 1) != 1 &&
+                               (bus::load<uint32_t>(kDisplayFlags) & kFixedBaseSelect) == kFixedBase;
+            const uint32_t base = fixed ? bus::load<uint32_t>(kFrameBases + 4 * bus::load<uint32_t>(kFixedSlot))
+                                        : bus::load<uint32_t>(kFrameBases + 4 * parity);
+            bus::store<uint32_t>(kFbWriteStart, base);
         }
-        store<uint32_t>(kBackgroundTagRegister, load<uint32_t>(kBackgroundTag));
-        store<uint32_t>(kBackgroundDepth, load<uint32_t>(kBackgroundDepthShadow) & kDepthMask);
-        store<uint32_t>(kFbClipX, load<uint32_t>(kClipXShadow));
-        store<uint32_t>(kFbClipY, load<uint32_t>(kClipYShadow));
-        store<uint32_t>(kFbWriteStride, load<uint32_t>(kStrideShadow));
-        store<uint32_t>(kFbWriteControl, load<uint32_t>(kWriteControlShadow));
-        store<uint32_t>(kPassCounter, 0);
-        if ((load<uint32_t>(kDisplayFlags) & kSpgSelect) == kFixedBase) {
-            const uint32_t mode = load<uint32_t>(kFixedSlot) == 0 ? kSpgFixedSlot0 : kSpgOtherSlot;
-            store<uint32_t>(kSpgControl, load<uint32_t>(kSpgShadow) | mode);
+        bus::store<uint32_t>(kBackgroundTagRegister, bus::load<uint32_t>(kBackgroundTag));
+        bus::store<uint32_t>(kBackgroundDepth, bus::load<uint32_t>(kBackgroundDepthShadow) & kDepthMask);
+        bus::store<uint32_t>(kFbClipX, bus::load<uint32_t>(kClipXShadow));
+        bus::store<uint32_t>(kFbClipY, bus::load<uint32_t>(kClipYShadow));
+        bus::store<uint32_t>(kFbWriteStride, bus::load<uint32_t>(kStrideShadow));
+        bus::store<uint32_t>(kFbWriteControl, bus::load<uint32_t>(kWriteControlShadow));
+        bus::store<uint32_t>(kPassCounter, 0);
+        if ((bus::load<uint32_t>(kDisplayFlags) & kSpgSelect) == kFixedBase) {
+            const uint32_t mode = bus::load<uint32_t>(kFixedSlot) == 0 ? kSpgFixedSlot0 : kSpgOtherSlot;
+            bus::store<uint32_t>(kSpgControl, bus::load<uint32_t>(kSpgShadow) | mode);
         }
-        store<uint32_t>(kRenderStart, load<uint32_t>(kTimerCount));
-        store<uint32_t>(kRenderSlot, slot);
-        store<uint32_t>(kRenderStarted, 1);
-        store<int32_t>(kStartRender, -1);
+        bus::store<uint32_t>(kRenderStart, bus::load<uint32_t>(kTimerCount));
+        bus::store<uint32_t>(kRenderSlot, slot);
+        bus::store<uint32_t>(kRenderStarted, 1);
+        bus::store<int32_t>(kStartRender, -1);
         return;
     }
 }
@@ -208,41 +208,41 @@ int32_t ta_start_slot_lists() {
         return call::ta_dma_send_block(kTaFifo, source, length, kSendBurst, status) != kSendFailed;
     };
     for (uint32_t slot = 0; slot < kSlotCount; ++slot) {
-        if (load<int32_t>(slot_state_address(slot)) != kQueued) continue;
-        if (load<uint32_t>(kListEndPending) != 0) continue;
-        store<uint32_t>(kListEndPending, 1);
-        store<int32_t>(slot_state_address(slot), kFilling);
-        store<uint32_t>(kCurrentSlot, slot);
+        if (bus::load<int32_t>(slot_state_address(slot)) != kQueued) continue;
+        if (bus::load<uint32_t>(kListEndPending) != 0) continue;
+        bus::store<uint32_t>(kListEndPending, 1);
+        bus::store<int32_t>(slot_state_address(slot), kFilling);
+        bus::store<uint32_t>(kCurrentSlot, slot);
         const uint32_t parity = slot & 1;
-        store<uint32_t>(kTimeStart, load<uint32_t>(kTimerCount));
-        store<uint32_t>(kSoftReset, kSoftResetTa);
-        store<uint32_t>(kSoftReset, 0);
+        bus::store<uint32_t>(kTimeStart, bus::load<uint32_t>(kTimerCount));
+        bus::store<uint32_t>(kSoftReset, kSoftResetTa);
+        bus::store<uint32_t>(kSoftReset, 0);
         const TaBuffers buffers(kSlotLists + parity * kSlotListBytes);
-        store<uint32_t>(kTaListBase, buffers.list_base());
-        store<uint32_t>(kTaListLimit, buffers.list_limit());
-        store<uint32_t>(kTaIspBase, buffers.isp_base());
-        store<uint32_t>(kTaIspLimit, buffers.isp_limit());
-        store<uint32_t>(kTaNextBlockInit, buffers.next_block_init());
-        store<uint32_t>(kTaListInit, kListInitStart);
-        load<uint32_t>(kTaListInit);  // read back, as the original does
-        store<uint32_t>(kListsSent, 0);
-        store<uint32_t>(kListWordA, 0);
-        store<uint32_t>(kListWordB, 0);
+        bus::store<uint32_t>(kTaListBase, buffers.list_base());
+        bus::store<uint32_t>(kTaListLimit, buffers.list_limit());
+        bus::store<uint32_t>(kTaIspBase, buffers.isp_base());
+        bus::store<uint32_t>(kTaIspLimit, buffers.isp_limit());
+        bus::store<uint32_t>(kTaNextBlockInit, buffers.next_block_init());
+        bus::store<uint32_t>(kTaListInit, kListInitStart);
+        bus::load<uint32_t>(kTaListInit);  // read back, as the original does
+        bus::store<uint32_t>(kListsSent, 0);
+        bus::store<uint32_t>(kListWordA, 0);
+        bus::store<uint32_t>(kListWordB, 0);
 
         const uint32_t index = 4 * slot;
         const auto length = [index](uint32_t list) {
-            return load<uint32_t>(kListLengths + list * kListTableBytes + index);
+            return bus::load<uint32_t>(kListLengths + list * kListTableBytes + index);
         };
         const auto source = [index](uint32_t list) {
-            return load<uint32_t>(kListSources + list * kListTableBytes + index);
+            return bus::load<uint32_t>(kListSources + list * kListTableBytes + index);
         };
         const auto send_list = [&](uint32_t list) { return send(source(list), length(list) + kListHeaderBytes); };
         const auto send_shared_header = [&](uint32_t list_type) {
-            const uint32_t header = load<uint32_t>(kSharedHeader);
-            store<uint32_t>(header, (load<uint32_t>(load<uint32_t>(kSharedHeader)) & kListTypeKeep) | list_type);
-            return send(load<uint32_t>(kSharedHeader), load<uint32_t>(kSharedHeaderLength));
+            const uint32_t header = bus::load<uint32_t>(kSharedHeader);
+            bus::store<uint32_t>(header, (bus::load<uint32_t>(bus::load<uint32_t>(kSharedHeader)) & kListTypeKeep) | list_type);
+            return send(bus::load<uint32_t>(kSharedHeader), bus::load<uint32_t>(kSharedHeaderLength));
         };
-        const auto mark_sent = [](uint32_t bit) { store<uint32_t>(kListsSent, load<uint32_t>(kListsSent) | bit); };
+        const auto mark_sent = [](uint32_t bit) { bus::store<uint32_t>(kListsSent, bus::load<uint32_t>(kListsSent) | bit); };
 
         if (length(0) != 0) {
             mark_sent(0x01);
@@ -250,7 +250,7 @@ int32_t ta_start_slot_lists() {
         }
         if (length(1) != 0) {
             mark_sent(0x02);
-            if (load<int32_t>(kSharedHeaderEnabled) == 1 && !send_shared_header(kListTypeModifierA)) return 0;
+            if (bus::load<int32_t>(kSharedHeaderEnabled) == 1 && !send_shared_header(kListTypeModifierA)) return 0;
             if (!send_list(1)) return 0;
         }
         if (length(2) != 0) {
@@ -259,7 +259,7 @@ int32_t ta_start_slot_lists() {
         }
         if (length(3) != 0) {
             mark_sent(0x08);
-            if (load<int32_t>(kSharedHeaderEnabled) == 1 && !send_shared_header(kListTypeModifierB)) return 0;
+            if (bus::load<int32_t>(kSharedHeaderEnabled) == 1 && !send_shared_header(kListTypeModifierB)) return 0;
             if (!send_list(3)) return 0;
         }
         if (length(4) != 0) {
@@ -278,7 +278,7 @@ uint32_t ta_object_buffer_bytes(uint32_t tiles) {
     constexpr uint32_t kBlockSizeCodes = 0x0C23AB0C, kBlockWords = 0x0C18B0D0, kListTypes = 5;
     uint32_t words = 0;
     for (uint32_t list = 0; list < kListTypes; ++list) {
-        words += load<uint32_t>(kBlockWords + 4 * load<uint32_t>(kBlockSizeCodes + 4 * list));
+        words += bus::load<uint32_t>(kBlockWords + 4 * bus::load<uint32_t>(kBlockSizeCodes + 4 * list));
     }
     return multiply_32(tiles, words) << 2;
 }
@@ -299,13 +299,13 @@ void pvr_set_tile_regs(uint32_t width, uint32_t height, uint32_t parity) {
     call::pvr_write_reg(kIspBase, buffers.isp_base());
     call::pvr_write_reg(kIspLimit, buffers.isp_limit());
     call::pvr_write_reg(kGlobalTileClip, ((height - 1) << 16) + width - 1);
-    const auto code = [](uint32_t list) { return load<uint32_t>(kBlockSizeCodes + 4 * list) & 3; };
+    const auto code = [](uint32_t list) { return bus::load<uint32_t>(kBlockSizeCodes + 4 * list) & 3; };
     uint32_t control = code(0) | code(1) << 4 | code(2) << 8 | code(3) << 12;
-    if (load<int32_t>(kAllocMode) == kModeWithFifthList) {
-        control |= (load<uint32_t>(kDirection) & 1) << 20;
+    if (bus::load<int32_t>(kAllocMode) == kModeWithFifthList) {
+        control |= (bus::load<uint32_t>(kDirection) & 1) << 20;
         control |= code(4) << 16;
     } else {
-        control |= (load<uint32_t>(kDirection) & 1) << 16;
+        control |= (bus::load<uint32_t>(kDirection) & 1) << 16;
     }
     call::pvr_write_reg(kAllocControl, control);
     call::pvr_write_reg(kListInit, kListInitStart);
@@ -325,22 +325,22 @@ void ta_store_object_buffer_size(uint32_t codes) {
     constexpr uint32_t kFrameBytes = 28;  // three code locals and the copied size table
     GuestFrame frame(kFrameBytes);
     const uint32_t sizes = frame[12];
-    for (uint32_t i = 0; i < kSizeCodeCount; ++i) store<uint32_t>(sizes + 4 * i, load<uint32_t>(kBlockSizes + 4 * i));
+    for (uint32_t i = 0; i < kSizeCodeCount; ++i) bus::store<uint32_t>(sizes + 4 * i, bus::load<uint32_t>(kBlockSizes + 4 * i));
     const auto code = [codes](uint32_t shift) { return (codes >> shift) & 3; };
-    store<uint32_t>(frame[4], code(17));
-    store<uint32_t>(frame[0], code(21));
-    store<uint32_t>(frame[8], code(23));
-    uint32_t tiles = multiply_32(load<uint32_t>(kTilesY), load<uint32_t>(kTilesX));
-    if (load<uint32_t>(kBufferFlags) & kMultipleBuffers) {
-        tiles = load<uint32_t>(kQuadBuffers) != 0 ? tiles << 2 : tiles + tiles;
+    bus::store<uint32_t>(frame[4], code(17));
+    bus::store<uint32_t>(frame[0], code(21));
+    bus::store<uint32_t>(frame[8], code(23));
+    uint32_t tiles = multiply_32(bus::load<uint32_t>(kTilesY), bus::load<uint32_t>(kTilesX));
+    if (bus::load<uint32_t>(kBufferFlags) & kMultipleBuffers) {
+        tiles = bus::load<uint32_t>(kQuadBuffers) != 0 ? tiles << 2 : tiles + tiles;
     }
-    const auto size_of = [sizes](uint32_t size_code) { return load<uint32_t>(sizes + 4 * size_code); };
-    uint32_t words = size_of(load<uint32_t>(frame[4]));
+    const auto size_of = [sizes](uint32_t size_code) { return bus::load<uint32_t>(sizes + 4 * size_code); };
+    uint32_t words = size_of(bus::load<uint32_t>(frame[4]));
     words += size_of(code(19));
-    words += size_of(load<uint32_t>(frame[0]));
-    words += size_of(load<uint32_t>(frame[8]));
+    words += size_of(bus::load<uint32_t>(frame[0]));
+    words += size_of(bus::load<uint32_t>(frame[8]));
     words += size_of(code(25));
-    store<uint32_t>(kBufferSize, multiply_32(tiles, (words << 2) + kTileOverhead));
+    bus::store<uint32_t>(kBufferSize, multiply_32(tiles, (words << 2) + kTileOverhead));
 }
 
 }  // namespace vs2::game::gfx

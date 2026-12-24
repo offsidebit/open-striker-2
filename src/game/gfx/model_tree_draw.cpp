@@ -55,19 +55,19 @@ void draw_tree(uint32_t root) {
     vector_unit::require_single_moves("model tree drawing entered with FPSCR.SZ=1");
     Sh4Ctx& cpu = g_cpu;
     GuestFrame frame(52);   // fr15..fr12, r14..r8, pr, gbr (pushed in that order)
-    for (uint32_t i = 0; i < 4; ++i) store<uint32_t>(frame[48 - 4 * i], cpu.fr.u[15 - i]);
-    for (uint32_t i = 0; i < 7; ++i) store<uint32_t>(frame[32 - 4 * i], cpu.r[14 - i]);
-    store<uint32_t>(frame[4], cpu.pr);
-    store<uint32_t>(frame[0], cpu.gbr);
+    for (uint32_t i = 0; i < 4; ++i) bus::store<uint32_t>(frame[48 - 4 * i], cpu.fr.u[15 - i]);
+    for (uint32_t i = 0; i < 7; ++i) bus::store<uint32_t>(frame[32 - 4 * i], cpu.r[14 - i]);
+    bus::store<uint32_t>(frame[4], cpu.pr);
+    bus::store<uint32_t>(frame[0], cpu.gbr);
 
-    const uint32_t lists = load<uint32_t>(kListAddresses);
-    const uint32_t list0 = store_queue_form(load<uint32_t>(lists + kList0));
-    const uint32_t list2 = store_queue_form(load<uint32_t>(lists + kList2));
-    const uint32_t list4 = store_queue_form(load<uint32_t>(lists + kList4));
+    const uint32_t lists = bus::load<uint32_t>(kListAddresses);
+    const uint32_t list0 = store_queue_form(bus::load<uint32_t>(lists + kList0));
+    const uint32_t list2 = store_queue_form(bus::load<uint32_t>(lists + kList2));
+    const uint32_t list4 = store_queue_form(bus::load<uint32_t>(lists + kList4));
     cpu.gbr = kDrawState;
-    store<uint32_t>(kDrawState + kStateList0, list0);
-    store<uint32_t>(kDrawState + kStateList2, list2);
-    store<uint32_t>(kDrawState + kStateList4, list4);
+    bus::store<uint32_t>(kDrawState + kStateList0, list0);
+    bus::store<uint32_t>(kDrawState + kStateList2, list2);
+    bus::store<uint32_t>(kDrawState + kStateList4, list4);
     // The registers as the original enters the walk with them.
     cpu.r[0] = list4;
     cpu.r[1] = lists;
@@ -80,34 +80,34 @@ void draw_tree(uint32_t root) {
 
     // The epilogue: the pointers go back into the lists' words (their top bits kept), GBR is restored, the model
     // scale reset to 1, then every saved register is popped.
-    const uint32_t lists_now = load<uint32_t>(kListAddresses);
+    const uint32_t lists_now = bus::load<uint32_t>(kListAddresses);
     constexpr uint32_t kKeep = ~kOffsetMask;
-    const uint32_t state0 = load<uint32_t>(cpu.gbr + kStateList0);
-    const uint32_t state4 = load<uint32_t>(cpu.gbr + kStateList4);
-    const uint32_t state2 = load<uint32_t>(cpu.gbr + kStateList2);
-    const uint32_t word0 = load<uint32_t>(lists_now + kList0);
-    const uint32_t word2 = load<uint32_t>(lists_now + kList2);
-    const uint32_t word4 = load<uint32_t>(lists_now + kList4);
-    cpu.gbr = load<uint32_t>(frame[0]);
-    store<uint32_t>(lists_now + kList0, (word0 & kKeep) | (state0 & kOffsetMask));
-    store<uint32_t>(lists_now + kList2, (word2 & kKeep) | (state2 & kOffsetMask));
-    store<uint32_t>(lists_now + kList4, (word4 & kKeep) | (state4 & kOffsetMask));
-    store<float>(kModelScale, 1.0f);
-    cpu.pr = load<uint32_t>(frame[4]);
-    for (uint32_t i = 0; i < 7; ++i) cpu.r[8 + i] = load<uint32_t>(frame[8 + 4 * i]);
-    for (uint32_t i = 0; i < 4; ++i) cpu.fr.u[12 + i] = load<uint32_t>(frame[36 + 4 * i]);
+    const uint32_t state0 = bus::load<uint32_t>(cpu.gbr + kStateList0);
+    const uint32_t state4 = bus::load<uint32_t>(cpu.gbr + kStateList4);
+    const uint32_t state2 = bus::load<uint32_t>(cpu.gbr + kStateList2);
+    const uint32_t word0 = bus::load<uint32_t>(lists_now + kList0);
+    const uint32_t word2 = bus::load<uint32_t>(lists_now + kList2);
+    const uint32_t word4 = bus::load<uint32_t>(lists_now + kList4);
+    cpu.gbr = bus::load<uint32_t>(frame[0]);
+    bus::store<uint32_t>(lists_now + kList0, (word0 & kKeep) | (state0 & kOffsetMask));
+    bus::store<uint32_t>(lists_now + kList2, (word2 & kKeep) | (state2 & kOffsetMask));
+    bus::store<uint32_t>(lists_now + kList4, (word4 & kKeep) | (state4 & kOffsetMask));
+    bus::store<float>(kModelScale, 1.0f);
+    cpu.pr = bus::load<uint32_t>(frame[4]);
+    for (uint32_t i = 0; i < 7; ++i) cpu.r[8 + i] = bus::load<uint32_t>(frame[8 + 4 * i]);
+    for (uint32_t i = 0; i < 4; ++i) cpu.fr.u[12 + i] = bus::load<uint32_t>(frame[36 + 4 * i]);
 }
 
 void push(Sh4Ctx& cpu, uint32_t value) {
     cpu.r[15] -= 4;
-    store<uint32_t>(cpu.r[15], value);
+    bus::store<uint32_t>(cpu.r[15], value);
 }
 
 }  // namespace
 
 // model_draw_index_unit_tail (root): draws the tree at full size (0C045CC0 = 0).
 void model_draw_index_unit_tail(uint32_t root) {
-    store<uint32_t>(kPartial, 0);
+    bus::store<uint32_t>(kPartial, 0);
     draw_tree(root);
 }
 
@@ -115,11 +115,11 @@ void model_draw_index_unit_tail(uint32_t root) {
 // 0C045CC4 and its 0..255 form at 0C045CC8 (left in FPUL, the product in fr0, as the original does).
 void model_draw_index_block(uint32_t root, float fraction) {
     constexpr float kByteScale = 255.0f;   // 0x437F0000 in the original's literal pool
-    store<uint32_t>(kPartial, 1);
-    store<float>(kFraction, fraction);
+    bus::store<uint32_t>(kPartial, 1);
+    bus::store<float>(kFraction, fraction);
     g_cpu.fr.f[0] = kByteScale * fraction;
     g_cpu.fpul = op_ftrc(g_cpu.fr.f[0]);
-    store<uint32_t>(kFractionByte, g_cpu.fpul);
+    bus::store<uint32_t>(kFractionByte, g_cpu.fpul);
     draw_tree(root);
 }
 
@@ -131,7 +131,7 @@ void model_draw_index_block(uint32_t root, float fraction) {
 void model_draw_index_saved(Sh4Ctx& cpu) {
     vector_unit::require_single_moves("model_draw_index_saved entered with FPSCR.SZ=1");
     for (;;) {
-        cpu.r[13] = load<uint32_t>(cpu.r[4]);
+        cpu.r[13] = bus::load<uint32_t>(cpu.r[4]);
         cpu.r[14] = cpu.r[4];
         push(cpu, cpu.pr);
         cpu.r[0] = cpu.r[13];
@@ -144,30 +144,30 @@ void model_draw_index_saved(Sh4Ctx& cpu) {
             cpu.r[1] = kTranslate;
             cpu.r[4] = cpu.r[14] + kNodeTranslation;
             if ((cpu.r[0] & kTranslateBit) != 0) {
-                cpu.fr.u[4] = load<uint32_t>(cpu.r[4]);
+                cpu.fr.u[4] = bus::load<uint32_t>(cpu.r[4]);
                 cpu.r[4] += 4;
-                cpu.fr.u[5] = load<uint32_t>(cpu.r[4]);
+                cpu.fr.u[5] = bus::load<uint32_t>(cpu.r[4]);
                 cpu.r[4] += 4;
-                cpu.fr.u[6] = load<uint32_t>(cpu.r[4]);
+                cpu.fr.u[6] = bus::load<uint32_t>(cpu.r[4]);
                 jump_to_subroutine(kTranslate, 0x0C045A5C);
                 cpu.r[0] = cpu.r[13];
             }
             if ((cpu.r[0] & kRotateBits) != 0) {
                 cpu.r[3] = kRotateZ;
                 if ((cpu.r[0] & kRotateZBit) != 0) {
-                    cpu.r[4] = load<uint32_t>(cpu.r[14] + kNodeAngleZ);
+                    cpu.r[4] = bus::load<uint32_t>(cpu.r[14] + kNodeAngleZ);
                     jump_to_subroutine(kRotateZ, 0x0C045A6C);
                     cpu.r[0] = cpu.r[13];
                 }
                 cpu.r[2] = kRotateY;
                 if ((cpu.r[0] & kRotateYBit) != 0) {
-                    cpu.r[4] = load<uint32_t>(cpu.r[14] + kNodeAngleY);
+                    cpu.r[4] = bus::load<uint32_t>(cpu.r[14] + kNodeAngleY);
                     jump_to_subroutine(kRotateY, 0x0C045A78);
                     cpu.r[0] = cpu.r[13];
                 }
                 cpu.r[1] = kRotateX;
                 if ((cpu.r[0] & kRotateXBit) != 0) {
-                    cpu.r[4] = load<uint32_t>(cpu.r[14] + kNodeAngleX);
+                    cpu.r[4] = bus::load<uint32_t>(cpu.r[14] + kNodeAngleX);
                     jump_to_subroutine(kRotateX, 0x0C045A84);
                     cpu.r[0] = cpu.r[13];
                 }
@@ -178,18 +178,18 @@ void model_draw_index_saved(Sh4Ctx& cpu) {
                 jump_to_subroutine(kScaleRows, 0x0C045A92);
             }
         }
-        cpu.r[4] = load<uint32_t>(cpu.r[14] + kNodeMeshes);
+        cpu.r[4] = bus::load<uint32_t>(cpu.r[14] + kNodeMeshes);
         push(cpu, cpu.r[14]);
         if (cpu.r[4] != 0) {
             jump_to_subroutine(kDrawMeshes, 0x0C045A9E);
-            cpu.r[14] = load<uint32_t>(cpu.r[15]);
-            cpu.r[13] = load<uint32_t>(cpu.r[15] + 4);
+            cpu.r[14] = bus::load<uint32_t>(cpu.r[15]);
+            cpu.r[13] = bus::load<uint32_t>(cpu.r[15] + 4);
         }
-        cpu.r[4] = load<uint32_t>(cpu.r[14] + kNodeChild);
+        cpu.r[4] = bus::load<uint32_t>(cpu.r[14] + kNodeChild);
         if (cpu.r[4] != 0) {
             jump_to_subroutine(kWalk, 0x0C045AAC);
-            cpu.r[13] = load<uint32_t>(cpu.r[15] + 4);
-            cpu.r[14] = load<uint32_t>(cpu.r[15]);
+            cpu.r[13] = bus::load<uint32_t>(cpu.r[15] + 4);
+            cpu.r[14] = bus::load<uint32_t>(cpu.r[15]);
         }
         cpu.r[0] = cpu.r[13];
         cpu.r[1] = kMatrixPop;
@@ -198,8 +198,8 @@ void model_draw_index_saved(Sh4Ctx& cpu) {
             cpu.r[4] = 1;
             jump_to_subroutine(kMatrixPop, 0x0C045ABE);
         }
-        cpu.r[4] = load<uint32_t>(cpu.r[14] + kNodeSibling);
-        cpu.pr = load<uint32_t>(cpu.r[15]);
+        cpu.r[4] = bus::load<uint32_t>(cpu.r[14] + kNodeSibling);
+        cpu.pr = bus::load<uint32_t>(cpu.r[15]);
         cpu.r[15] += 4;
         cpu.t = cpu.r[4] == 0;
         if (cpu.r[4] == 0) return;
@@ -214,15 +214,15 @@ void model_draw_index_saved(Sh4Ctx& cpu) {
 // Scratch registers and T end as the original leaves them.
 void model_draw_epilogue(Sh4Ctx& cpu) {
     vector_unit::require_single_moves("model tree epilogue entered with FPSCR.SZ=1");
-    const uint32_t lists = load<uint32_t>(kListAddresses);
-    const uint32_t state0 = load<uint32_t>(cpu.gbr + kStateList0);
-    const uint32_t state4 = load<uint32_t>(cpu.gbr + kStateList4);
-    const uint32_t state2 = load<uint32_t>(cpu.gbr + kStateList2);
-    const uint32_t word0 = load<uint32_t>(lists + kList0);
-    const uint32_t word2 = load<uint32_t>(lists + kList2);
-    const uint32_t word4 = load<uint32_t>(lists + kList4);
+    const uint32_t lists = bus::load<uint32_t>(kListAddresses);
+    const uint32_t state0 = bus::load<uint32_t>(cpu.gbr + kStateList0);
+    const uint32_t state4 = bus::load<uint32_t>(cpu.gbr + kStateList4);
+    const uint32_t state2 = bus::load<uint32_t>(cpu.gbr + kStateList2);
+    const uint32_t word0 = bus::load<uint32_t>(lists + kList0);
+    const uint32_t word2 = bus::load<uint32_t>(lists + kList2);
+    const uint32_t word4 = bus::load<uint32_t>(lists + kList4);
     uint32_t sp = cpu.r[15];
-    cpu.gbr = load<uint32_t>(sp);
+    cpu.gbr = bus::load<uint32_t>(sp);
     sp += 4;
     constexpr uint32_t kKeep = ~kOffsetMask;
     cpu.r[3] = state0 & kOffsetMask;
@@ -231,19 +231,19 @@ void model_draw_epilogue(Sh4Ctx& cpu) {
     cpu.r[4] = (word0 & kKeep) | cpu.r[3];
     cpu.r[5] = (word2 & kKeep) | cpu.r[0];
     cpu.r[6] = (word4 & kKeep) | list4_offset;
-    store<uint32_t>(lists + kList0, cpu.r[4]);
-    store<uint32_t>(lists + kList2, cpu.r[5]);
-    store<uint32_t>(lists + kList4, cpu.r[6]);
+    bus::store<uint32_t>(lists + kList0, cpu.r[4]);
+    bus::store<uint32_t>(lists + kList2, cpu.r[5]);
+    bus::store<uint32_t>(lists + kList4, cpu.r[6]);
     cpu.r[1] = kModelScale;
     cpu.r[2] = kKeep;
     cpu.r[7] = kOffsetMask;
-    cpu.pr = load<uint32_t>(sp);
+    cpu.pr = bus::load<uint32_t>(sp);
     sp += 4;
     cpu.r[0] = 0x3F800000;   // 127 << 24, shifted right once (shlr: T = the bit shifted out, 0)
     cpu.t = 0;
-    store<uint32_t>(kModelScale, cpu.r[0]);
-    for (uint32_t i = 0; i < 7; ++i, sp += 4) cpu.r[8 + i] = load<uint32_t>(sp);
-    for (uint32_t i = 0; i < 4; ++i, sp += 4) cpu.fr.u[12 + i] = load<uint32_t>(sp);
+    bus::store<uint32_t>(kModelScale, cpu.r[0]);
+    for (uint32_t i = 0; i < 7; ++i, sp += 4) cpu.r[8 + i] = bus::load<uint32_t>(sp);
+    for (uint32_t i = 0; i < 4; ++i, sp += 4) cpu.fr.u[12 + i] = bus::load<uint32_t>(sp);
     cpu.r[15] = sp;
 }
 

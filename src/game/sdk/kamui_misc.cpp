@@ -37,24 +37,24 @@ uint32_t kmiCreateDummyTranslucentObject(uint32_t address, uint32_t base) {
     constexpr uint32_t kX1 = 0x44A00000, kX2 = 0x45200000;   // 1280.0f, 2560.0f
     constexpr uint32_t kBlue = 0x800000FF, kGreen = 0x8000FF00, kRed = 0x80FF0000;
     const uint32_t object = kVideoMemory | address;
-    store<uint32_t>(object, (((address - base) >> 2) + 2) | kStripEntry);
-    store<uint32_t>(object + 4, kEndOfList);
+    bus::store<uint32_t>(object, (((address - base) >> 2) + 2) | kStripEntry);
+    bus::store<uint32_t>(object + 4, kEndOfList);
     const uint32_t p = object + 8;
-    store<uint32_t>(p, kIspWord);
-    store<uint32_t>(p + 4, kTspWord);
-    store<uint32_t>(p + 8, 0u);
-    store<uint32_t>(p + 12, kZero);
-    store<uint32_t>(p + 16, kZero);
-    store<uint32_t>(p + 20, kDepth);
-    store<uint32_t>(p + 24, kRed);
-    store<uint32_t>(p + 28, kZero);
-    store<uint32_t>(p + 32, kX1);
-    store<uint32_t>(p + 36, kDepth);
-    store<uint32_t>(p + 40, kGreen);
-    store<uint32_t>(p + 44, kX2);
-    store<uint32_t>(p + 48, kZero);
-    store<uint32_t>(p + 52, kDepth);
-    store<uint32_t>(p + 56, kBlue);
+    bus::store<uint32_t>(p, kIspWord);
+    bus::store<uint32_t>(p + 4, kTspWord);
+    bus::store<uint32_t>(p + 8, 0u);
+    bus::store<uint32_t>(p + 12, kZero);
+    bus::store<uint32_t>(p + 16, kZero);
+    bus::store<uint32_t>(p + 20, kDepth);
+    bus::store<uint32_t>(p + 24, kRed);
+    bus::store<uint32_t>(p + 28, kZero);
+    bus::store<uint32_t>(p + 32, kX1);
+    bus::store<uint32_t>(p + 36, kDepth);
+    bus::store<uint32_t>(p + 40, kGreen);
+    bus::store<uint32_t>(p + 44, kX2);
+    bus::store<uint32_t>(p + 48, kZero);
+    bus::store<uint32_t>(p + 52, kDepth);
+    bus::store<uint32_t>(p + 56, kBlue);
     return address;
 }
 

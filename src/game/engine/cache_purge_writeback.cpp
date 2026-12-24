@@ -21,11 +21,11 @@ constexpr uint32_t kUncachedMirror = 0xA0000000;  // P2
 
 void push(Sh4Ctx& cpu, uint32_t value) {
     cpu.r[15] -= 4;
-    store<uint32_t>(cpu.r[15], value);
+    bus::store<uint32_t>(cpu.r[15], value);
 }
 
 uint32_t pop(Sh4Ctx& cpu) {
-    const uint32_t value = load<uint32_t>(cpu.r[15]);
+    const uint32_t value = bus::load<uint32_t>(cpu.r[15]);
     cpu.r[15] += 4;
     return value;
 }
@@ -88,7 +88,7 @@ ExitsThroughPc mask_and_continue_uncached(Sh4Ctx& cpu, uint32_t continuation) {
     uint32_t* const r = cpu.r;
     r[0] = interrupt_mask();
     r[3] = kLevelKeepMask;
-    store<uint16_t>(r[15], static_cast<uint16_t>(r[0]));
+    bus::store<uint16_t>(r[15], static_cast<uint16_t>(r[0]));
     r[0] = set_interrupt_mask(kAllMasked);
     r[0] = continuation;
     r[1] = kUncachedMirror | continuation;
@@ -116,7 +116,7 @@ ExitsThroughPc writeback_range_masked(Sh4Ctx& cpu) { return mask_and_continue_un
 // routine (its 8 bytes of locals, then r12, r13, r14).
 void restore_level_and_return(Sh4Ctx& cpu) {
     uint32_t* const r = cpu.r;
-    r[0] = load<uint16_t>(r[15]);
+    r[0] = bus::load<uint16_t>(r[15]);
     r[3] = get_sr(&cpu);
     r[2] = kLevelKeepMask;
     r[0] &= 15;

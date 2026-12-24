@@ -22,25 +22,25 @@ int32_t ta_dma_reset() {
     constexpr uint32_t kSecondBankState = 8;
     constexpr uint32_t kWaitLoop = 0x0C0545F0, kQueueLoop = 0x0C054626;
 
-    store<uint32_t>(kBusDmaStart, 0);
-    store<uint32_t>(kSoftReset, kResetTa);
-    store<uint32_t>(kSoftReset, 0);
-    while (load<uint32_t>(kBusDmaStart) != 0) loop_back_edge(kWaitLoop);
-    store<uint32_t>(kDmaControl2, load<uint32_t>(kDmaControl2) & kDmaEnableOff);
-    store<uint32_t>(kSoftReset, kResetTa);
-    store<uint32_t>(kSoftReset, 0);
-    store<uint32_t>(kWriteCursors, 0);
-    store<uint32_t>(kWriteCursors + 4, 0);
-    store<uint32_t>(kBankCursors, 0);
-    store<uint32_t>(kBankCursors + 4, 0);
-    store<uint32_t>(kSequence, 0);
-    store<uint32_t>(kRunningEntry, kIdle);
-    store<uint32_t>(kRunningBank, kIdle);
+    bus::store<uint32_t>(kBusDmaStart, 0);
+    bus::store<uint32_t>(kSoftReset, kResetTa);
+    bus::store<uint32_t>(kSoftReset, 0);
+    while (bus::load<uint32_t>(kBusDmaStart) != 0) loop_back_edge(kWaitLoop);
+    bus::store<uint32_t>(kDmaControl2, bus::load<uint32_t>(kDmaControl2) & kDmaEnableOff);
+    bus::store<uint32_t>(kSoftReset, kResetTa);
+    bus::store<uint32_t>(kSoftReset, 0);
+    bus::store<uint32_t>(kWriteCursors, 0);
+    bus::store<uint32_t>(kWriteCursors + 4, 0);
+    bus::store<uint32_t>(kBankCursors, 0);
+    bus::store<uint32_t>(kBankCursors + 4, 0);
+    bus::store<uint32_t>(kSequence, 0);
+    bus::store<uint32_t>(kRunningEntry, kIdle);
+    bus::store<uint32_t>(kRunningBank, kIdle);
     for (uint32_t entry = 0;;) {
         const uint32_t first = kQueueEntries + entry;
         entry += kEntryBytes;
-        store<uint32_t>(first + kEntryState, 0);
-        store<uint32_t>(first + kBankBytes + kEntryState, kSecondBankState);
+        bus::store<uint32_t>(first + kEntryState, 0);
+        bus::store<uint32_t>(first + kBankBytes + kEntryState, kSecondBankState);
         if (entry >= kBankBytes) break;
         loop_back_edge(kQueueLoop);
     }

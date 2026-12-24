@@ -13,18 +13,18 @@ namespace {
 // The dummy sprite of a list's closing blocks: the header's words at `header`, the sprite vertex's at `vertex`.
 TaSprite dummy_sprite(uint32_t header, uint32_t vertex) {
     TaSprite sprite;
-    sprite.control = load<uint32_t>(header);
-    sprite.isp = load<uint32_t>(header + 4);
-    sprite.tsp = load<uint32_t>(header + 8);
-    sprite.texture = load<uint32_t>(header + 12);
-    sprite.baseColour = load<uint32_t>(header + 16);
-    sprite.offsetColour = load<uint32_t>(header + 20);
+    sprite.control = bus::load<uint32_t>(header);
+    sprite.isp = bus::load<uint32_t>(header + 4);
+    sprite.tsp = bus::load<uint32_t>(header + 8);
+    sprite.texture = bus::load<uint32_t>(header + 12);
+    sprite.baseColour = bus::load<uint32_t>(header + 16);
+    sprite.offsetColour = bus::load<uint32_t>(header + 20);
     for (int corner = 0; corner < 4; ++corner) {
-        sprite.x[corner] = load<float>(vertex + 4 + 12 * corner);
-        sprite.y[corner] = load<float>(vertex + 8 + 12 * corner);
-        if (corner < 3) sprite.depth[corner] = load<float>(vertex + 12 + 12 * corner);
+        sprite.x[corner] = bus::load<float>(vertex + 4 + 12 * corner);
+        sprite.y[corner] = bus::load<float>(vertex + 8 + 12 * corner);
+        if (corner < 3) sprite.depth[corner] = bus::load<float>(vertex + 12 + 12 * corner);
     }
-    for (int corner = 0; corner < 3; ++corner) sprite.uv[corner] = load<uint32_t>(vertex + 52 + 4 * corner);
+    for (int corner = 0; corner < 3; ++corner) sprite.uv[corner] = bus::load<uint32_t>(vertex + 52 + 4 * corner);
     return sprite;
 }
 
@@ -60,10 +60,10 @@ int32_t ta_list_flush_via_sq(uint32_t bank, int32_t list, uint32_t first, uint32
     const bool native = ta_native_enabled();
     // Sends `bytes` from `source` to the list's current position and advances its write pointer. Returns the position.
     auto send = [&](uint32_t source, uint32_t bytes, Submit submit) {
-        const uint32_t target = load<uint32_t>(load<uint32_t>(bank) + slot);
+        const uint32_t target = bus::load<uint32_t>(bus::load<uint32_t>(bank) + slot);
         const uint32_t areaBits = target >> 16 >> 8;
-        store<uint32_t>(kQueueAreaControl0, areaBits);
-        store<uint32_t>(kQueueAreaControl1, areaBits);
+        bus::store<uint32_t>(kQueueAreaControl0, areaBits);
+        bus::store<uint32_t>(kQueueAreaControl1, areaBits);
         const uint32_t queue = (target & kQueueAddressMask) | kStoreQueueArea;
         call::sq_copy_vertex_block(queue, source, bytes);
         const uint32_t destination = ta_queue_destination(queue);
@@ -72,14 +72,14 @@ int32_t ta_list_flush_via_sq(uint32_t bank, int32_t list, uint32_t first, uint32
             submit(destination, fifo, source);
         else
             for (uint32_t offset = 0; offset < bytes; offset += kQueueBytes) mem_pref(queue + offset);
-        const uint32_t pointer = load<uint32_t>(bank) + slot;
-        store<uint32_t>(pointer, load<uint32_t>(pointer) + bytes);
+        const uint32_t pointer = bus::load<uint32_t>(bank) + slot;
+        bus::store<uint32_t>(pointer, bus::load<uint32_t>(pointer) + bytes);
         return destination;
     };
 
     if (call::ta_list_remaining_words(list) != kEmptyListWords) {
-        const uint32_t listBits = load<uint32_t>(load<uint32_t>(bank + 4)) & kHeaderListBits;
-        store<uint32_t>(kHeaderTemplate, listBits | ((list & 1) ? kOddListHeader : kEvenListHeader));
+        const uint32_t listBits = bus::load<uint32_t>(bus::load<uint32_t>(bank + 4)) & kHeaderListBits;
+        bus::store<uint32_t>(kHeaderTemplate, listBits | ((list & 1) ? kOddListHeader : kEvenListHeader));
         if ((list & 1) == 0) {
             // Even lists: a sprite header, and two sprite vertices far off screen (a dummy sprite drawn twice).
             send(kHeaderTemplate, kHeaderBytes, [](uint32_t, bool, uint32_t) {});
@@ -102,8 +102,8 @@ int32_t ta_list_flush_via_sq(uint32_t bank, int32_t list, uint32_t first, uint32
         } else {
             // Odd lists (modifier volumes): a volume header and two triangles from the same words.
             send(kHeaderTemplate, kHeaderBytes, [](uint32_t destination, bool fifo, uint32_t source) {
-                const TaHeader header{load<uint32_t>(source), load<uint32_t>(source + 4), load<uint32_t>(source + 8),
-                                      load<uint32_t>(source + 12), false, {}};
+                const TaHeader header{bus::load<uint32_t>(source), bus::load<uint32_t>(source + 4), bus::load<uint32_t>(source + 8),
+                                      bus::load<uint32_t>(source + 12), false, {}};
                 if (fifo)
                     ta_native_header_direct(header);
                 else
@@ -112,7 +112,7 @@ int32_t ta_list_flush_via_sq(uint32_t bank, int32_t list, uint32_t first, uint32
             for (int i = 0; i < kPaddingBlocks; ++i)
                 send(kPaddingBlock, kPaddingBytes, [](uint32_t destination, bool fifo, uint32_t source) {
                     TaTriangle triangle;
-                    for (int k = 0; k < 9; ++k) triangle.corner[k / 3][k % 3] = load<float>(source + 4 + 4 * k);
+                    for (int k = 0; k < 9; ++k) triangle.corner[k / 3][k % 3] = bus::load<float>(source + 4 + 4 * k);
                     if (fifo)
                         ta_native_triangle_direct(triangle);
                     else
@@ -121,11 +121,11 @@ int32_t ta_list_flush_via_sq(uint32_t bank, int32_t list, uint32_t first, uint32
         }
     }
     const uint32_t clip = frame[kClipParameter];
-    store<uint32_t>(clip + 0, kUserTileClip);
-    store<uint32_t>(clip + 16, first);
-    store<uint32_t>(clip + 20, second);
-    store<uint32_t>(clip + 24, third);
-    store<uint32_t>(clip + 28, fourth);
+    bus::store<uint32_t>(clip + 0, kUserTileClip);
+    bus::store<uint32_t>(clip + 16, first);
+    bus::store<uint32_t>(clip + 20, second);
+    bus::store<uint32_t>(clip + 24, third);
+    bus::store<uint32_t>(clip + 28, fourth);
     const uint32_t clipAt = send(clip, kQueueBytes, [](uint32_t destination, bool fifo, uint32_t) {
         if (fifo)
             ta_native_user_clip_direct();

@@ -102,11 +102,11 @@ bool queue_until_accepted(uint32_t loopHead, uint32_t command) {
 }
 
 bool word_becomes_nonzero(uint32_t loopHead, uint32_t address) {
-    return poll(loopHead, kPollLimit, [address] { return load<uint32_t>(address) != 0; });
+    return poll(loopHead, kPollLimit, [address] { return bus::load<uint32_t>(address) != 0; });
 }
 
 bool word_becomes_zero(uint32_t loopHead, uint32_t address) {
-    return poll(loopHead, kPollLimit, [address] { return load<uint32_t>(address) == 0; });
+    return poll(loopHead, kPollLimit, [address] { return bus::load<uint32_t>(address) == 0; });
 }
 
 bool driver_finishes_move(uint32_t loopHead) {
@@ -114,7 +114,7 @@ bool driver_finishes_move(uint32_t loopHead) {
 }
 
 // Rewrites ARMRST with the reset bit set (the original keeps only the low 16 bits of the rest).
-void hold_arm_in_reset() { store<uint32_t>(kArmReset, (load<uint32_t>(kArmReset) & kArmResetKeep) | kArmResetHold); }
+void hold_arm_in_reset() { bus::store<uint32_t>(kArmReset, (bus::load<uint32_t>(kArmReset) & kArmResetKeep) | kArmResetHold); }
 
 uint32_t record_offset(uint32_t index, uint32_t recordBytes) { return (index * recordBytes) & kRecordOffsetMask; }
 
@@ -124,9 +124,9 @@ uint32_t record_offset(uint32_t index, uint32_t recordBytes) { return (index * r
 // as ARM addresses). Waits until the length word reads back nonzero, then queues the move command; 0 once queued,
 // -256 when either step times out.
 int32_t aica_range_command(uint32_t source, uint32_t destination, uint32_t bytes) {
-    store<uint32_t>(kMoveSource, source + kArmAddressBias);
-    store<uint32_t>(kMoveDestination, destination + kArmAddressBias);
-    store<uint32_t>(kMoveLength, bytes);
+    bus::store<uint32_t>(kMoveSource, source + kArmAddressBias);
+    bus::store<uint32_t>(kMoveDestination, destination + kArmAddressBias);
+    bus::store<uint32_t>(kMoveLength, bytes);
     if (!word_becomes_nonzero(0x0C02E080, kMoveLength)) return kTimedOut;
     if (!queue_until_accepted(0x0C02E094, kMoveCommand)) return kTimedOut;
     return kOk;
@@ -137,26 +137,26 @@ int32_t aica_range_command(uint32_t source, uint32_t destination, uint32_t bytes
 // SH-4 side state (slots, voices, ring, sizes) is reset, and the driver's ready flag is awaited. Returns 0, -1 for an
 // image under 1760 bytes, -2 for an unknown mode or -256 when the driver never reports ready.
 int32_t driver_boot(uint32_t image, uint32_t ramMode) {
-    const uint32_t imageSize = load<uint32_t>(image + kImageSize);
-    store<uint32_t>(kImageSizeCopy, imageSize);
+    const uint32_t imageSize = bus::load<uint32_t>(image + kImageSize);
+    bus::store<uint32_t>(kImageSizeCopy, imageSize);
     if (imageSize < kMinimumImageSize) return kImageTooSmall;
     if (ramMode == kRamMode2Mb) {
-        store<uint32_t>(kRamBytes, kRamBytes2Mb);
+        bus::store<uint32_t>(kRamBytes, kRamBytes2Mb);
     } else if (ramMode == kRamMode8Mb) {
-        store<uint32_t>(kRamBytes, kRamBytes8Mb);
+        bus::store<uint32_t>(kRamBytes, kRamBytes8Mb);
     } else {
         return kBadRamMode;
     }
 
     hold_arm_in_reset();
-    store<uint32_t>(kMemoryConfig, ramMode);
+    bus::store<uint32_t>(kMemoryConfig, ramMode);
     hold_arm_in_reset();
 
-    const uint32_t codeWords = load<uint32_t>(image + kImageCodeBytes) >> 2;
+    const uint32_t codeWords = bus::load<uint32_t>(image + kImageCodeBytes) >> 2;
     if (codeWords != 0) {
         uint32_t source = image, destination = kSoundRam;
         for (uint32_t copied = 0;;) {
-            store<uint32_t>(destination, load<uint32_t>(source));
+            bus::store<uint32_t>(destination, bus::load<uint32_t>(source));
             source += 4;
             ++copied;
             destination += 4;
@@ -164,46 +164,46 @@ int32_t driver_boot(uint32_t image, uint32_t ramMode) {
             loop_back_edge(0x0C02E38C);
         }
     }
-    store<uint32_t>(kDriverMode, ramMode);
+    bus::store<uint32_t>(kDriverMode, ramMode);
 
     // These loops enter at their test, so the back-edge comes before every word.
     for (uint32_t left = kMirrorWords, word = kSlotMirrorLow; left != 0; --left, word += 4) {
         loop_back_edge(0x0C02E3A6);
-        store<uint32_t>(word, kFree);
+        bus::store<uint32_t>(word, kFree);
     }
     for (uint32_t left = kMirrorWords, word = kSlotMirrorHigh; left != 0; --left, word += 4) {
         loop_back_edge(0x0C02E3B6);
-        store<uint32_t>(word, kFree);
+        bus::store<uint32_t>(word, kFree);
     }
-    store<uint32_t>(kArmReset, load<uint32_t>(kArmReset) & kArmResetKeep);   // let the ARM run
+    bus::store<uint32_t>(kArmReset, bus::load<uint32_t>(kArmReset) & kArmResetKeep);   // let the ARM run
 
     for (uint32_t slot = 0; slot < kSlotCount; ++slot) {
         loop_back_edge(0x0C02E3CE);
         const uint32_t record = record_offset(slot, kSlotRecordBytes) + kSlotTable;
-        store<uint32_t>(record, kFree);
-        store<uint32_t>(record + 4, 0);
-        store<uint32_t>(record + 8, 0);
+        bus::store<uint32_t>(record, kFree);
+        bus::store<uint32_t>(record + 4, 0);
+        bus::store<uint32_t>(record + 8, 0);
     }
     for (uint32_t voice = 0; voice < kVoiceCount; ++voice) {
         loop_back_edge(0x0C02E428);
         const uint32_t record = record_offset(voice, kVoiceRecordBytes) + kVoiceTable;
-        store<uint8_t>(record, static_cast<uint8_t>(kFree));
-        store<uint8_t>(record + 1, 0);
-        store<uint32_t>(record + 8, kFree);
-        store<uint32_t>(record + 4, kFree);
+        bus::store<uint8_t>(record, static_cast<uint8_t>(kFree));
+        bus::store<uint8_t>(record + 1, 0);
+        bus::store<uint32_t>(record + 8, kFree);
+        bus::store<uint32_t>(record + 4, kFree);
     }
 
-    store<uint32_t>(kDefaultPosition, load<uint32_t>(image + kImageTableOffset) + kSoundRam);
-    store<uint32_t>(kCommandArea, load<uint32_t>(image + kImageCommandOffset) + kDriverCommandArea);
-    store<uint32_t>(kFreeSoundRam, kSoundRam + load<uint32_t>(image + kImageFreeOffset));
-    store<uint32_t>(kRingWritePointer, kRingStart);
-    store<uint32_t>(kTotalBytes, 0);
-    store<uint32_t>(kSlotsLocked, 0);
-    store<uint32_t>(kRingLock, 0);
+    bus::store<uint32_t>(kDefaultPosition, bus::load<uint32_t>(image + kImageTableOffset) + kSoundRam);
+    bus::store<uint32_t>(kCommandArea, bus::load<uint32_t>(image + kImageCommandOffset) + kDriverCommandArea);
+    bus::store<uint32_t>(kFreeSoundRam, kSoundRam + bus::load<uint32_t>(image + kImageFreeOffset));
+    bus::store<uint32_t>(kRingWritePointer, kRingStart);
+    bus::store<uint32_t>(kTotalBytes, 0);
+    bus::store<uint32_t>(kSlotsLocked, 0);
+    bus::store<uint32_t>(kRingLock, 0);
 
     // The ready poll compares unsigned, which the shared helper's signed count matches below its limit.
     if (!word_becomes_nonzero(0x0C02E486, kDriverReady)) return kTimedOut;
-    store<uint32_t>(kSoundInterruptEnable, load<uint32_t>(kSoundInterruptEnable) & kSoundInterruptKeep);
+    bus::store<uint32_t>(kSoundInterruptEnable, bus::load<uint32_t>(kSoundInterruptEnable) & kSoundInterruptKeep);
     return kOk;
 }
 
@@ -216,10 +216,10 @@ int32_t slot_upload(uint32_t bank, uint32_t slot) {
     const int32_t check = call::snd_check_slot_header(bank, slot);
     if (check != 0) return check;
 
-    const uint32_t bankBytes = load<uint32_t>(bank + kBankBytes);
+    const uint32_t bankBytes = bus::load<uint32_t>(bank + kBankBytes);
     uint32_t laterBytesWord = 0;
     const uint32_t position = static_cast<uint32_t>(call::snd_slot_assign(slot,
-                                                  load<uint32_t>(bank + kBankValue), bankBytes, laterBytesWord));
+                                                  bus::load<uint32_t>(bank + kBankValue), bankBytes, laterBytesWord));
     if (!queue_until_accepted(0x0C02E4E4, kTransferCommand)) return kTimedOut;
     if (!word_becomes_nonzero(0x0C02E4FA, kTransferAnswer)) return kTimedOut;
     if (laterBytesWord != 0) {
@@ -233,7 +233,7 @@ int32_t slot_upload(uint32_t bank, uint32_t slot) {
     if (words != 0) {
         uint32_t source = bank, destination = position;
         for (uint32_t copied = 0;;) {
-            store<uint32_t>(destination, load<uint32_t>(source));
+            bus::store<uint32_t>(destination, bus::load<uint32_t>(source));
             source += 4;
             ++copied;
             destination += 4;
@@ -241,9 +241,9 @@ int32_t slot_upload(uint32_t bank, uint32_t slot) {
             loop_back_edge(0x0C02E588);
         }
     }
-    store<uint32_t>(kTransferRequest, 1);
+    bus::store<uint32_t>(kTransferRequest, 1);
     if (!word_becomes_zero(0x0C02E59C, kTransferAnswer)) return kTimedOut;
-    store<uint32_t>(kTransferRequest, 0);
+    bus::store<uint32_t>(kTransferRequest, 0);
     return kOk;
 }
 
@@ -254,7 +254,7 @@ int32_t slot_unload(uint32_t slot) {
     const int32_t status = call::snd_slot_status(slot);
     if (status != 0) return status;
 
-    const uint32_t bankBytes = load<uint32_t>(kSlotByteCount + record_offset(slot, kSlotRecordBytes));
+    const uint32_t bankBytes = bus::load<uint32_t>(kSlotByteCount + record_offset(slot, kSlotRecordBytes));
     uint32_t laterBytesWord = 0;
     const uint32_t laterPosition = call::snd_slot_release(slot, bankBytes, laterBytesWord);
     if (!queue_until_accepted(0x0C02E868, kTransferCommand)) return kTimedOut;
@@ -265,9 +265,9 @@ int32_t slot_unload(uint32_t slot) {
         if (moved != 0) return moved;
         if (!driver_finishes_move(0x0C02E8AA)) return kTimedOut;
     }
-    store<uint32_t>(kTransferRequest, 1);
+    bus::store<uint32_t>(kTransferRequest, 1);
     if (!word_becomes_zero(0x0C02E8C4, kTransferAnswer)) return kTimedOut;
-    store<uint32_t>(kTransferRequest, 0);
+    bus::store<uint32_t>(kTransferRequest, 0);
     return kOk;
 }
 

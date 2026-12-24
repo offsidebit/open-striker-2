@@ -25,19 +25,19 @@ void ta_select_list_block(uint32_t slot) {
     constexpr uint32_t kSlotParity = 0x0C20F390;
     constexpr uint32_t kUsedWords = 0x0C20F404;         // words already used in each list
 
-    store<uint32_t>(kActiveBlock, load<uint32_t>(kSingleBuffer) == 1 ? kSlotBlocks : slot * kBlockBytes + kSlotBlocks);
+    bus::store<uint32_t>(kActiveBlock, bus::load<uint32_t>(kSingleBuffer) == 1 ? kSlotBlocks : slot * kBlockBytes + kSlotBlocks);
     for (uint32_t i = 0; i < kListCount; ++i) {
-        const uint32_t value = load<uint32_t>(load<uint32_t>(kActiveBlock) + 4 * i);
-        store<uint32_t>(load<uint32_t>(kListAddresses) + 4 * i, value);
+        const uint32_t value = bus::load<uint32_t>(bus::load<uint32_t>(kActiveBlock) + 4 * i);
+        bus::store<uint32_t>(bus::load<uint32_t>(kListAddresses) + 4 * i, value);
     }
     for (uint32_t i = 0; i < kListCount; ++i) {
-        store<uint32_t>(kSavedAddresses + 4 * i, load<uint32_t>(load<uint32_t>(kListAddresses) + 4 * i));
+        bus::store<uint32_t>(kSavedAddresses + 4 * i, bus::load<uint32_t>(bus::load<uint32_t>(kListAddresses) + 4 * i));
     }
-    store<uint32_t>(kSlotParity, slot & 1);
+    bus::store<uint32_t>(kSlotParity, slot & 1);
     for (uint32_t i = 0; i < kListCount; ++i) {
-        const uint32_t usedBytes = load<uint32_t>(kUsedWords + 4 * i) << 2;
-        const uint32_t list = load<uint32_t>(kListAddresses) + 4 * i;
-        store<uint32_t>(list, load<uint32_t>(list) + usedBytes);
+        const uint32_t usedBytes = bus::load<uint32_t>(kUsedWords + 4 * i) << 2;
+        const uint32_t list = bus::load<uint32_t>(kListAddresses) + 4 * i;
+        bus::store<uint32_t>(list, bus::load<uint32_t>(list) + usedBytes);
     }
 }
 
@@ -56,8 +56,8 @@ void ta_write_dummy_object(uint32_t offset) {
     constexpr uint32_t kWords = 6, kBytes = 4 * kWords;
     constexpr uint32_t kFrameBytes = 4 + kBytes;   // saved pr and the object
     GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[0], kHeader);
-    for (uint32_t i = 1; i < kWords; ++i) store<uint32_t>(frame[4 * i], kFiller);
+    bus::store<uint32_t>(frame[0], kHeader);
+    for (uint32_t i = 1; i < kWords; ++i) bus::store<uint32_t>(frame[4 * i], kFiller);
     call::ta_write_fifo_word(offset, frame[0], kBytes);
 }
 

@@ -43,19 +43,19 @@ class PortRecord : public GuestRecord {
 public:
     using GuestRecord::GuestRecord;
     void start_frame() const {
-        store<int8_t>(at(7), load<int8_t>(at(6)));
-        store<int8_t>(at(6), 0);
-        store<uint32_t>(at(28), load<uint32_t>(at(24)));
-        store<uint32_t>(at(24), 0);
+        bus::store<int8_t>(at(7), bus::load<int8_t>(at(6)));
+        bus::store<int8_t>(at(6), 0);
+        bus::store<uint32_t>(at(28), bus::load<uint32_t>(at(24)));
+        bus::store<uint32_t>(at(24), 0);
     }
 };
 
 constexpr int32_t kErrorNotReady = -3, kErrorDmaBusy = -1, kErrorLocked = -2;
 
-uint32_t context() { return load<uint32_t>(kMapleContextPointer); }
+uint32_t context() { return bus::load<uint32_t>(kMapleContextPointer); }
 // The Maple DMA registers (the context's DMA state word).
 uint32_t dma_registers() { return MapleContext::current().dma_state(); }
-uint32_t buffer(uint32_t index) { return load<uint32_t>(context() + kBuffers + 4 * index); }
+uint32_t buffer(uint32_t index) { return bus::load<uint32_t>(context() + kBuffers + 4 * index); }
 
 }  // namespace
 
@@ -66,49 +66,49 @@ uint32_t buffer(uint32_t index) { return load<uint32_t>(context() + kBuffers + 4
 int32_t maple_begin_frame() {
     // The context's stop flag word doubles as the ready flag: 1 between frames, cleared once a frame is started.
     if (MapleContext::current().stop_flag() != 1) return kErrorNotReady;
-    if ((load<uint32_t>(dma_registers() + kDmaStart) & 1) != 0) return kErrorDmaBusy;
+    if ((bus::load<uint32_t>(dma_registers() + kDmaStart) & 1) != 0) return kErrorDmaBusy;
 
-    const uint32_t lock = load<uint32_t>(kBusyByteHolder);
-    const uint8_t previousLock = load<uint8_t>(lock);
-    store<uint8_t>(lock, previousLock | 0x80);
+    const uint32_t lock = bus::load<uint32_t>(kBusyByteHolder);
+    const uint8_t previousLock = bus::load<uint8_t>(lock);
+    bus::store<uint8_t>(lock, previousLock | 0x80);
     if (previousLock != 0) {
         call::maple_device_entry_or_null(PrintfWords{kBusyMessage});
         return kErrorLocked;
     }
 
-    if (load<uint32_t>(context() + kTimeoutRequested) != load<uint32_t>(context() + kTimeoutApplied)) {
-        store<uint32_t>(context() + kTimeoutApplied, load<uint32_t>(context() + kTimeoutRequested));
-        if (load<uint32_t>(context() + kTimeoutRequested) != 0) {
-            const uint32_t scaled = multiply_32(load<uint32_t>(kTimeoutSetting), kTimeoutScale);
-            store<uint32_t>(context() + kSystemTimeout,
+    if (bus::load<uint32_t>(context() + kTimeoutRequested) != bus::load<uint32_t>(context() + kTimeoutApplied)) {
+        bus::store<uint32_t>(context() + kTimeoutApplied, bus::load<uint32_t>(context() + kTimeoutRequested));
+        if (bus::load<uint32_t>(context() + kTimeoutRequested) != 0) {
+            const uint32_t scaled = multiply_32(bus::load<uint32_t>(kTimeoutSetting), kTimeoutScale);
+            bus::store<uint32_t>(context() + kSystemTimeout,
                             static_cast<uint32_t>(game_div(static_cast<int32_t>(scaled), kTimeoutDivisor)) << 16);
         } else {
-            store<uint32_t>(context() + kSystemTimeout, kDefaultTimeout);
+            bus::store<uint32_t>(context() + kSystemTimeout, kDefaultTimeout);
         }
-        store<uint32_t>(dma_registers() + kDmaEnable, 0);
-        const uint32_t system = load<uint32_t>(context() + kSystemTimeout) | load<uint32_t>(context() + kSystemBits);
-        store<uint32_t>(dma_registers() + kDmaSystem, system);
-        store<uint32_t>(dma_registers() + kDmaEnable, 1);
+        bus::store<uint32_t>(dma_registers() + kDmaEnable, 0);
+        const uint32_t system = bus::load<uint32_t>(context() + kSystemTimeout) | bus::load<uint32_t>(context() + kSystemBits);
+        bus::store<uint32_t>(dma_registers() + kDmaSystem, system);
+        bus::store<uint32_t>(dma_registers() + kDmaEnable, 1);
     }
     call::maple_dispatch_port_requests();
 
-    store<uint32_t>(context() + kCurrentBuffer, buffer(load<uint32_t>(context() + kBufferIndex)));
+    bus::store<uint32_t>(context() + kCurrentBuffer, buffer(bus::load<uint32_t>(context() + kBufferIndex)));
     const uint32_t commandTable = dma_registers() + kDmaCommandTable;
-    store<uint32_t>(commandTable,
-                    call::maple_mask_addr_28(buffer(load<uint32_t>(context() + kBufferIndex))));
-    store<uint32_t>(dma_registers() + kDmaStart, 1);
-    store<uint32_t>(context() + kLastCommandWords, 0);
-    store<uint32_t>(context() + kBufferIndex, load<uint32_t>(context() + kBufferIndex) ^ 1);
-    store<uint32_t>(context() + kWritePosition, buffer(load<uint32_t>(context() + kBufferIndex)));
-    store<uint32_t>(context() + kReplyBank, load<uint32_t>(context() + kReplyBank) ^ 1);
-    store<uint32_t>(context() + kQueuedBytes, 0);
+    bus::store<uint32_t>(commandTable,
+                    call::maple_mask_addr_28(buffer(bus::load<uint32_t>(context() + kBufferIndex))));
+    bus::store<uint32_t>(dma_registers() + kDmaStart, 1);
+    bus::store<uint32_t>(context() + kLastCommandWords, 0);
+    bus::store<uint32_t>(context() + kBufferIndex, bus::load<uint32_t>(context() + kBufferIndex) ^ 1);
+    bus::store<uint32_t>(context() + kWritePosition, buffer(bus::load<uint32_t>(context() + kBufferIndex)));
+    bus::store<uint32_t>(context() + kReplyBank, bus::load<uint32_t>(context() + kReplyBank) ^ 1);
+    bus::store<uint32_t>(context() + kQueuedBytes, 0);
 
     for (int32_t port = 0; port < kPortCount; ++port) {
         if (MapleContext::current().port_active_signed(static_cast<uint32_t>(port)) == 0) continue;
         PortRecord(MapleContext::current().port_table() + kPortRecordBytes * static_cast<uint32_t>(port)).start_frame();
     }
     MapleContext::current().set_stop_flag(0);
-    store<uint8_t>(load<uint32_t>(kBusyByteHolder), 0);
+    bus::store<uint8_t>(bus::load<uint32_t>(kBusyByteHolder), 0);
     return 0;
 }
 

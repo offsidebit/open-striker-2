@@ -39,7 +39,7 @@ void sys_set_cache_mode(uint32_t mode) {
     constexpr uint32_t kInvalidateBoth = 0x808;    // OCI | ICI
     const uint32_t savedSr = get_sr(&g_cpu);
     set_sr(&g_cpu, savedSr | kInterruptMaskBits);
-    const uint32_t current = load<uint32_t>(kCacheControl);
+    const uint32_t current = bus::load<uint32_t>(kCacheControl);
     if (current & kInstructionCacheOn) call::sys_cache_invalidate_arrays(kInstructionArrays);
     switch (current & kOperandCacheBits) {
         case kCopyBack:
@@ -48,8 +48,8 @@ void sys_set_cache_mode(uint32_t mode) {
         case kWriteThroughAlt: call::sys_cache_invalidate_arrays(kOperandArraysWriteThrough); break;
         default: break;
     }
-    store<uint32_t>(kCacheControl, kInvalidateBoth);
-    store<uint32_t>(kCacheControl, mode);
+    bus::store<uint32_t>(kCacheControl, kInvalidateBoth);
+    bus::store<uint32_t>(kCacheControl, mode);
     set_sr(&g_cpu, savedSr);
 }
 
@@ -61,8 +61,8 @@ uint32_t irq_vector_swap(uint32_t code, uint32_t handler) {
     const uint32_t savedSr = get_sr(&g_cpu);
     set_sr(&g_cpu, savedSr | kInterruptMaskBits);
     const uint32_t slot = g_cpu.vbr + ((code - kFirstCode) >> kCodeStepShift) + kTableOffset;
-    const uint32_t previous = load<uint32_t>(slot);
-    store<uint32_t>(slot, handler);
+    const uint32_t previous = bus::load<uint32_t>(slot);
+    bus::store<uint32_t>(slot, handler);
     set_sr(&g_cpu, savedSr);
     return previous;
 }
@@ -83,14 +83,14 @@ void timer_start_ch0() {
     constexpr uint32_t kFullCount = 0xFFFFFFFF;
     constexpr float kCountMicroseconds = 0x1.47AE14p+0f;   // 1.28 (0x3FA3D70A)
     set_interrupt_mask(kTimerLevel);
-    const int8_t running = load<int8_t>(kTimerStart);
-    store<int8_t>(kTimerStart, static_cast<int8_t>(running & ~kChannel0));
-    store<uint8_t>(kTimerOutput, kOutputControl);
-    store<uint16_t>(kTimerControl0, kClockDiv64);
-    store<uint32_t>(kTimerConstant0, kFullCount);
-    store<uint32_t>(kTimerCounter0, kFullCount);
-    store<int8_t>(kTimerStart, static_cast<int8_t>(running | kChannel0));
-    store<float>(kMicrosecondsPerCount, kCountMicroseconds);
+    const int8_t running = bus::load<int8_t>(kTimerStart);
+    bus::store<int8_t>(kTimerStart, static_cast<int8_t>(running & ~kChannel0));
+    bus::store<uint8_t>(kTimerOutput, kOutputControl);
+    bus::store<uint16_t>(kTimerControl0, kClockDiv64);
+    bus::store<uint32_t>(kTimerConstant0, kFullCount);
+    bus::store<uint32_t>(kTimerCounter0, kFullCount);
+    bus::store<int8_t>(kTimerStart, static_cast<int8_t>(running | kChannel0));
+    bus::store<float>(kMicrosecondsPerCount, kCountMicroseconds);
     set_interrupt_mask(0);
 }
 
@@ -103,8 +103,8 @@ void sys_table_entry_set_masked(uint32_t owner, uint32_t index, uint32_t first, 
     set_interrupt_mask(kAllMasked);
     if (first != 0) {
         const uint32_t entry = owner + kTable + index * kEntryBytes;
-        store<uint32_t>(entry, first);
-        store<uint32_t>(entry + 4, second);
+        bus::store<uint32_t>(entry, first);
+        bus::store<uint32_t>(entry + 4, second);
     } else {
         call::sdk_select_by_index_0_3(owner, index);
     }
@@ -119,7 +119,7 @@ void sys_icache_invalidate(uint32_t address, uint32_t argument) {
     constexpr uint32_t kWholeCache = 0x80000000;
     const uint32_t savedLevel = interrupt_mask();
     set_interrupt_mask(kAllMasked);
-    store<uint32_t>(kCacheControl, load<uint32_t>(kCacheControl) | kInvalidateInstructions);
+    bus::store<uint32_t>(kCacheControl, bus::load<uint32_t>(kCacheControl) | kInvalidateInstructions);
     if (address == kWholeCache) call::engine_icache_irq_guard_enter(argument);
     set_interrupt_mask(savedLevel);
     set_sr(&g_cpu, get_sr(&g_cpu) & ~SR_BL);
@@ -142,12 +142,12 @@ uint32_t irq_dispatch_holly_status() {
     constexpr Source kNormalSources[] = {{0x1000, 2},  {0x2000, 3},  {0x4000, 4},  {0x8000, 5},
                                          {0x10000, 6}, {0x20000, 7}, {0x40000, 8}};
     constexpr Source kExternalSources[] = {{1, 9}, {2, 10}, {4, 11}, {8, 12}};
-    store<uint32_t>(kEventBefore, load<uint32_t>(kEventCode));
+    bus::store<uint32_t>(kEventBefore, bus::load<uint32_t>(kEventCode));
     const uint32_t interruptMask = interrupt_mask();
     set_interrupt_mask(kHandlerLevel);
-    const uint32_t external = load<uint32_t>(kExternalStatus);
-    const uint32_t normal = load<uint32_t>(kNormalStatus);
-    (void)load<uint32_t>(kErrorStatus);
+    const uint32_t external = bus::load<uint32_t>(kExternalStatus);
+    const uint32_t normal = bus::load<uint32_t>(kNormalStatus);
+    (void)bus::load<uint32_t>(kErrorStatus);
     for (const Source& source : kNormalSources) {
         if (normal & source.bit) call::util_cb_run_list(source.list);
     }
@@ -155,7 +155,7 @@ uint32_t irq_dispatch_holly_status() {
         if (external & source.bit) call::util_cb_run_list(source.list);
     }
     set_interrupt_mask(interruptMask & 15);
-    store<uint32_t>(kEventAfter, load<uint32_t>(kEventCode));
+    bus::store<uint32_t>(kEventAfter, bus::load<uint32_t>(kEventCode));
     return 0;
 }
 }  // namespace vs2::game::engine

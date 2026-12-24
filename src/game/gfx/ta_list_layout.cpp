@@ -32,22 +32,22 @@ int32_t ta_layout_list_blocks(uint32_t opaque, uint32_t opaqueModifier, uint32_t
 
     const uint32_t sizes[kListCount] = {opaque, opaqueModifier, translucent, translucentModifier, punchThrough};
 
-    for (uint32_t list = 0; list < kListCount; ++list) store<uint32_t>(kListBytes + 4 * list, sizes[list] << 2);
+    for (uint32_t list = 0; list < kListCount; ++list) bus::store<uint32_t>(kListBytes + 4 * list, sizes[list] << 2);
 
-    uint32_t bases[kMaxSlots] = {load<uint32_t>(kListMemory), 0};
+    uint32_t bases[kMaxSlots] = {bus::load<uint32_t>(kListMemory), 0};
     for (uint32_t slot = 0; slot < slots && slot < kMaxSlots; ++slot) {
         if ((bases[slot] & kAlignMask) != 0) bases[slot] = (bases[slot] + kAlignMask) & ~kAlignMask;
         const uint32_t block = kSlotBlocks + kBlockBytes * slot;
         uint32_t usedWords = 0;
         for (uint32_t list = 0; list < kListCount; ++list) {
             const uint32_t entry = block + 4 * list;
-            if (load<uint32_t>(kSingleBuffer) == 1 && load<uint32_t>(kDirectList) == kFirstListNumber + list) {
-                store<uint32_t>(entry, kTaFifo);
+            if (bus::load<uint32_t>(kSingleBuffer) == 1 && bus::load<uint32_t>(kDirectList) == kFirstListNumber + list) {
+                bus::store<uint32_t>(entry, kTaFifo);
             } else if (sizes[list] != 0) {
-                store<uint32_t>(entry, bases[slot] + 4 * usedWords);
+                bus::store<uint32_t>(entry, bases[slot] + 4 * usedWords);
                 usedWords = (usedWords + sizes[list] + kListPadding) & ~(kListAlignWords - 1);
             } else {
-                store<uint32_t>(entry, 0);
+                bus::store<uint32_t>(entry, 0);
             }
         }
         // The next slot starts after this one's lists, counted from slot 0's base.

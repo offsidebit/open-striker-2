@@ -48,7 +48,7 @@ constexpr ListTarget kPunchThrough{16, 88};
 constexpr uint32_t kListWord(const ListTarget& list) { return 0x0C20E180 + list.gbrOffset; }
 
 uint32_t read_halfword(Sh4Ctx& cpu) {
-    const uint32_t value = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(cpu.r[4])));
+    const uint32_t value = static_cast<uint32_t>(static_cast<int32_t>(bus::load<int16_t>(cpu.r[4])));
     cpu.r[4] += 2;
     return value;
 }
@@ -61,12 +61,12 @@ float to_float(Sh4Ctx& cpu, uint32_t value) {
     return static_cast<float>(static_cast<int32_t>(cpu.fpul));
 }
 
-float inverse_255() { return load<float>(kInverse255); }
+float inverse_255() { return bus::load<float>(kInverse255); }
 
 // `mov.l @r0,r1; tst r1,r1` with r0 = 0C045CC0: T = not faded.
 bool not_faded(Sh4Ctx& cpu) {
     cpu.r[0] = kPartial;
-    cpu.r[1] = load<uint32_t>(cpu.r[0]);
+    cpu.r[1] = bus::load<uint32_t>(cpu.r[0]);
     cpu.t = cpu.r[1] == 0;
     return cpu.t;
 }
@@ -75,11 +75,11 @@ bool not_faded(Sh4Ctx& cpu) {
 void point_queues(Sh4Ctx& cpu, const ListTarget& list) {
     uint32_t* const r = cpu.r;
     r[1] = kQueueAreas;
-    r[0] = load<uint32_t>(kListSlots);
-    r[0] = load<uint32_t>(r[0] + list.slot);
+    r[0] = bus::load<uint32_t>(kListSlots);
+    r[0] = bus::load<uint32_t>(r[0] + list.slot);
     r[2] = r[0] >> 24;
-    store<uint32_t>(r[1], r[2]);
-    store<uint32_t>(r[1] + 4, r[2]);
+    bus::store<uint32_t>(r[1], r[2]);
+    bus::store<uint32_t>(r[1] + 4, r[2]);
 }
 
 // The translucent forms' changes to the header: r1 |= 1 << 25 (mov #2, shll16, shll8), r3 = its low 26 bits |
@@ -88,13 +88,13 @@ void make_translucent(Sh4Ctx& cpu) {
     uint32_t* const r = cpu.r;
     r[5] = 0x02000000u;
     r[1] |= r[5];
-    r[2] = load<uint32_t>(r[4] + 8);
-    r[3] = load<uint32_t>(r[4] + 12);
+    r[2] = bus::load<uint32_t>(r[4] + 8);
+    r[3] = bus::load<uint32_t>(r[4] + 12);
     r[5] = 0x03FFFFFFu;
     r[3] &= r[5];
     r[5] = 0x001000C0u;
     r[3] |= r[5];
-    r[5] = load<uint32_t>(kBlendMode);
+    r[5] = bus::load<uint32_t>(kBlendMode);
     r[5] = ~r[5];
     r[6] = 0xFFFFFFFCu;   // mov #-4
     r[5] &= r[6];
@@ -108,12 +108,12 @@ void store_short_header(Sh4Ctx& cpu, bool textured) {
     uint32_t* const r = cpu.r;
     cpu.rbank[3] = r[12];
     r[12] = r[0];
-    store<uint32_t>(r[12] + 0, r[1]);
+    bus::store<uint32_t>(r[12] + 0, r[1]);
     r[4] += 20;
-    store<uint32_t>(r[12] + 4, r[2]);
+    bus::store<uint32_t>(r[12] + 4, r[2]);
     if (textured) r[5] += r[7];
-    store<uint32_t>(r[12] + 8, r[3]);
-    store<uint32_t>(r[12] + 12, r[5]);
+    bus::store<uint32_t>(r[12] + 8, r[3]);
+    bus::store<uint32_t>(r[12] + 12, r[5]);
     mem_pref(r[12]);
     r[12] += 32;
 }
@@ -125,33 +125,33 @@ void short_header(Sh4Ctx& cpu, const ListTarget& list, bool textured) {
     if (not_faded(cpu)) {
         point_queues(cpu, list);
         if (textured) {
-            r[0] = load<uint32_t>(cpu.gbr + kGbrTextureBase);
+            r[0] = bus::load<uint32_t>(cpu.gbr + kGbrTextureBase);
             r[7] = r[0];
         }
-        r[0] = load<uint32_t>(cpu.gbr + list.gbrOffset);
+        r[0] = bus::load<uint32_t>(cpu.gbr + list.gbrOffset);
         r[12] = kListWord(list);
-        r[1] = load<uint32_t>(r[4] + 4);
+        r[1] = bus::load<uint32_t>(r[4] + 4);
         r[5] = kHeaderMask;
         r[1] &= r[5];
-        r[2] = load<uint32_t>(r[4] + 8);
-        r[3] = load<uint32_t>(r[4] + 12);
-        r[5] = load<uint32_t>(r[4] + 16);
+        r[2] = bus::load<uint32_t>(r[4] + 8);
+        r[3] = bus::load<uint32_t>(r[4] + 12);
+        r[5] = bus::load<uint32_t>(r[4] + 16);
         store_short_header(cpu, textured);
         return;
     }
     // 0C046380 / 0C046760: the translucent list.
     point_queues(cpu, kTranslucent);
     if (textured) {
-        r[0] = load<uint32_t>(cpu.gbr + kGbrTextureBase);
+        r[0] = bus::load<uint32_t>(cpu.gbr + kGbrTextureBase);
         r[7] = r[0];
     }
-    r[0] = load<uint32_t>(cpu.gbr + kTranslucent.gbrOffset);
+    r[0] = bus::load<uint32_t>(cpu.gbr + kTranslucent.gbrOffset);
     r[12] = kListWord(kTranslucent);
-    r[1] = load<uint32_t>(r[4] + 4);
+    r[1] = bus::load<uint32_t>(r[4] + 4);
     make_translucent(cpu);
     r[5] = kHeaderMask;
     r[1] &= r[5];
-    r[5] = load<uint32_t>(r[4] + 16);
+    r[5] = bus::load<uint32_t>(r[4] + 16);
     store_short_header(cpu, textured);
 }
 
@@ -159,25 +159,25 @@ void short_header(Sh4Ctx& cpu, const ListTarget& list, bool textured) {
 // after the first store.
 void store_header_words(Sh4Ctx& cpu) {
     uint32_t* const r = cpu.r;
-    store<uint32_t>(r[0] + 0, r[1]);
+    bus::store<uint32_t>(r[0] + 0, r[1]);
     r[5] += r[7];
-    store<uint32_t>(r[0] + 4, r[2]);
+    bus::store<uint32_t>(r[0] + 4, r[2]);
     r[2] = 32;
-    store<uint32_t>(r[0] + 8, r[3]);
-    store<uint32_t>(r[0] + 12, r[5]);
+    bus::store<uint32_t>(r[0] + 8, r[3]);
+    bus::store<uint32_t>(r[0] + 12, r[5]);
     cpu.t = (r[1] & r[2]) == 0;
 }
 
 void copy_colours(Sh4Ctx& cpu, uint32_t from, uint32_t to) {
     uint32_t* const r = cpu.r;
-    r[1] = load<uint32_t>(r[12] + from);
-    r[2] = load<uint32_t>(r[12] + from + 4);
-    r[3] = load<uint32_t>(r[12] + from + 8);
-    r[5] = load<uint32_t>(r[12] + from + 12);
-    store<uint32_t>(r[0] + to, r[1]);
-    store<uint32_t>(r[0] + to + 4, r[2]);
-    store<uint32_t>(r[0] + to + 8, r[3]);
-    store<uint32_t>(r[0] + to + 12, r[5]);
+    r[1] = bus::load<uint32_t>(r[12] + from);
+    r[2] = bus::load<uint32_t>(r[12] + from + 4);
+    r[3] = bus::load<uint32_t>(r[12] + from + 8);
+    r[5] = bus::load<uint32_t>(r[12] + from + 12);
+    bus::store<uint32_t>(r[0] + to, r[1]);
+    bus::store<uint32_t>(r[0] + to + 4, r[2]);
+    bus::store<uint32_t>(r[0] + to + 8, r[3]);
+    bus::store<uint32_t>(r[0] + to + 12, r[5]);
 }
 
 void finish_header(Sh4Ctx& cpu, uint32_t listWord) {
@@ -194,33 +194,33 @@ void finish_header(Sh4Ctx& cpu, uint32_t listWord) {
 void faded_textured_header(Sh4Ctx& cpu) {
     uint32_t* const r = cpu.r;
     point_queues(cpu, kTranslucent);
-    r[0] = load<uint32_t>(cpu.gbr + kGbrTextureBase);
+    r[0] = bus::load<uint32_t>(cpu.gbr + kGbrTextureBase);
     r[7] = r[0];
-    r[0] = load<uint32_t>(cpu.gbr + kTranslucent.gbrOffset);
-    r[1] = load<uint32_t>(r[4] + 4);
+    r[0] = bus::load<uint32_t>(cpu.gbr + kTranslucent.gbrOffset);
+    r[1] = bus::load<uint32_t>(r[4] + 4);
     make_translucent(cpu);
     r[12] = kColourBlock;
-    r[5] = load<uint32_t>(r[4] + 16);
+    r[5] = bus::load<uint32_t>(r[4] + 16);
     store_header_words(cpu);
     mem_pref(r[0]);
     if (!cpu.t) {
         r[1] = kFadeWord;
-        r[6] = load<uint32_t>(r[1]);
+        r[6] = bus::load<uint32_t>(r[1]);
         r[0] += 32;
-        r[2] = load<uint32_t>(r[12] + 4);
-        r[3] = load<uint32_t>(r[12] + 8);
-        r[5] = load<uint32_t>(r[12] + 12);
-        store<uint32_t>(r[0] + 0, r[6]);
-        store<uint32_t>(r[0] + 4, r[2]);
-        store<uint32_t>(r[0] + 8, r[3]);
-        store<uint32_t>(r[0] + 12, r[5]);
-        r[2] = load<uint32_t>(r[12] + 20);
-        r[3] = load<uint32_t>(r[12] + 24);
-        r[5] = load<uint32_t>(r[12] + 28);
-        store<uint32_t>(r[0] + 16, r[6]);
-        store<uint32_t>(r[0] + 20, r[2]);
-        store<uint32_t>(r[0] + 24, r[3]);
-        store<uint32_t>(r[0] + 28, r[5]);
+        r[2] = bus::load<uint32_t>(r[12] + 4);
+        r[3] = bus::load<uint32_t>(r[12] + 8);
+        r[5] = bus::load<uint32_t>(r[12] + 12);
+        bus::store<uint32_t>(r[0] + 0, r[6]);
+        bus::store<uint32_t>(r[0] + 4, r[2]);
+        bus::store<uint32_t>(r[0] + 8, r[3]);
+        bus::store<uint32_t>(r[0] + 12, r[5]);
+        r[2] = bus::load<uint32_t>(r[12] + 20);
+        r[3] = bus::load<uint32_t>(r[12] + 24);
+        r[5] = bus::load<uint32_t>(r[12] + 28);
+        bus::store<uint32_t>(r[0] + 16, r[6]);
+        bus::store<uint32_t>(r[0] + 20, r[2]);
+        bus::store<uint32_t>(r[0] + 24, r[3]);
+        bus::store<uint32_t>(r[0] + 28, r[5]);
         mem_pref(r[0]);
     }
     finish_header(cpu, kListWord(kTranslucent));
@@ -231,35 +231,35 @@ void textured_header_opaque(Sh4Ctx& cpu) {
     uint32_t* const r = cpu.r;
     if (!not_faded(cpu)) return faded_textured_header(cpu);
     point_queues(cpu, kOpaque);
-    r[0] = load<uint32_t>(cpu.gbr + kGbrTextureBase);
+    r[0] = bus::load<uint32_t>(cpu.gbr + kGbrTextureBase);
     r[7] = r[0];
-    r[0] = load<uint32_t>(cpu.gbr + kOpaque.gbrOffset);
-    r[1] = load<uint32_t>(r[4] + 4);
-    r[2] = load<uint32_t>(r[4] + 8);
-    r[3] = load<uint32_t>(r[4] + 12);
-    r[5] = load<uint32_t>(r[4] + 16);
+    r[0] = bus::load<uint32_t>(cpu.gbr + kOpaque.gbrOffset);
+    r[1] = bus::load<uint32_t>(r[4] + 4);
+    r[2] = bus::load<uint32_t>(r[4] + 8);
+    r[3] = bus::load<uint32_t>(r[4] + 12);
+    r[5] = bus::load<uint32_t>(r[4] + 16);
     r[12] = kColourBlock;
     store_header_words(cpu);
-    r[1] = load<uint32_t>(r[12] + 0);
-    r[2] = load<uint32_t>(r[12] + 4);
-    r[3] = load<uint32_t>(r[12] + 8);
-    r[5] = load<uint32_t>(r[12] + 12);
+    r[1] = bus::load<uint32_t>(r[12] + 0);
+    r[2] = bus::load<uint32_t>(r[12] + 4);
+    r[3] = bus::load<uint32_t>(r[12] + 8);
+    r[5] = bus::load<uint32_t>(r[12] + 12);
     if (!cpu.t) {
         mem_pref(r[0]);
         r[0] += 32;
-        store<uint32_t>(r[0] + 0, r[1]);
-        store<uint32_t>(r[0] + 4, r[2]);
-        store<uint32_t>(r[0] + 8, r[3]);
-        store<uint32_t>(r[0] + 12, r[5]);
-        r[1] = load<uint32_t>(r[12] + 16);
-        r[2] = load<uint32_t>(r[12] + 20);
-        r[3] = load<uint32_t>(r[12] + 24);
-        r[5] = load<uint32_t>(r[12] + 28);
+        bus::store<uint32_t>(r[0] + 0, r[1]);
+        bus::store<uint32_t>(r[0] + 4, r[2]);
+        bus::store<uint32_t>(r[0] + 8, r[3]);
+        bus::store<uint32_t>(r[0] + 12, r[5]);
+        r[1] = bus::load<uint32_t>(r[12] + 16);
+        r[2] = bus::load<uint32_t>(r[12] + 20);
+        r[3] = bus::load<uint32_t>(r[12] + 24);
+        r[5] = bus::load<uint32_t>(r[12] + 28);
     }
-    store<uint32_t>(r[0] + 16, r[1]);
-    store<uint32_t>(r[0] + 20, r[2]);
-    store<uint32_t>(r[0] + 24, r[3]);
-    store<uint32_t>(r[0] + 28, r[5]);
+    bus::store<uint32_t>(r[0] + 16, r[1]);
+    bus::store<uint32_t>(r[0] + 20, r[2]);
+    bus::store<uint32_t>(r[0] + 24, r[3]);
+    bus::store<uint32_t>(r[0] + 28, r[5]);
     mem_pref(r[0]);
     finish_header(cpu, kListWord(kOpaque));
 }
@@ -269,14 +269,14 @@ void textured_header_other(Sh4Ctx& cpu, const ListTarget& list) {
     uint32_t* const r = cpu.r;
     if (!not_faded(cpu)) return faded_textured_header(cpu);
     point_queues(cpu, list);
-    r[0] = load<uint32_t>(cpu.gbr + kGbrTextureBase);
+    r[0] = bus::load<uint32_t>(cpu.gbr + kGbrTextureBase);
     r[7] = r[0];
-    r[0] = load<uint32_t>(cpu.gbr + list.gbrOffset);
-    r[1] = load<uint32_t>(r[4] + 4);
-    r[2] = load<uint32_t>(r[4] + 8);
-    r[3] = load<uint32_t>(r[4] + 12);
+    r[0] = bus::load<uint32_t>(cpu.gbr + list.gbrOffset);
+    r[1] = bus::load<uint32_t>(r[4] + 4);
+    r[2] = bus::load<uint32_t>(r[4] + 8);
+    r[3] = bus::load<uint32_t>(r[4] + 12);
     r[12] = kColourBlock;
-    r[5] = load<uint32_t>(r[4] + 16);
+    r[5] = bus::load<uint32_t>(r[4] + 16);
     store_header_words(cpu);
     mem_pref(r[0]);
     if (!cpu.t) {
@@ -316,16 +316,16 @@ void mesh_material_lit(Sh4Ctx& cpu) {
     f[7] = inverse_255();
     r[5] = read_halfword(cpu);
     r[6] = read_halfword(cpu);
-    f[4] = load<float>(r[2]);
+    f[4] = bus::load<float>(r[2]);
     r[2] += 4;
-    f[5] = load<float>(r[2]);
+    f[5] = bus::load<float>(r[2]);
     r[2] += 4;
-    f[6] = load<float>(r[2]);
+    f[6] = bus::load<float>(r[2]);
     r[0] = (r[5] << 16) | (r[5] >> 16);   // swap.w r5,r0
     f[4] = f[4] * f[7];
     r[0] = (r[6] << 16) | (r[0] >> 16);   // xtrct r6,r0
     f[5] = f[5] * f[7];
-    store<uint32_t>(cpu.gbr + kGbrMaterialWord, r[0]);
+    bus::store<uint32_t>(cpu.gbr + kGbrMaterialWord, r[0]);
     f[6] = f[6] * f[7];
     r[1] = kColourOut + 12;
     r[2] = low_byte(r[5]);
@@ -339,16 +339,16 @@ void mesh_material_lit(Sh4Ctx& cpu) {
     r[6] >>= 8;
     f[1] = f[1] * f[5];
     r[6] = low_byte(r[6]);
-    store<float>(r[1], f[0]);
+    bus::store<float>(r[1], f[0]);
     f[2] = f[2] * f[6];
     f[0] = to_float(cpu, r[6]);
     r[1] -= 4;
-    store<float>(r[1], f[1]);
+    bus::store<float>(r[1], f[1]);
     f[0] = f[0] * f[7];
     r[1] -= 4;
-    store<float>(r[1], f[2]);
+    bus::store<float>(r[1], f[2]);
     r[1] -= 4;
-    store<float>(r[1], f[0]);
+    bus::store<float>(r[1], f[0]);
 }
 
 // gfx_mtx_leaf_29 (first table, entry 13): bytes 0, 1, 2 of the command's two halfwords times the light colour's
@@ -362,11 +362,11 @@ void mesh_material_lit_second(Sh4Ctx& cpu) {
     r[4] += 4;
     f[7] = inverse_255();
     r[1] = kColourOut + 28;
-    f[4] = load<float>(r[2]);
+    f[4] = bus::load<float>(r[2]);
     r[2] += 4;
-    f[5] = load<float>(r[2]);
+    f[5] = bus::load<float>(r[2]);
     r[2] += 4;
-    f[6] = load<float>(r[2]);
+    f[6] = bus::load<float>(r[2]);
     r[5] = read_halfword(cpu);
     f[4] = f[4] * f[7];
     r[6] = read_halfword(cpu);
@@ -381,12 +381,12 @@ void mesh_material_lit_second(Sh4Ctx& cpu) {
     r[6] = low_byte(r[6]);
     f[2] = to_float(cpu, r[6]);
     f[1] = f[1] * f[5];
-    store<float>(r[1], f[0]);
+    bus::store<float>(r[1], f[0]);
     f[2] = f[2] * f[4];
     r[1] -= 4;
-    store<float>(r[1], f[1]);
+    bus::store<float>(r[1], f[1]);
     r[1] -= 4;
-    store<float>(r[1], f[2]);
+    bus::store<float>(r[1], f[2]);
 }
 
 // gfx_mtx_leaf_31 (second table, entry 12): the first halfword twice into GBR + 96; its bytes and the second's low
@@ -401,7 +401,7 @@ void mesh_material_plain(Sh4Ctx& cpu) {
     r[0] = (r[5] << 16) | (r[5] >> 16);   // swap.w r5,r0
     r[0] = (r[5] << 16) | (r[0] >> 16);   // xtrct r5,r0 (the original's: the first halfword in both halves)
     r[2] = low_byte(r[5]);
-    store<uint32_t>(cpu.gbr + kGbrMaterialWord, r[0]);
+    bus::store<uint32_t>(cpu.gbr + kGbrMaterialWord, r[0]);
     r[0] = kInverse255;
     r[5] >>= 8;
     r[5] = low_byte(r[5]);
@@ -417,14 +417,14 @@ void mesh_material_plain(Sh4Ctx& cpu) {
     f[1] = f[1] * f[7];
     f[4] = to_float(cpu, r[6]);
     f[2] = f[2] * f[7];
-    store<float>(r[1], f[0]);
+    bus::store<float>(r[1], f[0]);
     f[4] = f[4] * f[7];
     r[1] -= 4;
-    store<float>(r[1], f[1]);
+    bus::store<float>(r[1], f[1]);
     r[1] -= 4;
-    store<float>(r[1], f[2]);
+    bus::store<float>(r[1], f[2]);
     r[1] -= 4;
-    store<float>(r[1], f[4]);
+    bus::store<float>(r[1], f[4]);
 }
 
 // gfx_mtx_leaf_22 (second table, entry 13): bytes 0, 1 of the first halfword and byte 0 of the second times 1/255
@@ -449,11 +449,11 @@ void mesh_material_plain_second(Sh4Ctx& cpu) {
     f[0] = f[0] * f[7];
     f[1] = f[1] * f[7];
     f[2] = f[2] * f[7];
-    store<float>(r[1], f[0]);
+    bus::store<float>(r[1], f[0]);
     r[1] -= 4;
-    store<float>(r[1], f[1]);
+    bus::store<float>(r[1], f[1]);
     r[1] -= 4;
-    store<float>(r[1], f[2]);
+    bus::store<float>(r[1], f[2]);
 }
 
 // gfx_mtx_leaf_56 (second table, entry 14): four halfwords. The first two are packed into GBR + 96 and their bytes
@@ -472,7 +472,7 @@ void mesh_material_alpha(Sh4Ctx& cpu) {
     r[0] = (r[5] << 16) | (r[5] >> 16);   // swap.w r5,r0
     r[0] = (r[6] << 16) | (r[0] >> 16);   // xtrct r6,r0
     r[2] = low_byte(r[5]);
-    store<uint32_t>(cpu.gbr + kGbrMaterialWord, r[0]);
+    bus::store<uint32_t>(cpu.gbr + kGbrMaterialWord, r[0]);
     r[5] >>= 8;
     cpu.fpul = r[2];
     r[5] = low_byte(r[5]);
@@ -490,39 +490,39 @@ void mesh_material_alpha(Sh4Ctx& cpu) {
     f[4] = to_float(cpu, r[6]);
     r[0] = kAlphaWord;
     r[6] <<= 24;
-    store<uint32_t>(r[0], r[6]);
+    bus::store<uint32_t>(r[0], r[6]);
     r[0] = kAlphaFloat;
-    store<float>(r[0], f[4]);
+    bus::store<float>(r[0], f[4]);
     r[6] = read_halfword(cpu);
     f[1] = f[1] * f[7];
     r[2] = low_byte(r[5]);
     f[2] = f[2] * f[7];
     cpu.fpul = r[2];
     f[4] = f[4] * f[7];
-    store<float>(r[1], f[0]);
+    bus::store<float>(r[1], f[0]);
     f[0] = static_cast<float>(static_cast<int32_t>(cpu.fpul));
     r[5] >>= 8;
     r[1] -= 4;
-    store<float>(r[1], f[1]);
+    bus::store<float>(r[1], f[1]);
     r[5] = low_byte(r[5]);
     cpu.fpul = r[5];
     r[6] = low_byte(r[6]);
     f[1] = static_cast<float>(static_cast<int32_t>(cpu.fpul));
     r[1] -= 4;
-    store<float>(r[1], f[2]);
+    bus::store<float>(r[1], f[2]);
     cpu.fpul = r[6];
     r[1] -= 4;
-    store<float>(r[1], f[4]);
+    bus::store<float>(r[1], f[4]);
     f[2] = static_cast<float>(static_cast<int32_t>(cpu.fpul));
     r[1] += 28;
     f[0] = f[0] * f[7];
     f[1] = f[1] * f[7];
     f[2] = f[2] * f[7];
-    store<float>(r[1], f[0]);
+    bus::store<float>(r[1], f[0]);
     r[1] -= 4;
-    store<float>(r[1], f[1]);
+    bus::store<float>(r[1], f[1]);
     r[1] -= 4;
-    store<float>(r[1], f[2]);
+    bus::store<float>(r[1], f[2]);
 }
 
 }  // namespace vs2::game::gfx

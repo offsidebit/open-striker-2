@@ -39,21 +39,21 @@ constexpr uint32_t kSlotLimits = 36;                             // one word per
 constexpr uint32_t kSlotStride = 32, kSlotCount = 2;
 constexpr uint32_t kLowerStart = 0x0C23AAD4, kLowerEnd = 0x0C23AAD8, kUpperEnd = 0x0C23AAE0, kUpperStart = 0x0C23AAE4;
 
-uint32_t counter(uint32_t field) { return load<uint32_t>(kCounters + field); }
-void set_counter(uint32_t field, uint32_t value) { store<uint32_t>(kCounters + field, value); }
+uint32_t counter(uint32_t field) { return bus::load<uint32_t>(kCounters + field); }
+void set_counter(uint32_t field, uint32_t value) { bus::store<uint32_t>(kCounters + field, value); }
 
 }  // namespace
 
 // gfx_indirect_dispatch_pointer: reports `code` to the callback at 0C23A8CC. The original pushes r4 and pops it
 // in the jump's delay slot, so the word is left just below the stack pointer.
 uint32_t gfx_indirect_dispatch_pointer(uint32_t code) {
-    store<uint32_t>(g_cpu.r[15] - 4, code);
-    return tail_call_game<uint32_t>(load<uint32_t>(kEventCallback), code);
+    bus::store<uint32_t>(g_cpu.r[15] - 4, code);
+    return tail_call_game<uint32_t>(bus::load<uint32_t>(kEventCallback), code);
 }
 
 // gfx_ta_dma_key_idle_wait: 0 when no tile accelerator DMA tagged with the frame's key is pending, else 13.
 uint32_t gfx_ta_dma_key_idle_wait() {
-    return call::ta_dma_key_idle(load<uint32_t>(kDmaKey)) == 1 ? 0 : kDmaBusy;
+    return call::ta_dma_key_idle(bus::load<uint32_t>(kDmaKey)) == 1 ? 0 : kDmaBusy;
 }
 
 // gfx_frame_dispatch_step: after a buffer overflow of `kind` 0 or 1, moves the boundary of each frame slot's two
@@ -66,9 +66,9 @@ uint32_t gfx_frame_dispatch_step(uint32_t kind) {
     if (kind == 0) {
         for (uint32_t i = 0;;) {
             const uint32_t slot = kSlotStride * i;
-            if (load<uint32_t>(kUpperStart + slot) + kGrowStep < load<uint32_t>(kLowerStart + slot) - kLowerMargin) {
-                store<uint32_t>(kUpperStart + slot, load<uint32_t>(kUpperStart + slot) + kGrowStep);
-                store<uint32_t>(kLowerEnd + slot, load<uint32_t>(kUpperStart + slot) + kLowerMargin);
+            if (bus::load<uint32_t>(kUpperStart + slot) + kGrowStep < bus::load<uint32_t>(kLowerStart + slot) - kLowerMargin) {
+                bus::store<uint32_t>(kUpperStart + slot, bus::load<uint32_t>(kUpperStart + slot) + kGrowStep);
+                bus::store<uint32_t>(kLowerEnd + slot, bus::load<uint32_t>(kUpperStart + slot) + kLowerMargin);
                 set_counter(kKind0Count, 0);
             } else if (counter(kKind0Count) > 0) {
                 call::gfx_indirect_dispatch_pointer(kReportOverflow);
@@ -79,11 +79,11 @@ uint32_t gfx_frame_dispatch_step(uint32_t kind) {
     } else if (kind == 1) {
         for (uint32_t i = 0;;) {
             const uint32_t slot = kSlotStride * i;
-            if (load<uint32_t>(kLowerEnd + slot) - kShrinkStep > load<uint32_t>(kUpperEnd + slot) + kUpperMargin) {
-                const uint32_t limit = load<uint32_t>(kCounters + kSlotLimits + 4 * i);
-                if (limit < load<uint32_t>(kLowerEnd + slot) - kShrinkStep) {
-                    store<uint32_t>(kLowerEnd + slot, load<uint32_t>(kLowerEnd + slot) - kShrinkStep);
-                    store<uint32_t>(kUpperStart + slot, load<uint32_t>(kLowerEnd + slot) - kLowerMargin);
+            if (bus::load<uint32_t>(kLowerEnd + slot) - kShrinkStep > bus::load<uint32_t>(kUpperEnd + slot) + kUpperMargin) {
+                const uint32_t limit = bus::load<uint32_t>(kCounters + kSlotLimits + 4 * i);
+                if (limit < bus::load<uint32_t>(kLowerEnd + slot) - kShrinkStep) {
+                    bus::store<uint32_t>(kLowerEnd + slot, bus::load<uint32_t>(kLowerEnd + slot) - kShrinkStep);
+                    bus::store<uint32_t>(kUpperStart + slot, bus::load<uint32_t>(kLowerEnd + slot) - kLowerMargin);
                 }
                 set_counter(kKind1Count, 0);
             } else if (counter(kKind1Count) > kShrinkReportAbove) {
@@ -100,10 +100,10 @@ uint32_t gfx_frame_dispatch_step(uint32_t kind) {
 // gfx_vblank_set_mode4 (SB_ISTERR bit 2): acknowledges it, counts it, marks the slot being rendered as overflowed
 // and, when boundaries may move, counts again and moves them (kind 0). Returns 0.
 uint32_t gfx_ta_error_bit2() {
-    store<uint32_t>(kErrorStatus, kErrorBit2);
+    bus::store<uint32_t>(kErrorStatus, kErrorBit2);
     set_counter(kBit2Count, counter(kBit2Count) + 1);
-    store<int32_t>(kSlotStates + 4 * load<uint32_t>(kCurrentSlot), kSlotOverflowed);
-    if (load<int32_t>(kDirection) == 1) {
+    bus::store<int32_t>(kSlotStates + 4 * bus::load<uint32_t>(kCurrentSlot), kSlotOverflowed);
+    if (bus::load<int32_t>(kDirection) == 1) {
         set_counter(kKind0Count, counter(kKind0Count) + 1);
         call::gfx_frame_dispatch_step(0u);
     }
@@ -113,9 +113,9 @@ uint32_t gfx_ta_error_bit2() {
 // gfx_vblank_set_mode8 (SB_ISTERR bit 3): acknowledges it, counts it and, when boundaries may move, counts again
 // and moves them (kind 1). Returns 0.
 uint32_t gfx_ta_error_bit3() {
-    store<uint32_t>(kErrorStatus, kErrorBit3);
+    bus::store<uint32_t>(kErrorStatus, kErrorBit3);
     set_counter(kBit3Count, counter(kBit3Count) + 1);
-    if (load<int32_t>(kDirection) == 1) {
+    if (bus::load<int32_t>(kDirection) == 1) {
         set_counter(kKind1Count, counter(kKind1Count) + 1);
         call::gfx_frame_dispatch_step(1u);
     }
@@ -125,9 +125,9 @@ uint32_t gfx_ta_error_bit3() {
 // gfx_vblank_set_mode2 (SB_ISTERR bit 1): acknowledges it; when no render had started, raises event bit 4. Clears
 // the render-started word and returns 0.
 uint32_t gfx_ta_error_bit1() {
-    store<uint32_t>(kErrorStatus, kErrorBit1);
-    if (load<uint32_t>(kRenderStarted) == 0) store<uint32_t>(kEventFlags, load<uint32_t>(kEventFlags) | kEventBit4);
-    store<uint32_t>(kRenderStarted, 0u);
+    bus::store<uint32_t>(kErrorStatus, kErrorBit1);
+    if (bus::load<uint32_t>(kRenderStarted) == 0) bus::store<uint32_t>(kEventFlags, bus::load<uint32_t>(kEventFlags) | kEventBit4);
+    bus::store<uint32_t>(kRenderStarted, 0u);
     return 0;
 }
 
@@ -147,11 +147,11 @@ uint32_t border_colour(uint32_t kind, uint32_t previous) {
 // the stack - and stops: the originals end in a branch to themselves, the interrupt safe point at `loopHead`.
 [[noreturn]] void paint_border_and_hang(Sh4Ctx& cpu, uint32_t returnAddress, uint32_t loopHead) {
     constexpr uint32_t kSetRegister0x40 = 0x0C04AF56;
-    const uint32_t colour = load<uint32_t>(cpu.r[14]);
+    const uint32_t colour = bus::load<uint32_t>(cpu.r[14]);
     cpu.r[2] = colour;
     cpu.r[3] = kSetRegister0x40;
     cpu.r[15] -= 4;
-    store<uint32_t>(cpu.r[15], colour);
+    bus::store<uint32_t>(cpu.r[15], colour);
     jump_to_subroutine(kSetRegister0x40, returnAddress);
     cpu.r[15] += 4;
     for (;;) loop_back_edge(loopHead);
@@ -163,7 +163,7 @@ NeverReturns gfx_border_colour_hang(Sh4Ctx& cpu) {
     cpu.r[15] -= 4;
     cpu.r[14] = cpu.r[15];
     cpu.r[0] = cpu.r[4];
-    store<uint32_t>(cpu.r[14], border_colour(cpu.r[4], load<uint32_t>(cpu.r[14])));
+    bus::store<uint32_t>(cpu.r[14], border_colour(cpu.r[4], bus::load<uint32_t>(cpu.r[14])));
     paint_border_and_hang(cpu, 0x0C04A0EC, 0x0C04A0EE);
 }
 
@@ -171,14 +171,14 @@ NeverReturns gfx_border_colour_hang(Sh4Ctx& cpu) {
 // the colour slot above it.
 NeverReturns gfx_select_border_colour_by_index(Sh4Ctx& cpu) {
     cpu.r[15] -= 4;
-    store<uint32_t>(cpu.r[15], cpu.r[14]);
+    bus::store<uint32_t>(cpu.r[15], cpu.r[14]);
     cpu.r[15] -= 4;
-    store<uint32_t>(cpu.r[15], cpu.pr);
+    bus::store<uint32_t>(cpu.r[15], cpu.pr);
     cpu.r[15] -= 8;
     cpu.r[0] = cpu.r[4];
-    store<uint32_t>(cpu.r[15], cpu.r[4]);
+    bus::store<uint32_t>(cpu.r[15], cpu.r[4]);
     cpu.r[14] = cpu.r[15] + 4;
-    store<uint32_t>(cpu.r[14], border_colour(cpu.r[4], load<uint32_t>(cpu.r[14])));
+    bus::store<uint32_t>(cpu.r[14], border_colour(cpu.r[4], bus::load<uint32_t>(cpu.r[14])));
     paint_border_and_hang(cpu, 0x0C026B4C, 0x0C026B4E);
 }
 

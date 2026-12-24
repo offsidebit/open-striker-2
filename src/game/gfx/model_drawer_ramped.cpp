@@ -136,12 +136,12 @@ uint32_t swap_halves(uint32_t x) { return (x << 16) | (x >> 16); }
 // Store-queue (or ring) writes: a register pair moved with a 64-bit `fmov` writes the first register at the lower
 // address. The words go out to the tile accelerator only when the block is flushed with `pref` (mem_pref).
 void put_pair(uint32_t address, float first, float second) {
-    store<float>(address, first);
-    store<float>(address + 4, second);
+    bus::store<float>(address, first);
+    bus::store<float>(address + 4, second);
 }
 void put_word_pair(uint32_t address, uint32_t first, uint32_t second) {
-    store<uint32_t>(address, first);
-    store<uint32_t>(address + 4, second);
+    bus::store<uint32_t>(address, first);
+    bus::store<uint32_t>(address + 4, second);
 }
 
 // The 64-byte frame on the game's stack. The sub-drawers read it through their caller's stack pointer.
@@ -507,8 +507,8 @@ bool RampedModelDrawer::draw_mesh(MeshHeader& header) {
     listOffset_ = listOffset;
     listWrite_ = load<uint32_t>(listTable_ + listOffset_);
     if (!sameList) {
-        store<uint32_t>(kQueueAreaControl0, listWrite_ >> kQueueAreaShift);
-        store<uint32_t>(kQueueAreaControl1, listWrite_ >> kQueueAreaShift);
+        bus::store<uint32_t>(kQueueAreaControl0, listWrite_ >> kQueueAreaShift);
+        bus::store<uint32_t>(kQueueAreaControl1, listWrite_ >> kQueueAreaShift);
     }
     cursor_ = mesh + 32;
     queue_ = kStoreQueueBase | (listWrite_ & kStoreQueueOffsetMask);
@@ -644,7 +644,7 @@ bool RampedModelDrawer::draw_mesh(MeshHeader& header) {
 // mode 2, which reuse the last face colour, get the right one.
 bool RampedModelDrawer::cull_mesh(MeshHeader& header, uint32_t mesh, float fade) {
     const uint32_t bodyBytes = load<uint32_t>(mesh + 76);
-    store<uint32_t>(queue_, header.pcw);
+    bus::store<uint32_t>(queue_, header.pcw);
     const uint32_t next = mesh + 80 + bodyBytes;
     const uint32_t nextPcw = load<uint32_t>(next);
     cursor_ = next + 4;
@@ -660,9 +660,9 @@ bool RampedModelDrawer::cull_mesh(MeshHeader& header, uint32_t mesh, float fade)
             submit_header(out);
             queue_ += 2 * kBlockBytes;
         } else {
-            store<uint32_t>(queue_ + 4, 0);
-            store<uint32_t>(queue_ + 8, 0);
-            store<uint32_t>(queue_ + 12, 0);
+            bus::store<uint32_t>(queue_ + 4, 0);
+            bus::store<uint32_t>(queue_ + 8, 0);
+            bus::store<uint32_t>(queue_ + 12, 0);
             mem_pref(queue_);
             put_face_colours(queue_ + kBlockBytes, c);
             mem_pref(queue_ + kBlockBytes);

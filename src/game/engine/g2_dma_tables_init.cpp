@@ -50,17 +50,17 @@ private:
     uint32_t saved_[7];
 };
 
-uint32_t state() { return load<uint32_t>(kStatePointer); }
+uint32_t state() { return bus::load<uint32_t>(kStatePointer); }
 
 // Clears one channel entry the way the original does: index at +0, then the words +40, +44, +48, +4 .. +20, the
 // idle state at +24 and +28, +32 - every store re-reads the block pointer.
 void clear_channel(uint32_t channel, uint32_t entryOffset) {
     constexpr uint32_t kZeroedFirst[] = {40, 44, 48, 4, 8, 12, 16, 20};
-    store<uint32_t>(state() + kFirstChannel + entryOffset, channel);
-    for (const uint32_t offset : kZeroedFirst) store<uint32_t>(state() + kFirstChannel + entryOffset + offset, 0);
-    store<uint32_t>(state() + kFirstChannel + entryOffset + kChannelState, kChannelIdle);
-    store<uint32_t>(state() + kFirstChannel + entryOffset + 28, 0);
-    store<uint32_t>(state() + kFirstChannel + entryOffset + 32, 0);
+    bus::store<uint32_t>(state() + kFirstChannel + entryOffset, channel);
+    for (const uint32_t offset : kZeroedFirst) bus::store<uint32_t>(state() + kFirstChannel + entryOffset + offset, 0);
+    bus::store<uint32_t>(state() + kFirstChannel + entryOffset + kChannelState, kChannelIdle);
+    bus::store<uint32_t>(state() + kFirstChannel + entryOffset + 28, 0);
+    bus::store<uint32_t>(state() + kFirstChannel + entryOffset + 32, 0);
 }
 
 }  // namespace
@@ -69,21 +69,21 @@ uint32_t init_g2_dma_tables() {
     constexpr uint32_t kFrameBytes = 36;  // r14..r8, pr, then the channel being set up
     const CalleeSavedRegisters calleeSaved;
     GuestFrame frame(kFrameBytes);
-    for (int reg = 14, offset = 32; reg >= 8; --reg, offset -= 4) store<uint32_t>(frame[offset], g_cpu.r[reg]);
-    store<uint32_t>(frame[4], g_cpu.pr);
+    for (int reg = 14, offset = 32; reg >= 8; --reg, offset -= 4) bus::store<uint32_t>(frame[offset], g_cpu.r[reg]);
+    bus::store<uint32_t>(frame[4], g_cpu.pr);
 
     const uint32_t block = kStateArea & kAlignMask;
     g_cpu.r[14] = kStatePointer;
-    store<uint32_t>(kStatePointer, block);
+    bus::store<uint32_t>(kStatePointer, block);
     call::mem_set_bytes(block, 0u, kStateBytes);
 
     g_cpu.r[8] = kChannelBytes;
     g_cpu.r[9] = kChannels;
     g_cpu.r[10] = kChannelIdle;
     g_cpu.r[13] = 0;
-    store<uint32_t>(state(), kRegisterBase);
-    store<uint32_t>(state() + kEnabled, 1);
-    store<uint32_t>(state() + kWord216, 0);
+    bus::store<uint32_t>(state(), kRegisterBase);
+    bus::store<uint32_t>(state() + kEnabled, 1);
+    bus::store<uint32_t>(state() + kWord216, 0);
     for (uint32_t channel = 0;;) {
         const uint32_t entryOffset = multiply_32(kChannelBytes, channel);
         g_cpu.r[11] = channel;
@@ -93,28 +93,28 @@ uint32_t init_g2_dma_tables() {
         const uint32_t word = 4 * channel;
         ++channel;
         g_cpu.r[11] = channel;
-        store<uint32_t>(state() + kChannelWordsA + word, 0);
-        store<uint32_t>(state() + kChannelWordsC + word, 0);
-        store<uint32_t>(state() + kChannelWordsB + word, 0);
+        bus::store<uint32_t>(state() + kChannelWordsA + word, 0);
+        bus::store<uint32_t>(state() + kChannelWordsC + word, 0);
+        bus::store<uint32_t>(state() + kChannelWordsB + word, 0);
         if (channel >= kChannels) break;
         loop_back_edge(0x0C03CEEC);
     }
-    store<uint32_t>(state() + kWord268, 0);
-    store<uint32_t>(state() + kWord272, 0);
+    bus::store<uint32_t>(state() + kWord268, 0);
+    bus::store<uint32_t>(state() + kWord272, 0);
     call::sb_g2apro_set(kProtectedFirst, kProtectedLast);
 
-    store<uint32_t>(state() + kEnabled, 1);
+    bus::store<uint32_t>(state() + kEnabled, 1);
     g_cpu.r[11] = kDmaEndHandler;
     g_cpu.r[12] = kIrqEnableSource;
     for (uint32_t i = 0; i < kChannels; ++i) {
         const uint32_t channel = state() + kChannelOffsets[i];
-        store<uint32_t>(frame[0], channel);
+        bus::store<uint32_t>(frame[0], channel);
         const uint32_t handle = channel + kChannelHandle;
         const uint32_t result = call::irq_enable_source(kDmaEndEvents[i], kDmaEndHandler,
-                                                    kInterruptPriority, load<uint32_t>(frame[0]));
-        store<uint32_t>(handle, result);
+                                                    kInterruptPriority, bus::load<uint32_t>(frame[0]));
+        bus::store<uint32_t>(handle, result);
     }
-    store<uint32_t>(kBusyFlag, 0);
+    bus::store<uint32_t>(kBusyFlag, 0);
     return 0;
 }
 

@@ -36,22 +36,22 @@ constexpr HandlerEntry kHandlerEntries[] = {
 // Clears the interrupt controller's mode and priority registers, then writes
 // the {address, value} pairs of a table until a zero address.
 void interrupt_registers_init() {
-    store<uint16_t>(kIcr, 0);
-    store<uint16_t>(kIpra, 0);
-    store<uint16_t>(kIprb, 0);
-    store<uint16_t>(kIprc, 0);
-    for (uint32_t pair = kRegisterPairs; load<uint32_t>(pair) != 0; pair += 8) {
-        const uint32_t value = load<uint32_t>(pair + 4);
-        store<uint32_t>(load<uint32_t>(pair), value);
+    bus::store<uint16_t>(kIcr, 0);
+    bus::store<uint16_t>(kIpra, 0);
+    bus::store<uint16_t>(kIprb, 0);
+    bus::store<uint16_t>(kIprc, 0);
+    for (uint32_t pair = kRegisterPairs; bus::load<uint32_t>(pair) != 0; pair += 8) {
+        const uint32_t value = bus::load<uint32_t>(pair + 4);
+        bus::store<uint32_t>(bus::load<uint32_t>(pair), value);
     }
 }
 
 // Fills the handler tables with {handler, 0} pairs.
 void vector_table_init() {
-    store<uint32_t>(kTableEnd, 0);
+    bus::store<uint32_t>(kTableEnd, 0);
     for (const HandlerEntry& entry : kHandlerEntries) {
-        store<uint32_t>(entry.address, entry.handler);
-        store<uint32_t>(entry.address + 4, 0);
+        bus::store<uint32_t>(entry.address, entry.handler);
+        bus::store<uint32_t>(entry.address + 4, 0);
     }
 }
 

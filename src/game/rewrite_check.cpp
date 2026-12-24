@@ -85,6 +85,13 @@ struct DisabledRewrites {
 const DisabledRewrites g_disabled;
 }  // namespace
 
+#ifdef VS2_ADDRESS_CHECK
+void note_address(const char* file, int line, uint32_t address) {
+    static std::set<std::pair<std::string, int>> known;
+    if (known.emplace(file, line).second) std::fprintf(stderr, "[address] %s:%d %08x\n", file, line, address);
+}
+#endif
+
 bool g_rewritesRunDirectly = g_mode == CheckMode::Off && !g_disabled.all && g_disabled.names.empty() &&
                              std::getenv("VS2_BALL_JUMP") == nullptr;
 
@@ -203,13 +210,13 @@ std::string first_difference(const MachineState& want, uint32_t entrySp, uint32_
         const bool isRam = got == g_ram;
         const size_t deadFrom = isRam ? std::min<size_t>(deadBegin, w.size()) : w.size();
         const size_t deadTo = isRam ? std::min<size_t>(deadEnd, w.size()) : w.size();
-        // A word that points into that stack in both is the address of a local the function left behind (the AI record
+        // A word that points into that stack in both is a saved stack pointer or the address of a local (the AI record
         // keeps one at +0xAC): it means nothing any more, and the rewrite's locals lie elsewhere.
         const auto dangling = [&](size_t at) {
             const auto dead = [&](const uint8_t* bytes) {
                 uint32_t word;
                 std::memcpy(&word, bytes + (at & ~size_t{3}), 4);
-                return is_ram(word) && (word & 0xFFFFFF) >= deadFrom && (word & 0xFFFFFF) < deadTo;
+                return is_ram(word) && (word & 0xFFFFFF) >= deadFrom && (word & 0xFFFFFF) <= deadTo;
             };
             return isRam && dead(w.data()) && dead(got);
         };
