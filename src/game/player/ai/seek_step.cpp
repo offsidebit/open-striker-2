@@ -58,15 +58,10 @@ void seek_position_step(uint32_t seek, ContextPointer context) {
             const float line_x = load<float>(team_record + kTeamDirection) * kLineDistance;
             uint32_t heading;
             {
-                // Two saved registers, a saved float, the return address and one scratch word; the original keeps
-                // the focus record in that word across the call and then the angle.
-                GuestFrame frame(20);
                 const uint32_t focus_again = load<uint32_t>(context.address + kContextFocus);
-                store<uint32_t>(frame[0], focus_again);
                 const float dz = load<float>(focus_again + kFocusZ) + kNegativeZero;
                 const float dx = load<float>(focus_again + kFocusX) - line_x;
                 const int32_t angle = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
-                store<uint16_t>(frame[0], static_cast<uint16_t>(angle));
                 heading = static_cast<uint32_t>(angle) & 0xFFFF;
             }
             call::player_set_target_pos.tail(mover, kForceSidePoint, heading, line_x, 0.0f);

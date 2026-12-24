@@ -65,14 +65,12 @@ void player_request_partner_actions(uint32_t team_index, uint32_t player, uint32
             g_cpu.fr.u[15] = fr15;
         }
     } saved_floats;
-    GuestFrame frame(44);  // 5 registers, 3 floats, pr and 8 bytes of locals
-    store<uint8_t>(frame[0], static_cast<uint8_t>(team_index));
     const auto team_record = [&](uint32_t offset) { return load<uint32_t>(context.address + kContextTeams + offset); };
 
     call::player_collect_team_neighbours(kNeighbourCount,
-                    static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(frame[0]))), 1u,
+                    static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(team_index))), 1u,
                     load<float>(player + kPlayerX), load<float>(player + kPlayerZ));
-    const uint32_t team_offset = 4 * static_cast<uint32_t>(load<uint8_t>(frame[0]));
+    const uint32_t team_offset = 4 * static_cast<uint32_t>(static_cast<uint8_t>(team_index));
     for (uint32_t slot = 24; slot > 4; slot -= 4) {
         const uint32_t index = load<uint32_t>(team_record(team_offset) + kTeamNeighbours + slot);
         const uint32_t mate = load<uint32_t>(context.address + kContextPlayers + 4 * index);
@@ -96,7 +94,6 @@ void player_request_partner_actions(uint32_t team_index, uint32_t player, uint32
     const int32_t angle = static_cast<int16_t>(
         call::math_atan2_fixed(load<float>(player + kPlayerX) - load<float>(mate + kPlayerX),
                            load<float>(player + kPlayerZ) - load<float>(mate + kPlayerZ)));
-    store<uint16_t>(frame[4], static_cast<uint16_t>(angle));
     call::player_request_action_with_bit(request, kRequestPartner, kPartnerParameter, kPartnerFlags);
     call::player_request_action_with_bit(mate_record, kRequestPartnerRecord, kPartnerParameter, kPartnerFlags);
 
@@ -106,10 +103,9 @@ void player_request_partner_actions(uint32_t team_index, uint32_t player, uint32
     const auto blend = [&](uint32_t offset) {
         return (kWeightNear * load<float>(player + offset) + load<float>(mate + offset) * kWeightFar) / kWeightSum;
     };
-    const uint32_t angle16 = load<uint16_t>(frame[4]);
-    store<uint32_t>(frame[0], angle16);
+    const uint32_t angle16 = static_cast<uint16_t>(angle);
     call::player_set_pending_action(angle16 + kAngleOffset, 0u, blend(kPlayerX), blend(kPlayerZ));
-    call::player_set_team_request(mate, load<uint32_t>(frame[0]), 0u, blend(kPlayerX), blend(kPlayerZ));
+    call::player_set_team_request(mate, angle16, 0u, blend(kPlayerX), blend(kPlayerZ));
     const auto owner_word = [&]() {
         return load<uint32_t>(load<uint32_t>(context.address + kContextOwner) + kOwnerWord);
     };

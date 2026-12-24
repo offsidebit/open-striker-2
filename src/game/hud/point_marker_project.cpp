@@ -1,8 +1,7 @@
 // hud_project_point_marker: projects a point with the camera and fills a marker record with its screen position,
 // two sizes (the projection's depth scaled, and that over the sine of the camera's pitch) and a tag.
 //
-// Register state: the original saves r12, r13, fr12..fr15 and pr and keeps 52 bytes of locals (an 80-byte frame);
-// camera_project_point writes the screen x and y into the locals at +4 and +0. fr14 holds 0 across the calls and
+// Register state: fr14 holds 0 across the calls and
 // fr12, fr13, fr15 the camera offsets and the depth size when the context's angle routine runs; they are set here as
 // the original left them (SavedCalleeSavedFloats restores them, as its epilogue does).
 #include <cmath>
@@ -17,8 +16,6 @@
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kFrameBytes = 80;             // r12, r13, fr12..fr15, pr and 52 bytes of locals
-constexpr uint32_t kScreenY = 0, kScreenX = 4;   // frame offsets the projection writes
 
 constexpr uint32_t kContextCamera = 28;          // context word: the camera
 // Camera floats: its position (+0, +4, +8) and the point it looks at (+24, +28, +32).
@@ -45,11 +42,11 @@ constexpr float kScreenLimitLow = -4096.0f;      // 0xC5800000
 void project_point_marker(ContextPointer context, uint32_t marker, uint32_t tag, uint32_t view, float scale,
                           float focal, float x, float y, float z, float extra) {
     const SavedCalleeSavedFloats savedFloats;
-    const GuestFrame frame(kFrameBytes);
 
     g_cpu.fr.f[14] = 0.0f;   // fldi0 fr14, kept for the depth offset and the zero distance
+    float screenX = 0.0f, screenY = 0.0f;
     const float depth =
-        call::camera_project_point(view, frame[kScreenX], frame[kScreenY], x, y, z, 0.0f, focal);
+        call::camera_project_point(view, screenX, screenY, x, y, z, 0.0f, focal);
     store<uint32_t>(marker + kTag, tag);
     const float size = -(scale * depth);
     g_cpu.fpul = op_ftrc(size);
@@ -78,8 +75,8 @@ void project_point_marker(ContextPointer context, uint32_t marker, uint32_t tag,
     if (load<uint32_t>(marker + kDepthSize) > kSizeLimit) store<uint32_t>(marker + kDepthSize, kSizeLimit);
     if (load<uint32_t>(marker + kPitchSize) > kSizeLimit) store<uint32_t>(marker + kPitchSize, kSizeLimit);
 
-    float screenX = load<float>(frame[kScreenX]) + kCentreX;
-    float screenY = kCentreY - load<float>(frame[kScreenY]);
+    screenX = screenX + kCentreX;
+    screenY = kCentreY - screenY;
     if (screenX > kScreenLimit) screenX = kScreenLimit;
     if (kScreenLimitLow > screenX) screenX = kScreenLimitLow;
     if (screenY > kScreenLimit) screenY = kScreenLimit;

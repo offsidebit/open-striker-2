@@ -1259,7 +1259,7 @@ inline constexpr GameFunction<0x0C0A4752, game::player::seek_position_step> ai_s
 
 // select.cpp
 namespace vs2::game::player {
-void ai_step_zone_counter(uint32_t ai, uint32_t counter, ContextPointer context);
+void ai_step_zone_counter(uint32_t ai, int8_t& counter, ContextPointer context);
 int32_t ai_point_is_free_lane(uint32_t player, uint32_t zoneMask, ContextPointer context);
 uint32_t ai_turn_heading(uint32_t player, uint32_t mode, ContextPointer context);
 }  // namespace vs2::game::player

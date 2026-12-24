@@ -51,7 +51,6 @@ int32_t goal_mouth_off_screen(ContextPointer context, uint32_t targetAddress) {
     constexpr float kPostZ = 0x1.D47AEp+1f;              // 3.66 (0x406A3D70)
     constexpr float kScreenHalfWidth = 318.0f;
     const Target target(targetAddress);
-    GuestFrame frame(48);    // r13, r12, fr15..fr12, pr and 20 bytes of locals
 
     const int8_t side = load<int8_t>(load<uint32_t>(context.address + kTeam) + kSideByte);
     const uint8_t otherSide = static_cast<uint8_t>(1 - side);
@@ -62,11 +61,9 @@ int32_t goal_mouth_off_screen(ContextPointer context, uint32_t targetAddress) {
     if (load<uint32_t>(sideRecord + kSideRecordWord) == 0) return 0;
     if (target.state() != kGoalState) return 0;
 
-    // Screen x of the posts at +0 and +4, the other outputs at +16 and +12.
-    call::camera_project_point(view, frame[0], frame[16], goalX, kPostHalfHeight, -kPostZ, 0.0f, scale);
-    call::camera_project_point(view, frame[4], frame[12], goalX, kPostHalfHeight, kPostZ, 0.0f, scale);
-    float farthest = load<float>(frame[0]);
-    const float other = load<float>(frame[4]);
+    float farthest = 0.0f, other = 0.0f, screenY = 0.0f;    // the screen x of the two posts
+    call::camera_project_point(view, farthest, screenY, goalX, kPostHalfHeight, -kPostZ, 0.0f, scale);
+    call::camera_project_point(view, other, screenY, goalX, kPostHalfHeight, kPostZ, 0.0f, scale);
     if (std::fabs(other) > std::fabs(farthest)) farthest = other;
     if (std::fabs(farthest) > kScreenHalfWidth) return 1;
     store<uint8_t>(targetAddress + Target::kGoalVisible, 0);

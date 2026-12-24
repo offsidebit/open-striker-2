@@ -6,15 +6,13 @@
 
 namespace vs2::game::camera {
 
-using math::load_float;
-using math::store_float;
 using math::Vec4;
 
 // camera_project_point(view, &screenX, &screenY, x, y, z, depthOffset, focal): the point is transformed by
 // Translate(0, 0, depthOffset) * view (the 16 floats at `view`) and divided by its depth: screen = focal * xy / z
 // (focal * xy when the depth is zero). Returns the depth. The current matrix is saved and restored around it, but
 // the multiply leaves FPSCR.FR toggled (math_mtx_postmultiply).
-float project_point(uint32_t view, uint32_t outScreenX, uint32_t outScreenY, float x, float y, float z,
+float project_point(uint32_t view, float& outScreenX, float& outScreenY, float x, float y, float z,
                     float depthOffset, float focal) {
     math::require_single_moves("camera project_point entered with FPSCR.SZ=1");
     gfx::push_matrix(0);
@@ -30,8 +28,8 @@ float project_point(uint32_t view, uint32_t outScreenX, uint32_t outScreenY, flo
 
     float scale = focal;
     if (eye.z != 0.0f) scale = focal / eye.z;
-    store_float(outScreenX, eye.x * scale);
-    store_float(outScreenY, eye.y * scale);
+    outScreenX = eye.x * scale;
+    outScreenY = eye.y * scale;
     return eye.z;
 }
 

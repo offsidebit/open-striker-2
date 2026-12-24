@@ -40,8 +40,6 @@ constexpr float kMinDistanceSquared = 0x1.ad7f28p-24f;   // game value 9.9999994
 constexpr float kSpeedScale = 60000.0f;
 
 // r12, r13, fr12..fr15, pr, MACL, then the locals: z offset (+0), x offset (+4), model id (+8), y extent (+12).
-constexpr uint32_t kSavedBytes = 32, kLocalBytes = 16;
-constexpr uint32_t kLocalZ = 0, kLocalX = 4, kLocalModel = 8, kLocalExtentY = 12;
 
 // The marker's speed word: the distance moved this frame, in 1/60000, or 0 while the spin is disabled.
 void measure_speed(uint32_t player, uint32_t spin) {
@@ -65,37 +63,26 @@ uint32_t smooth_spin(uint32_t spin) {
 }
 
 // Everything before the tail jump to the drawer; false when no marker is drawn.
-bool place_marker(uint32_t player, uint32_t model, uint32_t index, float offsetX, float offsetZ, float growth) {
+bool place_marker(uint32_t player, uint32_t index, float offsetX, float offsetZ, float growth) {
     SavedMacl savedMacl;
-    GuestFrame frame(kSavedBytes + kLocalBytes);
-    store<uint16_t>(frame[kLocalModel], static_cast<uint16_t>(model));
-    store<float>(frame[kLocalX], offsetX);
-    store<float>(frame[kLocalZ], offsetZ);
     if ((load<uint32_t>(player + kPlayerFlags) & kPlayerDrawable) == 0) return false;
     if (load<int8_t>(player + kPlayerMarkerLevel) > kMaxMarkerLevel) return false;
 
     vu::load_matrix(player + kPlayerBodyMatrix);
     const float extentX = load<float>(player + kPlayerExtents);
     const float extentY = load<float>(player + kPlayerExtents + 4);
-    store<float>(frame[kLocalExtentY], extentY);
     const float extentZ = load<float>(player + kPlayerExtents + 8);
     const float modelScale = load<float>(player + kPlayerModelScale);
-    const float x = load<float>(frame[kLocalX]) * extentX;
-    store<float>(frame[kLocalX], x);
-    const float z = load<float>(frame[kLocalZ]) * extentZ;
-    store<float>(frame[kLocalZ], z);
+    const float x = offsetX * extentX;
+    const float z = offsetZ * extentZ;
     vu::translate(x, 0.0f, z);
 
     const uint32_t spin = kMarkerSpins + 4 * index;
     measure_speed(player, spin);
     store<uint16_t>(spin + 2, static_cast<uint16_t>(smooth_spin(spin)));
 
-    // The scale: growth plus each extent, pushed below the stack pointer and popped one per column; matrix element
-    // 15 waits in FPUL meanwhile.
-    const float sx = growth + extentX, sy = growth + load<float>(frame[kLocalExtentY]), sz = growth + extentZ;
-    store<float>(frame[0] - 4, sz);
-    store<float>(frame[0] - 8, sy);
-    store<float>(frame[0] - 12, sx);
+    // The scale: growth plus each extent. The original leaves matrix element 15 in FPUL.
+    const float sx = growth + extentX, sy = growth + extentY, sz = growth + extentZ;
     g_cpu.fpul = g_cpu.xf.u[15];
     vu::scale_columns(sx, sy, sz);
     math::rotate_current_y(load<uint16_t>(spin + 2));
@@ -110,7 +97,7 @@ bool place_marker(uint32_t player, uint32_t model, uint32_t index, float offsetX
 void draw_role_marker(uint32_t player, uint32_t model, uint32_t index, float offsetX, float /*unused*/, float offsetZ,
                       float growth) {
     math::require_single_moves("player_draw_role_marker entered with FPSCR.SZ=1");
-    if (!place_marker(player, model, index, offsetX, offsetZ, growth)) return;
+    if (!place_marker(player, index, offsetX, offsetZ, growth)) return;
     // The original pops its frame (MACL included) and jumps to the drawer with the model id it stored as a halfword.
     call::model_draw_index_unit.tail(static_cast<uint32_t>(model & 0xFFFF));
 }

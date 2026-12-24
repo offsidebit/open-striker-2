@@ -43,9 +43,7 @@ uint32_t draw_side_count(ContextPointer context) {
     const int32_t side = load<int8_t>(record + kRecordCurrentSide);
     const uint8_t count = load<uint8_t>(match::MatchRecord(record).slot_at(static_cast<uint32_t>(side)) + kSlotCount);
 
-    GuestFrame frame(36);  // six saved registers, pr and two locals
-    store<uint16_t>(frame[0], count);
-    if (load<uint16_t>(frame[0]) == 0) return 0;
+    if (count == 0) return 0;
 
     const int32_t labelWidth = load<uint8_t>(kLabelLayout + kLayoutWidth);
     int32_t x;
@@ -57,19 +55,15 @@ uint32_t draw_side_count(ContextPointer context) {
     const uint32_t labelY = call::gd_status_first_word_get() + kRowGap;
     call::sprite_layer_alloc(0u, static_cast<uint32_t>(x), labelY, kLabelFrame);
 
-    const uint16_t shown = load<uint16_t>(frame[0]);
-    const bool singular = shown == 1;
-    if (!singular) store<uint16_t>(frame[0], shown > kMaxShown ? kMaxShown : shown);
+    const bool singular = count == 1;
     const uint32_t digitsY = load<int8_t>(kRowLayout + kLayoutHeight) + call::gd_status_first_word_get() + kRowGap;
-    store<uint32_t>(frame[4], kDigitLayout);
     const uint32_t digitsX = load<int8_t>(kDigitLayout + kLayoutWidth) + static_cast<uint32_t>(x);
-    const uint32_t value = singular ? shown : load<uint16_t>(frame[0]);
+    const uint32_t value = count > kMaxShown ? kMaxShown : count;
     call::hud_draw_number_row(0u, value, 3u, 0u, digitsX, digitsY, kDigitFrame);
 
     const uint32_t rowHeight = load<uint8_t>(kRowLayout + kLayoutHeight);
     const uint32_t origin = call::gd_status_first_word_get();
-    const uint32_t digitWidth = load<uint8_t>(load<uint32_t>(frame[4]) + kLayoutWidth);
-    store<uint32_t>(frame[0], digitWidth);
+    const uint32_t digitWidth = load<uint8_t>(kDigitLayout + kLayoutWidth);
     const uint32_t wordX = static_cast<uint32_t>(x) + digitWidth + digitWidth + 1;
     return call::sprite_layer_alloc(0u, wordX, origin + rowHeight + kRowGap,
                                singular ? kSingularFrame : kPluralFrame);

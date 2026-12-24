@@ -8,7 +8,7 @@
 
 // angle_direction.cpp
 namespace vs2::game::math {
-void angles_to_direction(uint32_t pitch, uint32_t yaw, uint32_t side, uint32_t up, uint32_t forward);
+void angles_to_direction(uint32_t pitch, uint32_t yaw, float& side, float& up, float& forward);
 }  // namespace vs2::game::math
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0906B8, game::math::angles_to_direction> math_sincos_angle{};

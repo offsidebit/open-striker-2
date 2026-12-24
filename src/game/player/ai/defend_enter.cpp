@@ -275,12 +275,9 @@ void ai_defend_enter(uint32_t record, ContextPointer context) {
     constexpr uint32_t kMarkedClasses = 0x60;
     constexpr uint32_t kFlagPhaseSet = 2, kFlagPhaseClear = 1;
 
-    // Four saved registers, the return address, and two locals: the partner (+4) and the slot (+0, first the team
-    // byte passed to ai_active_slot_index).
-    GuestFrame frame(28);
     const uint32_t actor = load<uint32_t>(record + kRecordActor);
-    store<uint32_t>(frame[4], load<uint32_t>(record + kRecordPartner));
-    store<int8_t>(frame[0], load<int8_t>(actor + kPlayerTeamIndex));
+    const uint32_t partner = load<uint32_t>(record + kRecordPartner);
+    const int32_t team_byte = load<int8_t>(actor + kPlayerTeamIndex);
     const int32_t opponents = load<int8_t>(actor + kPlayerOpponents);
     const uint32_t opponent_team =
         load<uint32_t>(context.address + kContextTeams + 4 * static_cast<uint32_t>(opponents));
@@ -288,9 +285,7 @@ void ai_defend_enter(uint32_t record, ContextPointer context) {
         load<uint32_t>(context.address + kContextPlayers + 4 * load<uint32_t>(opponent_team + kTeamCurrent));
     const uint32_t opponent_ai = Player(opponent).team();
 
-    const int32_t team_byte = load<int8_t>(frame[0]);
     const int32_t slot = call::ai_active_slot_index(static_cast<uint32_t>(team_byte));
-    store<int32_t>(frame[0], slot);
     call::player_ai_pick_target_point(actor);
     call::player_ai_pick_target_point(opponent);
 
@@ -301,7 +296,7 @@ void ai_defend_enter(uint32_t record, ContextPointer context) {
 
     const uint32_t state = load<uint32_t>(context.address + kContextState);
     if (load<uint32_t>(state + kStatePreviousOwner) != load<uint32_t>(state + kStateOwner) &&
-        load<int32_t>(frame[0]) != kNoSlot) {
+        slot != kNoSlot) {
         const int32_t team_index = load<int8_t>(actor + kPlayerTeamIndex);
         const uint32_t team = load<uint32_t>(context.address + kContextTeams + 4 * static_cast<uint32_t>(team_index));
         const uint32_t classes = static_cast<uint32_t>(call::player_classify_point(team, load<float>(opponent_ai + kAiPointX),
@@ -316,7 +311,7 @@ void ai_defend_enter(uint32_t record, ContextPointer context) {
     }
 
     call::ai_defend_step(record);
-    store<uint8_t>(load<uint32_t>(frame[4]) + kPartnerMode, kModeDefend);
+    store<uint8_t>(partner + kPartnerMode, kModeDefend);
 }
 
 }  // namespace vs2::game::player

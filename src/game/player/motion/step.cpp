@@ -24,22 +24,18 @@ constexpr uint32_t kPlayerTeamByte = 0x0C;  // s8: index into the match context'
 // (axis rule 3) or the boundary rule (any other rule); player_move_axis then computes the new (x, z), which rule 1
 // and above (other than 2 and 3) may still correct through player_step_cover_correction when the player's +0xB0 is 3.
 // The result is written to `outX`/`outZ`.
-void player_step_motion(uint32_t player, uint32_t outX, uint32_t outZ, ContextPointer context) {
+void player_step_motion(uint32_t player, float& outX, float& outZ, ContextPointer context) {
     constexpr uint32_t kTeamStepCounter = 0x2B0;  // s8
     constexpr uint32_t kPlayerBand = 0xB0;        // s8
     constexpr int8_t kRuleZone = 3, kRuleBoundary = 2;
     constexpr int8_t kBandCorrect = 3;
-    constexpr uint32_t kFrameBytes = 28;          // r13, pr and 20 bytes of locals
     const MatchContext ctx(context);
-    const GuestFrame frame(kFrameBytes);
-    const uint32_t counter = frame[0], x = frame[4], z = frame[8];
-    store<uint32_t>(frame[16], outX);
-    store<uint32_t>(frame[12], outZ);
     const uint32_t team = ctx.team(load<int8_t>(player + kPlayerTeamByte));
-    store<uint8_t>(counter, load<uint8_t>(team + kTeamStepCounter));
+    int8_t counter = load<int8_t>(team + kTeamStepCounter);
+    float x = 0.0f, z = 0.0f;
 
     const int8_t rule = static_cast<int8_t>(call::player_get_axis_value(player));
-    const auto move = [&]() { call::player_move_axis(player, static_cast<int32_t>(load<int8_t>(counter)), x, z); };
+    const auto move = [&]() { call::player_move_axis(player, static_cast<int32_t>(counter), x, z); };
     if (rule == kRuleZone) {
         call::ai_step_zone_counter(player, counter);
         move();
@@ -51,15 +47,15 @@ void player_step_motion(uint32_t player, uint32_t outX, uint32_t outZ, ContextPo
         move();
         if (load<int8_t>(player + kPlayerBand) == kBandCorrect) call::player_step_cover_correction(player, x, z);
     }
-    store<uint32_t>(load<uint32_t>(frame[16]), load<uint32_t>(x));
-    store<uint32_t>(load<uint32_t>(frame[12]), load<uint32_t>(z));
+    outX = x;
+    outZ = z;
 }
 
-// Raises the step counter at `counter` by one (kept within 0..10) for a player of the controlled team (the state's
+// Raises the step counter by one (kept within 0..10) for a player of the controlled team (the state's
 // +0x34) whose role byte (+0x11, or +0x13 when the team's +0x7C is set) is 3, 4, 19 or 20 and equals the team's byte
 // at +0x8D or +0x91. Which of the two is used depends on whether player_kind_flag_test(team +0x2DD, 6) and the slot
 // owning the world's target z (+0x3A/+0x3B by the sign of z) agree.
-void player_step_counter_at_boundary(uint32_t player, uint32_t counter, ContextPointer context) {
+void player_step_counter_at_boundary(uint32_t player, int8_t& counter, ContextPointer context) {
     constexpr uint32_t kTeamMode = 0x7C;                  // s8
     constexpr uint32_t kRoleNormal = 0x11, kRoleAlternate = 0x13;  // s8 in the player
     constexpr uint32_t kStateControlledTeam = 0x34;       // word in the match state record
@@ -83,12 +79,12 @@ void player_step_counter_at_boundary(uint32_t player, uint32_t counter, ContextP
     const int32_t flagged = call::player_kind_flag_test(static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(team + kTeamKind))), kKindFlags);
     const bool alternate = flagged == 0 ? slot != 0 : slot == 0;
     if (load<int8_t>(team + kTeamRoles + (alternate ? kRoleOffset : 0)) != role) return;
-    int32_t next = load<int8_t>(counter) + 1;
+    int32_t next = counter + 1;
     if (next < 0)
         next = 0;
     else if (next > kCounterMax)
         next = kCounterMax;
-    store<uint8_t>(counter, static_cast<uint8_t>(next));
+    counter = static_cast<int8_t>(next);
 }
 
 // The step correction of a player who covers a lane (band 3), on the side of the record `team` (MatchContext::team
@@ -100,7 +96,7 @@ void player_step_counter_at_boundary(uint32_t player, uint32_t counter, ContextP
 // +0x2E8: the corrected (x, z) is where that line crosses the x of the step (from z = 34 to z = -34). When the player
 // is not one of the team's lane players (+0x334), the step x is only pulled towards the ball's side of the pitch
 // instead.
-void player_step_cover_correction(uint32_t ai, uint32_t outX, uint32_t outZ, ContextPointer context) {
+void player_step_cover_correction(uint32_t ai, float& outX, float& outZ, ContextPointer context) {
     // The line point starts as what the caller left in the two callee-saved float registers: one path below (the
     // nearest opponent's position not hitting the probe) keeps it.
     float lineX = g_cpu.fr.f[14];
@@ -167,7 +163,7 @@ void player_step_cover_correction(uint32_t ai, uint32_t outX, uint32_t outZ, Con
     const uint32_t owner = ctx.player(load<int32_t>(state + kStateOwner));
     const uint32_t marker = ctx.player(load<int32_t>(otherTeam + kTeamMarker));
     const uint32_t markerAi = load<uint32_t>(marker + kPlayerAi);
-    float stepX = load<float>(outX);
+    float stepX = outX;
     call::player_ai_pick_target_point(owner);
     const int32_t markerCell = call::player_probe_cell(team, kProbeSlot, load<float>(markerAi + kAiTargetX),
                                                   load<float>(markerAi + kAiTargetZ));
@@ -188,7 +184,7 @@ void player_step_cover_correction(uint32_t ai, uint32_t outX, uint32_t outZ, Con
         const bool playerAbove = load<float>(player + kPlayerZ) > ballZ;
         const int8_t playerSlot = load<int8_t>(team + (playerAbove ? kTeamSlotAbove : kTeamSlotBelow));
         if (playerSlot == ballSlot) return;
-        store<float>(outX, pull * load<float>(team + kTeamSideScale) + stepX);
+        outX = pull * load<float>(team + kTeamSideScale) + stepX;
         return;
     }
 
@@ -267,8 +263,8 @@ void player_step_cover_correction(uint32_t ai, uint32_t outX, uint32_t outZ, Con
                                      load<float>(team + kTeamPointZ), stepX, kHalfWidth, stepX, -kHalfWidth);
     }
     if (crossed != 1) return;
-    store<uint32_t>(outX, float_bits(hitX));
-    store<uint32_t>(outZ, float_bits(hitZ));
+    outX = hitX;
+    outZ = hitZ;
 }
 
 }  // namespace vs2::game::player

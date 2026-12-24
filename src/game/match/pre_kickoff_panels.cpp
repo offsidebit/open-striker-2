@@ -35,13 +35,11 @@ void pre_kickoff_show_panels(ContextPointer context) {
     const auto display = [context] { return load<uint32_t>(context.address + kContextDisplay); };
     const auto state = [context] { return MatchContext(context).match_state(); };
     {
-        GuestFrame frame(28);   // saved r9..r13 and pr; a local
         store<uint8_t>(kClearedByte, 0);
         if (load<int8_t>(display() + kDisplayShown) == 0) {
             store<uint8_t>(display() + kDisplayMode, 2);
-            store<uint32_t>(frame[0], display());
-            call::hud_display_apply_clock(load<uint32_t>(frame[0]),
-                                          load<uint32_t>(load<uint32_t>(frame[0]) + kDisplayClock));
+            const uint32_t shown = display();
+            call::hud_display_apply_clock(shown, load<uint32_t>(shown + kDisplayClock));
             call::hud_display_state_step(display());
         }
         call::match_set_state_bytes(1u, 1u, 1u, 1u);
@@ -68,11 +66,10 @@ void pre_kickoff_show_panels(ContextPointer context) {
                 call::snd_queue_push_bytes(queue, count, value);
             };
             call::snd_queues_reset();
-            // The opening byte goes to queue 0 as a word and, read back from the stack, to queue 1 as a signed byte.
+            // The opening byte goes to queue 0 as a word and to queue 1 as a signed byte.
             const uint32_t opening = ~((side << 4) | static_cast<uint32_t>(-55));
-            store<uint8_t>(frame[0], static_cast<uint8_t>(opening));
             push(0, 1, opening);
-            push(1, 1, static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(frame[0]))));
+            push(1, 1, static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(opening))));
             for (const auto& masks : kNoteMasks) {
                 for (uint32_t queue = 0; queue < 2; ++queue) {
                     push(queue, 1, ~(static_cast<uint32_t>(masks[queue]) | codes[queue]));

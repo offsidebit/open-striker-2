@@ -85,13 +85,6 @@ constexpr float kBadgeOffset = 0.25f;
 constexpr float kBadgeScale = 0x1.999998p-1f;         // 0.8 (0x3F4CCCCC)
 constexpr float kBadgeDrawScale = 0x1.47ae10p-4f;     // 0.08 (0x3DA3D708)
 
-// The frame: r8..r13, fr12..fr15 and pr pushed, then 72 bytes of locals. The projections write the screen points
-// to words 0..12, player_get_pos_out the camera's position to 24..32; the two models' places are 48..56 and
-// 60..68 (x, y, near depth).
-constexpr uint32_t kSavedBytes = 116;
-constexpr uint32_t kScreenX = 0, kScreenY = 4, kEdgeScreenX = 8, kEdgeScreenY = 12;
-constexpr uint32_t kCameraPos = 24, kMarkerPlace = 48, kSlotPlace = 60;
-
 // Where the two models go: the marker's and the slot model's near-plane x/y, and the slot model's turns.
 struct Placement {
     float markerX = 0.0f, markerY = 0.0f, slotX = 0.0f, slotY = 0.0f;
@@ -178,9 +171,8 @@ void place_at_cells(Placement& p, uint32_t ctx, uint32_t slot) {
     p.yaw = spin_yaw(ctx);
 }
 
-float project(uint32_t view, const GuestFrame& frame, uint32_t x, uint32_t y, uint32_t player, float height, float w,
-              float focal) {
-    return call::camera_project_point(view, frame[x], frame[y], load<float>(player + kPlayerX), height,
+float project(uint32_t view, float& x, float& y, uint32_t player, float height, float w, float focal) {
+    return call::camera_project_point(view, x, y, load<float>(player + kPlayerX), height,
                             load<float>(player + kPlayerZ), w, focal);
 }
 
@@ -198,10 +190,10 @@ int32_t separated_heading(int32_t heading) {
 
 // The leader is off screen: the models are pinned to an ellipse around the screen centre in the direction of his
 // projection, the marker a little inside, and the slot model blinks (or hides) by his distance from the camera.
-void place_pinned(Placement& p, uint32_t ctx, uint32_t slot, uint32_t player, uint32_t view, const GuestFrame& frame) {
+void place_pinned(Placement& p, uint32_t ctx, uint32_t slot, uint32_t player, uint32_t view) {
     store<uint8_t>(kPinnedToEdge + slot, 1);
-    const float behind = -project(view, frame, kEdgeScreenX, kEdgeScreenY, player, kMarkerHeight, 0.0f, kHeadScale);
-    const float screenX = load<float>(frame[kEdgeScreenX]), screenY = load<float>(frame[kEdgeScreenY]);
+    float screenX = 0.0f, screenY = 0.0f;
+    const float behind = -project(view, screenX, screenY, player, kMarkerHeight, 0.0f, kHeadScale);
     int32_t heading = static_cast<int16_t>(call::math_atan2_fixed(-screenX, screenY));
     if (0.0f > behind) heading = static_cast<int32_t>(static_cast<uint32_t>(heading + kHalfTurn) & 0xFFFF);
     // The original re-encodes the heading as sign and 16-bit magnitude before storing it, which gives it back.
@@ -222,7 +214,7 @@ void place_pinned(Placement& p, uint32_t ctx, uint32_t slot, uint32_t player, ui
         y = kEdgeLimitY;
 
     // The slot model turns to point from its place toward the leader's projection.
-    const float towardX = load<float>(frame[kEdgeScreenX]) - x, towardY = y - load<float>(frame[kEdgeScreenY]);
+    const float towardX = screenX - x, towardY = y - screenY;
     int32_t roll = static_cast<int16_t>(call::math_atan2_fixed(towardX, towardY));
     if (0.0f > behind) roll = static_cast<int32_t>(static_cast<uint32_t>(kHalfTurn + roll) & 0xFFFF);
     g_cpu.fpul = static_cast<uint32_t>(roll);
@@ -230,11 +222,11 @@ void place_pinned(Placement& p, uint32_t ctx, uint32_t slot, uint32_t player, ui
     p.markerX = x - inward.sin * kEdgeInset;
     p.markerY = kEdgeInset * inward.cos + y;
 
-    call::player_get_pos_out(load<uint32_t>(ctx + kCtxCamera), frame[kCameraPos], frame[kCameraPos + 4],
-              frame[kCameraPos + 8]);
-    g_cpu.fr.f[4] = load<float>(player + kPlayerX) - load<float>(frame[kCameraPos]);
-    g_cpu.fr.f[5] = kLeaderHeight - load<float>(frame[kCameraPos + 4]);
-    g_cpu.fr.f[6] = load<float>(player + kPlayerZ) - load<float>(frame[kCameraPos + 8]);
+    float cameraX = 0.0f, cameraY = 0.0f, cameraZ = 0.0f;
+    call::player_get_pos_out(load<uint32_t>(ctx + kCtxCamera), cameraX, cameraY, cameraZ);
+    g_cpu.fr.f[4] = load<float>(player + kPlayerX) - cameraX;
+    g_cpu.fr.f[5] = kLeaderHeight - cameraY;
+    g_cpu.fr.f[6] = load<float>(player + kPlayerZ) - cameraZ;
     g_cpu.fr.f[7] = 0.0f;
     op_fipr(&g_cpu, 1, 1);
     const float distance = std::sqrt(g_cpu.fr.f[7]);
@@ -251,18 +243,18 @@ void place_pinned(Placement& p, uint32_t ctx, uint32_t slot, uint32_t player, ui
 }
 
 // The leader is on screen: both models sit on his projection, the marker a little above.
-void place_on_leader(Placement& p, uint32_t ctx, uint32_t slot, uint32_t player, uint32_t view,
-                     const GuestFrame& frame) {
+void place_on_leader(Placement& p, uint32_t ctx, uint32_t slot, uint32_t player, uint32_t view) {
     constexpr float kMarkerLift = 0x1.6872b0p-5f;      // 0.044 (0x3D343958)
     store<uint8_t>(kPinnedToEdge + slot, 0);
-    project(view, frame, kScreenX, kScreenY, player, kMarkerHeight, 0.0f, kHeadScale);
+    float screenX = 0.0f, screenY = 0.0f;
+    project(view, screenX, screenY, player, kMarkerHeight, 0.0f, kHeadScale);
     p.yaw = spin_yaw(ctx);
     store<int32_t>(kSlotHeadings + 4 * slot, 0);
-    p.markerX = load<float>(frame[kScreenX]);
-    p.markerY = load<float>(frame[kScreenY]) + kMarkerLift;
+    p.markerX = screenX;
+    p.markerY = screenY + kMarkerLift;
     p.slotModel = model_for_state(kSlotModels, slot_state(slot));
-    p.slotX = load<float>(frame[kScreenX]);
-    p.slotY = load<float>(frame[kScreenY]);
+    p.slotX = screenX;
+    p.slotY = screenY;
     p.roll = 0;
 }
 
@@ -300,7 +292,6 @@ void draw_projected_slot_models(uint32_t slot, uint32_t view, float focal, Conte
         load<int8_t>(options() + row + kRowShown) != 0 ? load<uint32_t>(clock_of(ctx) + kClockSideSwap) ^ slot : 2;
     const uint32_t markerRow = kMarkerModels + kMarkerRowSize * style;
 
-    GuestFrame frame(kSavedBytes);
     int32_t markerModel = model_for_state(markerRow, slot_state(slot));
 
     Placement p;
@@ -325,22 +316,20 @@ void draw_projected_slot_models(uint32_t slot, uint32_t view, float focal, Conte
             if (load<int16_t>(clock_of(ctx) + kClockReplay) == 1) {
                 markerModel = kNoModel;    // nothing is drawn during a replay
             } else {
-                const float depth = project(view, frame, kScreenX, kScreenY, player, kLeaderHeight, 1.0f, focal);
-                const bool offScreen = std::fabs(load<float>(frame[kScreenX])) > kHalfWidth ||
-                                       std::fabs(load<float>(frame[kScreenY])) > kHalfHeight || 0.0f > -depth;
+                float screenX = 0.0f, screenY = 0.0f;
+                const float depth = project(view, screenX, screenY, player, kLeaderHeight, 1.0f, focal);
+                const bool offScreen = std::fabs(screenX) > kHalfWidth ||
+                                       std::fabs(screenY) > kHalfHeight || 0.0f > -depth;
                 if (offScreen)
-                    place_pinned(p, ctx, slot, player, view, frame);
+                    place_pinned(p, ctx, slot, player, view);
                 else
-                    place_on_leader(p, ctx, slot, player, view, frame);
+                    place_on_leader(p, ctx, slot, player, view);
             }
         }
     }
 
     if (markerModel != kNoModel) {
-        store<float>(frame[kMarkerPlace], p.markerX);
-        store<float>(frame[kMarkerPlace + 4], p.markerY);
-        store<float>(frame[kMarkerPlace + 8], kNearDepth);
-        matrix_steps::place_at(frame[kMarkerPlace]);
+        matrix_steps::place_at(p.markerX, p.markerY, kNearDepth);
         matrix_steps::scale_columns(kMarkerScale, kMarkerScale, kMarkerScale);
         call::gfx_set_ctx_1(kMarkerScale);
         call::model_draw_index_fast(static_cast<uint32_t>(markerModel));
@@ -348,7 +337,7 @@ void draw_projected_slot_models(uint32_t slot, uint32_t view, float focal, Conte
         if (load<int8_t>(state + kStateSlotFlag) == 1 && step() != 0 && step() != 9) {
             float badgeX;
             if (load<int8_t>(kPinnedToEdge + slot) == 1)
-                badgeX = load<float>(frame[kMarkerPlace]) > 0.0f ? -kBadgeOffset : kBadgeOffset;
+                badgeX = p.markerX > 0.0f ? -kBadgeOffset : kBadgeOffset;
             else
                 badgeX = slot != 0 ? kBadgeOffset : -kBadgeOffset;
             gfx::vector_unit::translate(badgeX, 0.0f, 0.0f);
@@ -358,10 +347,7 @@ void draw_projected_slot_models(uint32_t slot, uint32_t view, float focal, Conte
         }
     }
     if (p.slotModel == kNoModel) return;
-    store<float>(frame[kSlotPlace], p.slotX);
-    store<float>(frame[kSlotPlace + 4], p.slotY);
-    store<float>(frame[kSlotPlace + 8], kNearDepth);
-    matrix_steps::place_at(frame[kSlotPlace]);
+    matrix_steps::place_at(p.slotX, p.slotY, kNearDepth);
     math::rotate_current_z(p.roll & 0xFFFF);
     math::rotate_current_y(p.yaw & 0xFFFF);
     call::model_draw_index_fast(static_cast<uint32_t>(p.slotModel));

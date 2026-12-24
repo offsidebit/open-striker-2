@@ -130,20 +130,18 @@ void update_visibility(ContextPointer context, uint32_t player) {
                                                p.z() - load<float>(camera + 8), 0.0f));
     p.setCameraDistance(distance);
 
-    GuestFrame frame(64);  // saved registers, pr, macl and 24 bytes of locals
     const int32_t inMatchMode = call::player_slot_in_match_mode(player);
     int32_t gate = 0;
     if (load<int16_t>(clock + kClockPhase) != 9 && load<int8_t>(kSkipGateFlag) == 0)
         gate = call::player_vis_check_gate(player);
     p.setActive(inMatchMode != 0 || gate != 0 ? 1 : 0);
 
-    // Project the eye point; the screen coordinates land in two locals.
-    const uint32_t screenXAddress = frame[8], screenYAddress = frame[12];
+    // Project the eye point.
     const uint32_t view = call::gfx_get_matrix_block();
     const float focal = call::camera_get_focal();
-    const float depth = call::camera_project_point(view, screenXAddress, screenYAddress, p.x(), kEyeHeight, p.z(),
-                                                   kDepthOffset, focal);
-    const float screenX = load<float>(screenXAddress), screenY = load<float>(screenYAddress);
+    float screenX = 0.0f, screenY = 0.0f;
+    const float depth =
+        call::camera_project_point(view, screenX, screenY, p.x(), kEyeHeight, p.z(), kDepthOffset, focal);
 
     if (load<int8_t>(squad + 15) == 1) {
         p.setMask(kMaskNone);

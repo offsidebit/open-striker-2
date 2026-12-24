@@ -9,14 +9,19 @@
 
 namespace vs2::game::hud::matrix_steps {
 
-// The rotation part of the current matrix becomes the identity and its translation the three floats at `position`;
-// the bottom row (elements 3, 7, 11, 15) keeps the current matrix's.
-inline void place_at(uint32_t position) {
+// The rotation part of the current matrix becomes the identity and its translation (x, y, z); the bottom row
+// (elements 3, 7, 11, 15) keeps the current matrix's.
+inline void place_at(float x, float y, float z) {
     float* m = math::current_matrix();
     m[0] = 1.0f, m[1] = 0.0f, m[2] = 0.0f;
     m[4] = 0.0f, m[5] = 1.0f, m[6] = 0.0f;
     m[8] = 0.0f, m[9] = 0.0f, m[10] = 1.0f;
-    m[12] = load<float>(position), m[13] = load<float>(position + 4), m[14] = load<float>(position + 8);
+    m[12] = x, m[13] = y, m[14] = z;
+}
+
+// The same with the three floats at `position`.
+inline void place_at(uint32_t position) {
+    place_at(load<float>(position), load<float>(position + 4), load<float>(position + 8));
 }
 
 // current = current * Scale(sx, sy, sz). The original pushes the factors (z first) just below the stack pointer and

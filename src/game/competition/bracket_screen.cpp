@@ -46,8 +46,6 @@ constexpr uint32_t kLayoutSixteen = 0x0C192B60, kLayoutEight = 0x0C192B80, kLayo
 
 constexpr uint32_t kCloseSoundA = 286, kCloseSoundB = 285;
 
-constexpr uint32_t kStepFrameBytes = 32;  // r8..r13, the return address and one local word
-constexpr uint32_t kLayoutLocal = 0;  // that local: the default layout (see below)
 
 // The fade at the end of the screen.
 constexpr uint32_t kFadeSprite = 17856;
@@ -80,7 +78,6 @@ bool button_4_confirmed(uint32_t side) {
 //     position.
 // The cells come from the pair tables of rounds 0..2 and of the final (round 4); round 3 draws nothing.
 void step_bracket_screen(uint32_t record, ContextPointer context) {
-    const GuestFrame frame(kStepFrameBytes);
     int32_t side = s8(load<uint32_t>(context.address + kControlRecord) + kControlSide);
     if (s8(load<uint32_t>(kSessionRecordPointer) + kSessionMode) > kSharedMode) side = kSharedSide;
     const uint32_t pad = static_cast<uint32_t>(side);
@@ -119,15 +116,13 @@ void step_bracket_screen(uint32_t record, ContextPointer context) {
         entry = record + kFinalEntry;
         slot = record + kChampion;
     }
-    // The layout table for the session's number of teams; the default one is kept in the frame's local word, where
-    // the original keeps it while 0C0891A8 runs.
+    // The layout table for the session's number of teams.
     const uint32_t session = load<uint32_t>(kSessionRecordPointer);
-    store<uint32_t>(frame[kLayoutLocal], kLayoutSixteen);
-    const auto layout = [session, &frame] {
+    const auto layout = [session] {
         const int32_t teams = s8(session + kSessionTeams);
         if (teams == kFourTeams) return kLayoutFour;
         if (teams == kEightTeams) return kLayoutEight;
-        return load<uint32_t>(frame[kLayoutLocal]);
+        return kLayoutSixteen;
     };
     const auto first_cell_won = [&] { return s8(entry + kTeamCode) == s8(slot + kTeamCode); };
     if (s8(record + kShownRound) < 3) {

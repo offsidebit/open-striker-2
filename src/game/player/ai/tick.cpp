@@ -267,39 +267,35 @@ void ai_request8_move_to_point(uint32_t player, ContextPointer context) {
     constexpr uint8_t kPhaseMove = 6;
     constexpr uint32_t kTeamSlot = 0x334;          // word in the team record: a team slot
     constexpr uint32_t kModeSet = 1, kModeMove = 1, kModeSlot = 4;
-    constexpr uint32_t kSavedBytes = 16;           // three registers and the return address
-    constexpr uint32_t kLocalBytes = 12;           // the point and the team record
-    constexpr uint32_t kLocalX = 0, kLocalZ = 4, kLocalTeam = 8;
 
     const PlayerRecord self(player);
     const MatchContext ctx(context);
-    const GuestFrame frame(kSavedBytes + kLocalBytes);
-    store<uint32_t>(frame[kLocalTeam], ctx.team(self.side()));
+    const uint32_t team = ctx.team(self.side());
     const uint32_t ai = self.ai();
+    float x = 0.0f, z = 0.0f;
 
     if (load<int8_t>(load<uint32_t>(context.address + kCtxFlagRecord) + kFlagByte) != 0) {
-        store<float>(frame[kLocalZ], load<float>(ai + kAiDirectZ));
-        store<float>(frame[kLocalX], load<float>(ai + kAiDirectX));
+        z = load<float>(ai + kAiDirectZ);
+        x = load<float>(ai + kAiDirectX);
         const uint32_t value = call::player_ease_heading_to_point(player, 0u);
-        call::player_set_target_pos(ai, kModeSet, value, load<float>(frame[kLocalX]),
-                                  load<float>(frame[kLocalZ]));
+        call::player_set_target_pos(ai, kModeSet, value, x, z);
         return;
     }
 
     uint32_t mode = kModeMove;
     if (load<int8_t>(ai + kAiForceMove) == 1 ||
         (load<uint32_t>(ctx.state() + kStateCode) == 1 && load<uint8_t>(ctx.state() + kStatePhase) == kPhaseMove)) {
-        store<float>(frame[kLocalZ], load<float>(ai + kAiMoveZ));
-        store<float>(frame[kLocalX], load<float>(ai + kAiMoveX));
+        z = load<float>(ai + kAiMoveZ);
+        x = load<float>(ai + kAiMoveX);
     } else {
-        call::player_step_motion(ai, frame[kLocalX], frame[kLocalZ]);
-        if (static_cast<uint32_t>(self.team_slot()) == load<uint32_t>(load<uint32_t>(frame[kLocalTeam]) + kTeamSlot)) {
+        call::player_step_motion(ai, x, z);
+        if (static_cast<uint32_t>(self.team_slot()) == load<uint32_t>(team + kTeamSlot)) {
             mode = kModeSlot;
         }
     }
 
     const uint32_t value = call::player_ease_heading_to_point(player, 0u);
-    call::player_move_to_refined(ai, mode, value, 0u, load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]), 0);
+    call::player_move_to_refined(ai, mode, value, 0u, x, z, 0);
 }
 
 // The per-frame AI tick of one AI record (0C0E66DC): latches the previous state, refreshes the gate byte +0x16, runs

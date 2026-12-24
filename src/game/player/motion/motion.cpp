@@ -325,8 +325,8 @@ float player_step_axis(uint32_t player, uint32_t axis, ContextPointer context) {
 }
 
 // Stores the team scale times the player's value for the axis (table +0x118, or +0x170 when the team's byte +0xC0 is
-// set) at `valueOut`, then the axis step (player_step_axis) at `stepOut`; returns the step.
-float player_move_axis(uint32_t player, uint32_t axis, uint32_t valueOut, uint32_t stepOut, ContextPointer context) {
+// set) in `valueOut`, then the axis step (player_step_axis) in `stepOut`; returns the step.
+float player_move_axis(uint32_t player, uint32_t axis, float& valueOut, float& stepOut, ContextPointer context) {
     constexpr uint32_t kTeamScale = 0x34, kTeamSpeedSelect = 0xC0;
     constexpr uint32_t kSpeedTableA = 0x118, kSpeedTableB = 0x170;
     const MatchContext ctx(context);
@@ -335,10 +335,9 @@ float player_move_axis(uint32_t player, uint32_t axis, uint32_t valueOut, uint32
     const uint32_t table = load<int8_t>(team + kTeamSpeedSelect) == 0 ? kSpeedTableA : kSpeedTableB;
     float value = load<float>(team + kTeamScale);
     value *= load<float>(player + table + offset);
-    store<float>(valueOut, value);
-    const float step = call::player_step_axis(player, axis);
-    store<float>(stepOut, step);
-    return step;
+    valueOut = value;
+    stepOut = call::player_step_axis(player, axis);
+    return stepOut;
 }
 
 }  // namespace vs2::game::player

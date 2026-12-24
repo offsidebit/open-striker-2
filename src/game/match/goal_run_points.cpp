@@ -24,9 +24,6 @@ constexpr uint32_t kEventFrame = 0, kEventPlayerSlot = 2;
 constexpr int32_t kPlayersPerTeam = 11;
 constexpr int32_t kFrameStep = 2;
 
-constexpr uint32_t kSavedBytes = 36;                // six registers, fr15, pr and macl the original pushed
-constexpr uint32_t kLocalsBytes = 32;
-constexpr uint32_t kFlags = 20;                     // eleven bytes in the locals: players already counted
 
 uint32_t event_address(uint32_t goal, int32_t index) {
     return goal + kEvents + kEventSize * static_cast<uint32_t>(index);
@@ -64,14 +61,13 @@ private:
 int32_t goal_score_run_points(uint32_t goal, int32_t from, int32_t to, float reach) {
     SavedMacl savedMacl;
     ReachRegister reachRegister(reach);
-    GuestFrame frame(kSavedBytes + kLocalsBytes);
 
     const uint32_t side = bitfield_extract_s16(goal + kScoringSideField, kScoringSideBits);
     // The players counted are those of the other side: slots from 11 * (1 - side).
     const int32_t firstSlot = static_cast<int32_t>(multiply_32(kPlayersPerTeam, 1u - side));
     const uint32_t firstEvent = event_address(goal, from);
     uint32_t lastEvent = event_address(goal, to);
-    for (uint32_t i = 0; i < kPlayersPerTeam; ++i) store<uint8_t>(frame[kFlags + i], 0);
+    bool alreadyCounted[kPlayersPerTeam] = {};
 
     if (event_team(firstEvent) == side) {
         // Extend the run while the next event is still the same side's.
@@ -94,9 +90,9 @@ int32_t goal_score_run_points(uint32_t goal, int32_t from, int32_t to, float rea
                 call::replay_read_kind1_record(static_cast<uint32_t>(replayFrame), 0u);
                 call::replay_read_kind3_record(static_cast<uint32_t>(replayFrame), 0u);
                 for (uint32_t i = 0; i < kPlayersPerTeam; ++i) {
-                    if (load<int8_t>(frame[kFlags + i]) != 0) continue;
+                    if (alreadyCounted[i]) continue;
                     if (reach > distance_to_ball(static_cast<uint32_t>(firstSlot) + i)) {
-                        store<uint8_t>(frame[kFlags + i], 1);
+                        alreadyCounted[i] = true;
                     }
                 }
                 replayFrame += kFrameStep;
@@ -106,7 +102,7 @@ int32_t goal_score_run_points(uint32_t goal, int32_t from, int32_t to, float rea
 
     int32_t counted = 0;
     for (uint32_t i = 0; i < kPlayersPerTeam; ++i) {
-        if (load<int8_t>(frame[kFlags + i]) != 0) ++counted;
+        if (alreadyCounted[i]) ++counted;
     }
     return counted;
 }

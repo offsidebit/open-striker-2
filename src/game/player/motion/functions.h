@@ -299,7 +299,7 @@ int32_t player_can_move(uint32_t player, ContextPointer context);
 int32_t player_anim_check(uint32_t flag, uint32_t record, ContextPointer context);
 void player_set_target_pos(uint32_t player, uint32_t force, uint32_t value, float x, float z);
 void player_set_speed(uint32_t player, uint32_t mode, uint32_t index, ContextPointer context);
-float player_move_axis(uint32_t player, uint32_t axis, uint32_t valueOut, uint32_t stepOut, ContextPointer context);
+float player_move_axis(uint32_t player, uint32_t axis, float& valueOut, float& stepOut, ContextPointer context);
 float player_step_axis(uint32_t player, uint32_t axis, ContextPointer context);
 float player_clamp_offset(uint32_t player, float x, float y, ContextPointer context);
 int32_t player_get_axis_value(uint32_t player, ContextPointer context);
@@ -509,9 +509,9 @@ inline constexpr GameFunction<0x0C0E5F60, game::player::ai_state_frame_refresh> 
 
 // step.cpp
 namespace vs2::game::player {
-void player_step_motion(uint32_t player, uint32_t outX, uint32_t outZ, ContextPointer context);
-void player_step_counter_at_boundary(uint32_t player, uint32_t counter, ContextPointer context);
-void player_step_cover_correction(uint32_t ai, uint32_t outX, uint32_t outZ, ContextPointer context);
+void player_step_motion(uint32_t player, float& outX, float& outZ, ContextPointer context);
+void player_step_counter_at_boundary(uint32_t player, int8_t& counter, ContextPointer context);
+void player_step_cover_correction(uint32_t ai, float& outX, float& outZ, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0C97B6, game::player::player_step_motion> player_step_motion{};

@@ -118,6 +118,11 @@ address lends a C++ variable room on the game's stack. A caller whose value real
 `guest_ref<float>(address)`. With that, 172 more stack frames became variables; 382 are left, most of them structures
 (action words, lists, text) that several functions read.
 
+On 2026-12-24 the camera projection, the player step chain and the match-position getter got `float&` / `int8_t&`
+outputs, and 14 more frames turned out to be plain variables: 354 are left. The ones that read words they never wrote
+(texture_reload, rank_tables, group_table, pitch_bounds, kick_heading, pair_probe_heading) have to stay until the
+value they really want is known.
+
 ## Values the original never wrote (2026-12-24)
 
 Two routines use a local that no path has written, so the original got whatever its stack held: the mode of an action

@@ -83,7 +83,7 @@ int32_t cell_code(int8_t cell, int8_t band, bool belowA, bool aboveB, bool alter
 void team_update_action_targets(uint32_t team, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 44;  // five registers, fr15, pr and four words of locals
     const GuestFrame frame(kFrameBytes);
-    constexpr uint32_t kLocalZ = 0, kLocalX = 4, kLocalCode = 8, kLocalTargets = 12;
+    constexpr uint32_t kLocalTargets = 12;
     const MatchContext match(context);
 
     if (load<uint32_t>(team + kTeamSlotCount) != 0) {
@@ -103,7 +103,6 @@ void team_update_action_targets(uint32_t team, ContextPointer context) {
     const uint32_t named = match.player(load<int32_t>(match.state() + kMatchStateNamed));
     const uint32_t state = load<uint32_t>(named + kPlayerState);
     const uint32_t stateCode = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(state + kStateCode)));
-    store<uint32_t>(frame[kLocalCode], stateCode);
     if (static_cast<int8_t>(static_cast<uint32_t>(call::player_get_axis_value(state))) != kAxisCode) return;
     const auto kind_flag = [&](uint32_t offset) {
         const int32_t kind = load<int8_t>(state + offset);
@@ -114,18 +113,19 @@ void team_update_action_targets(uint32_t team, ContextPointer context) {
     // Where the named player's axis target lies, and the map cell in that direction.
     const uint32_t axisMode = static_cast<uint32_t>(
         static_cast<int32_t>(load<int8_t>(match.team(load<int8_t>(named + kPlayerTeam)) + kTeamPlayerAxis)));
-    call::player_move_axis(state, axisMode, frame[kLocalX], frame[kLocalZ]);
-    const float dz = load<float>(state + kStateTargetZ) - load<float>(frame[kLocalZ]);
-    const float dx = load<float>(state + kStateTargetX) - load<float>(frame[kLocalX]);
+    float axisX = 0.0f, axisZ = 0.0f;
+    call::player_move_axis(state, axisMode, axisX, axisZ);
+    const float dz = load<float>(state + kStateTargetZ) - axisZ;
+    const float dx = load<float>(state + kStateTargetX) - axisX;
     const uint32_t heading = static_cast<uint16_t>(static_cast<uint32_t>(call::math_atan2_fixed(dx, dz)));
     const int8_t cell = static_cast<int8_t>(static_cast<uint32_t>(call::map_cell_flags_at(static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(named + kPlayerTeam))), heading)));
 
     // The band of the pitch the named player is in, against three lines.
     const float z = load<float>(named + kPlayerZ);
     const auto band = [&](float line) { return load<int8_t>(team + (z > line ? kTeamBandUpper : kTeamBandLower)); };
-    const int8_t ownBand = band(load<float>(frame[kLocalZ]));
-    const bool belowA = band(kBandScale * load<float>(team + kTeamBandLineA) + load<float>(frame[kLocalZ])) == 0;
-    const bool aboveB = band(kBandScale * load<float>(team + kTeamBandLineB) + load<float>(frame[kLocalZ])) == 1;
+    const int8_t ownBand = band(axisZ);
+    const bool belowA = band(kBandScale * load<float>(team + kTeamBandLineA) + axisZ) == 0;
+    const bool aboveB = band(kBandScale * load<float>(team + kTeamBandLineB) + axisZ) == 1;
     const int32_t code = cell_code(cell, ownBand, belowA, aboveB, load<int8_t>(state + kStateAltTable) != 0);
 
     // Which of the three tables of the set: 1 directly, else by the named player's slot.
@@ -182,7 +182,7 @@ void team_update_action_targets(uint32_t team, ContextPointer context) {
             if (load<int8_t>(load<uint32_t>(player + kPlayerState) + kStateSpecial) == 1) return;
         }
     }
-    call::player_set_action_target(team, load<uint32_t>(frame[kLocalCode]),
+    call::player_set_action_target(team, stateCode,
                     static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(targets))),
                     static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(targets + 1))));
 }

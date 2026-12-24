@@ -35,10 +35,10 @@ void reset_turn_state(uint32_t player) {
 
 // Copies the player's position (+0x18, +0x1C, +0x20) to three output addresses, one component at a time (the outputs
 // may alias the player).
-void get_pos_out(uint32_t player, uint32_t outX, uint32_t outY, uint32_t outZ) {
-    store<float>(outX, load<float>(player + 0x18));
-    store<float>(outY, load<float>(player + 0x1C));
-    store<float>(outZ, load<float>(player + 0x20));
+void get_pos_out(uint32_t player, float& outX, float& outY, float& outZ) {
+    outX = load<float>(player + 0x18);
+    outY = load<float>(player + 0x1C);
+    outZ = load<float>(player + 0x20);
 }
 
 // Resets a record: bytes 0..3 become 0, 0, 0xFE, 0; words +8..+0x1C and +0x24, +0x28 become 0, and some bytes at

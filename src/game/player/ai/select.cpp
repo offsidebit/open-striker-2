@@ -91,13 +91,13 @@ int32_t ai_point_is_free_lane(uint32_t player, uint32_t zoneMask, ContextPointer
     return blocker == kNotBlocked ? 1 : 0;
 }
 
-// Steps the AI record's zone counter (`counter`, a byte kept between 0 and 10) for the team step routine
+// Steps the AI record's zone counter (`counter`, kept between 0 and 10) for the team step routine
 // (0C0C9A62). For a team whose list flag is 0 the counter grows when the active player belongs to the world's
 // controlling side (+0x38B4) and its picked point is a free lane in the far zones. For the other team it shrinks
 // when the team takes part (+0x7D not 1, the match state's +0x34 not the team's id, +0x2DD clear), the record's slot
 // byte (+0x11, or +0x13 for a team with +0x7C set) matches the team's lane byte for the half the ball is in, and the
 // player is on the side of the line +0x40/+0x44 x 22.67 that the team's half flag names.
-void ai_step_zone_counter(uint32_t ai, uint32_t counter, ContextPointer context) {
+void ai_step_zone_counter(uint32_t ai, int8_t& counter, ContextPointer context) {
     constexpr uint32_t kAiSide = 0x0C;  // s8: side, index into MatchContext::team
     constexpr uint32_t kStateActiveSlot = 0x50;  // word in the match state: index of the active player
     constexpr uint32_t kStateTeamId = 0x34;  // word in the match state
@@ -117,8 +117,8 @@ void ai_step_zone_counter(uint32_t ai, uint32_t counter, ContextPointer context)
 
     const MatchContext ctx(context);
     const uint32_t team = ctx.team(load<int8_t>(ai + kAiSide));
-    const auto clamp_store = [counter](int32_t value) {
-        store<int8_t>(counter, static_cast<int8_t>(value < 0 ? 0 : value > kCounterMax ? kCounterMax : value));
+    const auto clamp_store = [&counter](int32_t value) {
+        counter = static_cast<int8_t>(value < 0 ? 0 : value > kCounterMax ? kCounterMax : value);
     };
 
     if (TeamRecord(team).list_flag() == 0) {
@@ -126,7 +126,7 @@ void ai_step_zone_counter(uint32_t ai, uint32_t counter, ContextPointer context)
         const uint32_t activeAi = PlayerRecord(activePlayer).ai();
         if (load<uint32_t>(ctx.world() + kWorldSide) != static_cast<uint32_t>(load<int8_t>(activeAi + kAiSide))) return;
         if (call::ai_point_is_free_lane(activePlayer, kFarZones) != 1) return;
-        clamp_store(load<int8_t>(counter) + 1);
+        clamp_store(counter + 1);
         return;
     }
 
@@ -144,7 +144,7 @@ void ai_step_zone_counter(uint32_t ai, uint32_t counter, ContextPointer context)
     const int8_t side =
         PlayerRecord(player).z() > limit ? load<int8_t>(team + kTeamHalfA) : load<int8_t>(team + kTeamHalfB);
     if (side != line) return;
-    clamp_store(load<int8_t>(counter) - 1);
+    clamp_store(counter - 1);
 }
 
 // The heading the player's AI turns to this frame (0C0E3622), as a u16. `mode` 3 keeps the word +0x70; mode 1 steps

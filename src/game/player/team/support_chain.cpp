@@ -54,13 +54,11 @@ void team_build_support_chain(uint32_t pair, uint32_t teamIndex, ContextPointer 
     constexpr int32_t kFirstBlockCode = 58, kFirstHighCode = 60;  // per row of the block: low cost, then high cost
     constexpr int32_t kFirstZCode = 62, kFirstHighZCode = 64;
     constexpr uint32_t kRowLength = 3;
-    constexpr uint32_t kFrameBytes = 116;  // r8-r13, fr13-fr15, pr and 76 bytes of locals
 
     // The routines below see two constants the original keeps in callee-saved float registers (the step correction
     // reads them as its starting line point); they are put back on return.
     const SavedCalleeSavedFloats savedFloats;
     const MatchContext ctx(context);
-    const GuestFrame frame(kFrameBytes);
     const uint32_t team = ctx.team(static_cast<uint8_t>(teamIndex));
     const uint32_t firstAi = load<uint32_t>(ctx.player(load<int32_t>(pair + kPairFirst)) + kPlayerAi);
     const uint32_t secondAi = load<uint32_t>(ctx.player(load<int32_t>(pair + kPairSecond)) + kPlayerAi);
@@ -84,13 +82,13 @@ void team_build_support_chain(uint32_t pair, uint32_t teamIndex, ContextPointer 
     g_cpu.fr.f[14] = kTinySquare;
     if (firstClass == secondClass) {
         // Tie: the member stepping nearer to the team's point gets the extra class.
-        const uint32_t stepX = frame[32], stepZ = frame[36];
+        float stepX = 0.0f, stepZ = 0.0f;
         call::player_step_motion(firstAi, stepX, stepZ);
-        const float firstDistance = planar_distance(load<float>(team + kTeamPointX) - load<float>(stepX),
-                                                    load<float>(team + kTeamPointZ) - load<float>(stepZ));
+        const float firstDistance = planar_distance(load<float>(team + kTeamPointX) - stepX,
+                                                    load<float>(team + kTeamPointZ) - stepZ);
         call::player_step_motion(secondAi, stepX, stepZ);
-        const float secondDistance = planar_distance(load<float>(team + kTeamPointX) - load<float>(stepX),
-                                                     load<float>(team + kTeamPointZ) - load<float>(stepZ));
+        const float secondDistance = planar_distance(load<float>(team + kTeamPointX) - stepX,
+                                                     load<float>(team + kTeamPointZ) - stepZ);
         if (secondDistance > firstDistance)
             ++firstClass;
         else
@@ -120,7 +118,7 @@ void team_build_support_chain(uint32_t pair, uint32_t teamIndex, ContextPointer 
     if (row >= rowEnd) return;
 
     // The head's stepped position, which the block codes measure from.
-    const uint32_t headX = frame[4], headZ = frame[0];
+    float headX = 0.0f, headZ = 0.0f;
     const auto block_slot = [&](uint32_t blockRow, uint32_t which) {
         const int8_t code = load<int8_t>(team + kTeamPairBlock + blockRow + which);
         return static_cast<int32_t>(load<int8_t>(team + kTeamCodeSlots + static_cast<uint32_t>(code)));
@@ -132,8 +130,8 @@ void team_build_support_chain(uint32_t pair, uint32_t teamIndex, ContextPointer 
         const uint32_t mateAi = load<uint32_t>(mate + kPlayerAi);
         const auto turn = [&]() {
             const int32_t heading = load<int16_t>(mateAi + kAiHeading);
-            const float dz = load<float>(headZ) - load<float>(mate + kPlayerZ);
-            const float dx = load<float>(headX) - load<float>(mate + kPlayerX);
+            const float dz = headZ - load<float>(mate + kPlayerZ);
+            const float dx = headX - load<float>(mate + kPlayerX);
             const int32_t direction = call::math_atan2_fixed(dx, dz);
             return static_cast<int16_t>(heading - static_cast<uint16_t>(direction));
         };
@@ -141,13 +139,13 @@ void team_build_support_chain(uint32_t pair, uint32_t teamIndex, ContextPointer 
         const int16_t turnAngle = turn();
         const uint16_t fraction = static_cast<uint16_t>(turnSign >= 0 ? turnAngle : -turnAngle);
         const float penalty = call::math_lerp_frac16(static_cast<uint32_t>(fraction), 0.0f, 2.0f);
-        const float distance = planar_distance(load<float>(mate + kPlayerX) - load<float>(headX),
-                                               load<float>(mate + kPlayerZ) - load<float>(headZ));
+        const float distance = planar_distance(load<float>(mate + kPlayerX) - headX,
+                                               load<float>(mate + kPlayerZ) - headZ);
         return distance + penalty;
     };
     const auto z_cost = [&](int32_t number) {
         const float mateZ = load<float>(ctx.player(number) + kPlayerZ);
-        const float stepZ = load<float>(headZ);
+        const float stepZ = headZ;
         const float dz = mateZ - stepZ;
         return 0.0f > dz ? -mateZ + stepZ : dz;
     };

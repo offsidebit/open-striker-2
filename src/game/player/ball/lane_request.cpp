@@ -38,17 +38,15 @@ void request_lane_init(uint32_t side, uint32_t player, uint32_t playerTeam, Cont
     const float kLeanScale = 0x1.4p+1f;          // 2.5 (0x40200000)
     const float kRequestZ = 0x1.D0A3D6p+2f;      // 7.26 (0x40E851EB)
 
-    const GuestFrame frame(32);  // r11-r13, fr14, fr15, pr and two local words
-    store<uint8_t>(frame[0], static_cast<uint8_t>(side));
-    store<uint32_t>(frame[4], 4 * static_cast<uint32_t>(load<uint8_t>(frame[0])));
+    const uint32_t team = static_cast<uint8_t>(side);
     const float reach =
-        load<float>(load<uint32_t>(context.address + kCtxTeams + load<uint32_t>(frame[4])) + kSideDirection) * kReachScale;
+        load<float>(load<uint32_t>(context.address + kCtxTeams + 4 * team) + kSideDirection) * kReachScale;
     store<uint8_t>(load<uint32_t>(context.address + kCtxSlotBlock) + kSlotDisplayMode, 8);
     call::team_action_request_23_step(8u);
     call::player_init_lane_entries_alias();
 
     const uint32_t entry = load<uint32_t>(context.address + kCtxOptions) + kOptionsEntries +
-                           kOptionsEntryBytes * static_cast<uint32_t>(load<uint8_t>(frame[0]));
+                           kOptionsEntryBytes * team;
     const uint32_t table = load<int8_t>(entry + kEntryKind) == kNoTeam ? kNoTeamTable : kTeamTable;
     call::player_request_action_with_bit(playerTeam, table, 33u, 7u);
     store<uint32_t>(playerTeam + kTeamFlags, load<uint32_t>(playerTeam + kTeamFlags) | kBusyBits);
@@ -63,12 +61,11 @@ void request_lane_init(uint32_t side, uint32_t player, uint32_t playerTeam, Cont
     const float dz = load<float>(player + kPlayerZ) - load<float>(partner + kPlayerZ);
     const float dx = load<float>(player + kPlayerX) - load<float>(partner + kPlayerX);
     const int32_t angle = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
-    store<uint32_t>(frame[0], static_cast<uint32_t>(angle));
     const float lean =
-        -(load<float>(load<uint32_t>(context.address + kCtxTeams + load<uint32_t>(frame[4])) + kSideDirection) * kLeanScale);
+        -(load<float>(load<uint32_t>(context.address + kCtxTeams + 4 * team) + kSideDirection) * kLeanScale);
     const float distance = reach + lean;
     call::player_request_action_with_bit(partnerTeam, kPartnerTable, 26u, 7u);
-    call::player_set_team_request(partner, load<uint32_t>(frame[0]), 0u, distance, kRequestZ);
+    call::player_set_team_request(partner, static_cast<uint32_t>(angle), 0u, distance, kRequestZ);
     store<uint32_t>(partnerTeam + kTeamFlags, load<uint32_t>(partnerTeam + kTeamFlags) | kBusyBits);
     store<uint32_t>(partnerTeam + kTeamPartner, static_cast<uint32_t>(load<int8_t>(player + kPlayerSlot)));
 }

@@ -99,7 +99,7 @@ inline constexpr GameFunction<0x0C02BCA0, game::camera::dispatch_through_null_ta
 
 // projection.cpp
 namespace vs2::game::camera {
-float project_point(uint32_t view, uint32_t outScreenX, uint32_t outScreenY, float x, float y, float z,
+float project_point(uint32_t view, float& outScreenX, float& outScreenY, float x, float y, float z,
                     float depthOffset, float focal);
 }  // namespace vs2::game::camera
 namespace vs2::game::call {

@@ -23,16 +23,13 @@ constexpr uint32_t kPlayerPosX = 0x470, kPlayerPosZ = 0x478;  // floats in a pla
 // (+524/+528) combined (4 or more), and the nearest team-mate (excluding the player) is not within 2 of the stepped
 // position. `player` is the second argument; the first is unused.
 int32_t player_distance_to_target(uint32_t /*unused*/, uint32_t player, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 28;  // r13, r12, fr15, fr12, pr and 8 bytes of locals
     constexpr uint32_t kAnchorX = 524, kAnchorZ = 528;  // floats in the AI record
     constexpr uint32_t kRecordNumber = 12, kRecordTeam = 14;
     constexpr float kFarSum = 4.0f, kNearMember = 2.0f;
     const MatchContext ctx(context);
-    const GuestFrame frame(kFrameBytes);
     const uint32_t ai = load<uint32_t>(player + Player::kTeamPointer);
-    call::player_step_motion(ai, frame[0], frame[4]);
-    const float x = load<float>(frame[0]);
-    const float z = load<float>(frame[4]);
+    float x = 0.0f, z = 0.0f;
+    call::player_step_motion(ai, x, z);
     const float own = planar_distance(load<float>(player + kPlayerPosX) - x, load<float>(player + kPlayerPosZ) - z);
     const float anchor = planar_distance(x - load<float>(ai + kAnchorX), z - load<float>(ai + kAnchorZ));
     if (kFarSum > own + anchor) return 0;

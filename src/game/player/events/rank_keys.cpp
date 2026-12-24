@@ -43,8 +43,6 @@ int32_t random_rank(bool lowGrade, float ranks) {
 
 // player_update_meter_random @0C0FDA5C.
 void fill_rank_keys(uint32_t record, ContextPointer context) {
-    // r8..r13, fr12..fr15, the return address and 12 bytes of locals (the grade at +8, 13.0 spilled at +0 / +4).
-    const GuestFrame frame(56);
     const float ranks = static_cast<float>(kRankCount);
     const uint32_t keys = record + kRecordKeys;
     if (load<uint32_t>(record + kRecordMode) != 1) {
@@ -74,10 +72,8 @@ void fill_rank_keys(uint32_t record, ContextPointer context) {
         level = meter(levelIndex, record);
     }
     const int32_t grade = load<uint8_t>(kGradeOfLevel + static_cast<uint32_t>(level));
-    store<int32_t>(frame[8], grade);
     for (uint32_t first = keys, second = keys + 1;;) {
         const bool lowGrade = !(grade > kLowGrade);
-        store<float>(frame[lowGrade ? 4 : 0], ranks);
         const int32_t a = random_rank(lowGrade, ranks);
         int32_t b = random_rank(lowGrade, ranks);
         if (a == b) b += a == kTopRank ? -1 : 1;

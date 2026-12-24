@@ -278,18 +278,15 @@ void player_act_submit_record_point(uint32_t player, ContextPointer context) {
     constexpr uint32_t kPhaseHeld = 1;
     constexpr uint8_t kKindHeld = 6;
     constexpr uint32_t kModeOne = 1;
-    constexpr uint32_t kSavedBytes = 12, kLocalBytes = 8;  // two registers, the return address; the point
-    constexpr uint32_t kLocalX = 0, kLocalZ = 4;
-    const GuestFrame frame(kSavedBytes + kLocalBytes);
     const MatchContext ctx(context);
     const uint32_t record = action_record(player);
+    float x = 0.0f, z = 0.0f;
 
     if (load<int8_t>(context_word(context, kCtxControlRecord) + kEventState) != 0) {
-        store<float>(frame[kLocalZ], load<float>(record + kDirectZ));
-        store<float>(frame[kLocalX], load<float>(record + kDirectX));
+        z = load<float>(record + kDirectZ);
+        x = load<float>(record + kDirectX);
         const uint32_t action = call::ai_turn_heading(player, 0u);
-        call::ai_set_target_point_refined(record, kModeOne, action, 0u, load<float>(frame[kLocalX]),
-                        load<float>(frame[kLocalZ]));
+        call::ai_set_target_point_refined(record, kModeOne, action, 0u, x, z);
         return;
     }
 
@@ -297,14 +294,13 @@ void player_act_submit_record_point(uint32_t player, ContextPointer context) {
         load<int8_t>(record + kHeldFlag) == 1 || (load<uint32_t>(ctx.state() + kStatePhase) == kPhaseHeld &&
                                                   load<uint8_t>(ctx.state() + kStateKind) == kKindHeld);
     if (held) {
-        store<float>(frame[kLocalZ], load<float>(record + kHeldZ));
-        store<float>(frame[kLocalX], load<float>(record + kHeldX));
+        z = load<float>(record + kHeldZ);
+        x = load<float>(record + kHeldX);
     } else {
-        call::player_step_motion(record, frame[kLocalX], frame[kLocalZ]);
+        call::player_step_motion(record, x, z);
     }
     const uint32_t action = call::ai_turn_heading(player, 0u);
-    call::player_move_to_refined(record, kModeOne, action, 0u, load<float>(frame[kLocalX]),
-                                 load<float>(frame[kLocalZ]), 0);
+    call::player_move_to_refined(record, kModeOne, action, 0u, x, z, 0);
 }
 
 // In the window of the 90-tick cycle the record's marked player is set to 25; the record is then walked, mode 4, to the
@@ -498,8 +494,6 @@ int32_t player_act_slot_submit_after_delay(uint32_t player, uint32_t slot, Conte
 // the partner's step. The move (bounds kind 1) uses mode 1 when both of the record's floats +164 and +148 exceed 6,
 // mode 4 otherwise, with the value easing the heading (player_ease_heading_to_point, 0) returns.
 int32_t player_act_approach_partner(uint32_t player, uint32_t slot, ContextPointer context) {
-    constexpr uint32_t kSavedBytes = 28, kLocalBytes = 16;  // six registers, the return address; two points
-    constexpr uint32_t kLocalX = 0, kLocalZ = 4, kLocalOwnX = 8, kLocalOwnZ = 12;
     constexpr uint32_t kListBPartners = 0x0C2C0438;  // word +8 of the second event list's first entry
     constexpr uint32_t kRecordKind = 17;  // s8
     constexpr uint32_t kRecordTag = 4;  // word
@@ -510,7 +504,6 @@ int32_t player_act_approach_partner(uint32_t player, uint32_t slot, ContextPoint
     constexpr uint32_t kBoundsKind = 1;
     const float kReachLimit = 6.0f;
     const MatchContext ctx(context);
-    const GuestFrame frame(kSavedBytes + kLocalBytes);
     const uint32_t team = ctx.team(load<int8_t>(player + kPlayerTeamByteOffset));
     const uint32_t record = action_record(player);
     const uint32_t partnerNumber = load<uint32_t>(kListBPartners + (slot & 0xFF) * kSlotSize);
@@ -519,6 +512,7 @@ int32_t player_act_approach_partner(uint32_t player, uint32_t slot, ContextPoint
     const int8_t partnerKind = load<int8_t>(partner + kRecordKind);
     const uint32_t partnerTag = load<uint32_t>(partner + kRecordTag);
     bool fit = false;
+    float x = 0.0f, z = 0.0f;
     switch (partnerKind) {
         case 15: fit = ownKind == 14 || ownKind == 16; break;
         case 16: fit = ownKind == 14 || ownKind == 15; break;
@@ -535,22 +529,22 @@ int32_t player_act_approach_partner(uint32_t player, uint32_t slot, ContextPoint
     }
     if (load<uint32_t>(team + kTeamTracked) == partnerTag && load<int8_t>(partner + kRecordBusy) == 0) {
         store<int32_t>(team + kTeamTracked, kNoTag);
-        call::player_step_motion(partner, frame[kLocalX], frame[kLocalZ]);
+        call::player_step_motion(partner, x, z);
         store<uint32_t>(team + kTeamTracked, partnerTag);
     } else {
-        call::player_step_motion(partner, frame[kLocalX], frame[kLocalZ]);
+        call::player_step_motion(partner, x, z);
     }
     if (fit) {
-        call::player_step_motion(record, frame[kLocalOwnX], frame[kLocalOwnZ]);
+        float ownX = 0.0f, ownZ = 0.0f;
+        call::player_step_motion(record, ownX, ownZ);
         const float kTwo = 1.0f + 1.0f;
-        store<float>(frame[kLocalX], (load<float>(frame[kLocalX]) + load<float>(frame[kLocalOwnX])) / kTwo);
-        store<float>(frame[kLocalZ], (load<float>(frame[kLocalZ]) + load<float>(frame[kLocalOwnZ])) / kTwo);
+        x = (x + ownX) / kTwo;
+        z = (z + ownZ) / kTwo;
     }
     const uint32_t mode =
         load<float>(record + kRecordReachA) > kReachLimit && load<float>(record + kRecordReachB) > kReachLimit ? 1 : 4;
     const uint32_t value = call::player_ease_heading_to_point(player, 0u);
-    call::player_move_to(record, mode, value, kBoundsKind, load<float>(frame[kLocalX]),
-                    load<float>(frame[kLocalZ]));
+    call::player_move_to(record, mode, value, kBoundsKind, x, z);
     return kSubmitted;
 }
 

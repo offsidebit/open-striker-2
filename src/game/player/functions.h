@@ -321,7 +321,7 @@ inline constexpr GameFunction<0x0C084ACC, game::player::reset_option_record> ai_
 namespace vs2::game::player {
 void set_flags_pair(uint32_t player, uint32_t byteValue, uint32_t halfValue);
 void reset_turn_state(uint32_t player);
-void get_pos_out(uint32_t player, uint32_t outX, uint32_t outY, uint32_t outZ);
+void get_pos_out(uint32_t player, float& outX, float& outY, float& outZ);
 void init_record(uint32_t record);
 void init_handle(uint32_t record, uint32_t id);
 void advance_step_cursor(uint32_t record);

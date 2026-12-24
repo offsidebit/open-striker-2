@@ -1066,22 +1066,21 @@ Flow place_ball_apex(Shot& s) {
                 cam.set_y(load<float>(kReplayBallY));
                 cam.set_z(load<float>(kReplayBallZ));
             }
-            // The direction comes back in three frame words (side, up, forward).
             const uint32_t hud = hud_record(s.context);
             const int32_t yaw = load<int16_t>(hud + 6);
             int32_t pitch = load<uint16_t>(hud + 8);
             if (pitch < 0) pitch += 3;   // the original's rounding of a negative quotient; the halfword never is
             pitch >>= 2;
-            const uint32_t side = s.frame[120], up = s.frame[116], forward = s.frame[112];
+            float side = 0.0f, up = 0.0f, forward = 0.0f;
             call::math_sincos_angle(pitch, yaw, side, up, forward);
-            const float back = (cam.y() + -1.0f) / load<float>(up);
-            const float x = cam.x() - load<float>(side) * back;
+            const float back = (cam.y() + -1.0f) / up;
+            const float x = cam.x() - side * back;
             cam.set_x(x);
             cam.set_saved_x(x);
-            const float y = cam.y() - load<float>(up) * back;
+            const float y = cam.y() - up * back;
             cam.set_y(y);
             cam.set_saved_y(y);
-            const float z = cam.z() - load<float>(forward) * back;
+            const float z = cam.z() - forward * back;
             cam.set_z(z);
             cam.set_saved_z(z);
             cam.set_x(clamp_ordered(cam.x(), -kGoalEndX, kGoalEndX));

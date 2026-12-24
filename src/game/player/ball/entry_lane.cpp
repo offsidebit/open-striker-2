@@ -65,18 +65,14 @@ constexpr uint32_t kTurnedAway = 1456;  // heading added when the member faces a
 
 // ball_check_entry_lane (see the file comment).
 void check_entry_lane(uint32_t record, uint32_t player, ContextPointer context) {
-    constexpr uint32_t kLocalSample = 0, kLocalWorldB = 4, kLocalWorldA = 8;
     const SavedMacl savedMacl;
-    GuestFrame frame(40);  // five saved registers, return address, MACL and three locals
     const uint32_t entry = record + kEntrySize * load<uint8_t>(record + kEntryIndex);
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     const int32_t side = load<int8_t>(player + kPlayerSide);
     const uint8_t actionClass = static_cast<uint8_t>(call::ball_classify_action_coarse(side, load<uint32_t>(ai + kAiClassWord)));
-    const auto nearest_in_lane = [&](uint32_t worldLocal, float margin, float factor) {
+    const auto nearest_in_lane = [&](float margin, float factor) {
         const uint32_t world = load<uint32_t>(context.address + kContextWorld);
-        store<uint32_t>(frame[worldLocal], world);
         const uint32_t sample = load<uint32_t>(world + kWorldBallNow);
-        store<uint32_t>(frame[kLocalSample], sample);
         return call::player_nearest_in_lane(static_cast<int32_t>(load<int8_t>(player + kPlayerTeamSlot)), 1,
                                   load<float>(sample + kSampleX), load<float>(sample + kSampleZ),
                                   load<float>(entry + kEntryX), load<float>(entry + kEntryZ), margin, factor);
@@ -90,7 +86,7 @@ void check_entry_lane(uint32_t record, uint32_t player, ContextPointer context) 
             store<uint32_t>(record + kBoosted, 1);
             return;
         }
-        if (nearest_in_lane(kLocalWorldA, kLaneMargin, kLaneFactor) == kNone) return;
+        if (nearest_in_lane(kLaneMargin, kLaneFactor) == kNone) return;
         const uint8_t mode = load<uint8_t>(ai + kAiMode);
         store<uint8_t>(record + kLane, 2);
         const uint32_t offset = (mode == 0 || mode == 1) ? kActionModeLow : kActionModeOther;
@@ -107,13 +103,13 @@ void check_entry_lane(uint32_t record, uint32_t player, ContextPointer context) 
     const uint32_t playerObject = load<uint32_t>(objects + 4 * load<int16_t>(namedPlayer + kPlayerObject));
     if (load<uint8_t>(playerObject + kObjectType) == kObjectTypeExcluded) return;
     if (load<uint8_t>(aiObject + kObjectType) == kAiObjectTypeExcluded) return;
-    const int32_t member = nearest_in_lane(kLocalWorldB, kWideLaneMargin, kWideLaneFactor);
+    const int32_t member = nearest_in_lane(kWideLaneMargin, kWideLaneFactor);
     if (member == kNone) return;
     const uint32_t memberPlayer = load<uint32_t>(context.address + kContextPlayers + 4 * member);
-    store<uint32_t>(frame[kLocalSample], load<uint32_t>(memberPlayer + kPlayerAi));
+    const uint32_t memberAi = load<uint32_t>(memberPlayer + kPlayerAi);
     uint32_t heading = call::ball_entry_heading(record);
     const float distance = call::ball_dist_to_point(record);
-    const int32_t memberAiHeading = load<int16_t>(load<uint32_t>(frame[kLocalSample]) + kAiHeading);
+    const int32_t memberAiHeading = load<int16_t>(memberAi + kAiHeading);
     const int32_t facing =
         static_cast<int16_t>(load<uint32_t>(memberPlayer + kPlayerHeading) - static_cast<uint32_t>(memberAiHeading));
     heading += (facing < 0 ? 1u : 0u) * kTurnedAway;

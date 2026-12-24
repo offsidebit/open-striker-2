@@ -39,8 +39,6 @@ constexpr uint32_t kFrameCounter = 0x0C29E19E;    // u16
 constexpr uint32_t kReplayMode = 0x0C29E168;      // s8
 constexpr uint32_t kHudFov = 6144;
 
-constexpr uint32_t kSavedBytes = 64;   // r8..r13, fr12..fr15, pr and 20 bytes of locals
-constexpr uint32_t kLocalScreenX = 8, kLocalScreenY = 12, kLocalDepth = 16;
 
 // Special mode 6: two overlays appear at frames of the timeline 0C141190 and stay for 120 frames.
 constexpr int16_t kTitleMatchMode = 6;
@@ -126,7 +124,7 @@ bool in_window(int32_t frame, uint32_t start) {
 // The end-of-tournament fireworks: on odd frames, four rows of eight shells, each projected to the screen from its
 // row's start point (0C12E8DC, x/y/z) plus its index times the row's step (0C12E92C, dx/dz), and drawn there at
 // depth -10, 12 times the size, with the shell's fraction from 0C12E90C.
-void draw_fireworks(GuestFrame& frame) {
+void draw_fireworks() {
     constexpr float kDepth = -10.0f, kShellScale = 12.0f;
     constexpr uint32_t kRowStarts = 0x0C12E8DC, kRowStartStride = 12;
     constexpr uint32_t kRowSteps = 0x0C12E92C, kRowStepStride = 8;
@@ -134,7 +132,6 @@ void draw_fireworks(GuestFrame& frame) {
     constexpr uint32_t kShellModel = 29040;
     constexpr int32_t kRows = 4, kShells = 8;
 
-    store<float>(frame[kLocalDepth], kDepth);
     for (int32_t row = kRows - 1; row >= 0; --row) {
         const uint32_t start = kRowStarts + kRowStartStride * row;
         const uint32_t step = kRowSteps + kRowStepStride * row;
@@ -145,9 +142,9 @@ void draw_fireworks(GuestFrame& frame) {
             const float n = static_cast<float>(shell);
             const float z = n * load<float>(step + 4) + load<float>(start + 8);
             const float x = n * load<float>(step) + load<float>(start);
-            call::camera_project_point(view, frame[kLocalScreenX], frame[kLocalScreenY], x, load<float>(start + 4), z,
-                      0.0f, kDepth);
-            matrix_steps::place_at(frame[kLocalScreenX]);
+            float screenX = 0.0f, screenY = 0.0f;
+            call::camera_project_point(view, screenX, screenY, x, load<float>(start + 4), z, 0.0f, kDepth);
+            matrix_steps::place_at(screenX, screenY, kDepth);
             matrix_steps::scale_columns(kShellScale, kShellScale, kShellScale);
             call::gfx_set_ctx_1(kShellScale);
             call::model_draw_index_lerp_fast(kShellModel, load<float>(kShellFractions + 4 * shell));
@@ -166,7 +163,6 @@ void draw_main(ContextPointer context) {
     constexpr uint8_t kNoSlot = 255, kStadiumKindNoView = 2;
     math::require_single_moves("hud_draw_main entered with FPSCR.SZ=1");
     note_match_hud_pass();   // --hud-edges (display.h)
-    GuestFrame frame(kSavedBytes);
     const uint32_t ctx = context.address;
 
     const uint32_t modeRecord = load<uint32_t>(ctx + kCtxModeRecord);
@@ -228,7 +224,7 @@ void draw_main(ContextPointer context) {
     const int32_t now = frame_counter();
     if (load<uint8_t>(load<uint32_t>(ctx + kCtxModeRecord) + kModeStage) == kStageFireworks && now > kFireworksFrom &&
         now < kFireworksTo) {
-        draw_fireworks(frame);
+        draw_fireworks();
         return;
     }
     if (load<uint8_t>(load<uint32_t>(ctx + kCtxModeRecord) + kModeStage) == kStageView && now > kViewFrom)

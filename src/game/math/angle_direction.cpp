@@ -10,13 +10,13 @@ namespace vs2::game::math {
 
 // math_sincos_angle: writes sin(pitch) to *up, sin(yaw) * cos(pitch) to *side and cos(yaw) * cos(pitch) to
 // *forward, in that order. Both angles are taken as 16 bits.
-void angles_to_direction(uint32_t pitch, uint32_t yaw, uint32_t side, uint32_t up, uint32_t forward) {
+void angles_to_direction(uint32_t pitch, uint32_t yaw, float& side, float& up, float& forward) {
     constexpr uint32_t kAngleMask = 0xFFFF;
     const SineCosine tilt = fsca_sin_cos(pitch & kAngleMask);
     const SineCosine turn = fsca_sin_cos(yaw & kAngleMask);
-    store<float>(up, tilt.sin);
-    store<float>(side, turn.sin * tilt.cos);
-    store<float>(forward, turn.cos * tilt.cos);
+    up = tilt.sin;
+    side = turn.sin * tilt.cos;
+    forward = turn.cos * tilt.cos;
 }
 
 }  // namespace vs2::game::math

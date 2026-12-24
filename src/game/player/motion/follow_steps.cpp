@@ -296,14 +296,12 @@ void state6_follow_step(uint32_t self, ContextPointer context) {
     float value;
     uint32_t time, byte95;
     {
-        const GuestFrame frame(16);  // r12, r13, fr15 and one local
         const MatchContext ctx(context);
         const uint32_t control = context_word(context, kCtxControlRecord);
         const uint32_t team = ctx.team(load<uint8_t>(control + kControlTeam));
         const uint32_t followed =
             ctx.player(load<int32_t>(load<uint32_t>(control + kControlFollowedRef) + kFollowedNumber));
         const uint8_t negativeSide = load<float>(control + kControlSide) > 0.0f ? 0 : 1;
-        store<uint8_t>(frame[0], negativeSide);
         if (negativeSide == 1) {
             time = 35;
             byte95 = static_cast<uint32_t>(-2);
@@ -315,13 +313,12 @@ void state6_follow_step(uint32_t self, ContextPointer context) {
             value = 15.0f;
         } else {
             const uint32_t heading = load<uint16_t>(context_word(context, kCtxControlRecord) + kControlHeading);
-            store<uint32_t>(frame[0], heading);
             int32_t facing;
             if (load<int8_t>(team + kTeamFacing) == 0)
                 facing = negativeSide == 1 ? -5632 : -27136;
             else
                 facing = negativeSide == 1 ? 5632 : 27136;
-            const int16_t gap = static_cast<int16_t>(load<uint32_t>(frame[0]) - static_cast<uint32_t>(facing));
+            const int16_t gap = static_cast<int16_t>(heading - static_cast<uint32_t>(facing));
             const float product = load<float>(followed + kPlayerX) * load<float>(followed + kPlayerZ);
             float extra;
             if ((0.0f > product && gap < 0) || (product > 0.0f && gap >= 0)) {

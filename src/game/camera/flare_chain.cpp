@@ -57,19 +57,9 @@ constexpr uint32_t kStadiumPitch = 8, kStadiumYaw = 6, kStadiumMode = 2;
 constexpr uint32_t kFrameCounter = 0x0C29E19E;     // u16
 constexpr uint32_t kFixedPitch = 3600, kFixedYaw = 40144;
 
-// prologue: r8..r13, fr12..fr15, pr; then 164 bytes of locals
-constexpr uint32_t kFrameBytes = 6 * 4 + 4 * 4 + 4 + 164;
-// Frame words handed to callees (written by them, read back).
-constexpr uint32_t kScreenX = 0, kScreenY = 4;     // the far point's projection
-constexpr uint32_t kChainY = 12, kChainX = 16;     // a sprite's projection
-constexpr uint32_t kFarDirection = 20;             // side, up, forward
-constexpr uint32_t kNearDirection = 40;            // side, up, forward
-
 struct Vec3 {
     float x, y, z;
 };
-
-Vec3 load_vec3(uint32_t address) { return {load<float>(address), load<float>(address + 4), load<float>(address + 8)}; }
 
 uint32_t camera(ContextPointer context) { return load<uint32_t>(context.address + kCtxCamera); }
 
@@ -128,7 +118,7 @@ bool counter_fade(float& fade) {
 }
 
 // camera_project_point with the current view and, for the far point, the camera's focal length.
-float project(uint32_t outX, uint32_t outY, Vec3 p, float focal, bool fetchFocal) {
+float project(float& outX, float& outY, Vec3 p, float focal, bool fetchFocal) {
     const uint32_t view = call::gfx_get_view_matrix();
     if (fetchFocal) focal = call::camera_get_focal();
     return call::camera_project_point(view, outX, outY, p.x, p.y, p.z, 0.0f, focal);
@@ -139,7 +129,6 @@ float project(uint32_t outX, uint32_t outY, Vec3 p, float focal, bool fetchFocal
 // camera_draw_flare_chain (see the file comment).
 void draw_flare_chain(ContextPointer context) {
     math::require_single_moves("camera_draw_flare_chain entered with FPSCR.SZ=1");
-    GuestFrame frame(kFrameBytes);
     float fadeBase[kClassCount], fadeRadius[kClassCount], depthBase[kClassCount], depthStep[kClassCount];
     float spread[kClassCount];
     for (uint32_t i = 0; i < kClassCount; ++i) {
@@ -163,8 +152,9 @@ void draw_flare_chain(ContextPointer context) {
         farPitch = static_cast<uint32_t>(static_cast<int32_t>(load<uint16_t>(stadium + kStadiumPitch)) >> 1);
         farYaw = static_cast<uint16_t>(load<int16_t>(stadium + kStadiumYaw) + 32768);
     }
-    call::math_sincos_angle(farPitch, static_cast<uint32_t>(static_cast<int16_t>(farYaw)), frame[kFarDirection],
-                            frame[kFarDirection + 4], frame[kFarDirection + 8]);
+    Vec3 direction{};    // side, up, forward
+    call::math_sincos_angle(farPitch, static_cast<uint32_t>(static_cast<int16_t>(farYaw)), direction.x,
+                            direction.y, direction.z);
     const uint16_t negatedPitch = static_cast<uint16_t>(-static_cast<int32_t>(farPitch));
 
     if (camera_pitch(context) < 0) return;
@@ -179,7 +169,6 @@ void draw_flare_chain(ContextPointer context) {
     g_cpu.fpul = static_cast<uint32_t>(sideSign);
     const float side = static_cast<float>(sideSign);
 
-    const Vec3 direction = load_vec3(frame[kFarDirection]);
     uint32_t cam = camera(context);
     const float farX = kFarDistance * (side * direction.x) + load<float>(cam + kCameraEye);
     cam = camera(context);
@@ -188,10 +177,11 @@ void draw_flare_chain(ContextPointer context) {
     const float farZ = kFarDistance * (side * direction.z) + load<float>(cam + kCameraEye + 8);
     const Vec3 far{farX, farY, farZ};
 
-    project(frame[kScreenX], frame[kScreenY], far, 0.0f, true);
+    float screenX = 0.0f, screenY = 0.0f;
+    project(screenX, screenY, far, 0.0f, true);
     g_cpu.fpul = float_bits(kMinSquared);
-    if (std::fabs(load<float>(frame[kScreenX])) > screen_half_width()) return;
-    if (std::fabs(load<float>(frame[kScreenY])) > kScreenHalfHeight) return;
+    if (std::fabs(screenX) > screen_half_width()) return;
+    if (std::fabs(screenY) > kScreenHalfHeight) return;
 
     uint32_t cls = 0;
     if (load<int16_t>(load<uint32_t>(context.address + kCtxClock) + kClockMode) != 1) {
@@ -200,8 +190,7 @@ void draw_flare_chain(ContextPointer context) {
 
     // The far point's distance from the screen centre picks the sprites' frame (16 units per step, at most 5)...
     const auto screen_radius = [&] {
-        const float x = load<float>(frame[kScreenX]), y = load<float>(frame[kScreenY]);
-        const float squared = x * x + y * y;
+        const float squared = screenX * screenX + screenY * screenY;
         return kMinSquared > squared ? 0.0f : std::sqrt(squared);
     };
     int32_t radiusStep = op_ftrc(screen_radius() / kRadiusPerStep);
@@ -222,10 +211,9 @@ void draw_flare_chain(ContextPointer context) {
     const int32_t doubledYaw =
         doubled_difference(yawTurns, turns(static_cast<uint16_t>(camera_heading(context))));
     const int32_t nearYaw = doubledYaw - camera_heading(context);
+    Vec3 nearDirection{};
     call::math_sincos_angle(static_cast<uint32_t>(static_cast<int32_t>(nearPitch)), static_cast<uint32_t>(nearYaw),
-                            frame[kNearDirection], frame[kNearDirection + 4], frame[kNearDirection + 8]);
-
-    const Vec3 nearDirection = load_vec3(frame[kNearDirection]);
+                            nearDirection.x, nearDirection.y, nearDirection.z);
     cam = camera(context);
     const float nearX = kNearDistance * nearDirection.x + load<float>(cam + kCameraEye);
     cam = camera(context);
@@ -241,12 +229,13 @@ void draw_flare_chain(ContextPointer context) {
         const float index = static_cast<float>(static_cast<int32_t>(sprite));
         const float t = spread[cls] / (spread[cls] + index);
         const Vec3 at{t * (far.x - nearX) + nearX, t * (far.y - nearY) + nearY, t * (far.z - nearZ) + nearZ};
-        project(frame[kChainX], frame[kChainY], at, index * depthStep[cls] + depthBase[cls], false);
+        float chainX = 0.0f, chainY = 0.0f;
+        project(chainX, chainY, at, index * depthStep[cls] + depthBase[cls], false);
         g_cpu.fpul = float_bits(nearZ);
         const float depth = index * kDepthPerSprite + depthBase[cls];
 
         gfx::vector_unit::load_identity();
-        gfx::vector_unit::translate(load<float>(frame[kChainX]), load<float>(frame[kChainY]), depth);
+        gfx::vector_unit::translate(chainX, chainY, depth);
         const float scale = load<float>(scales + 4 * sprite) * fade;
         gfx::vector_unit::scale_columns(scale, scale, scale);
         g_cpu.fpul = g_cpu.xf.u[15];    // the original parks the matrix's last element in FPUL while scaling

@@ -91,15 +91,15 @@ uint8_t classify_projection(float depth, float x, float y) {
     return kClassNearEdge;
 }
 
-// Projects the followed player's position and returns its class. The two output words are the frame's first two.
-uint8_t project_player(uint32_t frameBase, uint32_t player) {
-    const uint32_t outX = frameBase, outY = frameBase + 4;
+// Projects the followed player's position and returns its class.
+uint8_t project_player(uint32_t player) {
     const uint32_t view = call::gfx_get_view_matrix();
     const float focal = call::camera_get_focal();
     const float x = load<float>(player + kPlayerPosition), y = load<float>(player + kPlayerPosition + 4);
     const float z = load<float>(player + kPlayerPosition + 8);
+    float outX = 0.0f, outY = 0.0f;
     const float depth = call::camera_project_point(view, outX, outY, x, y, z, 0.0f, focal);
-    return classify_projection(depth, load<float>(outX), load<float>(outY));
+    return classify_projection(depth, outX, outY);
 }
 
 struct FollowChoice {
@@ -151,8 +151,6 @@ FollowChoice follow_choice(uint32_t subject, float base) {
 // chosen by class, then limited near the far end (z + value <= 45.3), raised while the ball is above 1 (17 plus
 // 3 or 2.5 times its height), scaled by 0.4 in clock phase 11 (unless the code byte is 16) and kept at least 1.
 void classify_target(uint32_t subject, ContextPointer context) {
-    // r9..r13, fr12..fr15, pr and 8 bytes of locals (the projected x and y)
-    GuestFrame frame(5 * 4 + 4 * 4 + 4 + 8);
     const uint8_t state = load<uint8_t>(subject + kSubjectState);
     if (state == 10 || state == 16) {
         call::camera_pick_follow_target(subject);
@@ -182,7 +180,7 @@ void classify_target(uint32_t subject, ContextPointer context) {
         base = 2.0f;
     } else {
         const uint32_t player = followed_player(context, subject);
-        store<uint8_t>(subject + kSubjectClass, project_player(frame[0], player));
+        store<uint8_t>(subject + kSubjectClass, project_player(player));
         base = 0.0f;
     }
 

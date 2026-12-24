@@ -103,42 +103,37 @@ int32_t team_fallback_action_code(ContextPointer context) {
 // number, ready (+13), and the options mode not 2. Then by the line gap of the two (+17; the original's negative
 // branch computes -partner - own): code 30 is refused at gap 2 and code 31 allowed only at gap 0; other codes pass.
 int32_t team_action_30_31_step(uint32_t side, uint32_t code, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 40;   // r10-r13, fr14, fr15, pr and 12 bytes of locals
     constexpr float kFocusWeight = 3.0f, kPartnerWeight = 4.0f, kWeightSum = 7.0f, kMinGap = 0.5f;
-    const GuestFrame frame(kFrameBytes);
-    store<uint8_t>(frame[0], static_cast<uint8_t>(side));
-    store<int8_t>(frame[8], load<int8_t>(team_of(context, load<uint8_t>(frame[0])) + kTeamByte1));
+    const int8_t otherSide = load<int8_t>(team_of(context, static_cast<uint8_t>(side)) + kTeamByte1);
     const int32_t focus = load<int32_t>(load<uint32_t>(context.address + kCtxState) + kStateFocus);
     if (focus < 0 || focus >= kPlayerCount) return 0;
     const uint32_t player = player_of(context, focus);
-    store<uint32_t>(frame[4], load<uint32_t>(player + kPlayerAi));
-    call::team_action_collect_request(player, static_cast<int32_t>(load<int8_t>(frame[0])));
+    const uint32_t ai = load<uint32_t>(player + kPlayerAi);
+    call::team_action_collect_request(player, static_cast<int32_t>(static_cast<int8_t>(side)));
     if (code == 30) {
         const uint32_t control = load<uint32_t>(context.address + kCtxControl);
         if (load<int8_t>(control + kControlBallSide) == -2) return 0;
         const int32_t ballSide = load<int8_t>(load<uint32_t>(context.address + kCtxControl) + kControlBallSide);
         if (ballSide != load<int32_t>(load<uint32_t>(context.address + kCtxWorld) + kWorldBallSide)) return 0;
     }
-    const int32_t partner = load<int32_t>(load<uint32_t>(frame[4]) + kAiPartner);
+    const int32_t partner = load<int32_t>(ai + kAiPartner);
     if (partner < 0 || partner >= kPlayerCount) return 0;
     const uint32_t players = context.address + kCtxPlayers;
-    store<uint32_t>(frame[4], players);
-    store<uint32_t>(frame[0], 4 * static_cast<uint32_t>(partner));
     const uint32_t mate = load<uint32_t>(players + 4 * static_cast<uint32_t>(partner));
     const float x = (kFocusWeight * load<float>(player + kPlayerX) + load<float>(mate + kPlayerX) * kPartnerWeight) /
                     kWeightSum;
     const float z = (kFocusWeight * load<float>(player + kPlayerZ) + load<float>(mate + kPlayerZ) * kPartnerWeight) /
                     kWeightSum;
     const int32_t nearest =
-        static_cast<int32_t>(call::player_collect_team_neighbours(1u, static_cast<int32_t>(load<int8_t>(frame[8])), 1u,
+        static_cast<int32_t>(call::player_collect_team_neighbours(1u, static_cast<int32_t>(otherSide), 1u,
                                                                   x, z));
-    const uint32_t near = load<uint32_t>(load<uint32_t>(frame[4]) + 4 * static_cast<uint32_t>(nearest));
+    const uint32_t near = load<uint32_t>(players + 4 * static_cast<uint32_t>(nearest));
     const float gap = guarded_length(load<float>(near + kPlayerX) - x, load<float>(near + kPlayerZ) - z);
     if (kMinGap > gap) return 0;
     if (load<int8_t>(player + kPlayerNumber) == partner) return 0;
     if (load<int8_t>(mate + kPlayerReady) == 0) return 0;
     if (load<uint8_t>(load<uint32_t>(context.address + kCtxOptions) + kOptionsMode) == 2) return 0;
-    const uint32_t other = load<uint32_t>(players + load<uint32_t>(frame[0]));
+    const uint32_t other = load<uint32_t>(players + 4 * static_cast<uint32_t>(partner));
     const int32_t own = load<int8_t>(player + kPlayerLine), theirs = load<int8_t>(other + kPlayerLine);
     const int32_t lineGap = own - theirs >= 0 ? own - theirs : -theirs - own;
     if (code == 30 && lineGap == 2) return 0;
@@ -154,15 +149,13 @@ int32_t team_action_30_31_step(uint32_t side, uint32_t code, ContextPointer cont
 int32_t team_action_code_allowed(uint32_t code, ContextPointer context) {
     const float kMinSideX = 0x1.208f5cp+5f;   // 36.07 (0x421047AE)
     const float kMaxZ = 0x1.419998p+4f;       // 20.1 (0x41A0CCCC)
-    const GuestFrame frame(24);   // r13, r12, pr and 12 bytes of locals
-    store<uint32_t>(frame[0], code);
     const uint32_t player = focus_player(context);
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     call::team_action_request_23_step(code);
     const int32_t partner = load<int32_t>(ai + kAiPartner);
     if (partner < 0 || partner >= kPlayerCount) return 0;
     const uint32_t mate = player_of(context, partner);
-    if (load<uint32_t>(frame[0]) == 8) {
+    if (code == 8) {
         const int32_t number = load<int8_t>(player + kPlayerNumber);
         if (number == partner || number >= kPlayerCount) return 0;
         if (load<int8_t>(mate + kPlayerReady) == 0 || load<int8_t>(player + kPlayerReady) == 0) return 0;
@@ -172,13 +165,10 @@ int32_t team_action_code_allowed(uint32_t code, ContextPointer context) {
     const int32_t second = load<int32_t>(ai + kAiSecond);
     if (second < 0 || second >= kPlayerCount) return 0;
     const uint32_t secondMate = player_of(context, second);
-    store<uint32_t>(frame[4], secondMate);
-    store<int8_t>(frame[0], load<int8_t>(player + kPlayerNumber));
-    const int32_t number = load<uint8_t>(frame[0]);
-    store<int32_t>(frame[8], number);
+    const int32_t number = load<uint8_t>(player + kPlayerNumber);
     if (partner == number || second == number || second == partner) return 0;
     if (load<int8_t>(mate + kPlayerReady) == 0) return 0;
-    return load<int8_t>(load<uint32_t>(frame[4]) + kPlayerReady) != 0 ? 1 : 0;
+    return load<int8_t>(secondMate + kPlayerReady) != 0 ? 1 : 0;
 }
 
 // Chooses the focus player's partner for codes 30/31 (AI word +500 of `player`, on side `side`): -2, or - when the
