@@ -149,6 +149,7 @@ static void gd_command(Sh4Ctx* c, uint32_t cmd, uint32_t params) {
                 std::memcpy(&v, &buf[i], 4);
                 W32(dst + i, v);
             }
+            if (g_discDataArrived) g_discDataArrived(dst, static_cast<uint32_t>(buf.size()));
             gdLastBytes = count * 2048;
             LOGM("gd: read lba=%u count=%u -> %08x", lba, count, dst);
             break;

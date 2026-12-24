@@ -44,6 +44,7 @@
 
 #include "abi.h"
 #include "gfx/model_sub_drawers.h"
+#include "gfx/native_mesh.h"
 #include "gfx/vector_unit.h"
 #include "frame.h"
 #include "gpu_models.h"
@@ -361,6 +362,8 @@ private:
     }
     void emit_vertices(bool triangles);
     bool emit_vertices_packed(bool triangles);
+    bool transform_mesh();
+    bool emit_mesh_block();
     bool emit_vertices_gpu(uint32_t flags);   // --gpu-transform (render/gpu_models.h)
 
     // Near-plane clipping.
@@ -401,6 +404,15 @@ private:
     LitVertex light_colour_vertex();
     float colourFactors_[4] = {};   // alpha, red, green, blue scales of its vertex colours
     bool direct_ = false;  // this mesh is submitted as values (the texture-id sub-drawers write queue bytes)
+    // The mesh in the port's own form, when it is drawn from that, and its vertices in the frame.
+    const NativeMesh* mesh_ = nullptr;
+    uint32_t meshBody_ = 0;      // address of its vertex records
+    uint32_t meshBlock_ = 0;     // the next block
+    bool meshReady_ = false;     // the vertices are computed
+    uint32_t meshFirst_ = 0;     // position of the first one
+    float meshNearest_ = 0.0f;   // the largest 1/w
+    TaHeader meshHeader_{};      // its first polygon header, which has the face colours ...
+    bool meshHasFace_ = false;   // ... unless it goes on with those of the mesh before
     FaceColours pendingFace_{};  // the face colours of a native mesh, for its first block header
     uint32_t listTable_ = 0;  // the lists' write pointers
     uint32_t listOffset_ = 0;  // byte offset of the current list's pointer in it
@@ -602,6 +614,11 @@ bool ModelDrawer::draw_mesh(MeshHeader& header) {
         ambient = 1.0f;
     }
     light_.w = ambient;
+    mesh_ = direct_ && !colourMesh_ && !g_gpuTransform ? native_mesh_at(mesh) : nullptr;
+    meshHasFace_ = false;
+    meshBody_ = mesh + 80;
+    meshBlock_ = 0;
+    meshReady_ = false;
 
     for (;;) {
         loop_back_edge(kBlockLoop);
@@ -631,6 +648,7 @@ bool ModelDrawer::draw_mesh(MeshHeader& header) {
         const bool crossesNearPlane = (clipWord_ & kClipFlag) != 0;
         clipWord_ &= ~kClipFlag;
         if (!crossesNearPlane) {
+            if (mesh_ && emit_mesh_block()) continue;
             if (!(g_gpuTransform && emit_vertices_gpu(word))) emit_vertices((word & kBlockTriangles) != 0);
         } else {
             if ((word & kBlockGouraud) == 0) clipWord_ += kClipFlag;  // flat: the clipper copies colours back
@@ -764,6 +782,8 @@ void ModelDrawer::send_block_header(uint32_t flags) {
                 out.face[i] = pendingFace_.colour[i];
                 out.face[4 + i] = pendingFace_.offset[i];
             }
+            meshHeader_ = out;
+            meshHasFace_ = true;
         }
         submit_header(out);
         const uint32_t bytes = firstBlock ? 2 * kBlockBytes : kBlockBytes;
@@ -943,23 +963,8 @@ bool ModelDrawer::emit_vertices_packed(bool triangles) {
     const size_t count = records.size();
     const uint32_t destination = ta_list_destination(listWrite_);
     TaVertex* const inPlace = fifo_ ? nullptr : ta_native_run_vertex_space(destination, static_cast<uint32_t>(count));
-    // A list that goes straight to the TA: the vertices are computed as the frame keeps them, if their polygon allows it.
-    const TaStripSpace frame = fifo_ ? ta_native_strip_space(static_cast<uint32_t>(count)) : TaStripSpace{};
-    if (!inPlace && !frame.vertices && elsewhere.size() < count) elsewhere.resize(count);
+    if (!inPlace && elsewhere.size() < count) elsewhere.resize(count);
     TaVertex* const out = inPlace ? inPlace : elsewhere.data();
-    static_assert(sizeof(render::Vertex) == 32 && offsetof(render::Vertex, v) == 16 && offsetof(render::Vertex, base) == 20 &&
-                  offsetof(render::Vertex, offset) == 24 && offsetof(render::Vertex, fullScreen2d) == 28);
-    // Red, green and blue of four vertices as colour words: `colour` times each one's scale, clamped to 0..1 (not a
-    // number: 0) and rounded to bytes.
-    const auto colour_words = [](const float colour[3], __m128 scale) {
-        const auto channel = [scale](float value) {
-            __m128 c = _mm_mul_ps(_mm_set1_ps(value), scale);
-            c = _mm_min_ps(_mm_max_ps(c, _mm_setzero_ps()), _mm_set1_ps(1.0f));
-            return _mm_cvttps_epi32(_mm_add_ps(_mm_mul_ps(c, _mm_set1_ps(255.0f)), _mm_set1_ps(0.5f)));
-        };
-        return _mm_or_si128(channel(colour[0]), _mm_or_si128(_mm_slli_epi32(channel(colour[1]), 8),
-                                                             _mm_slli_epi32(channel(colour[2]), 16)));
-    };
     const float* const m = g_cpu.xf.f;
     // Row `row` of XMTRX times (x, y, z, 1).
     const auto row = [m](int r, __m128 x, __m128 y, __m128 z) {
@@ -992,10 +997,7 @@ bool ModelDrawer::emit_vertices_packed(bool triangles) {
             intensity = _mm_or_ps(_mm_and_ps(facing, _mm_add_ps(ambient, diffuse)), _mm_andnot_ps(facing, ambient));
             // The lit loop adds (previous intensity - itself) to n0: nothing, unless an intensity is not finite.
             const __m128 difference = _mm_sub_ps(intensity, intensity);
-            if (_mm_movemask_ps(_mm_cmpneq_ps(difference, zero)) != 0) {
-                if (frame.vertices) ta_native_strips_dropped();
-                return false;
-            }
+            if (_mm_movemask_ps(_mm_cmpneq_ps(difference, zero)) != 0) return false;
             if (mode == Shading::Highlight && _mm_movemask_ps(facing) != 0) {
                 const __m128 product = _mm_add_ps(
                     _mm_add_ps(_mm_add_ps(_mm_mul_ps(n1, highX), _mm_mul_ps(n2, highY)), _mm_mul_ps(n0, highZ)),
@@ -1013,23 +1015,6 @@ bool ModelDrawer::emit_vertices_packed(bool triangles) {
             }
         }
         __m128 u = b[2], v = b[3], unused = zero;
-        if (frame.vertices) {
-            __m128 base = _mm_castsi128_ps(_mm_or_si128(colour_words(frame.face, intensity),
-                                                        _mm_set1_epi32(static_cast<int>(frame.faceAlpha))));
-            __m128 specular = zero;
-            if (frame.usesOffset)
-                specular = _mm_castsi128_ps(_mm_or_si128(colour_words(frame.offset, offset),
-                                                         _mm_set1_epi32(static_cast<int>(frame.offsetAlpha))));
-            _MM_TRANSPOSE4_PS(x, y, inverseW, u);          // each is now a vertex's (x, y, 1/w, u)
-            _MM_TRANSPOSE4_PS(v, base, specular, unused);  // and its (v, base, offset, no full-screen layer)
-            const __m128 head[4] = {x, y, inverseW, u}, tail[4] = {v, base, specular, unused};
-            for (size_t i = 0; i < lanes; ++i) {
-                float* const vertex = &frame.vertices[first + i].x;
-                _mm_storeu_ps(vertex, head[i]);
-                _mm_storeu_ps(vertex + 4, tail[i]);
-            }
-            continue;
-        }
         _MM_TRANSPOSE4_PS(x, y, inverseW, u);              // each is now a vertex's (x, y, 1/w, u)
         _MM_TRANSPOSE4_PS(v, intensity, offset, unused);   // and its (v, intensity, offset)
         const __m128 head[4] = {x, y, inverseW, u}, tail[4] = {v, intensity, offset, unused};
@@ -1041,8 +1026,7 @@ bool ModelDrawer::emit_vertices_packed(bool triangles) {
             vertex.stripEnd = false;
         }
     }
-    if (!frame.vertices)
-        for (const uint32_t i : lastOfStrip) out[i].stripEnd = true;
+    for (const uint32_t i : lastOfStrip) out[i].stripEnd = true;
 
     // What the original's registers hold afterwards (see the end of the loop in emit_vertices).
     if (mode != Shading::Highlight) {
@@ -1051,31 +1035,159 @@ bool ModelDrawer::emit_vertices_packed(bool triangles) {
             const float* v = reinterpret_cast<const float*>(records[i]);
             return matrix.transform(v[0], v[1], v[2]);
         };
-        struct Place {
-            float x, y, u;
-        };
-        const auto place = [&](size_t i) -> Place {
-            if (frame.vertices) return {frame.vertices[i].x, frame.vertices[i].y, frame.vertices[i].u};
-            return {out[i].x, out[i].y, float_from(out[i].u)};
-        };
-        const float u = place(count - 1).u;
+        const float u = float_from(out[count - 1].u);
         if (count % 2 == 0) {
             const Vec4 t = transformed(count - 1);
             highlight_ = {t.x, t.y, mode == Shading::Lit ? u : t.z};
         } else {
-            if (count > 1) highlight_ = {transformed(count - 2).x, place(count - 2).x, place(count - 2).y};
+            if (count > 1) highlight_ = {transformed(count - 2).x, out[count - 2].x, out[count - 2].y};
             if (mode == Shading::Lit) highlight_.z = u;
         }
     }
     cursor_ = cursor;
-    if (frame.vertices)
-        ta_native_strips_written(lastOfStrip.data(), static_cast<uint32_t>(lastOfStrip.size()));
-    else if (inPlace)
+    if (inPlace)
         ta_native_run_vertices_written(destination, static_cast<uint32_t>(count));
     else
         submit_vertices(out, static_cast<uint32_t>(count));
     listWrite_ += static_cast<uint32_t>(count) * kBlockBytes;
     queue_ += static_cast<uint32_t>(count) * kBlockBytes;
+    return true;
+}
+
+// The mesh's vertices, transformed and lit into the frame as emit_vertices_packed does it, once for all its blocks.
+// Returns false, with nothing changed, when the polygon or a value is not of the usual kind.
+bool ModelDrawer::transform_mesh() {
+    const NativeMesh& mesh = *mesh_;
+    const TaMeshSpace space = fifo_          ? ta_native_mesh_space(mesh.vertexCount)
+                              : meshHasFace_ ? ta_native_run_mesh_space(mesh.vertexCount, meshHeader_)
+                                             : TaMeshSpace{};
+    if (!space.vertices) return false;
+    static_assert(sizeof(render::Vertex) == 32 && offsetof(render::Vertex, v) == 16 && offsetof(render::Vertex, base) == 20 &&
+                  offsetof(render::Vertex, offset) == 24 && offsetof(render::Vertex, fullScreen2d) == 28);
+    const Shading mode = shading();
+    __m128 m[16];
+    for (int i = 0; i < 16; ++i) m[i] = _mm_set1_ps(g_cpu.xf.f[i]);
+    // Row `r` of XMTRX times (x, y, z, 1).
+    const auto row = [&m](int r, __m128 x, __m128 y, __m128 z) {
+        const __m128 sum = _mm_add_ps(_mm_add_ps(_mm_mul_ps(m[r], x), _mm_mul_ps(m[r + 4], y)), _mm_mul_ps(m[r + 8], z));
+        return _mm_add_ps(sum, m[r + 12]);
+    };
+    // Red, green and blue of four vertices as colour words: `colour` times each one's scale, clamped to 0..1 (not a
+    // number: 0) and rounded to bytes.
+    const __m128 zero = _mm_setzero_ps(), one = _mm_set1_ps(1.0f), full = _mm_set1_ps(255.0f), half = _mm_set1_ps(0.5f);
+    const auto colour_words = [&](const __m128 colour[3], __m128 scale) {
+        const auto channel = [&](__m128 value) {
+            const __m128 c = _mm_min_ps(_mm_max_ps(_mm_mul_ps(value, scale), zero), one);
+            return _mm_cvttps_epi32(_mm_add_ps(_mm_mul_ps(c, full), half));
+        };
+        return _mm_or_si128(channel(colour[0]), _mm_or_si128(_mm_slli_epi32(channel(colour[1]), 8),
+                                                             _mm_slli_epi32(channel(colour[2]), 16)));
+    };
+    const __m128 face[3] = {_mm_set1_ps(space.face[0]), _mm_set1_ps(space.face[1]), _mm_set1_ps(space.face[2])};
+    const __m128 specular[3] = {_mm_set1_ps(space.offset[0]), _mm_set1_ps(space.offset[1]), _mm_set1_ps(space.offset[2])};
+    const __m128i faceAlpha = _mm_set1_epi32(static_cast<int>(space.faceAlpha)),
+                  offsetAlpha = _mm_set1_epi32(static_cast<int>(space.offsetAlpha));
+    const __m128 lightX = _mm_set1_ps(light_.x), lightY = _mm_set1_ps(light_.y), lightZ = _mm_set1_ps(light_.z),
+                 ambient = _mm_set1_ps(light_.w), lightTail = _mm_mul_ps(zero, ambient);
+    const __m128 highX = _mm_set1_ps(highlight_.x), highY = _mm_set1_ps(highlight_.y), highZ = _mm_set1_ps(highlight_.z);
+    __m128 nearest = zero;
+    float* out = &space.vertices[0].x;
+    for (size_t group = 0; group < mesh.vertices.size(); ++group) {
+        const NativeMesh::Vertices& in = mesh.vertices[group];
+        const __m128 px = _mm_load_ps(in.x), py = _mm_load_ps(in.y), pz = _mm_load_ps(in.z);
+        __m128 inverseW = _mm_div_ps(one, row(0, px, py, pz));
+        __m128 x = _mm_mul_ps(row(1, px, py, pz), inverseW), y = _mm_mul_ps(row(2, px, py, pz), inverseW);
+        nearest = _mm_max_ps(nearest, inverseW);
+        __m128 intensity = one, offset = zero;
+        if (mode != Shading::Constant) {
+            const __m128 n0 = _mm_load_ps(in.n0), n1 = _mm_load_ps(in.n1), n2 = _mm_load_ps(in.n2);
+            const __m128 diffuse = _mm_add_ps(
+                _mm_add_ps(_mm_add_ps(_mm_mul_ps(lightX, n1), _mm_mul_ps(lightY, n2)), _mm_mul_ps(lightZ, n0)), lightTail);
+            const __m128 facing = _mm_cmpgt_ps(diffuse, zero);
+            intensity = _mm_or_ps(_mm_and_ps(facing, _mm_add_ps(ambient, diffuse)), _mm_andnot_ps(facing, ambient));
+            if (_mm_movemask_ps(_mm_cmpneq_ps(_mm_sub_ps(intensity, intensity), zero)) != 0) {
+                ta_native_mesh_dropped(space.first);
+                return false;
+            }
+            if (mode == Shading::Highlight && _mm_movemask_ps(facing) != 0) {
+                const __m128 product = _mm_add_ps(
+                    _mm_add_ps(_mm_add_ps(_mm_mul_ps(n1, highX), _mm_mul_ps(n2, highY)), _mm_mul_ps(n0, highZ)),
+                    _mm_mul_ps(diffuse, zero));
+                alignas(16) float products[4], offsets[4] = {};
+                _mm_store_ps(products, product);
+                const int facingLanes = _mm_movemask_ps(facing);
+                for (size_t i = 0; i < 4; ++i) {
+                    if (!(facingLanes & (1 << i))) continue;
+                    const int32_t index = static_cast<int32_t>(op_ftrc(products[i]));
+                    if (index > kHighlightThreshold)
+                        offsets[i] = load<float>(colourSource_ + (static_cast<uint32_t>(index) << 2));
+                }
+                offset = _mm_load_ps(offsets);
+            }
+        }
+        __m128 u = _mm_load_ps(in.u), v = _mm_load_ps(in.v), layer = zero;
+        __m128 base = _mm_castsi128_ps(_mm_or_si128(colour_words(face, intensity), faceAlpha));
+        __m128 added = zero;
+        if (space.usesOffset)
+            added = _mm_castsi128_ps(_mm_or_si128(mode == Shading::Highlight ? colour_words(specular, offset) : _mm_setzero_si128(),
+                                                  offsetAlpha));
+        _MM_TRANSPOSE4_PS(x, y, inverseW, u);      // each is now a vertex's (x, y, 1/w, u)
+        _MM_TRANSPOSE4_PS(v, base, added, layer);  // and its (v, base, offset, no full-screen layer)
+        const __m128 head[4] = {x, y, inverseW, u}, tail[4] = {v, base, added, layer};
+        const size_t lanes = std::min<size_t>(4, mesh.vertexCount - group * 4);
+        for (size_t i = 0; i < lanes; ++i, out += 8) {
+            _mm_storeu_ps(out, head[i]);
+            _mm_storeu_ps(out + 4, tail[i]);
+        }
+    }
+    alignas(16) float lanes[4];
+    _mm_store_ps(lanes, nearest);
+    meshNearest_ = std::max(std::max(lanes[0], lanes[1]), std::max(lanes[2], lanes[3]));
+    meshFirst_ = space.first;
+    return true;
+}
+
+// The next block of the mesh drawn from its own form. Everything the game can see moves as in emit_vertices. Returns
+// false when the block (and the rest of the mesh) has to go through that.
+bool ModelDrawer::emit_mesh_block() {
+    const NativeMesh& mesh = *mesh_;
+    // The blocks before this one may have been clipped instead.
+    while (meshBlock_ < mesh.blocks.size() && meshBody_ + mesh.blocks[meshBlock_].begin < cursor_) ++meshBlock_;
+    if (meshBlock_ >= mesh.blocks.size() || meshBody_ + mesh.blocks[meshBlock_].begin != cursor_ ||
+        (!meshReady_ && !transform_mesh())) {
+        mesh_ = nullptr;
+        return false;
+    }
+    meshReady_ = true;
+    const NativeMesh::Block& block = mesh.blocks[meshBlock_++];
+    const Shading mode = shading();
+    if (mode != Shading::Highlight) {   // what the original's registers hold afterwards (see emit_vertices)
+        const MatrixColumns matrix;
+        const auto transformed = [&](uint16_t i) {
+            const NativeMesh::Vertices& v = mesh.vertices[i / 4];
+            return matrix.transform(v.x[i % 4], v.y[i % 4], v.z[i % 4]);
+        };
+        const float u = mesh.vertices[block.last / 4].u[block.last % 4];
+        if (block.records % 2 == 0) {
+            const Vec4 t = transformed(block.last);
+            highlight_ = {t.x, t.y, mode == Shading::Lit ? u : t.z};
+        } else {
+            if (block.records > 1) {
+                const render::Vertex& before = ta_native_mesh_vertex(meshFirst_ + block.beforeLast);
+                highlight_ = {transformed(block.beforeLast).x, before.x, before.y};
+            }
+            if (mode == Shading::Lit) highlight_.z = u;
+        }
+    }
+    const render::MeshTriangle* const triangles = mesh.triangles.data() + block.firstTriangle;
+    if (fifo_)
+        ta_native_mesh_triangles(meshFirst_, triangles, block.triangles, meshNearest_);
+    else
+        ta_native_run_mesh(ta_list_destination(listWrite_),
+                           {meshFirst_, mesh.vertexCount, triangles, block.triangles, meshNearest_, block.records});
+    cursor_ = meshBody_ + block.end;
+    listWrite_ += block.records * kBlockBytes;
+    queue_ += block.records * kBlockBytes;
     return true;
 }
 

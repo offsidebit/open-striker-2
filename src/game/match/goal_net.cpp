@@ -11,6 +11,7 @@
 #include "abi.h"
 #include "engine/functions.h"
 #include "gfx/functions.h"
+#include "gfx/native_mesh.h"
 #include "guest.h"
 #include "libc/runtime.h"
 #include "match/functions.h"
@@ -343,6 +344,7 @@ void goal_net_mark_vertices(uint32_t net, uint32_t positions, int32_t count) {
             const uint32_t offset = load<uint32_t>(table + pair);
             if (offset == 0) continue;
             const uint32_t record = load<uint32_t>(table + pair) + model;
+            gfx::native_meshes_written(record, 12);
             store<uint32_t>(record, load<uint32_t>(positions));
             store<uint32_t>(record, load<uint32_t>(record) | kMark);
             store<uint32_t>(load<uint32_t>(table + pair) + model + 4, load<uint32_t>(positions + 4));

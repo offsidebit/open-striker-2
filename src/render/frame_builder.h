@@ -19,19 +19,21 @@ struct Polygon {
     bool gouraud = true;    // false: each triangle takes the colours of its last vertex
 };
 
+// A triangle of a mesh whose vertices are in the frame. Every other triangle of a strip is `odd`: wound the other way.
+struct MeshTriangle {
+    uint16_t corner[3];
+    uint16_t odd;
+};
+
 class FrameBuilder {
 public:
     explicit FrameBuilder(Frame& frame) : frame_(frame) {}
 
     // Forgets the open strip and starts over with `polygon` (the frame itself is left alone).
     void reset(const Polygon& polygon) {
-        drop_strip();
-        set_polygon(polygon);
-    }
-    // Forgets the open strip.
-    void drop_strip() {
         if (stripLength_ != 0) frame_.vertices.resize(stripFirst_);
         stripLength_ = 0;
+        set_polygon(polygon);
     }
 
     // Starts a new polygon: the open strip is finished first, with the polygon it was started under.
@@ -68,12 +70,20 @@ public:
     // Finishes the open strip (its last vertex, the end of a list, or before the frame is drawn): its triangles go
     // to the frame with the current polygon.
     void finish_strip();
+
+    // Meshes: room for `count` vertices at the end of the frame, for the caller to fill in, and then their triangles, in
+    // one or more polygons. Returns the position of the first vertex. No strip may be open.
+    uint32_t mesh_vertices(uint32_t count) {
+        const size_t first = frame_.vertices.size();
+        frame_.vertices.resize(first + count);
+        return static_cast<uint32_t>(first);
+    }
     bool strip_open() const { return stripLength_ != 0; }
     // Whether the current polygon shows its vertices' offset colours: added after texturing, or as the fog factor.
     bool uses_offset() const { return polygon_.material.offsetColour || polygon_.material.fog == Fog::PerVertex; }
-    // The open strip is really several, whose vertices are complete (offset colours the polygon does not show are 0):
-    // finishes them all. `last` is the position of each one's last vertex; the last of them ends the open strip.
-    void finish_strips(const uint32_t* last, uint32_t strips);
+    // Triangles between the vertices from `first` on, drawn with the current polygon. `nearest` is the largest 1/w among
+    // them. (Offset colours the polygon does not show must be 0.)
+    void mesh_triangles(uint32_t first, const MeshTriangle* triangles, uint32_t count, float nearest);
 
 private:
     static constexpr uint32_t kNoDraw = 0xFFFFFFFF;
@@ -84,10 +94,9 @@ private:
     }
     // The draw the current polygon's triangles go to: the last one when the material is the same, or a new one.
     Draw& current_draw();
-    // The triangles of the strip of `count` vertices at stripFirst_.
     bool share_flat_colours(uint32_t count);
     void emit_flat_strip(uint32_t count);
-    bool emit_shared_strip(uint32_t count);
+    void emit_shared_strip(uint32_t count);
 
     Frame& frame_;
     Polygon polygon_;

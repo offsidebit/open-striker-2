@@ -116,36 +116,10 @@ void FrameBuilder::finish_strip() {
     // it is zeroed: the frame then does not depend on the queue's history.
     if (!uses_offset())
         for (uint32_t i = 0; i < count; ++i) std::memset(frame_.vertices[stripFirst_ + i].offset, 0, 4);
-    if (!polygon_.gouraud && !share_flat_colours(count))
+    if (polygon_.gouraud || share_flat_colours(count))
+        emit_shared_strip(count);
+    else
         emit_flat_strip(count);
-    else if (!emit_shared_strip(count))
-        frame_.vertices.resize(stripFirst_);
-}
-
-void FrameBuilder::finish_strips(const uint32_t* last, uint32_t strips) {
-    if (!polygon_.drawn) return drop_strip();
-    stripLength_ = 0;
-    FrameVector<Vertex>& vertices = frame_.vertices;
-    const uint32_t first = stripFirst_;
-    const size_t end = vertices.size();
-    // Strips with no triangle left are taken out: those after them move down to `kept`.
-    uint32_t start = first, kept = first;
-    bool appended = false;   // to the frame, after the block: the block then keeps its length
-    for (uint32_t i = 0; i < strips; ++i) {
-        const uint32_t count = first + last[i] + 1 - start;
-        stripFirst_ = start;
-        start += count;
-        if (count < 3) continue;
-        if (!polygon_.gouraud && !share_flat_colours(count)) {
-            emit_flat_strip(count);
-            appended = true;
-            continue;
-        }
-        if (stripFirst_ != kept) std::memmove(&vertices[kept], &vertices[stripFirst_], count * sizeof(Vertex));
-        stripFirst_ = kept;
-        if (emit_shared_strip(count)) kept += count;
-    }
-    if (!appended && vertices.size() == end) vertices.resize(kept);   // a stretched layer appends too
 }
 
 // --widescreen: 2D layers arrive in 4:3 screen coordinates and are centred (pillarboxed). The ones meant to reach the
@@ -159,8 +133,8 @@ static bool stretched_layer(const Vertex& a, const Vertex& b, const Vertex& c) {
     return covers_view(minX, maxX, std::min(a.y, std::min(b.y, c.y)), std::max(a.y, std::max(b.y, c.y)));
 }
 
-// The strip's vertices stay where they are and its triangles refer to them. Returns whether any is left.
-bool FrameBuilder::emit_shared_strip(uint32_t count) {
+// The strip's vertices stay where they are and its triangles refer to them.
+void FrameBuilder::emit_shared_strip(uint32_t count) {
     Draw& draw = current_draw();
     FrameVector<Vertex>& vertices = frame_.vertices;
     const size_t before = frame_.indices.size();
@@ -206,7 +180,7 @@ bool FrameBuilder::emit_shared_strip(uint32_t count) {
     const size_t added = static_cast<size_t>(index - (frame_.indices.data() + before));
     frame_.indices.resize(before + added);
     draw.count += static_cast<uint32_t>(added);
-    return added != 0;
+    if (added == 0) vertices.resize(stripFirst_);
 }
 
 // Under flat shading a triangle has the colours of its last vertex. When those are the same all along the strip (nine
@@ -225,9 +199,8 @@ bool FrameBuilder::share_flat_colours(uint32_t count) {
 // Flat shading with colours that change along the strip: no vertex is shared.
 void FrameBuilder::emit_flat_strip(uint32_t count) {
     static std::vector<Vertex> strip;   // storage reused (frames are built on one thread)
-    const auto first = frame_.vertices.begin() + stripFirst_;
-    strip.assign(first, first + count);
-    if (frame_.vertices.size() == stripFirst_ + count) frame_.vertices.resize(stripFirst_);   // else they stay, not drawn
+    strip.assign(frame_.vertices.end() - count, frame_.vertices.end());
+    frame_.vertices.resize(stripFirst_);
     Draw& draw = current_draw();
     for (uint32_t i = 2; i < count; ++i) {
         Vertex t[3] = {strip[i - 2], strip[i - 1], strip[i]};
@@ -242,6 +215,58 @@ void FrameBuilder::emit_flat_strip(uint32_t count) {
         }
         draw.count += 3;
     }
+}
+
+void FrameBuilder::mesh_triangles(uint32_t first, const MeshTriangle* triangles, uint32_t count, float nearest) {
+    if (count == 0 || !polygon_.drawn) return;
+    Draw& draw = current_draw();
+    FrameVector<Vertex>& vertices = frame_.vertices;
+    const size_t before = frame_.indices.size();
+    frame_.indices.resize(before + count * 3);
+    uint32_t* index = frame_.indices.data() + before;
+    if (polygon_.gouraud && !(g_widescreen && nearest >= kOverlayDepth)) {
+        // The usual mesh. Which triangles face the camera follows no pattern, so each is written and then kept or not,
+        // without a branch.
+        const float keepSign = polygon_.cull == Cull::None ? 0.0f : polygon_.cull == Cull::NegativeArea ? 1.0f : -1.0f;
+        const float signs[2] = {keepSign, -keepSign};
+        const Vertex* const v = &vertices[first];
+        for (const MeshTriangle* t = triangles; t != triangles + count; ++t) {
+            index[0] = first + t->corner[0];
+            index[1] = first + t->corner[1];
+            index[2] = first + t->corner[2];
+            const Vertex &a = v[t->corner[0]], &b = v[t->corner[1]], &c = v[t->corner[2]];
+            const float area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
+            index += area * signs[t->odd] < 0.0f ? 0 : 3;
+        }
+    } else {
+        for (const MeshTriangle* t = triangles; t != triangles + count; ++t) {
+            Vertex own[3] = {vertices[first + t->corner[0]], vertices[first + t->corner[1]], vertices[first + t->corner[2]]};
+            if (culled(polygon_.cull, own[0], own[1], own[2], t->odd != 0)) continue;
+            // Flat shading gives the triangle the colours of its last vertex, and a stretched layer is marked per
+            // triangle: it has its own vertices then, unless they already are like that.
+            const bool stretched = stretched_layer(own[0], own[1], own[2]);
+            bool shared = !stretched;
+            if (!polygon_.gouraud)
+                for (int i = 0; i < 2; ++i)
+                    if (std::memcmp(own[i].base, own[2].base, 4) != 0 || std::memcmp(own[i].offset, own[2].offset, 4) != 0) {
+                        std::memcpy(own[i].base, own[2].base, 4);
+                        std::memcpy(own[i].offset, own[2].offset, 4);
+                        shared = false;
+                    }
+            for (int i = 0; i < 3; ++i) {
+                if (shared) {
+                    *index++ = first + t->corner[i];
+                } else {
+                    own[i].fullScreen2d = stretched ? 1.0f : 0.0f;
+                    *index++ = static_cast<uint32_t>(vertices.size());
+                    vertices.push_back(own[i]);
+                }
+            }
+        }
+    }
+    const size_t added = static_cast<size_t>(index - (frame_.indices.data() + before));
+    frame_.indices.resize(before + added);
+    draw.count += static_cast<uint32_t>(added);
 }
 
 }  // namespace vs2::render

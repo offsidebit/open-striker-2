@@ -11,6 +11,7 @@ namespace vs2 {
 Sh4Ctx g_cpu;
 // Arrays, not allocations: their addresses are constants, so an access loads no pointer first, and one at a fixed address
 // is a single instruction. Aligned for the kernel's 2 MB pages.
+void (*g_discDataArrived)(uint32_t address, uint32_t bytes) = nullptr;
 alignas(2u << 20) uint8_t g_ram[kRamSize + kMemoryMargin];
 alignas(2u << 20) uint8_t g_vram[kVramSize + kMemoryMargin];
 alignas(2u << 20) uint8_t g_aram[kAramSize + kMemoryMargin];

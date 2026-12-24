@@ -87,6 +87,8 @@ uint32_t mem_rd32_slow(uint32_t a);
 void mem_wr8_slow(uint32_t a, uint8_t v);
 void mem_wr16_slow(uint32_t a, uint16_t v);
 void mem_wr32_slow(uint32_t a, uint32_t v);
+// Called with every stretch of main RAM the disc drive filled; null when nobody wants to know.
+extern void (*g_discDataArrived)(uint32_t address, uint32_t bytes);
 // SH-4 store queues (0xE0000000-0xE3FFFFFF): two 32-byte write buffers, sent
 // to their destination (normally the TA FIFO) by `pref`.
 extern uint32_t g_sq[2][8];

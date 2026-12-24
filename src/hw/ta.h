@@ -5,6 +5,7 @@ namespace vs2 {
 
 namespace render {
 struct Vertex;
+struct MeshTriangle;
 }
 struct TaHeader;
 struct TaVertex;
@@ -87,23 +88,38 @@ struct TaHeader {
 // A block of vertices at once: one or more strips, the last one possibly still open.
 void ta_stream_native_vertices(uint32_t key, const TaVertex* vertices, uint32_t count);
 void ta_native_vertices_direct(const TaVertex* vertices, uint32_t count);
-// The frame's own storage for the vertices of whole strips of the polygon the last header opened, for the game to compute
-// them there. A vertex's colours are the polygon's times the vertex's intensities, clamped to 0..1 and rounded to bytes.
-struct TaStripSpace {
-    render::Vertex* vertices = nullptr;
-    float face[3], offset[3];           // red, green and blue: times the intensity, and times the offset intensity
-    uint32_t faceAlpha, offsetAlpha;    // in the top byte of the colour word
-    bool usesOffset;                    // the polygon shows the offset colour; else it is all zero, its alpha too
+// A mesh for the context the TA FIFO goes to now: room for its vertices in the frame itself, for the game to compute
+// them there, and then its triangles, for the polygon the last header opened (more headers may come in between). A
+// vertex's colours are the polygon's times the vertex's intensities, clamped to 0..1 and rounded to bytes.
+struct TaMeshSpace {
+    render::Vertex* vertices = nullptr;   // valid until the next call; null when the polygon is not textured with intensities
+    uint32_t first = 0;                   // their position in the frame
+    float face[3], offset[3];             // red, green and blue: times the intensity, and times the offset intensity
+    uint32_t faceAlpha, offsetAlpha;      // in the top byte of the colour word
+    bool usesOffset;                      // the polygon shows the offset colour; else it must be 0, its alpha too
 };
-// Null vertices when the polygon is not of the usual kind (textured, with intensities, in a drawn list). The strips
-// join the frame with ..._written: `last` holds the position of each one's last vertex; the very last ends `count`.
-TaStripSpace ta_stream_strip_space(uint32_t key, uint32_t count);
-void ta_stream_strips_written(uint32_t key, const uint32_t* last, uint32_t strips);
-void ta_stream_strips_dropped(uint32_t key);
-// The same for the context the TA FIFO goes to now.
-TaStripSpace ta_native_strip_space(uint32_t count);
-void ta_native_strips_written(const uint32_t* last, uint32_t strips);
-void ta_native_strips_dropped();
+TaMeshSpace ta_native_mesh_space(uint32_t count);
+// The same for a mesh of a list built in RAM; `header` is its first polygon header, which must have the face colours.
+TaMeshSpace ta_native_run_mesh_space(uint32_t count, const TaHeader& header);
+void ta_native_mesh_dropped(uint32_t first);   // instead of its triangles, right after ta_native_mesh_space
+void ta_native_mesh_triangles(uint32_t first, const render::MeshTriangle* triangles, uint32_t count, float nearest);
+// Some of its triangles as the next parameter of the run at `address`, instead of the `blocks` vertices the game writes
+// there. They stay the caller's, unchanged until the list is sent.
+struct TaMeshPart {
+    uint32_t first, vertices;   // the mesh's vertices in the frame
+    const render::MeshTriangle* triangles;
+    uint32_t count;
+    float nearest;
+    uint32_t blocks;
+};
+void ta_native_run_mesh(uint32_t address, const TaMeshPart& part);
+const render::Vertex& ta_native_mesh_vertex(uint32_t position);
+TaMeshSpace ta_stream_mesh_space(uint32_t key, uint32_t count);
+TaMeshSpace ta_stream_mesh_space(uint32_t key, uint32_t count, const TaHeader& header);
+uint32_t ta_stream_add_vertices(uint32_t key, const render::Vertex* vertices, uint32_t count);
+void ta_stream_mesh_dropped(uint32_t key, uint32_t first);
+void ta_stream_mesh_triangles(uint32_t key, uint32_t first, const render::MeshTriangle* triangles, uint32_t count, float nearest);
+const render::Vertex& ta_stream_mesh_vertex(uint32_t key, uint32_t position);
 void ta_stream_native_header(uint32_t key, const TaHeader& header);
 // The header goes to the TA FIFO now; the TA's list and parameter-size tracking sees it as if its blocks had passed.
 void ta_native_header_direct(const TaHeader& header);

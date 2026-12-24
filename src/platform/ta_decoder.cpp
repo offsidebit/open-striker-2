@@ -35,6 +35,14 @@ struct Header {
     uint8_t alpha = 255, offsetAlpha = 0;
     bool uniformFace = true;       // the three colour channels of the face colour are equal
     bool offsetFinite = true;      // so an offset intensity of 0 gives an offset of 0
+    void set_words(uint32_t control, uint32_t ispWord, uint32_t tspWord, uint32_t texture) {
+        pcw = control;
+        tsp = tspWord;
+        tcw = texture;
+        // The TA mirrors the object-control bits into the ISP word.
+        isp = (ispWord & 0xFC1FFFFF) | ((control & 8) ? 1u << 25 : 0) | ((control & 4) ? 1u << 24 : 0) |
+              ((control & 2) ? 1u << 23 : 0) | ((control & 1) ? 1u << 22 : 0);
+    }
     void prepare() {
         alpha = f2b(face[0]);
         offsetAlpha = f2b(faceOffs[0]);
@@ -288,18 +296,35 @@ public:
             if (ended) builder.finish_strip();
         }
     }
-    TaStripSpace strip_space(uint32_t count) {
-        TaStripSpace space;
-        if (list_ == 1 || list_ == 3 || sprite_ || (header_.vtype != 7 && header_.vtype != 13) || builder.strip_open())
-            return space;
-        space.vertices = builder.strip_space(count);
+    TaMeshSpace mesh_space(uint32_t count) {
+        if (sprite_) return {};
+        return mesh_space(count, header_, list_, builder.uses_offset());
+    }
+    // For the polygon of a header with face colours that is not here yet.
+    TaMeshSpace mesh_space(uint32_t count, const TaHeader& h) {
+        constexpr uint32_t kVolume = 0x40, kColourType = 0x30, kIntensity = 0x20, kOffsetColour = 4;
+        if (!h.hasFace || (h.control & (kVolume | kColourType | kOffsetColour)) != (kIntensity | kOffsetColour)) return {};
+        const int list = static_cast<int>((h.control >> 24) & 7);
+        Header header;
+        header.set_words(h.control, h.isp, h.tsp, h.texture);
+        header.vtype = vertex_type(h.control, list);
+        std::memcpy(header.face, h.face, sizeof header.face);
+        std::memcpy(header.faceOffs, h.face + 4, sizeof header.faceOffs);
+        header.prepare();
+        return mesh_space(count, header, list, true);
+    }
+    TaMeshSpace mesh_space(uint32_t count, const Header& header, int list, bool usesOffset) {
+        TaMeshSpace space;
+        if (list == 1 || list == 3 || (header.vtype != 7 && header.vtype != 13) || builder.strip_open()) return space;
+        space.first = builder.mesh_vertices(count);
+        space.vertices = &frame.vertices[space.first];
         for (int i = 0; i < 3; ++i) {
-            space.face[i] = header_.face[1 + i];
-            space.offset[i] = header_.faceOffs[1 + i];
+            space.face[i] = header.face[1 + i];
+            space.offset[i] = header.faceOffs[1 + i];
         }
-        space.faceAlpha = static_cast<uint32_t>(header_.alpha) << 24;
-        space.offsetAlpha = static_cast<uint32_t>(header_.offsetAlpha) << 24;
-        space.usesOffset = builder.uses_offset();
+        space.faceAlpha = static_cast<uint32_t>(header.alpha) << 24;
+        space.offsetAlpha = static_cast<uint32_t>(header.offsetAlpha) << 24;
+        space.usesOffset = usesOffset;
         return space;
     }
     // --gpu-transform (render/gpu_models.h): a mesh block for the polygon the last header opened, with its colours.
@@ -414,12 +439,7 @@ private:
     // A polygon or sprite header: the list is the one of the first header after the previous end of list.
     void set_header(uint32_t pcw, uint32_t isp, uint32_t tsp, uint32_t tcw) {
         if (list_ < 0) list_ = (pcw >> 24) & 7;
-        header_.pcw = pcw;
-        header_.tsp = tsp;
-        header_.tcw = tcw;
-        // The TA mirrors the object-control bits into the ISP word.
-        header_.isp = (isp & 0xFC1FFFFF) | ((pcw & 8) ? 1u << 25 : 0) | ((pcw & 4) ? 1u << 24 : 0) |
-                      ((pcw & 2) ? 1u << 23 : 0) | ((pcw & 1) ? 1u << 22 : 0);
+        header_.set_words(pcw, isp, tsp, tcw);
     }
 
     // A sprite from its vertex parameter: corners A, B, C given, D = A + C - B; one colour pair for the quad.
@@ -538,13 +558,29 @@ void ta_stream_native_vertices(uint32_t key, const TaVertex* vertices, uint32_t 
     context_for(key).native_vertices(vertices, count);
 }
 
-TaStripSpace ta_stream_strip_space(uint32_t key, uint32_t count) { return context_for(key).strip_space(count); }
+TaMeshSpace ta_stream_mesh_space(uint32_t key, uint32_t count) { return context_for(key).mesh_space(count); }
 
-void ta_stream_strips_written(uint32_t key, const uint32_t* last, uint32_t strips) {
-    context_for(key).builder.finish_strips(last, strips);
+TaMeshSpace ta_stream_mesh_space(uint32_t key, uint32_t count, const TaHeader& header) {
+    return context_for(key).mesh_space(count, header);
 }
 
-void ta_stream_strips_dropped(uint32_t key) { context_for(key).builder.drop_strip(); }
+uint32_t ta_stream_add_vertices(uint32_t key, const render::Vertex* vertices, uint32_t count) {
+    render::Frame& frame = context_for(key).frame;
+    const uint32_t first = static_cast<uint32_t>(frame.vertices.size());
+    frame.vertices.insert(frame.vertices.end(), vertices, vertices + count);
+    return first;
+}
+
+void ta_stream_mesh_dropped(uint32_t key, uint32_t first) { context_for(key).frame.vertices.resize(first); }
+
+void ta_stream_mesh_triangles(uint32_t key, uint32_t first, const render::MeshTriangle* triangles, uint32_t count,
+                              float nearest) {
+    context_for(key).builder.mesh_triangles(first, triangles, count, nearest);
+}
+
+const render::Vertex& ta_stream_mesh_vertex(uint32_t key, uint32_t position) {
+    return context_for(key).frame.vertices[position];
+}
 
 void ta_stream_native_sprite(uint32_t key, const TaSprite& sprite) { context_for(key).native_sprite(sprite); }
 

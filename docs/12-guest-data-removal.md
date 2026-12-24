@@ -76,3 +76,21 @@ Seeds 12, 16 and 17 (20,001 frames, 64 calls per function compared) found:
 - `save_draw_slot_panel` (0C1112D8), seed 61: the width bytes of two sprite rectangles were read 4 bytes too far
   (the original's offsets 22354 and 21850 already include the width byte's +4). The info lines and the edit frame
   were drawn too wide or too far right (the TA vertex buffer at 0CECDExx differed). Fixed; 0 mismatches.
+
+## Model meshes (2026-12-24)
+
+`src/game/gfx/native_mesh.cpp` makes a copy of every mesh the first time it is drawn: its vertices, each one once and
+grouped by four for the transform, and its triangles. The model drawer transforms and lights the vertices straight
+into the frame (`ModelDrawer::transform_mesh`) and hands over triangles, both for lists that go to the TA as they are
+built and for those built in RAM. The disc's vertex records are read once; the TA's vertex parameters are not made.
+
+The copy has to follow the game's memory. A variant that logged every write to a mesh found who writes to them in
+80,000 frames of four sessions, and reading the code found two more: disc reads and asset binding, the scrolling
+boards (`scrolling_boards.cpp`, `board_model.cpp`), the goal net (`goal_net.cpp`, `anim_slots.cpp`) and the vertex sets
+of `table_helpers.cpp`. Each of them calls `native_meshes_written` or `native_meshes_loaded`. As a safety net a mesh is
+also compared with the game's memory every 32 to 63 uses, and one that is caught changing without notice is compared
+every time from then on. `VS2_MESH_CHECK=1` compares every time and prints such changes: run it after touching any
+code that writes to models.
+
+Still on the old path: blocks that cross the near plane (clipped vertex by vertex), meshes with a colour in every
+vertex, meshes in RAM lists that go on with the face colours of the mesh before, and the bump-mapped ones.

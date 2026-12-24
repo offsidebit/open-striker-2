@@ -26,6 +26,7 @@ add_library(vs2hw STATIC
   src/hw/sound_driver_seq.cpp src/hw/sound_driver_ics.cpp src/hw/sound_driver_a123.cpp
   src/cpu/sh4core.cpp)
 target_include_directories(vs2hw PUBLIC src/cpu src/hw src/port)
+target_include_directories(vs2hw PRIVATE src/render)   # frame.h: the lists carry finished vertices
 target_compile_options(vs2hw PRIVATE -Wall -Wextra -Wshadow)
 target_link_libraries(vs2hw PUBLIC vs2image)
 

@@ -2,6 +2,7 @@
 // (+4), a table of 40-byte point records (+12) and a table of target pointer pairs (+16).
 #include "abi.h"
 #include "gfx/functions.h"
+#include "gfx/native_mesh.h"
 #include "gfx/records.h"
 #include "guest.h"
 
@@ -22,6 +23,7 @@ void copy_points_to_targets(AnimSlot slot, uint32_t points, int32_t count) {
             if (load<uint32_t>(targets + 4 * t) == 0) continue;
             const auto target = [&] { return load<uint32_t>(targets + 4 * t) + offset; };
             const AnimPoint source(points);
+            native_meshes_written(target(), 12);
             const uint32_t x_bits = source.x_bits();
             Float3(target()).set_x_bits(x_bits);
             Float3(target()).set_x_bits(Float3(target()).x_bits() | 1);

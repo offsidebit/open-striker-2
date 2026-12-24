@@ -5,6 +5,7 @@
 #include "abi.h"
 #include "engine/functions.h"
 #include "gfx/functions.h"
+#include "gfx/native_mesh.h"
 #include "guest.h"
 #include "records.h"
 
@@ -34,6 +35,7 @@ void shift_sub_entries(const AssetBlock& block, uint32_t sub_entries, uint32_t d
 // still smaller than it, then sets the relocated flag. Returns 0, or 0xFF000001 when the block was already
 // relocated.
 uint32_t relocate_asset_block(uint32_t block_address) {
+    gfx::native_meshes_loaded();
     GuestFrame frame(40);  // seven saved registers, the return address and two locals
     const AssetBlock block(block_address);
     if (block.flags() & kRelocatedFlag) return kAlreadyRelocated;
@@ -112,6 +114,7 @@ void release_asset_entries(uint32_t block_address) {
 // Returns the relocation result when that was neither 0 nor "already relocated", or when the block was
 // already bound; otherwise 0.
 uint32_t bind_asset_block(uint32_t block_address, uint32_t offset, uint32_t bank) {
+    gfx::native_meshes_loaded();
     GuestFrame frame(40);  // seven saved registers, the return address and two locals
     const AssetBlock block(block_address);
     store<uint16_t>(frame[0], static_cast<uint16_t>(bank));

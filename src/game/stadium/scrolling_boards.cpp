@@ -9,6 +9,7 @@
 
 #include "abi.h"
 #include "gfx/functions.h"
+#include "gfx/native_mesh.h"
 #include "guest.h"
 #include "libc/runtime.h"
 
@@ -82,6 +83,7 @@ void scroll_board_textures(uint32_t object) {
         uint32_t vertex = load<uint32_t>(kModelTable + 4 * static_cast<uint32_t>(group.model())) + kFirstVertex;
         for (int32_t quad = 0; quad < group.quad_count(); ++quad) {
             vertex += 4 * static_cast<uint32_t>(group.skip_words(quad));
+            gfx::native_meshes_written(vertex, 3 * kVertexStride + 4);
             const float shift = group.shifted(quad) ? kHalf : 0.0f;
             const float far = farEdge - shift, near = nearEdge - shift;
             const bool reversed = group.reversed();

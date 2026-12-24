@@ -3,6 +3,7 @@
 
 #include "abi.h"
 #include "gfx/functions.h"
+#include "gfx/native_mesh.h"
 #include "guest.h"
 #include "libc/runtime.h"
 
@@ -36,6 +37,7 @@ void draw_scrolled_model(uint32_t board, uint32_t model, uint32_t reversed, uint
         const float skew = reversed == 0 ? kSkew : -kSkew;
         const float shifted = phase + skew;
         uint32_t slot = record + kScrollOffsets;
+        gfx::native_meshes_written(slot, 3 * kOffsetStride + 4);
         store<float>(slot, shifted);
         slot += kOffsetStride;
         store<float>(slot, shifted);

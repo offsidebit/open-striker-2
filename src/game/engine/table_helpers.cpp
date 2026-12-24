@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/native_mesh.h"
 #include "guest.h"
 #include "libc/runtime.h"
 
@@ -204,6 +205,7 @@ void gather_points(uint32_t model_address, uint32_t vertices, int32_t count) {
 void load_vertex_sets(uint32_t source) {
     for (uint32_t set : {kVertexSetA, kVertexSetB}) {
         uint32_t out = word(kVertexTablePointer) + set;
+        gfx::native_meshes_written(out, kVertexCount * kVertexStride);
         for (uint32_t i = 0; i < kVertexCount; ++i, source += 24, out += kVertexStride) {
             store<uint32_t>(out, word(source));
             store<uint32_t>(out, word(out) | kVertexMarkBit);

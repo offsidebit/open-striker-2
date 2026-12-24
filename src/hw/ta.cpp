@@ -7,6 +7,7 @@
 #include <unordered_map>
 #include <vector>
 #include "dc.h"
+#include "frame.h"
 #include "registers.h"
 #include "ta.h"
 #include "uninitialized_vector.h"
@@ -113,17 +114,19 @@ void ta_native_vertices_direct(const TaVertex* vertices, uint32_t count) {
     g_nativeStats.vertices += count;
 }
 
-TaStripSpace ta_native_strip_space(uint32_t count) {
+TaMeshSpace ta_native_mesh_space(uint32_t count) {
     if (!g_open) ta_list_init(pvr_reg(reg::kPvrTaIspBase), 0);
-    return ta_stream_strip_space(g_key, count);
+    g_nativeStats.vertices += count;
+    return ta_stream_mesh_space(g_key, count);
 }
 
-void ta_native_strips_written(const uint32_t* last, uint32_t strips) {
-    ta_stream_strips_written(g_key, last, strips);
-    g_nativeStats.vertices += last[strips - 1] + 1;
+void ta_native_mesh_dropped(uint32_t first) { ta_stream_mesh_dropped(g_key, first); }
+
+void ta_native_mesh_triangles(uint32_t first, const render::MeshTriangle* triangles, uint32_t count, float nearest) {
+    ta_stream_mesh_triangles(g_key, first, triangles, count, nearest);
 }
 
-void ta_native_strips_dropped() { ta_stream_strips_dropped(g_key); }
+const render::Vertex& ta_native_mesh_vertex(uint32_t position) { return ta_stream_mesh_vertex(g_key, position); }
 
 void ta_native_sprite_direct(const TaSprite& sprite) {
     if (!g_open) ta_list_init(pvr_reg(reg::kPvrTaIspBase), 0);
@@ -160,7 +163,7 @@ namespace {
 
 // A run keeps its parameters by kind, in the order they were submitted: `groups` says which vector the next ones come
 // from, and how many of them follow each other.
-enum class Kind : uint8_t { Header, Vertex, Triangle, Sprite, Vertex64, SpriteVertex, EndOfList, Ignored };
+enum class Kind : uint8_t { Header, Vertex, Triangle, Sprite, Vertex64, SpriteVertex, EndOfList, Ignored, Mesh };
 struct Group {
     Kind kind;
     uint32_t count;
@@ -174,6 +177,8 @@ struct NativeRun {
     std::vector<TaTriangle> triangles;
     std::vector<TaSprite> sprites;   // Sprite and SpriteVertex
     std::vector<TaVertex64> vertices64;
+    std::vector<TaMeshPart> meshes;   // their vertices are in the frame of the context open when they were added ...
+    std::vector<std::vector<render::Vertex>> kept;   // ... or here, one entry per part, once another frame was started
 
     void add(Kind kind, uint32_t count = 1) {
         if (!groups.empty() && groups.back().kind == kind)
@@ -207,6 +212,8 @@ std::unordered_map<uint32_t, NativeRun>::iterator erase_run(std::unordered_map<u
         run.triangles.clear();
         run.sprites.clear();
         run.vertices64.clear();
+        run.meshes.clear();
+        run.kept.clear();
         run.blocks = 0;
         g_spareRuns.push_back(std::move(run));
     }
@@ -247,6 +254,7 @@ uint32_t blocks_of(const NativeRun& run, Kind tail) {
         case Kind::Triangle:
         case Kind::Vertex64:
         case Kind::SpriteVertex: return 2;
+        case Kind::Mesh: return run.meshes.back().blocks;
         case Kind::Vertex:
         case Kind::EndOfList:
         case Kind::Ignored: return 1;
@@ -319,6 +327,16 @@ void ta_native_run_vertices_written(uint32_t address, uint32_t count) {
     g_nativeStats.vertices += count;
 }
 
+TaMeshSpace ta_native_run_mesh_space(uint32_t count, const TaHeader& header) {
+    if (!g_open) return {};
+    return ta_stream_mesh_space(g_key, count, header);
+}
+
+void ta_native_run_mesh(uint32_t address, const TaMeshPart& part) {
+    append(address & kPhysicalMask, Kind::Mesh, &NativeRun::meshes, part, part.blocks);
+    g_nativeStats.vertices += part.vertices;
+}
+
 void ta_native_run_sprite(uint32_t address, const TaSprite& sprite) {
     append(address & kPhysicalMask, Kind::Sprite, &NativeRun::sprites, sprite, kTaSpriteBlocks);
     ++g_nativeStats.buffered;
@@ -366,6 +384,7 @@ bool ta_native_run_retract(uint32_t address, uint32_t blocks) {
                 case Kind::Sprite:
                 case Kind::SpriteVertex: run.sprites.pop_back(); break;
                 case Kind::Vertex64: run.vertices64.pop_back(); break;
+                case Kind::Mesh: run.meshes.pop_back(); break;
                 case Kind::EndOfList:
                 case Kind::Ignored: break;
             }
@@ -424,7 +443,7 @@ uint32_t ta_dma_block(uint32_t address, const uint8_t* block) {
         if (it == g_runs.end()) return 0;
         const NativeRun& run = it->second;
         if (!g_open) ta_list_init(pvr_reg(reg::kPvrTaIspBase), 0);
-        size_t header = 0, vertex = 0, triangle = 0, sprite = 0, vertex64 = 0;
+        size_t header = 0, vertex = 0, triangle = 0, sprite = 0, vertex64 = 0, mesh = 0;
         for (const Group& group : run.groups) {
             if (group.kind == Kind::Vertex) {
                 ta_stream_native_vertices(g_key, &run.vertices[vertex], group.count);
@@ -448,6 +467,14 @@ uint32_t ta_dma_block(uint32_t address, const uint8_t* block) {
                 case Kind::Ignored: break;
                 case Kind::Triangle: ta_stream_native_triangle(g_key, run.triangles[triangle++]); break;
                 case Kind::Vertex64: ta_stream_native_vertex64(g_key, run.vertices64[vertex64++]); break;
+                case Kind::Mesh: {
+                    const TaMeshPart& part = run.meshes[mesh];
+                    const uint32_t first = run.kept.empty() ? part.first
+                                                            : ta_stream_add_vertices(g_key, run.kept[mesh].data(), part.vertices);
+                    ta_stream_mesh_triangles(g_key, first, part.triangles, part.count, part.nearest);
+                    ++mesh;
+                    break;
+                }
                 case Kind::Vertex: break;   // above
                 case Kind::Header: {
                     const TaHeader& h = run.headers[header++];
@@ -479,6 +506,14 @@ void ta_list_init(uint32_t ispBase, uint32_t) {
                 ++it;
             }
         }
+    // The vertices of meshes whose list was not sent yet are in the frame that ends here.
+    if (g_open)
+        for (auto& [id, run] : g_runs)
+            if (!run.meshes.empty() && run.kept.empty())
+                for (const TaMeshPart& part : run.meshes) {
+                    const render::Vertex* const vertices = &ta_stream_mesh_vertex(g_key, part.first);
+                    run.kept.emplace_back(vertices, vertices + part.vertices);
+                }
     g_key = ta_context_key(ispBase);
     g_open = true;
     ta_stream_open(g_key);

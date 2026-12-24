@@ -64,6 +64,7 @@ Main-thread CPU per frame during a match (unthrottled, 16:9, MSAA off):
 | latest answers of the texture store in a small direct table (2026-12-23) | `src/render/texture_uploads.cpp` | about −1.5% |
 | model vertices computed in the display list that keeps them, instead of copied there; a run stores its order in groups, not one byte per vertex (2026-12-24) | `src/hw/ta.cpp`, `src/game/gfx/model_drawer.cpp` | −2.2% (process −2.6%) |
 | flat shaded strips of one colour (nine in ten) share their vertices like the Gouraud ones (2026-12-24) | `src/render/frame_builder.cpp` | −3.0% (process −3.2%) |
+| model meshes kept in the port's own form: each vertex once (29% are repeated), four at a time, with a triangle list, instead of read from the disc's records every frame (2026-12-24) | `src/game/gfx/native_mesh.cpp`, `model_drawer.cpp`, `src/render/frame_builder.cpp` | −2.7% and −2.2% (seeds 77, 303; process −2.4%, −2.6%) |
 
 **Real-time play** (60 fps, 16:9, 4x MSAA, 40 s from boot into a match):
 CPU time went from 16.8 s (42% of one core) to 9.2 s (23%), with identical
