@@ -9,6 +9,7 @@
 #include "abi.h"
 #include "engine/functions.h"
 #include "gfx/functions.h"
+#include "gfx/native_mesh.h"
 #include "guest.h"
 #include "hud/functions.h"
 #include "hud/matrix_steps.h"
@@ -125,6 +126,7 @@ void update_scoreboard(ContextPointer context) {
         const float offset = static_cast<float>(static_cast<int32_t>(step)) / kScrollUnit;
         const float shifted = offset + kScrollPhase;
         const uint32_t band = load<uint32_t>(kBandRecord) + kScrollFirst;
+        gfx::native_meshes_written(band, 3 * kScrollStride + 4);
         store<float>(band, shifted);
         store<float>(band + kScrollStride, shifted);
         store<float>(band + 2 * kScrollStride, offset);

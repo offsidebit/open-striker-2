@@ -173,14 +173,14 @@ static void ch2_dma_start() {
     const uint32_t dst = SB(reg::kSbC2dDestination), len = SB(reg::kSbC2dLength);
     if (dst >= 0x10000000 && dst < 0x10800000) {
         for (uint32_t i = 0; i + 32 <= len; i += 32) {
+            if (const uint32_t bytes = ta_send_list(src + i)) {
+                i += bytes - 32;
+                continue;
+            }
             uint8_t blk[32];
             for (int k = 0; k < 8; ++k) {
                 uint32_t v = R32(src + i + k * 4);
                 std::memcpy(blk + k * 4, &v, 4);
-            }
-            if (const uint32_t covered = ta_dma_block(src + i, blk)) {
-                i += (covered - 1) * 32;   // native parameters: nothing to send
-                continue;
             }
             ta_write_block(blk);
         }

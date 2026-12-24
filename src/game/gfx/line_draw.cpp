@@ -108,7 +108,7 @@ uint32_t gfx_begin_lines(uint32_t flags) {
         if (fifo)
             ta_native_header_direct(native);
         else
-            ta_native_run_header(destination, native);
+            ta_native_list_header(destination, native);
         RC_CHECK(&g_cpu, kFlushStoreQueue);
     } else {
         call::store_queue_flush(queue);

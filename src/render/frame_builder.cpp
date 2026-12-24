@@ -103,19 +103,44 @@ Draw& FrameBuilder::current_draw() {
     return draws.back();
 }
 
+void FrameBuilder::strip_to_end() {
+    FrameVector<Vertex>& vertices = *vertices_;
+    const size_t end = vertices.size();
+    if (stripFirst_ + stripLength_ == end) return;
+    vertices.resize(end + stripLength_);
+    std::memcpy(&vertices[end], &vertices[stripFirst_], stripLength_ * sizeof(Vertex));
+    stripFirst_ = static_cast<uint32_t>(end);
+}
+
+void FrameBuilder::own_vertices() {
+    if (!shares_vertices()) return;
+    const FrameVector<Vertex>& shared = *vertices_;
+    FrameVector<Vertex>& own = frame_.vertices;
+    const size_t corners = frame_.indices.size();
+    own.resize(corners + stripLength_);
+    for (size_t i = 0; i < corners; ++i) {
+        own[i] = shared[frame_.indices[i]];
+        frame_.indices[i] = static_cast<uint32_t>(i);
+    }
+    for (uint32_t i = 0; i < stripLength_; ++i) own[corners + i] = shared[stripFirst_ + i];
+    stripFirst_ = static_cast<uint32_t>(corners);
+    vertices_ = &own;
+}
+
 void FrameBuilder::finish_strip() {
     const uint32_t count = stripLength_;
     if (count == 0) return;
+    strip_to_end();
     stripLength_ = 0;
     if (count < 3 || !polygon_.drawn) {
-        frame_.vertices.resize(stripFirst_);
+        (*vertices_).resize(stripFirst_);
         return;
     }
     // The offset colour only matters when it is added after texturing or carries the per-vertex fog factor. Where
     // it is unused the game leaves whatever the store queue held (a sprite's header takes its sixth word from it), so
     // it is zeroed: the frame then does not depend on the queue's history.
     if (!uses_offset())
-        for (uint32_t i = 0; i < count; ++i) std::memset(frame_.vertices[stripFirst_ + i].offset, 0, 4);
+        for (uint32_t i = 0; i < count; ++i) std::memset((*vertices_)[stripFirst_ + i].offset, 0, 4);
     if (polygon_.gouraud || share_flat_colours(count))
         emit_shared_strip(count);
     else
@@ -136,7 +161,7 @@ static bool stretched_layer(const Vertex& a, const Vertex& b, const Vertex& c) {
 // The strip's vertices stay where they are and its triangles refer to them.
 void FrameBuilder::emit_shared_strip(uint32_t count) {
     Draw& draw = current_draw();
-    FrameVector<Vertex>& vertices = frame_.vertices;
+    FrameVector<Vertex>& vertices = (*vertices_);
     const size_t before = frame_.indices.size();
     frame_.indices.resize(before + (count - 2) * 3);
     uint32_t* index = frame_.indices.data() + before;
@@ -187,7 +212,7 @@ void FrameBuilder::emit_shared_strip(uint32_t count) {
 // strips in ten), it is drawn like a Gouraud one, sharing its vertices: the first two take the same colours.
 bool FrameBuilder::share_flat_colours(uint32_t count) {
     static_assert(offsetof(Vertex, offset) == offsetof(Vertex, base) + 4);
-    Vertex* strip = &frame_.vertices[stripFirst_];
+    Vertex* strip = &(*vertices_)[stripFirst_];
     const auto colours = [](Vertex& v) { return reinterpret_cast<uint8_t*>(&v) + offsetof(Vertex, base); };
     for (uint32_t i = 3; i < count; ++i)
         if (std::memcmp(colours(strip[i]), colours(strip[2]), 8) != 0) return false;
@@ -199,8 +224,8 @@ bool FrameBuilder::share_flat_colours(uint32_t count) {
 // Flat shading with colours that change along the strip: no vertex is shared.
 void FrameBuilder::emit_flat_strip(uint32_t count) {
     static std::vector<Vertex> strip;   // storage reused (frames are built on one thread)
-    strip.assign(frame_.vertices.end() - count, frame_.vertices.end());
-    frame_.vertices.resize(stripFirst_);
+    strip.assign((*vertices_).end() - count, (*vertices_).end());
+    (*vertices_).resize(stripFirst_);
     Draw& draw = current_draw();
     for (uint32_t i = 2; i < count; ++i) {
         Vertex t[3] = {strip[i - 2], strip[i - 1], strip[i]};
@@ -210,8 +235,8 @@ void FrameBuilder::emit_flat_strip(uint32_t count) {
             std::memcpy(v.base, t[2].base, 4);
             std::memcpy(v.offset, t[2].offset, 4);
             v.fullScreen2d = fullScreen;
-            frame_.indices.push_back(static_cast<uint32_t>(frame_.vertices.size()));
-            frame_.vertices.push_back(v);
+            frame_.indices.push_back(static_cast<uint32_t>((*vertices_).size()));
+            (*vertices_).push_back(v);
         }
         draw.count += 3;
     }
@@ -220,7 +245,7 @@ void FrameBuilder::emit_flat_strip(uint32_t count) {
 void FrameBuilder::mesh_triangles(uint32_t first, const MeshTriangle* triangles, uint32_t count, float nearest) {
     if (count == 0 || !polygon_.drawn) return;
     Draw& draw = current_draw();
-    FrameVector<Vertex>& vertices = frame_.vertices;
+    FrameVector<Vertex>& vertices = (*vertices_);
     const size_t before = frame_.indices.size();
     frame_.indices.resize(before + count * 3);
     uint32_t* index = frame_.indices.data() + before;

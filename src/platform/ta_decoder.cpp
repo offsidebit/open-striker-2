@@ -154,13 +154,16 @@ render::Polygon polygon_of(const Header& h, int list) {
     return p;
 }
 
-// One TA context: its frame and the decoder state between blocks.
-class ContextDecoder {
+}  // namespace
+
+// Geometry on its way into a frame: a context's own, or that of one list built apart, whose vertices are already in the
+// frame of the context open meanwhile.
+class GeometryDecoder {
 public:
     render::Frame frame;
     render::FrameBuilder builder{frame};
 
-    ContextDecoder() { reset(); }
+    GeometryDecoder() { reset(); }
 
     void reset() {
         header_ = Header();
@@ -171,6 +174,14 @@ public:
         spriteBase_ = 0xFFFFFFFF;
         spriteOffset_ = 0;
     }
+
+    // Starts a list apart, to become part of `context` (null: of none yet).
+    void begin_list(GeometryDecoder* context) {
+        builder.use_vertices(context ? context->frame.vertices : frame.vertices);
+        reset();
+    }
+    // Adds the triangles of a list built apart, which is empty afterwards.
+    void append(GeometryDecoder& list);
 
     // A sprite as the game computed it (see TaSprite).
     void native_sprite(const TaSprite& s);
@@ -207,6 +218,10 @@ public:
             t[i].z = in.corner[i][2];
         }
         builder.shadow_triangle(t);
+    }
+    // Takes back the last one.
+    void drop_triangle() {
+        if (list_ == 1) frame.shadowVolumes.resize(frame.shadowVolumes.size() - 3);
     }
     // A polygon header as the game computed it.
     void native_header(const TaHeader& h) {
@@ -269,33 +284,17 @@ public:
     }
     TaMeshSpace mesh_space(uint32_t count) {
         if (sprite_) return {};
-        return mesh_space(count, header_, list_, builder.uses_offset());
-    }
-    // For the polygon of a header with face colours that is not here yet.
-    TaMeshSpace mesh_space(uint32_t count, const TaHeader& h) {
-        constexpr uint32_t kVolume = 0x40, kColourType = 0x30, kIntensity = 0x20, kOffsetColour = 4;
-        if (!h.hasFace || (h.control & (kVolume | kColourType | kOffsetColour)) != (kIntensity | kOffsetColour)) return {};
-        const int list = static_cast<int>((h.control >> 24) & 7);
-        Header header;
-        header.set_words(h.control, h.isp, h.tsp, h.texture);
-        header.vtype = vertex_type(h.control, list);
-        std::memcpy(header.face, h.face, sizeof header.face);
-        std::memcpy(header.faceOffs, h.face + 4, sizeof header.faceOffs);
-        header.prepare();
-        return mesh_space(count, header, list, true);
-    }
-    TaMeshSpace mesh_space(uint32_t count, const Header& header, int list, bool usesOffset) {
         TaMeshSpace space;
-        if (list == 1 || list == 3 || (header.vtype != 7 && header.vtype != 13) || builder.strip_open()) return space;
+        if (list_ == 1 || list_ == 3 || (header_.vtype != 7 && header_.vtype != 13) || builder.strip_open()) return space;
         space.first = builder.mesh_vertices(count);
-        space.vertices = &frame.vertices[space.first];
+        space.vertices = const_cast<Vertex*>(&builder.vertices()[space.first]);
         for (int i = 0; i < 3; ++i) {
-            space.face[i] = header.face[1 + i];
-            space.offset[i] = header.faceOffs[1 + i];
+            space.face[i] = header_.face[1 + i];
+            space.offset[i] = header_.faceOffs[1 + i];
         }
-        space.faceAlpha = static_cast<uint32_t>(header.alpha) << 24;
-        space.offsetAlpha = static_cast<uint32_t>(header.offsetAlpha) << 24;
-        space.usesOffset = usesOffset;
+        space.faceAlpha = static_cast<uint32_t>(header_.alpha) << 24;
+        space.offsetAlpha = static_cast<uint32_t>(header_.offsetAlpha) << 24;
+        space.usesOffset = builder.uses_offset();
         return space;
     }
     // --gpu-transform (render/gpu_models.h): a mesh block for the polygon the last header opened, with its colours.
@@ -333,7 +332,7 @@ private:
 };
 
 // A sprite as the game computed it: the polygon header, then the quad.
-void ContextDecoder::native_sprite(const TaSprite& s) {
+void GeometryDecoder::native_sprite(const TaSprite& s) {
     set_header(s.control, s.isp, s.tsp, s.texture);
     sprite_ = true;
     spriteBase_ = s.baseColour;
@@ -343,7 +342,7 @@ void ContextDecoder::native_sprite(const TaSprite& s) {
     native_sprite_vertex(s);
 }
 
-void ContextDecoder::native_sprite_vertex(const TaSprite& s) {
+void GeometryDecoder::native_sprite_vertex(const TaSprite& s) {
     Vertex q[4];
     for (int i = 0; i < 3; ++i)
         q[i] = {s.x[i], s.y[i], s.depth[i], uv16f(s.uv[i] >> 16), uv16f(s.uv[i] & 0xFFFF), {}, {}};
@@ -352,8 +351,40 @@ void ContextDecoder::native_sprite_vertex(const TaSprite& s) {
     quad(q);
 }
 
-std::map<uint32_t, std::unique_ptr<ContextDecoder>> g_contexts;
-ContextDecoder* g_lastContext = nullptr;   // the context the last parameter went to (--gpu-transform)
+void GeometryDecoder::append(GeometryDecoder& list) {
+    builder.finish_strip();
+    list.builder.finish_strip();
+    render::Frame& from = list.frame;
+    const uint32_t indexBase = static_cast<uint32_t>(frame.indices.size());
+    const int32_t gpuBase = static_cast<int32_t>(frame.gpuDraws.size());
+    uint32_t vertexBase = 0;
+    if (!list.builder.shares_vertices()) {
+        vertexBase = static_cast<uint32_t>(frame.vertices.size());
+        frame.vertices.insert(frame.vertices.end(), from.vertices.begin(), from.vertices.end());
+    }
+    frame.indices.insert(frame.indices.end(), from.indices.begin(), from.indices.end());
+    if (vertexBase != 0)
+        for (size_t i = indexBase; i < frame.indices.size(); ++i) frame.indices[i] += vertexBase;
+    for (render::Draw& draw : from.draws) {
+        draw.first += draw.gpu < 0 ? indexBase : 0;
+        if (draw.gpu >= 0) draw.gpu += gpuBase;
+        // As within one list: triangles of the material drawn last join its draw.
+        if (&draw == from.draws.data() && draw.gpu < 0 && !frame.draws.empty() && frame.draws.back().gpu < 0 &&
+            frame.draws.back().pass == draw.pass && !(frame.draws.back().material != draw.material))
+            frame.draws.back().count += draw.count;
+        else
+            frame.draws.push_back(draw);
+    }
+    frame.shadowVolumes.insert(frame.shadowVolumes.end(), from.shadowVolumes.begin(), from.shadowVolumes.end());
+    frame.gpuDraws.insert(frame.gpuDraws.end(), from.gpuDraws.begin(), from.gpuDraws.end());
+    list_ = list.list_;
+    from.clear();
+}
+
+namespace {
+
+std::map<uint32_t, std::unique_ptr<GeometryDecoder>> g_contexts;
+GeometryDecoder* g_lastContext = nullptr;   // the context the last parameter went to (--gpu-transform)
 
 }  // namespace
 
@@ -382,65 +413,38 @@ render::Material material_from_pvr(uint32_t isp, uint32_t tsp, uint32_t tcw, boo
     return m;
 }
 
-// The context blocks go to: looked up once per key change, not per block (the map's entries never move).
-ContextDecoder& context_for(uint32_t key) {
-    static uint32_t cachedKey = 0;
-    static ContextDecoder* cached = nullptr;
-    if (!cached || key != cachedKey) {
-        auto& context = g_contexts[key];
-        if (!context) context = std::make_unique<ContextDecoder>();
-        cached = context.get();
-        cachedKey = key;
-    }
-    g_lastContext = cached;
-    return *cached;
+GeometryDecoder& ta_geometry_of_context(uint32_t key) {
+    auto& context = g_contexts[key];
+    if (!context) context = std::make_unique<GeometryDecoder>();
+    g_lastContext = context.get();
+    return *context;
 }
+void ta_geometry_open(GeometryDecoder& context) { context.reset(); }
 
-void ta_stream_open(uint32_t key) { context_for(key).reset(); }
+GeometryDecoder* ta_geometry_new_list() { return new GeometryDecoder; }
+void ta_geometry_begin_list(GeometryDecoder& list, GeometryDecoder* context) { list.begin_list(context); }
+void ta_geometry_detach_list(GeometryDecoder& list) { list.builder.own_vertices(); }
+void ta_geometry_append_list(GeometryDecoder& context, GeometryDecoder& list) { context.append(list); }
 
-void ta_stream_native_vertex64(uint32_t key, const TaVertex64& vertex) { context_for(key).native_vertex64(vertex); }
+void ta_geometry_header(GeometryDecoder& to, const TaHeader& header) { to.native_header(header); }
+void ta_geometry_vertex(GeometryDecoder& to, const TaVertex& vertex) { to.native_vertex(vertex); }
+void ta_geometry_vertices(GeometryDecoder& to, const TaVertex* vertices, uint32_t count) { to.native_vertices(vertices, count); }
+void ta_geometry_vertex64(GeometryDecoder& to, const TaVertex64& vertex) { to.native_vertex64(vertex); }
+void ta_geometry_triangle(GeometryDecoder& to, const TaTriangle& triangle) { to.native_triangle(triangle); }
+void ta_geometry_drop_triangle(GeometryDecoder& to) { to.drop_triangle(); }
+void ta_geometry_sprite(GeometryDecoder& to, const TaSprite& sprite) { to.native_sprite(sprite); }
+void ta_geometry_sprite_vertex(GeometryDecoder& to, const TaSprite& sprite) { to.native_sprite_vertex(sprite); }
+void ta_geometry_end_of_list(GeometryDecoder& to) { to.native_end_of_list(); }
 
-void ta_stream_native_triangle(uint32_t key, const TaTriangle& triangle) { context_for(key).native_triangle(triangle); }
-
-void ta_stream_native_header(uint32_t key, const TaHeader& header) { context_for(key).native_header(header); }
-
-void ta_stream_native_vertex(uint32_t key, const TaVertex& vertex) { context_for(key).native_vertex(vertex); }
-
-void ta_stream_native_vertices(uint32_t key, const TaVertex* vertices, uint32_t count) {
-    context_for(key).native_vertices(vertices, count);
+TaMeshSpace ta_geometry_mesh_space(GeometryDecoder& to, uint32_t count) { return to.mesh_space(count); }
+void ta_geometry_mesh_dropped(GeometryDecoder& to, uint32_t first) { to.builder.drop_vertices(first); }
+void ta_geometry_mesh_triangles(GeometryDecoder& to, uint32_t first, const render::MeshTriangle* triangles, uint32_t count,
+                                float nearest) {
+    to.builder.mesh_triangles(first, triangles, count, nearest);
 }
-
-TaMeshSpace ta_stream_mesh_space(uint32_t key, uint32_t count) { return context_for(key).mesh_space(count); }
-
-TaMeshSpace ta_stream_mesh_space(uint32_t key, uint32_t count, const TaHeader& header) {
-    return context_for(key).mesh_space(count, header);
+const render::Vertex& ta_geometry_mesh_vertex(const GeometryDecoder& to, uint32_t position) {
+    return to.builder.vertices()[position];
 }
-
-uint32_t ta_stream_add_vertices(uint32_t key, const render::Vertex* vertices, uint32_t count) {
-    render::Frame& frame = context_for(key).frame;
-    const uint32_t first = static_cast<uint32_t>(frame.vertices.size());
-    frame.vertices.insert(frame.vertices.end(), vertices, vertices + count);
-    return first;
-}
-
-void ta_stream_mesh_dropped(uint32_t key, uint32_t first) { context_for(key).frame.vertices.resize(first); }
-
-void ta_stream_mesh_triangles(uint32_t key, uint32_t first, const render::MeshTriangle* triangles, uint32_t count,
-                              float nearest) {
-    context_for(key).builder.mesh_triangles(first, triangles, count, nearest);
-}
-
-const render::Vertex& ta_stream_mesh_vertex(uint32_t key, uint32_t position) {
-    return context_for(key).frame.vertices[position];
-}
-
-void ta_stream_native_sprite(uint32_t key, const TaSprite& sprite) { context_for(key).native_sprite(sprite); }
-
-void ta_stream_native_sprite_vertex(uint32_t key, const TaSprite& sprite) {
-    context_for(key).native_sprite_vertex(sprite);
-}
-
-void ta_stream_native_end_of_list(uint32_t key) { context_for(key).native_end_of_list(); }
 
 void ta_stream_native_gpu_draw(render::GpuDraw& draw) {
     if (g_lastContext) g_lastContext->native_gpu_draw(draw);

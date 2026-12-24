@@ -90,13 +90,13 @@ int32_t ta_list_flush_via_sq(uint32_t bank, int32_t list, uint32_t first, uint32
                     if (fifo)
                         ta_native_sprite_direct(sprite);
                     else
-                        ta_native_run_sprite(destination - kHeaderBytes, sprite);
+                        ta_native_list_sprite(destination - kHeaderBytes, sprite);
                 }) : Submit([](uint32_t destination, bool fifo, uint32_t vertex) {
                     const TaSprite sprite = dummy_sprite(kHeaderTemplate, vertex);
                     if (fifo)
                         ta_native_sprite_vertex_direct(sprite);
                     else
-                        ta_native_run_sprite_vertex(destination, sprite);
+                        ta_native_list_sprite_vertex(destination, sprite);
                 }));
             }
         } else {
@@ -107,7 +107,7 @@ int32_t ta_list_flush_via_sq(uint32_t bank, int32_t list, uint32_t first, uint32
                 if (fifo)
                     ta_native_header_direct(header);
                 else
-                    ta_native_run_header(destination, header);
+                    ta_native_list_header(destination, header);
             });
             for (int i = 0; i < kPaddingBlocks; ++i)
                 send(kPaddingBlock, kPaddingBytes, [](uint32_t destination, bool fifo, uint32_t source) {
@@ -116,7 +116,7 @@ int32_t ta_list_flush_via_sq(uint32_t bank, int32_t list, uint32_t first, uint32
                     if (fifo)
                         ta_native_triangle_direct(triangle);
                     else
-                        ta_native_run_triangle(destination, triangle);
+                        ta_native_list_triangle(destination, triangle);
                 });
         }
     }
@@ -130,7 +130,7 @@ int32_t ta_list_flush_via_sq(uint32_t bank, int32_t list, uint32_t first, uint32
         if (fifo)
             ta_native_user_clip_direct();
         else
-            ta_native_run_user_clip(destination);
+            ta_native_list_user_clip(destination);
     });
     // The TA ignores words 1 to 3, and the original never sets them.
     undefined_value(clipAt + 4, 12);

@@ -320,30 +320,30 @@ private:
     void emit_colour_vertices(bool triangles);
     void submit_colour_vertex(float x, float y, float inverseW, uint32_t u, uint32_t v, const float colour[4],
                               bool stripEnd);
-    // A header or vertex as values: straight to the TA for a FIFO list, into a run for a list built in RAM.
+    // A header or vertex as values: straight to the TA for a FIFO list, or to the list built in RAM.
     void submit_header(const TaHeader& header) const {
         if (fifo_)
             ta_native_header_direct(header);
         else
-            ta_native_run_header(ta_list_destination(listWrite_), header);
+            ta_native_list_header(ta_list_destination(listWrite_), header);
     }
     void submit_vertex64(const TaVertex64& vertex) const {
         if (fifo_)
             ta_native_vertex64_direct(vertex);
         else
-            ta_native_run_vertex64(ta_list_destination(listWrite_), vertex);
+            ta_native_list_vertex64(ta_list_destination(listWrite_), vertex);
     }
     void submit_vertex(const TaVertex& vertex) const {
         if (fifo_)
             ta_native_vertex_direct(vertex);
         else
-            ta_native_run_vertex(ta_list_destination(listWrite_), vertex);
+            ta_native_list_vertex(ta_list_destination(listWrite_), vertex);
     }
     void submit_vertices(const TaVertex* vertices, uint32_t count) const {
         if (fifo_)
             ta_native_vertices_direct(vertices, count);
         else
-            ta_native_run_vertices(ta_list_destination(listWrite_), vertices, count);
+            ta_native_list_vertices(ta_list_destination(listWrite_), vertices, count);
     }
     // A block submitted as values advances the list and the queue as a written block does, without the write.
     void skip_block() {
@@ -410,8 +410,6 @@ private:
     bool meshReady_ = false;     // the vertices are computed
     uint32_t meshFirst_ = 0;     // position of the first one
     float meshNearest_ = 0.0f;   // the largest 1/w
-    TaHeader meshHeader_{};      // its first polygon header, which has the face colours ...
-    bool meshHasFace_ = false;   // ... unless it goes on with those of the mesh before
     FaceColours pendingFace_{};  // the face colours of a native mesh, for its first block header
     uint32_t listTable_ = 0;  // the lists' write pointers
     uint32_t listOffset_ = 0;  // byte offset of the current list's pointer in it
@@ -614,7 +612,6 @@ bool ModelDrawer::draw_mesh(MeshHeader& header) {
     }
     light_.w = ambient;
     mesh_ = direct_ && !colourMesh_ && !g_gpuTransform ? native_mesh_at(mesh) : nullptr;
-    meshHasFace_ = false;
     meshBody_ = mesh + 80;
     meshBlock_ = 0;
     meshReady_ = false;
@@ -762,8 +759,6 @@ void ModelDrawer::send_block_header(uint32_t flags) {
                 out.face[i] = pendingFace_.colour[i];
                 out.face[4 + i] = pendingFace_.offset[i];
             }
-            meshHeader_ = out;
-            meshHasFace_ = true;
         }
         submit_header(out);
         const uint32_t bytes = firstBlock ? 2 * kBlockBytes : kBlockBytes;
@@ -941,10 +936,8 @@ bool ModelDrawer::emit_vertices_packed(bool triangles) {
 
     const Shading mode = shading();
     const size_t count = records.size();
-    const uint32_t destination = ta_list_destination(listWrite_);
-    TaVertex* const inPlace = fifo_ ? nullptr : ta_native_run_vertex_space(destination, static_cast<uint32_t>(count));
-    if (!inPlace && elsewhere.size() < count) elsewhere.resize(count);
-    TaVertex* const out = inPlace ? inPlace : elsewhere.data();
+    if (elsewhere.size() < count) elsewhere.resize(count);
+    TaVertex* const out = elsewhere.data();
     const float* const m = g_cpu.xf.f;
     // Row `row` of XMTRX times (x, y, z, 1).
     const auto row = [m](int r, __m128 x, __m128 y, __m128 z) {
@@ -1025,10 +1018,7 @@ bool ModelDrawer::emit_vertices_packed(bool triangles) {
         }
     }
     cursor_ = cursor;
-    if (inPlace)
-        ta_native_run_vertices_written(destination, static_cast<uint32_t>(count));
-    else
-        submit_vertices(out, static_cast<uint32_t>(count));
+    submit_vertices(out, static_cast<uint32_t>(count));
     listWrite_ += static_cast<uint32_t>(count) * kBlockBytes;
     queue_ += static_cast<uint32_t>(count) * kBlockBytes;
     return true;
@@ -1038,9 +1028,8 @@ bool ModelDrawer::emit_vertices_packed(bool triangles) {
 // Returns false, with nothing changed, when the polygon or a value is not of the usual kind.
 bool ModelDrawer::transform_mesh() {
     const NativeMesh& mesh = *mesh_;
-    const TaMeshSpace space = fifo_          ? ta_native_mesh_space(mesh.vertexCount)
-                              : meshHasFace_ ? ta_native_run_mesh_space(mesh.vertexCount, meshHeader_)
-                                             : TaMeshSpace{};
+    const TaMeshSpace space = fifo_ ? ta_native_mesh_space(mesh.vertexCount)
+                                    : ta_native_list_mesh_space(ta_list_destination(listWrite_), mesh.vertexCount);
     if (!space.vertices) return false;
     static_assert(sizeof(render::Vertex) == 32 && offsetof(render::Vertex, v) == 16 && offsetof(render::Vertex, base) == 20 &&
                   offsetof(render::Vertex, offset) == 24 && offsetof(render::Vertex, fullScreen2d) == 28);
@@ -1086,7 +1075,10 @@ bool ModelDrawer::transform_mesh() {
             const __m128 facing = _mm_cmpgt_ps(diffuse, zero);
             intensity = _mm_or_ps(_mm_and_ps(facing, _mm_add_ps(ambient, diffuse)), _mm_andnot_ps(facing, ambient));
             if (_mm_movemask_ps(_mm_cmpneq_ps(_mm_sub_ps(intensity, intensity), zero)) != 0) {
-                ta_native_mesh_dropped(space.first);
+                if (fifo_)
+                    ta_native_mesh_dropped(space.first);
+                else
+                    ta_native_list_mesh_dropped(ta_list_destination(listWrite_), space.first);
                 return false;
             }
             if (mode == Shading::Highlight && _mm_movemask_ps(facing) != 0) {
@@ -1153,7 +1145,10 @@ bool ModelDrawer::emit_mesh_block() {
             highlight_ = {t.x, t.y, mode == Shading::Lit ? u : t.z};
         } else {
             if (block.records > 1) {
-                const render::Vertex& before = ta_native_mesh_vertex(meshFirst_ + block.beforeLast);
+                const uint32_t position = meshFirst_ + block.beforeLast;
+                const render::Vertex& before =
+                    fifo_ ? ta_native_mesh_vertex(position)
+                          : ta_native_list_mesh_vertex(ta_list_destination(listWrite_), position);
                 highlight_ = {transformed(block.beforeLast).x, before.x, before.y};
             }
             if (mode == Shading::Lit) highlight_.z = u;
@@ -1163,8 +1158,8 @@ bool ModelDrawer::emit_mesh_block() {
     if (fifo_)
         ta_native_mesh_triangles(meshFirst_, triangles, block.triangles, meshNearest_);
     else
-        ta_native_run_mesh(ta_list_destination(listWrite_),
-                           {meshFirst_, mesh.vertexCount, triangles, block.triangles, meshNearest_, block.records});
+        ta_native_list_mesh_triangles(ta_list_destination(listWrite_), meshFirst_, triangles, block.triangles, meshNearest_,
+                                      block.records);
     cursor_ = meshBody_ + block.end;
     listWrite_ += block.records * kBlockBytes;
     queue_ += block.records * kBlockBytes;

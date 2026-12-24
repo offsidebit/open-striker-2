@@ -260,19 +260,22 @@ private:
         if (fifo_)
             ta_native_header_direct(header);
         else
-            ta_native_run_header(destination(queueAddress), header);
+            ta_native_list_header(destination(queueAddress), header);
     }
     // The triangle whose first block is the queue block at `queueAddress` (the second block follows it).
-    void submit_triangle(uint32_t queueAddress) const {
+    static TaTriangle queued_triangle(uint32_t queueAddress) {
         const uint32_t* a = g_sq[(queueAddress >> 5) & 1];
         const uint32_t* b = g_sq[((queueAddress + kBlockBytes) >> 5) & 1];
         const uint32_t words[9] = {a[1], a[2], a[3], a[4], a[5], a[6], a[7], b[0], b[1]};
         TaTriangle triangle;
         for (int i = 0; i < 9; ++i) std::memcpy(&triangle.corner[i / 3][i % 3], &words[i], 4);
+        return triangle;
+    }
+    void submit_triangle(uint32_t queueAddress) const {
         if (fifo_)
-            ta_native_triangle_direct(triangle);
+            ta_native_triangle_direct(queued_triangle(queueAddress));
         else
-            ta_native_run_triangle(destination(queueAddress), triangle);
+            ta_native_list_triangle(destination(queueAddress), queued_triangle(queueAddress));
     }
     // A header flushed from the queue block at `queueAddress`.
     void flush_header(uint32_t queueAddress) const {
@@ -362,6 +365,7 @@ void ModifierVolumeEmitter::emit_model() {
         if (volumesToOpen_++ != 0) break;
         cursor_ -= 16;
         if (queue_ == lastHeader_) {
+            if (ram_) ta_native_list_drop_header(destination(queue_));
             listWrite_ -= kBlockBytes;
             break;
         }
@@ -453,13 +457,13 @@ void ModifierVolumeEmitter::close_volume() {
     listWrite_ += kTriangleBytes;
     const uint32_t isp = frame_.volume_isp();
     const uint32_t lastPolygonIsp = frame_.last_polygon_isp() | isp;
-    // In a list built in RAM the two global parameters below overwrite the last triangle where it was sent first.
-    if (ram_) {
-        const bool retracted = ta_native_run_retract(destination(next), 2);
-        (void)
-            retracted;  // a triangle that did not go out natively (cannot happen under one list) has nothing to take back
-    }
-    flush_triangle(next);  // sent again, 64 bytes further on
+    // In a list built in RAM the two global parameters below overwrite the last triangle where it was sent first, and it
+    // follows them.
+    const TaTriangle last = queued_triangle(next);
+    if (ram_)
+        ta_native_list_drop_triangle(destination(next));
+    else
+        flush_triangle(next);  // sent again, 64 bytes further on
     if (!native()) mem_pref(next + kBlockBytes);
     bus::store<uint32_t>(next - 64, control);
     bus::store<uint32_t>(next - 60, isp);
@@ -467,6 +471,7 @@ void ModifierVolumeEmitter::close_volume() {
     bus::store<uint32_t>(next - 32, control | kVolumeBit);
     bus::store<uint32_t>(next - 28, lastPolygonIsp);
     flush_header(next - 32);
+    if (ram_) ta_native_list_triangle(destination(next), last);
     queue_ = next + kTriangleBytes;
     capX_ = lastPolygonIsp;  // the original leaves this word in the held point's x register
 }
@@ -571,6 +576,7 @@ bool ModifierVolumeEmitter::emit_clipped(BlockKind kind, uint32_t flags) {
         if (queue_ != lastHeader_) {
             close_volume();
         } else {
+            if (ram_) ta_native_list_drop_header(destination(queue_));
             queue_ -= kBlockBytes;  // nothing behind the volume's global parameter: take it back
             listWrite_ -= kBlockBytes;
         }

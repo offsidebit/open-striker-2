@@ -247,10 +247,8 @@ Three destinations, chosen from the list address the game keeps:
 
 * **List to the TA FIFO (list 0, direct):** applied at once (`ta_native_*_direct`); the TA's list-type and
   parameter-size tracking is told as if the blocks had passed (a list-end interrupt needs the list type).
-* **List built in RAM, sent by ch2 DMA at vblank (lists 1-3):** parameters are collected in *runs* keyed by a
-  one-block *marker* written at the run's first address (`ta_native_run_*`). The DMA applies the run when it reaches
-  the marker and skips the run's blocks. A run whose marker was overwritten (list reset, slot reuse) is ignored, so
-  the list code needs no invalidation hook.
+* **List built in RAM, sent by ch2 DMA at vblank (lists 1-3):** each is an object of its own (`RamList` in `hw/ta.cpp`),
+  see "Lists as objects" below.
 * **Under the rewrite checker:** the producers write the bytes as before, so the
   checker still compares the TA writes of the rewrite with the original's, and the frame-hash gate verifies the
   native path against it.
@@ -302,19 +300,12 @@ Every framing block now reaches the decoder as a value, through the same three d
 
 | Producer | Blocks | Native form |
 |---|---|---|
-| `ta_queue_frame_lists` `close_list` | end of list of each RAM list | `ta_native_run_end_of_list` |
+| `ta_queue_frame_lists` `close_list` | end of list of each RAM list | `ta_native_list_end_of_list` |
 | `ta_queue_frame_lists`, direct mode | empty direct list's header to the FIFO | `ta_native_header_direct` |
 | `pvr_flip_wait`, store-queue mode | end of the direct list | `ta_native_end_of_list_direct` |
 | `ta_list_flush_via_sq` | even lists: sprite header + two off-screen sprite vertices; odd lists: volume header + two triangles; user tile clip | `TaSprite` + `ta_native_*_sprite_vertex`; `TaHeader` + `TaTriangle`; `ta_native_*_user_clip` |
 | `gfx_begin_lines` | the line batch's polygon header (808C0002 / 828C0002) | `ta_native_*header*` (the flush call's interrupt safe point kept) |
 | `kmiCopyDummyGlobalData` | the list-start header (81/82/83000000), written once, sent with every frame | `ta_native_static_header` |
-
-New pieces in `hw/ta.cpp`: run kinds `SpriteVertex`, `EndOfList` (closes the strip, raises the list's end interrupt
-at the same point of the DMA as the byte did) and `Ignored` (user clip: takes its block, no effect); and *static
-headers*: a block marked "STAN" + id that the DMA applies every time it passes it and does not consume, dropped when
-the game overwrites the block (an overflow's `reset_list` still writes bytes there, and those are decoded). The
-retract sizes now come from one `blocks_of` (sprites 3 blocks, 64-byte vertices 2). `VS2_TA_STATS` also lists the
-byte-decoded blocks by control word, which names the producer.
 
 Scripted session (seed 77, 12,001 frames), blocks decoded from bytes: before 217,390 (by parameter type: end of
 list 47,320, user clip 49,528, polygon/volume headers 50,520 of which 35,562 list-start and 13,710 line headers, sprite
@@ -332,6 +323,26 @@ Before removing it, blocks decoded from bytes were counted in three long session
 30,001 frames), 68 in a recorded session of a person playing (78,000 frames); twelve of those are the markers of an old
 list sent again in one frame. With the decoder gone, the 77,587 pictures of that session are identical.
 
+### Lists as objects (2026-12-24)
+
+A list the game builds in its own memory used to be recorded as runs of parameters, each behind a marker block in that
+memory; the DMA walked the memory 32 bytes at a time, found the markers and replayed the parameters. Now each list is an
+object that turns its geometry into triangles at once: the vertices go straight into the frame being built, the indices,
+draws and shadow triangles stay with the list and are appended to the frame when the game sends it. Nothing is written
+to the console's memory; the game's addresses only say which list a parameter belongs to. If the frame starts over
+between building and sending, the list takes copies of its vertices (`FrameBuilder::own_vertices`).
+
+The game takes parameters back in two cases, both in the shadow volumes, and now says so: the last triangle of a volume
+that is closed with a cap, and a volume header nothing followed (`ta_native_list_drop_triangle`, `_drop_header`). The
+second one was not handled before: the runs lost up to 84 shadow vertices in two pictures of a recorded session.
+
+Checked against the pictures drawn from the console's own bytes (the last version that could, 9b3b6d2 with
+`VS2_NO_NATIVE_SUBMIT=1`): all 77,587 pictures of a recorded session of a person playing are identical. That comparison
+also found the scoreboard's scrolling band, whose write to its model was not announced (docs/12, `VS2_MESH_CHECK`): it
+stood still for 40 pictures once per session. Main thread -3.8%, process -2.5%.
+
+Under the checker (`VS2_CHECK_REWRITES`, `VS2_DISABLE_REWRITES`) every list is written as bytes and nothing is drawn.
+
 Left outside the renderer: textures are still decoded from texture memory (cached; 0.8% of the profile).
 
 ## Main objective: as native as possible (restated 2026-11-23)
@@ -340,8 +351,8 @@ The goal of the migration is a game that runs as a native program: no translatio
 abstraction between the game's code and the host. Speed follows from that, it is not the aim. What still stands
 between the game and the host, roughly from the most tractable to the most work:
 
-1. **Render submission shim** (byte decoder removed on 2026-12-24): what is left is the lists built in RAM, kept as
-   runs behind markers in the console's memory and applied by the walk of the list DMA.
+1. **Render submission shim** (done 2026-12-24): lists are objects, geometry is never bytes. The game still counts the
+   bytes its lists would take, and the end of each list still raises the console's interrupt (time model, below).
 2. **Textures** are decoded from emulated texture memory (twiddled, VQ, palettised) at draw time. Native: decode when
    the game loads a texture, keyed by the game's own texture id.
 3. **Sound**: the AICA register file, an ARM7 interpreter and the game's own sound-driver image (ARM code) run per

@@ -27,11 +27,18 @@ struct MeshTriangle {
 
 class FrameBuilder {
 public:
-    explicit FrameBuilder(Frame& frame) : frame_(frame) {}
+    explicit FrameBuilder(Frame& frame) : frame_(frame), vertices_(&frame.vertices) {}
+
+    // Triangles go to the builder's frame with their vertices in `vertices`, which others may add to as well (a list
+    // built apart from the frame it will be part of). Call reset next.
+    void use_vertices(FrameVector<Vertex>& vertices) { vertices_ = &vertices; }
+    const FrameVector<Vertex>& vertices() const { return *vertices_; }
+    bool shares_vertices() const { return vertices_ != &frame_.vertices; }
+    // Copies the vertices in use to the builder's own frame, before the shared ones go away.
+    void own_vertices();
 
     // Forgets the open strip and starts over with `polygon` (the frame itself is left alone).
     void reset(const Polygon& polygon) {
-        if (stripLength_ != 0) frame_.vertices.resize(stripFirst_);
         stripLength_ = 0;
         set_polygon(polygon);
     }
@@ -44,10 +51,13 @@ public:
     // Room for `count` more vertices in the open strip (at the end of the frame's vertices), for the caller to fill
     // in before the next call.
     Vertex* strip_space(size_t count) {
-        if (stripLength_ == 0) stripFirst_ = static_cast<uint32_t>(frame_.vertices.size());
+        if (stripLength_ == 0)
+            stripFirst_ = static_cast<uint32_t>(vertices_->size());
+        else
+            strip_to_end();
         stripLength_ += static_cast<uint32_t>(count);
-        frame_.vertices.resize(frame_.vertices.size() + count);
-        return frame_.vertices.data() + frame_.vertices.size() - count;
+        (*vertices_).resize((*vertices_).size() + count);
+        return (*vertices_).data() + (*vertices_).size() - count;
     }
     // Adds a vertex to the open strip; `last` ends the strip.
     void strip_vertex(const Vertex& vertex, bool last) {
@@ -74,10 +84,11 @@ public:
     // Meshes: room for `count` vertices at the end of the frame, for the caller to fill in, and then their triangles, in
     // one or more polygons. Returns the position of the first vertex. No strip may be open.
     uint32_t mesh_vertices(uint32_t count) {
-        const size_t first = frame_.vertices.size();
-        frame_.vertices.resize(first + count);
+        const size_t first = (*vertices_).size();
+        (*vertices_).resize(first + count);
         return static_cast<uint32_t>(first);
     }
+    void drop_vertices(uint32_t first) { vertices_->resize(first); }   // those of mesh_vertices, not used after all
     bool strip_open() const { return stripLength_ != 0; }
     // Whether the current polygon shows its vertices' offset colours: added after texturing, or as the fog factor.
     bool uses_offset() const { return polygon_.material.offsetColour || polygon_.material.fog == Fog::PerVertex; }
@@ -98,7 +109,11 @@ private:
     void emit_flat_strip(uint32_t count);
     void emit_shared_strip(uint32_t count);
 
+    // Moves the open strip to the end of the vertices, when another list added some after it.
+    void strip_to_end();
+
     Frame& frame_;
+    FrameVector<Vertex>* vertices_;
     Polygon polygon_;
     uint32_t stripFirst_ = 0, stripLength_ = 0;   // the open strip: the last vertices of the frame
     uint32_t draw_ = kNoDraw;                     // index of the draw found for the current polygon

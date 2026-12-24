@@ -101,7 +101,15 @@ void pvr_start_render() {
                          frame->draws.size(), frame->shadowVolumes.size(),
                          (unsigned long long)render::hash_frame(*frame));
         }
-        if (std::FILE* f = frame_dump_file()) render::dump_frame(*frame, f);
+        if (std::FILE* f = frame_dump_file()) {   // all of them, or with VS2_FRAME_DUMP_AT=<n> the n-th (as [framehash] counts)
+            static const char* const only = std::getenv("VS2_FRAME_DUMP_AT");
+            static long long renders = 0;
+            if (!only || std::atoll(only) == renders) {
+                render::dump_frame(*frame, f);
+                std::fflush(f);
+            }
+            ++renders;
+        }
         state_hash_frame();   // VS2_STATE_HASH (state_hash.cpp)
         // Sorting appends the reordered translucent triangles; the context's frame is put back afterwards, since
         // the game may render the same context again.

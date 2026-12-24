@@ -229,7 +229,7 @@ int32_t draw_sprite(SpriteInfo& sprite) {
     const bool nativeToFifo = submitNatively && toTileAccelerator;
     const bool nativeToRam = submitNatively && ta_ram_destination(destination);
     if (nativeToFifo) ta_native_sprite_direct(native);
-    if (nativeToRam) ta_native_run_sprite(destination, native);
+    if (nativeToRam) ta_native_list_sprite(destination, native);
     if (nativeToFifo || nativeToRam) {
         // Submitted as values: no store-queue words, only the list pointer moves past the three blocks.
         queue += kStoreQueueBytes * kTaSpriteBlocks;

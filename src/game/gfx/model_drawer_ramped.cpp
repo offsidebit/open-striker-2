@@ -304,24 +304,24 @@ private:
     void emit_colour_vertices(bool triangles);
     void submit_colour_vertex(float x, float y, float inverseW, uint32_t u, uint32_t v, const float colour[4],
                               bool stripEnd);
-    // A header or vertex as values: straight to the TA for a FIFO list, into a run for a list built in RAM.
+    // A header or vertex as values: straight to the TA for a FIFO list, or to the list built in RAM.
     void submit_header(const TaHeader& header) const {
         if (fifo_)
             ta_native_header_direct(header);
         else
-            ta_native_run_header(ta_list_destination(listWrite_), header);
+            ta_native_list_header(ta_list_destination(listWrite_), header);
     }
     void submit_vertex64(const TaVertex64& vertex) const {
         if (fifo_)
             ta_native_vertex64_direct(vertex);
         else
-            ta_native_run_vertex64(ta_list_destination(listWrite_), vertex);
+            ta_native_list_vertex64(ta_list_destination(listWrite_), vertex);
     }
     void submit_vertex(const TaVertex& vertex) const {
         if (fifo_)
             ta_native_vertex_direct(vertex);
         else
-            ta_native_run_vertex(ta_list_destination(listWrite_), vertex);
+            ta_native_list_vertex(ta_list_destination(listWrite_), vertex);
     }
     // A block submitted as values advances the list and the queue as a written block does, without the write.
     void skip_block() {

@@ -69,6 +69,7 @@ Main-thread CPU per frame during a match (unthrottled, 16:9, MSAA off):
 | sine and cosine of the game's 16-bit angles from a polynomial around the nearest quarter turn instead of two calls to the C library; `tools/fsca_check.cpp` finds all 65536 angles identical, and the results no longer depend on the C library's version (2026-12-24) | `src/cpu/sh4ctx.h` | −2.9% and −1.8% (seeds 77, 303, 5 rounds; process −2.7%, −2.9%; control +0.1%, +0.5%) |
 | game data read and written straight in memory: `load` and `store` no longer test the address, device addresses are `bus::load` / `bus::store` (2026-12-24). Every access could call the slow path, so the compiler kept nothing in registers across it; `-DVS2_ADDRESS_CHECK=ON` lists wrong uses, none in 420,000 frames | `src/game/guest.h` | −20% and −18% main thread, −14% and −13% process; the program is 23% smaller |
 | `./build.sh <disc> --tuned`: link-time optimization and a profile of the game playing itself (2026-12-24). Alone: LTO −3%, profile −9%, `-march=native` −1% (not used), `-O2` +17% | `CMakeLists.txt`, `build.sh` | −12% and −11% main thread, −9% and −7% process |
+| lists built in RAM as objects that make their triangles at once, instead of recorded parameters replayed by the DMA (2026-12-24) | -3.8% main, -2.5% process (docs/09) |
 
 **Real-time play** (60 fps, 16:9, 4x MSAA, 40 s from boot into a match):
 CPU time went from 16.8 s (42% of one core) to 9.2 s (23%), with identical

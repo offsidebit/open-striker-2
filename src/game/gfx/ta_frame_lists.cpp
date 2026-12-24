@@ -47,7 +47,7 @@ void close_list(uint32_t list, ListWords words) {
     bus::store<uint32_t>(words.length, static_cast<uint32_t>(written / 4) << 2);
     const uint32_t at = bus::load<uint32_t>(write_address_word(list));
     if (ta_native_enabled() && ta_ram_list(at))
-        ta_native_run_end_of_list(ta_list_destination(at));
+        ta_native_list_end_of_list(ta_list_destination(at));
     else
         call::sq_copy_words(at, kEndOfList, kWordBytes);
     const uint32_t address = write_address_word(list);
@@ -69,8 +69,14 @@ void copy_header(uint32_t destination, const uint32_t (&header)[kParameterBytes 
 // at the list's start; its length becomes one parameter.
 void reset_list(uint32_t list, ListWords words, uint32_t (&header)[kParameterBytes / 4]) {
     header[0] = (header[0] & kListTypeKeep) | (list << kListTypeShift);
-    copy_header(bus::load<uint32_t>(words.source), header);
-    call::sq_copy_words(bus::load<uint32_t>(words.source) + kParameterBytes, kEndOfList, kWordBytes);
+    const uint32_t source = bus::load<uint32_t>(words.source);
+    if (ta_native_enabled() && ta_ram_list(source)) {
+        ta_native_static_header(ta_list_destination(source), {header[0], header[1], header[2], header[3], false, {}});
+        ta_native_list_end_of_list(ta_list_destination(source + kParameterBytes));
+    } else {
+        copy_header(source, header);
+        call::sq_copy_words(source + kParameterBytes, kEndOfList, kWordBytes);
+    }
     bus::store<uint32_t>(words.length, kParameterBytes);
 }
 

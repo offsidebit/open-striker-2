@@ -165,7 +165,7 @@ void ta_write_strip_vertex(uint32_t destination, LineQuad& corners, uint32_t& va
             if (ta_fifo_destination(landing))
                 ta_native_vertex_direct(out);
             else
-                ta_native_run_vertex(landing + vertex * StripVertex::kBytes, out);
+                ta_native_list_vertex(landing + vertex * StripVertex::kBytes, out);
             RC_CHECK(&g_cpu, kHook);
         }
         return;
