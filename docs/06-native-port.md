@@ -199,4 +199,8 @@ The competitions are not reached by the plain random sessions. These presses cho
 `VS2_CHECK_FROM=2850` up to frame 4300 checks the selection, the roster and the kick-off; with
 `VS2_CHEAT_WIN=1`, frames 8800 to 9650 of the tournament check the stored winner and the next round.
 
+A played session leaves `session_last.txt` in the data directory: frames shown, late ones, the longest wait, and how
+many times the sound queue ran dry (`src/hw/audio_queue.h`). Together with `input_last.jnl` (`VS2_REPLAY_INPUT`) it
+tells what the player's display and sound card did.
+
 `SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy` run it headless.

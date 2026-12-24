@@ -1,6 +1,7 @@
 // SDL2 + OpenGL frontend: options, the window, the frame loop (presentation,
 // screenshots, pacing). Input, diagnostics and PNG output live in their own
 // files (frontend.h).
+#include "bindings.h"
 #include "cheats.h"
 #include <ctime>
 #include <SDL2/SDL.h>
@@ -55,6 +56,7 @@ void vmu_flush();
 void texture_pack_init(const std::string& pack, bool dump);
 void audio_pull(int16_t* out, int frames);
 void audio_flush();
+uint64_t audio_stalls();
 static bool g_audioOpen = false;
 void aica_shutdown();
 
@@ -90,8 +92,37 @@ static void dump_ram_if_asked() {
 }
 static bool g_vsyncPacing = false;   // swap waits for a ~60 Hz refresh
 
+// How evenly a played session ran, kept in <data>/session_last.txt: the sound card and the display of the player's
+// computer are what the scripted runs do not have.
+static struct {
+    uint64_t frames = 0, late = 0;   // shown; more than 25 ms after the one before
+    double longestMs = 0;
+    std::chrono::steady_clock::time_point last{};
+} g_pacing;
+static void pacing_frame() {
+    const auto now = std::chrono::steady_clock::now();
+    if (g_pacing.frames++) {
+        const double ms = std::chrono::duration<double, std::milli>(now - g_pacing.last).count();
+        g_pacing.late += ms > 25.0;
+        g_pacing.longestMs = std::max(g_pacing.longestMs, ms);
+    }
+    g_pacing.last = now;
+}
+static void pacing_write() {
+    if (!g_pacing.frames || getenv("VS2_FAST")) return;
+    if (FILE* f = std::fopen((bindings::data_dir() + "/session_last.txt").c_str(), "w")) {
+        const char* driver = SDL_GetCurrentAudioDriver();
+        std::fprintf(f, "frames %llu, late %llu, longest %.1f ms, %s\nsound ran dry %llu times, %s\n",
+                     (unsigned long long)g_pacing.frames, (unsigned long long)g_pacing.late, g_pacing.longestMs,
+                     g_vsyncPacing ? "paced by the display" : "paced by the timer",
+                     (unsigned long long)audio_stalls(), driver ? driver : "no sound");
+        std::fclose(f);
+    }
+}
+
 void frontend_shutdown() {
     profiler_dump();
+    pacing_write();
     vmu_flush();
     aica_shutdown();
     if (g_logLevel >= 1) print_unhandled();
@@ -205,6 +236,7 @@ void frontend_vblank() {
         }
     }
     frametimes_frame(swapStart);
+    if (!g_unthrottled && !bootHidden) pacing_frame();
     if ((g_frames % 300) == 0)
         LOGI("[frame %llu] renders=%llu tris=%u", (unsigned long long)g_frames, (unsigned long long)render::g_drawnFrames,
              render::g_lastTriangles);

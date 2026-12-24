@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <cmath>
 #include <cstring>
+#include "audio_queue.h"
 #include "aica_dsp.h"
 #include "dc.h"
 #include "registers.h"
@@ -323,46 +324,11 @@ static void voice_run(int ch, int count, int32_t* outL, int32_t* outR, int32_t (
 }
 
 // ---------------------------------------------------------------------------
-// output ring (consumer: SDL audio callback in the frontend)
-constexpr uint32_t kRing = 1u << 15;
-static int16_t g_ring[kRing * 2];
-static std::atomic<uint32_t> g_wr{0}, g_rd{0};
-bool g_audioDrop = false;   // unthrottled mode: don't block / queue
-
-uint64_t g_audioUnderruns = 0;
-// Output side of the ring (SDL audio thread). The game produces exactly 44 100
-// samples per emulated second, but the frame rate now follows the display and
-// the sound card has its own clock. Dynamic rate control keeps the queue near
-// its target by consuming up to 0.5% faster or slower (linear interpolation),
-// a pitch change far below what can be heard.
-static constexpr double kAudioTarget = 2048.0;   // samples queued (~46 ms)
-static double g_rdFrac = 0.0;
-static std::atomic<bool> g_flushReq{false};
-void audio_flush() { g_flushReq.store(true); }   // drop everything queued (done by the audio thread)
-void audio_pull(int16_t* out, int frames) {
-    if (g_flushReq.exchange(false)) g_rd.store(g_wr.load(std::memory_order_acquire), std::memory_order_release);
-    uint32_t rd = g_rd.load(std::memory_order_relaxed);
-    const uint32_t wr = g_wr.load(std::memory_order_acquire);
-    const double fill = (double)(wr - rd);
-    double step = 1.0 + 0.005 * std::max(-1.0, std::min(1.0, (fill - kAudioTarget) / kAudioTarget));
-    for (int i = 0; i < frames; ++i) {
-        if (wr - rd < 2) {
-            out[i * 2] = out[i * 2 + 1] = 0;
-            ++g_audioUnderruns;
-            continue;
-        }
-        const int16_t* a = &g_ring[(rd & (kRing - 1)) * 2];
-        const int16_t* b = &g_ring[((rd + 1) & (kRing - 1)) * 2];
-        const double f = g_rdFrac;
-        out[i * 2] = (int16_t)std::lround(a[0] + (b[0] - a[0]) * f);
-        out[i * 2 + 1] = (int16_t)std::lround(a[1] + (b[1] - a[1]) * f);
-        g_rdFrac += step;
-        const int adv = (int)g_rdFrac;
-        g_rdFrac -= adv;
-        rd += adv;
-    }
-    g_rd.store(rd, std::memory_order_release);
-}
+// output queue (reader: the SDL audio callback in the frontend)
+static AudioQueue g_output;
+void audio_flush() { g_output.flush(); }
+void audio_pull(int16_t* out, int frames) { g_output.pull(out, frames); }
+uint64_t audio_stalls() { return g_output.stalls(); }
 
 // optional WAV capture for automated checks
 static FILE* g_wav = nullptr;
@@ -376,11 +342,7 @@ static void push_sample(int32_t l, int32_t r) {
         std::fwrite(s, 2, 2, g_wav);
         ++g_wavFrames;
     }
-    const uint32_t wr = g_wr.load(std::memory_order_relaxed);
-    if (wr - g_rd.load(std::memory_order_acquire) >= kRing) return;   // full: drop
-    g_ring[(wr & (kRing - 1)) * 2] = (int16_t)l;
-    g_ring[(wr & (kRing - 1)) * 2 + 1] = (int16_t)r;
-    g_wr.store(wr + 1, std::memory_order_release);
+    g_output.push((int16_t)l, (int16_t)r);
 }
 
 // ---------------------------------------------------------------------------
