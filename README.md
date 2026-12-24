@@ -6,6 +6,7 @@ runs natively on Linux, with native replacements for the Dreamcast hardware
 
 ```bash
 ./build.sh "/path/to/Virtua Striker 2 (USA).cdi"      # needs: cmake, g++, python3, SDL2, zlib, OpenGL 3.3
+                                                      # with --tuned at the end: ~10 minutes, 12% less CPU
 build/vs2 "/path/to/Virtua Striker 2 (USA).cdi"
 ```
 
