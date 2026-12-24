@@ -14,8 +14,6 @@ int32_t pvr_write_reg_thunk(uint32_t offset, uint32_t value) { return call::pvr_
 // Writes `value` to PVR register 0xB8 (184); always returns 0.
 int32_t pvr_set_reg_0xb8(uint32_t value) {
     constexpr uint32_t kRegister = 184;
-    GuestFrame frame(8);  // pr and one local word holding the value
-    store<uint32_t>(frame[0], value);
     call::pvr_write_reg(kRegister, value);
     return 0;
 }
@@ -51,9 +49,6 @@ void effect_send_stub() {
 // Reads the card's information block of `slot` into `argument` (0C0339FC: 32 bytes of volume data, the date, ...).
 int32_t vmu_read_card_info_unless_busy(uint32_t slot, uint32_t argument) {
     {
-        GuestFrame frame(12);  // pr and two local words: slot, argument
-        store<uint32_t>(frame[0], slot);
-        store<uint32_t>(frame[4], argument);
         if (call::vmu_get_slot_flag(slot) != 0) return -1;
     }
     return call::vmu_slot_read_card_info.tail(slot, argument);
@@ -63,9 +58,6 @@ int32_t vmu_read_card_info_unless_busy(uint32_t slot, uint32_t argument) {
 // exists, a negative card error otherwise.
 int32_t vmu_find_file_unless_busy(uint32_t slot, uint32_t argument) {
     {
-        GuestFrame frame(12);  // pr and two local words: slot, argument
-        store<uint32_t>(frame[0], slot);
-        store<uint32_t>(frame[4], argument);
         if (call::vmu_get_slot_flag(slot) != 0) return -1;
     }
     return call::vmu_slot_check_find_entry.tail(slot, argument);
@@ -78,12 +70,7 @@ void tex_upload_block(uint32_t destination, uint32_t source, uint32_t sizeCode) 
     constexpr uint32_t kSizeTable = 0x0C12B340;
     uint32_t code;
     {
-        GuestFrame frame(16);  // pr and three local words: the size code, the source, the destination past the header
-        store<uint32_t>(frame[0], sizeCode);
-        store<uint32_t>(frame[8], source);
-        store<uint32_t>(frame[4], destination + kHeaderBytes);
         code = static_cast<uint32_t>(call::tex_size_log2_code(sizeCode, sizeCode));
-        store<uint32_t>(frame[0], code);
     }
     const uint32_t length = load<uint32_t>(kSizeTable + code * 4) + kHeaderBytes;
     call::ta_dma_copy_block.tail(destination + kHeaderBytes, source, length);

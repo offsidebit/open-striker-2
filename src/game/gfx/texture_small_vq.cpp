@@ -30,9 +30,6 @@ uint32_t gfx_tex_size_from_header(uint32_t header) {
     uint32_t bytes = multiply_32(blocksHigh, blocksWide);
     uint32_t code;
     {
-        GuestFrame frame(28);   // four saved registers, pr, the height and the width
-        store<uint32_t>(frame[4], width);
-        store<uint32_t>(frame[0], height);
         code = static_cast<uint32_t>(call::tex_size_log2_code(width, height));
     }
     if ((load<uint32_t>(header + 24) & kMipmapped) == 0) return bytes + table_word(kBytesPlain, code);
@@ -64,11 +61,8 @@ uint32_t gfx_tex_size_from_header(uint32_t header) {
 uint32_t gfx_tex_load_dma_copy(uint32_t destination, uint32_t source, uint32_t width, uint32_t flags) {
     uint32_t firstBytes, secondBytes;
     {
-        GuestFrame frame(28);   // four saved registers, pr, the width and the flags
-        store<uint32_t>(frame[0], width);
-        store<uint32_t>(frame[4], flags);
         const uint32_t code = static_cast<uint32_t>(call::tex_size_log2_code(width, width));
-        if (load<uint32_t>(frame[4]) & kMipmapped) {
+        if (flags & kMipmapped) {
             firstBytes = table_word(kBytesMipmapped, code);
             secondBytes = table_word(kIndexBytesMipmapped, code) + kMipmapPadding;
         } else {

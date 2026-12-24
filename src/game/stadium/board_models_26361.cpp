@@ -45,11 +45,9 @@ static void draw_board(const Board& board, uint32_t record, ContextPointer conte
     constexpr uint32_t kBoardShown = 0x0C2E4508;
     uint32_t rightSide;
     {
-        GuestFrame frame(20);   // r13, r12, fr15, pr and the board word
-        store<uint32_t>(frame[0], record);
         if (load<uint32_t>(kBoardShown + 28) != 1 && load<uint32_t>(kBoardShown + 32) != 1) return;
         call::model_draw_index_saved_mtx(board.firstModel);
-        call::stadium_board_draw_scrolled_model(load<uint32_t>(frame[0]), board.boardModel, 0u, 0u);
+        call::stadium_board_draw_scrolled_model(record, board.boardModel, 0u, 0u);
         call::model_draw_index_saved_mtx(board.thirdModel);
         call::model_draw_index_saved_mtx(board.fourthModel);
         const bool sideOneFirst = load<uint32_t>(load<uint32_t>(context.address + kCtxClock) + 84) == 1;

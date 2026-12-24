@@ -85,9 +85,7 @@ void press_owner(uint32_t ctx, uint32_t actor, uint32_t player, uint32_t owner) 
 // ai_goal_guard_step @0C09D5CE.
 void ai_goal_guard_step(uint32_t actor, ContextPointer context) {
     const uint32_t ctx = context.address;
-    // Four saved registers, four saved floats, the return address and the +4 record kept as a local.
-    GuestFrame frame(40);
-    store<uint32_t>(frame[0], load<uint32_t>(actor + kActorRecord));
+    const uint32_t actorRecord = load<uint32_t>(actor + kActorRecord);
     const uint32_t player = load<uint32_t>(actor + kActorPlayer);
 
     const uint8_t mode = load<uint8_t>(actor + kActorMode);
@@ -119,7 +117,7 @@ void ai_goal_guard_step(uint32_t actor, ContextPointer context) {
         const uint32_t frames = load<uint32_t>(load<uint32_t>(ctx + kContextClock) + kClockFrames);
         if ((frames & cadence) == 0) call::ai_guard_step(actor, kKindIdle);
     }
-    store<uint8_t>(load<uint32_t>(frame[0]) + kRecordState, kRecordStateDone);
+    store<uint8_t>(actorRecord + kRecordState, kRecordStateDone);
 }
 
 namespace {
@@ -170,7 +168,6 @@ void ai_choose_actor_slot(uint32_t actor, ContextPointer context) {
     constexpr uint32_t kKeep = 0xFFFFFFFF;
     uint32_t slot = kKeep;
     {
-        GuestFrame frame(20);  // three saved registers, the return address and one local word
         const uint32_t player = load<uint32_t>(actor + kActorPlayer);
         const uint32_t movement = load<uint32_t>(actor + kActorRecord);
         if (load<int8_t>(actor + kActorMode11) == 0) call::ai_update_situation_code(actor);
@@ -223,7 +220,6 @@ void ai_choose_actor_slot(uint32_t actor, ContextPointer context) {
                     if (load<int32_t>(world + kWorldControlSide) == otherSide &&
                         kDriftBand > std::fabs(load<float>(world + kWorldDrift))) {
                         const uint32_t ball = load<uint32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldBall);
-                        store<uint32_t>(frame[0], ball);
                         const float ballZ = load<float>(ball + kBallZ);
                         const bool bothNegative = 0.0f > ballZ && 0.0f > load<float>(world + kWorldDrift);
                         const bool bothPositive =

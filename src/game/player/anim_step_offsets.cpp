@@ -17,9 +17,6 @@ void anim_step_helper(uint32_t holder, uint32_t first, uint32_t second, ContextP
     constexpr uint32_t kTeamScale = 52, kTeamReach = 72, kTeamModeBeyond = 60, kTeamModeWithin = 61;
     constexpr int32_t kColumn = 3, kModeReach = 3;
     constexpr float kReachFactor = 4.0f, kOne = 1.0f, kZero = 0.0f;
-    const GuestFrame frame(28);   // r12, r13, fr14, fr15, pr and two saved pointers
-    store<uint32_t>(frame[4], first);
-    store<uint32_t>(frame[0], second);
     const uint32_t player = load<uint32_t>(holder);
     const int32_t teamIndex = load<int8_t>(player + kPlayerTeam);
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
@@ -32,8 +29,8 @@ void anim_step_helper(uint32_t holder, uint32_t first, uint32_t second, ContextP
     const float reach = kReachFactor * load<float>(team + kTeamReach) + kZero;
     const int8_t mode = load<int8_t>(team + (offset > reach ? kTeamModeBeyond : kTeamModeWithin));
     if (mode == kModeReach) offset = kReachFactor * load<float>(team + kTeamReach) + kZero;
-    store<float>(load<uint32_t>(frame[4]), offset);
-    store<float>(load<uint32_t>(frame[0]), -other);
+    store<float>(first, offset);
+    store<float>(second, -other);
 }
 
 }  // namespace vs2::game::player

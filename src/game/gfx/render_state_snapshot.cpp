@@ -24,13 +24,6 @@ constexpr uint32_t kSlotCount = 5;
 // gfx_init_render_state_table: fills the record at `table`; returns 0. The original saves five registers (and
 // makes no calls).
 uint32_t snapshot_display_state(uint32_t table) {
-    Sh4Ctx& cpu = g_cpu;
-    GuestFrame savedRegisters(20);
-    store<uint32_t>(savedRegisters[16], cpu.r[14]);
-    store<uint32_t>(savedRegisters[12], cpu.r[13]);
-    store<uint32_t>(savedRegisters[8], cpu.r[12]);
-    store<uint32_t>(savedRegisters[4], cpu.r[11]);
-    store<uint32_t>(savedRegisters[0], cpu.r[10]);
 
     // Parity 1 goes to the record's first 24 bytes, parity 0 to the next.
     for (uint32_t parity = 0;;) {

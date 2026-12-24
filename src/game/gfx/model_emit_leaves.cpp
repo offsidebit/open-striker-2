@@ -70,8 +70,6 @@ void word_store_leaf(Sh4Ctx& cpu, const LeafSlot& slot, bool specularAt28, uint3
     const uint32_t* const u = cpu.fr.u;
     const uint32_t callerReturn = cpu.pr;
     {
-        GuestFrame frame(4);   // sts.l pr,@-r15
-        store<uint32_t>(frame[0], callerReturn);
         if (slot.prefetch) mem_pref(r[12]);
         r[8] += slot.skip;
         r[0] = normal_offset(cpu);
@@ -140,8 +138,7 @@ void run_leaf(Sh4Ctx& cpu, const LeafSlot& slot) {
     vector_unit::require_single_moves("model emitter leaf entered with FPSCR.SZ=1");
     uint32_t* const r = cpu.r;
     const uint32_t* const u = cpu.fr.u;
-    GuestFrame frame(4);   // sts.l pr,@-r15 ... lds.l @r15+,pr
-    store<uint32_t>(frame[0], cpu.pr);
+    const uint32_t prKept = cpu.pr;
     if (slot.prefetch) mem_pref(r[12]);
     r[8] += slot.skip;
     r[0] = normal_offset(cpu);
@@ -158,7 +155,7 @@ void run_leaf(Sh4Ctx& cpu, const LeafSlot& slot) {
     store<uint32_t>(r[12] + r[0], u[slot.position + 3]);
     r[0] = 0;
     store<uint32_t>(r[12] + 28, r[0]);
-    cpu.pr = load<uint32_t>(frame[0]);
+    cpu.pr = prKept;
 }
 
 // The leaves of gfx_model_emit_block_plain (tables 0C0477B4 / 0C0477C0): the colour word for the vertex's normal

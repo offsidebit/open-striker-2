@@ -43,7 +43,6 @@ void set_request_idle(uint32_t request) {
 // busy, nothing is left or the device refused, and -10 for a closed request. The device is called with all
 // interrupts masked; the interrupt level is restored afterwards.
 int32_t read_start_unaligned(uint32_t request, uint32_t sectors, uint32_t buffer) {
-    GuestFrame frame(24);   // r11..r14, pr and the saved level
     if (request == 0 || load<int16_t>(request + kOpen) == 0) return kErrorClosed;
     if (load<uint32_t>(load<uint32_t>(request) + kServerCurrentRequest) != 0) return 0;
     const uint32_t first = load<uint32_t>(request + kFirstSector);
@@ -60,7 +59,7 @@ int32_t read_start_unaligned(uint32_t request, uint32_t sectors, uint32_t buffer
         return 0;
     }
 
-    store<uint32_t>(frame[0], (get_sr(&g_cpu) >> kInterruptMaskShift) & 15);
+    const uint32_t interruptMask = (get_sr(&g_cpu) >> kInterruptMaskShift) & 15;
     set_sr(&g_cpu, (get_sr(&g_cpu) & ~kInterruptMaskBits) | kInterruptMaskBits);
     const uint32_t queued = call_game<uint32_t>(request_handler(request, kHandlerRead), start, count, buffer, kReadMode);
     if (queued != 0) {
@@ -76,7 +75,7 @@ int32_t read_start_unaligned(uint32_t request, uint32_t sectors, uint32_t buffer
     } else {
         store<uint16_t>(request + kStatus, kIdle);
     }
-    set_sr(&g_cpu, (get_sr(&g_cpu) & ~kInterruptMaskBits) | (load<uint32_t>(frame[0]) & 15) << kInterruptMaskShift);
+    set_sr(&g_cpu, (get_sr(&g_cpu) & ~kInterruptMaskBits) | (interruptMask & 15) << kInterruptMaskShift);
     return queued == 0 ? 0 : static_cast<int32_t>(count);
 }
 

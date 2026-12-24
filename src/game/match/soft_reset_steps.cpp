@@ -31,9 +31,7 @@ void soft_reset_fade_step(ContextPointer context) {
     constexpr int32_t kFadeFrames = 16;
     SavedMacl savedMacl;     // the original saves MACL around its squaring
     {
-        GuestFrame frame(16);    // saved fr15, pr and MACL; the state record
         const uint32_t record = MatchContext(context).match_state();
-        store<uint32_t>(frame[0], record);
         const uint32_t timer = load<uint32_t>(record + kStepTimer);
         const float squared = static_cast<float>(static_cast<int32_t>(multiply_32(timer, timer)));
         const float opacity = squared / kFadeSteps / kFadeSteps;

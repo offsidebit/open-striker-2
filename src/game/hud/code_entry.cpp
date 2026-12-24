@@ -48,10 +48,7 @@ void code_entry_sequence0(ContextPointer context, uint32_t entry, uint32_t side)
     constexpr uint32_t kCursor = 0x14, kSlotUnlocked = 0x14;
     constexpr uint32_t kSound = 152;
     const SavedMacl savedMacl;
-    // Saved r10..r13, pr, MACL and a local.
-    GuestFrame frame(28);
     if (!side_entering(context, side)) return;
-    store<int8_t>(frame[0], load<int8_t>(entry + kInput + side));
     if (feed_token(0, entry + kCursor + side, entry, side) != kSequenceComplete) return;
     if (load<uint32_t>(kUnlockCounter) >= 1) {
         store<uint32_t>(load<uint32_t>(context.address + 0x0C) + 0x24 + 0x24 * side + kSlotUnlocked, 1);
@@ -69,10 +66,7 @@ void code_entry_sequence0(ContextPointer context, uint32_t entry, uint32_t side)
 void code_entry_sequence1(ContextPointer context, uint32_t entry, uint32_t side) {
     constexpr uint32_t kCursor = 0x16, kDone = 0x04;
     const SavedMacl savedMacl;
-    // Saved r13, pr, MACL and a local.
-    GuestFrame frame(16);
     if (!side_entering(context, side)) return;
-    store<int8_t>(frame[0], load<int8_t>(entry + kInput + side));
     if (feed_token(1, entry + kCursor + side, entry, side) == kSequenceComplete) store<uint32_t>(entry + kDone, 1);
 }
 

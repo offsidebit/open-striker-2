@@ -26,9 +26,6 @@ constexpr uint32_t kReceiveBankBytes = 96;
 constexpr uint32_t kHeaderWords = 3;             // descriptor, receive address and frame header
 
 // The frame: saved r8..r14 and pr (32 bytes) above 24 bytes of locals.
-constexpr uint32_t kFrameBytes = 56;
-constexpr uint32_t kPortLocal = 0, kDataLocal = 4, kWordsLocal = 8, kAddressLocal = 12, kCodeLocal = 16,
-                   kCountLocal = 20;
 
 uint32_t context() { return MapleContext::current().address(); }
 
@@ -54,14 +51,13 @@ uint32_t big_endian_word(uint32_t bytes) {
 // laid out the other way round, the first block byte-swapped and the second copied as it is. Records the frame's
 // size (words + 3) and adds its bytes to the running total. Returns 0.
 uint32_t maple_build_frame(uint32_t port, uint32_t code, uint32_t data, int32_t count, uint32_t data2, int32_t count2) {
-    GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[kPortLocal], port);
-    store<uint8_t>(frame[kCodeLocal], static_cast<uint8_t>(code));
-    store<uint32_t>(frame[kDataLocal], data);
+    uint32_t portLocal = port;
+    const uint8_t codeLocal = static_cast<uint8_t>(code);
+    uint32_t dataLocal = data;
     const uint32_t words = static_cast<uint32_t>(count + count2);
-    store<uint32_t>(frame[kWordsLocal], words + kHeaderWords);
-    store<uint8_t>(frame[kAddressLocal], load<uint8_t>(kPortAddressBytes + load<uint32_t>(frame[kPortLocal])));
-    const uint32_t portBits = static_cast<uint8_t>(load<int8_t>(frame[kAddressLocal]) & 0xC0);
+    const uint32_t wordsLocal = words + kHeaderWords;
+    const uint8_t addressLocal = load<uint8_t>(kPortAddressBytes + portLocal);
+    const uint32_t portBits = static_cast<uint8_t>(static_cast<int8_t>(addressLocal) & 0xC0);
     const uint32_t portIndex = (portBits >> 6) & 3;
 
     {
@@ -77,29 +73,28 @@ uint32_t maple_build_frame(uint32_t port, uint32_t code, uint32_t data, int32_t 
     }
     const uint32_t countByte = words & 0xFF;
     uint32_t out = load<uint32_t>(context() + kWritePointer);
-    store<uint32_t>(frame[kCountLocal], countByte);
     store<uint32_t>(out, (portIndex << 16) | countByte);
     {
         const uint32_t ctx = context();
         const uint32_t bank = static_cast<uint8_t>(static_cast<uint32_t>(load<int8_t>(ctx + kReceiveBank)) * kReceiveBankBytes);
-        const uint32_t buffer = load<uint32_t>(ctx + kReceiveBuffers + bank + (load<uint32_t>(frame[kPortLocal]) << 2));
+        const uint32_t buffer = load<uint32_t>(ctx + kReceiveBuffers + bank + (portLocal << 2));
         store<uint32_t>(out + 4, call::maple_mask_addr_28(buffer));
     }
     out += 8;
 
-    const uint32_t codeByte = static_cast<uint8_t>(load<int8_t>(frame[kCodeLocal]));
-    uint32_t source = load<uint32_t>(frame[kDataLocal]);
-    store<uint32_t>(frame[kDataLocal], codeByte);
-    store<uint32_t>(frame[kPortLocal], static_cast<uint8_t>(load<int8_t>(frame[kAddressLocal])));
+    const uint32_t codeByte = static_cast<uint8_t>(static_cast<int8_t>(codeLocal));
+    uint32_t source = dataLocal;
+    dataLocal = codeByte;
+    portLocal = static_cast<uint8_t>(static_cast<int8_t>(addressLocal));
     if (load<uint32_t>(context() + kByteOrderMode) == 1) {
-        store<uint32_t>(out, ((load<uint32_t>(frame[kDataLocal]) << 24) & 0xFF000000u) |
-                                 ((load<uint32_t>(frame[kPortLocal]) << 16) & 0x00FF0000u) |
-                                 ((portBits << 8) & 0x0000FF00u) | load<uint32_t>(frame[kCountLocal]));
+        store<uint32_t>(out, ((dataLocal << 24) & 0xFF000000u) |
+                                 ((portLocal << 16) & 0x00FF0000u) |
+                                 ((portBits << 8) & 0x0000FF00u) | countByte);
         out += 4;
         for (int32_t i = 0; i < count; ++i, source += 4, out += 4) store<uint32_t>(out, load<uint32_t>(source));
     } else {
-        store<uint32_t>(out, ((portBits << 16) & 0x00FF0000u) | ((load<uint32_t>(frame[kPortLocal]) << 8) & 0x0000FF00u) |
-                                 ((words << 24) & 0xFF000000u) | load<uint32_t>(frame[kDataLocal]));
+        store<uint32_t>(out, ((portBits << 16) & 0x00FF0000u) | ((portLocal << 8) & 0x0000FF00u) |
+                                 ((words << 24) & 0xFF000000u) | dataLocal);
         out += 4;
         for (int32_t i = 0; i < count; ++i, source += 4, out += 4) store<uint32_t>(out, byte_swapped(load<uint32_t>(source)));
     }
@@ -110,9 +105,9 @@ uint32_t maple_build_frame(uint32_t port, uint32_t code, uint32_t data, int32_t 
         for (int32_t i = 0; i < count2; ++i, out += 4) store<uint32_t>(out, load<uint32_t>(data2 + 4 * static_cast<uint32_t>(i)));
     }
 
-    store<uint32_t>(context() + kLastFrameWords, load<uint32_t>(frame[kWordsLocal]));
+    store<uint32_t>(context() + kLastFrameWords, wordsLocal);
     const uint32_t ctx = context();
-    store<uint32_t>(ctx + kWrittenBytes, load<uint32_t>(ctx + kWrittenBytes) + (load<uint32_t>(frame[kWordsLocal]) << 2));
+    store<uint32_t>(ctx + kWrittenBytes, load<uint32_t>(ctx + kWrittenBytes) + (wordsLocal << 2));
     return 0;
 }
 

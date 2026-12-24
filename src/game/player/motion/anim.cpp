@@ -125,14 +125,12 @@ uint32_t player_anim_key_1(uint32_t passthrough, uint32_t player, uint32_t recor
 uint32_t player_action_set_87_pick_anim(uint32_t player, uint32_t record, uint32_t owner, ContextPointer context) {
     constexpr uint32_t kControllerTable = 324, kRecordController = 13, kOwnerAnims = 4;
     constexpr uint32_t kRandomScale = 44;       // float in the action table
-    constexpr uint32_t kFrameBytes = 12;        // r13, pr and 4 bytes of locals
     constexpr uint8_t kActionHeld = 87;
     const float kDivisor = float_from_bits(0x40C00000);  // 6.0
-    const GuestFrame frame(kFrameBytes);
     const uint32_t table = context_word(context, kCtxControlRecord);
     uint32_t key = load<uint32_t>(load<uint32_t>(owner + kOwnerAnims));
-    store<uint8_t>(frame[0], load<uint8_t>(table + kControllerTable +
-                                           static_cast<uint32_t>(load<int8_t>(record + kRecordController))));
+    const uint8_t controllerKept = load<uint8_t>(table + kControllerTable +
+                                           static_cast<uint32_t>(load<int8_t>(record + kRecordController)));
     store<uint8_t>(player + kActionCode, kActionHeld);
     const float roll = call::rand_float_abs();
     float scaled = roll * load<float>(context_word(context, kCtxControlRecord) + kRandomScale);
@@ -141,7 +139,7 @@ uint32_t player_action_set_87_pick_anim(uint32_t player, uint32_t record, uint32
     if (choice == 1) {
         key += 2 * kKeySize;
     } else {
-        const uint32_t controller = load<uint8_t>(frame[0]);
+        const uint32_t controller = controllerKept;
         if (controller == 2) {
             // unchanged
         } else if (controller == 3) {

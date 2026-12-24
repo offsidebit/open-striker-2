@@ -24,9 +24,7 @@ constexpr uint32_t kFrameLoop = 0x0C0DA1B2;       // the original's safe point, 
 // (d / 2.804)^2 / 150 + 2.804; returns 1 when the ball's height exceeds it in some frame of the event (from its
 // start up to the next event's start), else 0.
 int32_t goal_event_above_shot_arc(uint32_t record, int32_t index) {
-    GuestFrame frame(36);   // r8..r13, fr15, pr and a local (the event's address)
     const uint32_t event = record + kEvents + static_cast<uint32_t>(index) * kEventSize;
-    store<uint32_t>(frame[0], event);
     const float distance = call::goal_shot_distance(record, index);
     float scaled = distance;
     scaled /= kArcScale;
@@ -35,7 +33,7 @@ int32_t goal_event_above_shot_arc(uint32_t record, int32_t index) {
     limit /= kArcDivisor;
     limit += kArcScale;
     const uint32_t next = event + kEventSize;
-    for (int32_t current = load<int16_t>(load<uint32_t>(frame[0]) + kEventFrame); current < load<int16_t>(next);
+    for (int32_t current = load<int16_t>(event + kEventFrame); current < load<int16_t>(next);
          ++current) {
         loop_back_edge(kFrameLoop);
         call::replay_read_kind1_record(current, 0);

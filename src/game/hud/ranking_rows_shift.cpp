@@ -23,21 +23,20 @@ constexpr int32_t kLastRow = 3;
 // today's records) with mem_copy_words_then_low_bytes. MACL is saved and restored; T is left clear.
 void shift_ranking_rows() {
     const SavedMacl savedMacl;
-    GuestFrame frame(48);   // r8..r13, pr, macl and four locals
-    store<uint32_t>(frame[4], kTeamIndices + kTeamIndicesBytes);
-    store<uint32_t>(frame[0], kTeamIndices);
+    const uint32_t teamIndicesEnd = kTeamIndices + kTeamIndicesBytes;
+    const uint32_t keptTeamIndices = kTeamIndices;
     for (int32_t row = kLastRow;;) {
-        store<uint32_t>(frame[12], multiply_32(static_cast<uint32_t>(row), kRowBytes));
-        store<uint32_t>(frame[8], multiply_32(static_cast<uint32_t>(row - 1), kRowBytes));
-        for (uint32_t team = load<uint32_t>(frame[0]);;) {
+        const uint32_t rowOffsetKept = multiply_32(static_cast<uint32_t>(row), kRowBytes);
+        const uint32_t rowOffset = multiply_32(static_cast<uint32_t>(row - 1), kRowBytes);
+        for (uint32_t team = keptTeamIndices;;) {
             const uint32_t destination =
-                kStats + kHistory + load<uint32_t>(frame[12]) + load<uint32_t>(team) * kRecordBytes;
+                kStats + kHistory + rowOffsetKept + load<uint32_t>(team) * kRecordBytes;
             const uint32_t source =
                 row == 0 ? kStats + kToday + load<uint32_t>(team) * kRecordBytes
-                         : kStats + kHistory + load<uint32_t>(frame[8]) + load<uint32_t>(team) * kRecordBytes;
+                         : kStats + kHistory + rowOffset + load<uint32_t>(team) * kRecordBytes;
             call::mem_copy_words_then_low_bytes(destination, source, kRecordBytes);
             team += 4;
-            if (team >= load<uint32_t>(frame[4])) break;
+            if (team >= teamIndicesEnd) break;
             loop_back_edge(0x0C10A710);
         }
         if (--row < 0) break;

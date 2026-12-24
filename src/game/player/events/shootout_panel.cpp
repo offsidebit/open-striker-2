@@ -40,8 +40,6 @@ constexpr uint32_t kOptionsSide = 35;  // u8 of the options record: the side wit
 constexpr uint32_t kOptionsSideCodes = 36 + 8;  // s8 team code of each side, 36 bytes apart
 constexpr uint32_t kSideCodeStride = 36;
 
-constexpr uint32_t kFrameBytes = 48;  // r8..r13, pr, macl and 16 bytes of locals
-constexpr uint32_t kLocalRowLayout = 0, kLocalFillerLayout = 4, kLocalNameEntry = 8, kLocalLeft = 12;
 
 }  // namespace
 
@@ -55,19 +53,18 @@ constexpr uint32_t kLocalRowLayout = 0, kLocalFillerLayout = 4, kLocalNameEntry 
 void shootout_draw_panel(ContextPointer context) {
     gfx::vector_unit::require_single_moves("pk_shootout_draw_panel entered with FPSCR.SZ=1");
     const SavedMacl savedMacl;
-    const GuestFrame frame(kFrameBytes);
     const uint32_t setting = static_cast<uint32_t>(call::match_mode_setting_column3()) & 0xFF;
     const uint32_t perTeam = load<uint32_t>(kKicksPerSetting + 4 * setting);
     const int32_t kicks = perTeam == kOpenEnded ? kOpenEndedKicks : static_cast<int32_t>(perTeam);
     const int32_t markWidth = load<uint8_t>(kSpriteLayouts + kLayoutBytes * kMarkFrame + kLayoutWidth);
     const int32_t marks = kicks == 3 ? 3 : (kicks == 4 ? 4 : 5);
-    store<uint32_t>(frame[kLocalLeft], static_cast<uint32_t>((kRowWidth - marks * markWidth) / 2));
-    store<uint32_t>(frame[kLocalRowLayout], kSpriteLayouts + kLayoutBytes * kRowFrame);
-    store<uint32_t>(frame[kLocalFillerLayout], kSpriteLayouts + kLayoutBytes * kFillerFrame);
+    const uint32_t left = static_cast<uint32_t>((kRowWidth - marks * markWidth) / 2);
+    const uint32_t rowLayout = kSpriteLayouts + kLayoutBytes * kRowFrame;
+    const uint32_t fillerLayout = kSpriteLayouts + kLayoutBytes * kFillerFrame;
 
     for (uint32_t side = 0; static_cast<int32_t>(side) <= 1; ++side) {
-        uint32_t x = load<uint32_t>(frame[kLocalLeft]);
-        const uint32_t rowHeight = load<uint8_t>(load<uint32_t>(frame[kLocalRowLayout]) + kLayoutHeight);
+        uint32_t x = left;
+        const uint32_t rowHeight = load<uint8_t>(rowLayout + kLayoutHeight);
         const uint32_t rowOffset = multiply_32(rowHeight, side);
         const uint32_t y = rowOffset + call::gd_status_first_word_get() + kTopMargin;
 
@@ -80,10 +77,9 @@ void shootout_draw_panel(ContextPointer context) {
             code = load<int8_t>(context_word(context, kCtxOptions) + kOptionsSideCodes + kSideCodeStride * side);
         }
         const uint32_t nameEntry = kTeamNameFrames + 2 * static_cast<uint32_t>(code);
-        store<uint32_t>(frame[kLocalNameEntry], nameEntry);
         call::sprite_layer_alloc(kLayer, x, y, static_cast<uint32_t>(load<int16_t>(nameEntry)));
 
-        const uint32_t nameFrame = load<uint16_t>(load<uint32_t>(frame[kLocalNameEntry])) & kFrameNumberMask;
+        const uint32_t nameFrame = load<uint16_t>(nameEntry) & kFrameNumberMask;
         const uint32_t nameWidth = load<uint8_t>(kSpriteLayouts + kLayoutWidth + kLayoutBytes * nameFrame);
         const int32_t gap = kNameField - static_cast<int32_t>(nameWidth);
         x += nameWidth;
@@ -92,7 +88,7 @@ void shootout_draw_panel(ContextPointer context) {
             if (filler != 0) {
                 store<float>(filler + kSpriteScaleX, load<float>(filler + kSpriteScaleX) * static_cast<float>(gap));
             }
-            const uint32_t fillerWidth = load<uint8_t>(load<uint32_t>(frame[kLocalFillerLayout]) + kLayoutWidth);
+            const uint32_t fillerWidth = load<uint8_t>(fillerLayout + kLayoutWidth);
             x += multiply_32(static_cast<uint32_t>(gap), fillerWidth);
         }
         if (gap >= 0) call::sprite_layer_alloc(kLayer, x, y, kEndSprite);

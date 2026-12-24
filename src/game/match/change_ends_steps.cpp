@@ -57,8 +57,6 @@ uint32_t match_state(ContextPointer context) { return MatchContext(context).matc
 void switch_sides_messages(ContextPointer context) {
     constexpr uint32_t kStepHandlers = 0x0C13A2A0;
     {
-        GuestFrame frame(16);   // saved r12, r13, pr and the wait mode
-        constexpr uint32_t kSavedWaitMode = 0;
         if (load<uint32_t>(match_state(context) + kStateSwitchRequest) == 1 || load<uint32_t>(kSideToggle) != 0) {
             call::match_switch_sides();
             store<uint32_t>(match_state(context) + kStateSwitchRequest, 0);
@@ -67,7 +65,7 @@ void switch_sides_messages(ContextPointer context) {
         call::hud_panel_clear_slots(load<uint32_t>(kResumePanel));
         call::hud_show_message_19376();
         call::snd_cue_cmd_8();
-        store<uint32_t>(frame[kSavedWaitMode], call::asset_wait_mode_get());
+        const uint32_t waitMode = call::asset_wait_mode_get();
         call::asset_wait_mode_set(static_cast<uint32_t>(-2));
         if ((static_cast<uint32_t>(call::match_active_side_ready()) & 0xFF) != 0) {
             call::snd_channel_load_sound(584u, kCrowdChannel, kCrowdVolume);
@@ -79,7 +77,7 @@ void switch_sides_messages(ContextPointer context) {
             call::snd_channel_load_sound(459u, kCrowdChannel, kCrowdVolume);
             call::snd_play_track(7u);
         }
-        call::asset_wait_mode_set(load<uint32_t>(frame[kSavedWaitMode]));
+        call::asset_wait_mode_set(waitMode);
         call::hud_refresh_level_meter();
         store<uint32_t>(match_state(context) + kStateTimer, 660);
         const uint32_t step = match_state(context) + kStateStep;
@@ -112,8 +110,6 @@ void team_stats_options_panels(ContextPointer context) {
     const uint32_t ctx = context.address;
     const auto timer = [&] { return load<uint32_t>(match_state(context) + kStateTimer); };
     {
-        GuestFrame frame(20);   // saved r8, r12, r13, pr and the wait mode
-        constexpr uint32_t kSavedWaitMode = 0;
         uint32_t side = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(load<uint32_t>(ctx + 0x0C) + 10)));
         if (timer() == 410) {
             const bool switched = load<uint32_t>(kSwitchOption) != 0 &&
@@ -162,7 +158,7 @@ void team_stats_options_panels(ContextPointer context) {
         }
         if (load<int32_t>(kHalfTimeFrames) == kHalfTimeEnd && load<uint32_t>(ctx + kContextTeams) != 0 &&
             load<uint32_t>(ctx + kContextTeamB) != 0) {
-            store<uint32_t>(frame[kSavedWaitMode], call::asset_wait_mode_get());
+            const uint32_t waitMode = call::asset_wait_mode_get();
             call::asset_wait_mode_set(static_cast<uint32_t>(-2));
             const bool userA = load<uint32_t>(load<uint32_t>(ctx + kContextTeams) + kTeamUserControlled) != 0;
             const bool userB = load<uint32_t>(load<uint32_t>(ctx + kContextTeamB) + kTeamUserControlled) != 0;
@@ -182,7 +178,7 @@ void team_stats_options_panels(ContextPointer context) {
                 call::snd_channel_load_sound(499u, kCrowdChannel, kCrowdVolume);
                 call::snd_play_track(48u);
             }
-            call::asset_wait_mode_set(load<uint32_t>(frame[kSavedWaitMode]));
+            call::asset_wait_mode_set(waitMode);
         }
         if (timer() == 0) {
             call::match_set_state_bytes(0u, 0u, 0u, 0u);
@@ -223,7 +219,6 @@ void team_stats_options_panels(ContextPointer context) {
 void switch_sides_reset_frame(ContextPointer context) {
     const uint32_t ctx = context.address;
     {
-        GuestFrame frame(60);   // saved r8..r13, fr12..fr15, pr and 16 bytes of locals
         const uint32_t timerWord = match_state(context) + kStateTimer;
         const uint32_t before = load<uint32_t>(timerWord);
         store<uint32_t>(timerWord, before - 1);
@@ -257,7 +252,6 @@ void switch_sides_reset_frame(ContextPointer context) {
         if (load<int8_t>(load<uint32_t>(ctx + kContextDisplay) + kDisplayFrozen) == 0) {
             store<uint8_t>(load<uint32_t>(ctx + kContextDisplay) + kDisplayClockFlag, 0);
             const uint32_t display = load<uint32_t>(ctx + kContextDisplay);
-            store<uint32_t>(frame[0], display);
             call::hud_display_apply_clock(display, load<uint32_t>(display + kDisplayClock));
             call::hud_display_state_step(load<uint32_t>(ctx + kContextDisplay));
         }
@@ -324,7 +318,6 @@ void switch_sides_reset_frame(ContextPointer context) {
                     } else {
                         animation = load<int8_t>(player + kRole) == 2 ? 1 : 0;
                     }
-                    store<uint32_t>(frame[0], animation);
                     call::player_anim_set(player, load<uint32_t>(kResetAnimations + 12 + 4 * animation),
                               load<uint32_t>(player + kFlags), 1.0f, 1.0f);
                 } else {
@@ -347,7 +340,6 @@ void switch_sides_reset_frame(ContextPointer context) {
                         const float random = call::rand_float_abs();
                         animation = op_ftrc(random * 2.0f);
                     }
-                    store<uint32_t>(frame[0], animation);
                     call::player_anim_set(player, load<uint32_t>(kResetAnimations + 4 * animation),
                               load<uint32_t>(player + kFlags), 1.0f, 1.0f);
                 }

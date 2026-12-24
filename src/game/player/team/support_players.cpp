@@ -79,18 +79,17 @@ constexpr float kNearestLine = 41.5f;        // 0x42260000
 //    middle point (team_find_nearest_excl1), when it is one of the two lane supports and in mode 3 past 41.5, has its
 //    point moved to the middle point if that is nearer to it.
 void team_choose_support_players(uint32_t selection, uint32_t side, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 60;  // r8-r13, fr12-fr15, pr and 16 bytes of locals
-    constexpr uint32_t kLocalAlternative = 0, kLocalSide = 4, kLocalWideWidth = 8, kLocalDeepWidth = 12;
     const SavedCalleeSavedFloats savedFloats;
-    const GuestFrame frame(kFrameBytes);
+    float wideWidth = 0.0f;
+    float deepWidth = 0.0f;
     const MatchContext ctx(context);
 
-    store<uint8_t>(frame[kLocalSide], static_cast<uint8_t>(side));
-    const uint8_t sideIndex = load<uint8_t>(frame[kLocalSide]);
+    const uint8_t sideKept = static_cast<uint8_t>(side);
+    const uint8_t sideIndex = sideKept;
     const uint32_t team = ctx.team(sideIndex);
     const uint32_t holder = ctx.player(load<int32_t>(team + kActiveSlot));
     const uint32_t holderAi = load<uint32_t>(holder + kPlayerAi);
-    store<uint32_t>(frame[kLocalAlternative], 0);
+    uint32_t alternative = 0;
     if (load<int8_t>(holder + kPlayerActive) == 0) return;
 
     call::player_ai_pick_target_point(holder);
@@ -116,14 +115,14 @@ void team_choose_support_players(uint32_t selection, uint32_t side, ContextPoint
 
     const float ballZ = load<float>(ctx.world() + kWorldBallZ);
     if (load<int8_t>(team + (ballZ > 0.0f ? kSideFlagPositive : kSideFlagNegative)) == 0) {
-        store<float>(frame[kLocalWideWidth], load<float>(team + kLaneWidths));
-        store<float>(frame[kLocalDeepWidth], load<float>(team + kLaneWidths + 4));
+        wideWidth = load<float>(team + kLaneWidths);
+        deepWidth = load<float>(team + kLaneWidths + 4);
     } else {
-        store<float>(frame[kLocalWideWidth], load<float>(team + kLaneWidths + 4));
-        store<float>(frame[kLocalDeepWidth], load<float>(team + kLaneWidths));
+        wideWidth = load<float>(team + kLaneWidths + 4);
+        deepWidth = load<float>(team + kLaneWidths);
     }
-    const float wideZ = load<float>(frame[kLocalWideWidth]) * kWideWidthScale;
-    const float deepZ = load<float>(frame[kLocalDeepWidth]) * kDeepWidthScale;
+    const float wideZ = wideWidth * kWideWidthScale;
+    const float deepZ = deepWidth * kDeepWidthScale;
     const float direction = load<float>(team + kDirection);
     const float wideX = direction * kWideX;
     const float deepX = direction * kDeepX;
@@ -150,7 +149,7 @@ void team_choose_support_players(uint32_t selection, uint32_t side, ContextPoint
     }
 
     // The middle point's z is the wide lane width itself (the original scales it by 1).
-    const float middleZ = load<float>(frame[kLocalWideWidth]) * 1.0f;
+    const float middleZ = wideWidth * 1.0f;
     if (stateMode() == 1 || ballModeAt(kAheadLine) == kModeTwo) {
         const float middleX = load<float>(team + kDirection) * kMiddleX;
         const int32_t third = call::team_nearest_member_excluding(sideIndex, holderNumber, wideNumber, deepNumber,
@@ -162,7 +161,7 @@ void team_choose_support_players(uint32_t selection, uint32_t side, ContextPoint
         const float alternativeX = load<float>(team + kDirection) * kAlternativeX;
         float alternativeWidth;
         if (stateMode() == 0) {
-            alternativeWidth = load<float>(frame[kLocalDeepWidth]);
+            alternativeWidth = deepWidth;
         } else {
             const uint32_t owner = ctx.player(load<int32_t>(ctx.world() + kWorldBallOwner));
             const bool positive = load<float>(owner + kPlayerZ) > 0.0f;
@@ -178,14 +177,14 @@ void team_choose_support_players(uint32_t selection, uint32_t side, ContextPoint
         if (useAlternative) {
             store<float>(selection + kSupportX + kThirdSupport, alternativeX);
             store<float>(selection + kSupportZ + kThirdSupport, alternativeZ);
-            store<uint32_t>(frame[kLocalAlternative], 1);
+            alternative = 1;
         } else {
             store<float>(selection + kSupportX + kThirdSupport, middleX);
             store<float>(selection + kSupportZ + kThirdSupport, middleZ);
         }
     }
 
-    if (load<uint32_t>(frame[kLocalAlternative]) != 1 &&
+    if (alternative != 1 &&
         load<int32_t>(selection + kSupportNumbers + kThirdSupport) != kNone) {
         const uint32_t thirdPlayer = ctx.player(load<int32_t>(selection + kSupportNumbers + kThirdSupport));
         if ((load<uint32_t>(load<uint32_t>(thirdPlayer + kPlayerAi) + kAiFlags) & kBusyFlags) != 0) return;
@@ -204,7 +203,7 @@ void team_choose_support_players(uint32_t selection, uint32_t side, ContextPoint
     const uint32_t entry = nearest == load<int32_t>(selection + kSupportNumbers) ? 0 : 4;
     const float middleDistance = planar_distance(load<float>(nearestPlayer + kPlayerX) - middleX,
                                                  load<float>(nearestPlayer + kPlayerZ) - middleZ);
-    store<uint32_t>(frame[kLocalAlternative], entry);
+    alternative = entry;
     const float supportDistance =
         planar_distance(load<float>(nearestPlayer + kPlayerX) - load<float>(selection + kSupportX + entry),
                         load<float>(nearestPlayer + kPlayerZ) - load<float>(selection + kSupportZ + entry));

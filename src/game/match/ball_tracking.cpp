@@ -26,8 +26,6 @@ void update_ball_owner(ContextPointer context, uint32_t player) {
     constexpr uint32_t kMemberSlot = 0x0C;                 // s8 of a player record
     int32_t slot;
     {
-        // Saved r12, r13, pr and a local.
-        GuestFrame frame(16);
         const uint32_t record8 = load<uint32_t>(context.address + 8);
         store<uint8_t>(player + kOtherTeam, load<int8_t>(player) == load<int32_t>(record8 + 0x2C) ? 0 : 1);
         const uint32_t record18 = load<uint32_t>(context.address + 0x18);
@@ -36,7 +34,6 @@ void update_ball_owner(ContextPointer context, uint32_t player) {
             member = player_at(context, load<uint32_t>(player + kOwnerIndex));
             store<int32_t>(load<uint32_t>(context.address + 8) + 0x50, load<int8_t>(member + kMemberSlot));
         } else {
-            store<uint32_t>(frame[0], record18);
             const int32_t index = call::team_find_nearest_member(static_cast<int32_t>(load<int8_t>(player)), 1,
                                                      load<float>(record18 + 28), load<float>(record18 + 32));
             member = player_at(context, static_cast<uint32_t>(index));

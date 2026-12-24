@@ -20,15 +20,10 @@ constexpr uint32_t kListCount = 5;
 // goes on to free `second` and returns that result. The original keeps both arguments and each block in its
 // 12-byte frame (pr, two words).
 uint32_t kmiFBfreeEx(uint32_t first, uint32_t second) {
-    GuestFrame frame(12);
-    store<uint32_t>(frame[0], first);
-    store<uint32_t>(frame[4], second);
     uint32_t block = call::tex_fb_free_mark(first);
-    store<uint32_t>(frame[0], block);
     const uint32_t result = static_cast<uint32_t>(call::tex_free_block(block));
     if (result == 0) return 0;
-    block = call::tex_fb_free_mark(load<uint32_t>(frame[4]));
-    store<uint32_t>(frame[0], block);
+    block = call::tex_fb_free_mark(second);
     return static_cast<uint32_t>(call::tex_free_block(block));
 }
 

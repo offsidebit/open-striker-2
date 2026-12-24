@@ -75,18 +75,15 @@ uint32_t point_in_view_band(uint32_t heading, ContextPointer context, float targ
 // out. The original keeps `side` and `heading` in its frame.
 uint32_t point_in_front_band(uint32_t target, uint32_t viewer, uint32_t heading, ContextPointer context, float near,
                              float far, float side) {
-    GuestFrame frame(48);   // fr15, pr and 40 bytes of locals
-    store<uint32_t>(frame[4], heading);
-    store<float>(frame[0], side);
     const float dx = load<float>(target) - load<float>(viewer);
     const float dz = load<float>(target + 4) - load<float>(viewer + 4);
     const float distance = kMinSquaredLength > dx * dx + dz * dz ? 0.0f : std::sqrt(dx * dx + dz * dz);
     if (!(distance > near)) return 0;
     if (distance > far) return 0;
     const uint32_t direction = static_cast<uint16_t>(context_angle(context, dx, dz));
-    const int32_t relative = static_cast<int16_t>(direction - load<uint32_t>(frame[4]));
+    const int32_t relative = static_cast<int16_t>(direction - heading);
     if (angle_magnitude(relative) >= kQuarterTurn) return 0;
-    return fsca_sin_cos(static_cast<uint16_t>(relative)).sin * distance > load<float>(frame[0]) ? 0 : 1;
+    return fsca_sin_cos(static_cast<uint16_t>(relative)).sin * distance > side ? 0 : 1;
 }
 
 }  // namespace vs2::game::math

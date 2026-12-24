@@ -19,10 +19,8 @@ constexpr uint32_t kEntryByte13 = 13;
 // maple_device_entry_word32_equals @0C03D8D0: 1 when the word at +32 of the device entry equals `value`. The value is
 // kept in the original's 4-byte local while the entry lookup runs.
 uint32_t device_entry_word32_equals(uint32_t index, uint32_t value) {
-    GuestFrame frame(8);   // pr and the local
-    store<uint32_t>(frame[0], value);
     const uint32_t entry = call::maple_get_device_entry(index);
-    return load<uint32_t>(entry + kEntryWord32) == load<uint32_t>(frame[0]) ? 1 : 0;
+    return load<uint32_t>(entry + kEntryWord32) == value ? 1 : 0;
 }
 
 // maple_device_entry_byte12_get @0C03D8F4: the byte at +12 of the device entry.

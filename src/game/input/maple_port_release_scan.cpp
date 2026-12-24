@@ -27,15 +27,14 @@ constexpr uint32_t kPortLoop = 0x0C030E4E;
 // entry is idle (status byte 0) with command byte 8, the new bit is bit 2 of byte +8 of the received data. Returns
 // the first port (1-based) whose bit went from set to clear, 0 when none did.
 uint32_t maple_port_release_scan() {
-    GuestFrame frame(40);   // r8..r14, pr, the active-port byte and the port number's address
-    store<uint8_t>(frame[0], load<uint8_t>(MapleContext::current().address() + kActivePorts));
+    const uint8_t activePorts = load<uint8_t>(MapleContext::current().address() + kActivePorts);
     for (uint32_t port = 0; port < kPorts; ++port) {
         loop_back_edge(kPortLoop);   // the original takes it before every port, the first included
-        if ((load<uint8_t>(frame[0]) & (1u << port)) == 0) continue;
-        store<uint32_t>(frame[4], kPortNumbers + port);
+        if ((activePorts & (1u << port)) == 0) continue;
+        const uint32_t portNumber = kPortNumbers + port;
         const uint32_t entry = call::maple_get_port_entry(load<uint8_t>(kPortNumbers + port));
         const uint32_t request =
-            call::maple_touch_request_entry(load<uint8_t>(load<uint32_t>(frame[4])));
+            call::maple_touch_request_entry(load<uint8_t>(portNumber));
         store<uint8_t>(kPreviousBits + port, load<uint8_t>(kCurrentBits + port));
         if ((load<uint32_t>(request) & kRequestFlagReady) == 0) continue;
         if (load<int8_t>(entry + kEntryStatusByte) != 0) continue;

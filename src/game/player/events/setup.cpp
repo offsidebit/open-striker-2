@@ -402,14 +402,11 @@ void ai_event_reset_state(uint32_t ai, ContextPointer context) {
 // mode 37). Each field indexes a row of the value table; value k is column k of its row. When the player's row is
 // non-zero, three of the fields are first lowered by one if the side's options say so and kept within their range.
 void ai_apply_level_table(uint32_t ai, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 36;  // r11..r13, pr, macl and four local words
     const SavedMacl savedMacl;  // the original saves and restores MACL around its multiplications
-    const GuestFrame frame(kFrameBytes);
     const uint32_t player = load<uint32_t>(ai + kAiPlayer);
     const uint32_t team = MatchContext(context).team(load<int8_t>(ai + kAiSide));
     const uint32_t records =
         load<uint32_t>(kLevelRecordSets + 4 * static_cast<uint32_t>(load<int8_t>(player + kPlayerLevelSet)));
-    store<uint32_t>(frame[0], records);  // a local the original keeps in its frame across the call below
     int32_t row = load<int8_t>(player + kPlayerLevelRow);
     if (load<int8_t>(team + kTeamMode) == kSpecialMode) row = static_cast<int32_t>(call::match_init_menu_table(team, row, 1));
 

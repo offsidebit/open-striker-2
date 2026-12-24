@@ -26,8 +26,6 @@ void clear_layer_flags() {
 // hands that object to 0C0CBFAE.
 void notify_active_object() {
     constexpr uint32_t kObjectPointer = 0x0C2E1F50, kStateByte = 8, kActive = 1;
-    GuestFrame frame(8);    // saved pr and a local holding the pointer's address
-    store<uint32_t>(frame[0], kObjectPointer);
     const uint32_t object = load<uint32_t>(kObjectPointer);
     if (load<uint8_t>(object + kStateByte) == kActive) call::match_draw_active_object_unit(load<uint32_t>(kObjectPointer));
 }

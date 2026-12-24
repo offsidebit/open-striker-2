@@ -118,10 +118,8 @@ int32_t vmu_create_game_file(uint32_t drive, uint32_t name, uint32_t date_source
 // It is marked as the chain's end and linked from the previous block (or becomes the first block). Returns 0,
 // -255/-253 when the drive is not usable, or the write's error.
 int32_t vmu_write_next_game_block(uint32_t handle_address, uint32_t source) {
-    GuestFrame frame(28);  // four saved registers, pr, the source and the drive record
-    store<uint32_t>(frame[0], source);
     const FileHandle handle(handle_address);
-    store<uint32_t>(frame[4], drive_record(handle.drive()).address());
+    const uint32_t addressKept = drive_record(handle.drive()).address();
     if (call::io_port_is_ready(handle.drive()) == 0) {
         call::vmu_slot_entry_flag_check(handle.drive());
         return kErrorNoDrive;
@@ -133,9 +131,9 @@ int32_t vmu_write_next_game_block(uint32_t handle_address, uint32_t source) {
     const uint32_t block = handle.size();
     const uint32_t drive = handle.drive();
     if ((call::vmu_call_mode_handler(drive, block) & 0xFFFF) != kFreeBlock) return kErrorNoSpace;
-    const DriveHeader header(DriveRecord(load<uint32_t>(frame[4])).header());
+    const DriveHeader header(DriveRecord(addressKept).header());
     if (static_cast<int32_t>(handle.size()) >= header.leading_limit()) return kErrorNoSpace;
-    const int32_t status = call::vmu_entry_write_blocks(drive, block, load<uint32_t>(frame[0]));
+    const int32_t status = call::vmu_entry_write_blocks(drive, block, source);
     if (status < 0) return status;
     call::vmu_write_table_value(drive, block, kTakenBlock);
     const uint32_t shortBlock = static_cast<uint32_t>(static_cast<int32_t>(static_cast<int16_t>(block)));

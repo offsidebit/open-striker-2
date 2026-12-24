@@ -19,17 +19,16 @@ void clear_level_meter(uint32_t x, uint32_t y, uint32_t step) {
     constexpr uint32_t kLayer = 0;
     uint32_t stepX, stepY, stepSprite;
     {
-        GuestFrame frame(24);   // saved pr and 20 bytes of locals
-        store<uint8_t>(frame[0], static_cast<uint8_t>(x));
-        store<uint8_t>(frame[8], static_cast<uint8_t>(y));
-        store<uint8_t>(frame[4], static_cast<uint8_t>(step));
-        store<uint32_t>(frame[16], load<uint8_t>(frame[8]));
-        store<uint32_t>(frame[12], load<uint8_t>(frame[0]));
-        call::sprite_layer_free_at_position(kLayer, load<uint32_t>(frame[12]), load<uint32_t>(frame[16]), kFrameSprite);
+        const uint8_t keptX = static_cast<uint8_t>(x);
+        const uint8_t keptY = static_cast<uint8_t>(y);
+        const uint8_t keptStep = static_cast<uint8_t>(step);
+        const uint32_t baseY = keptY;
+        const uint32_t baseX = keptX;
+        call::sprite_layer_free_at_position(kLayer, baseX, baseY, kFrameSprite);
         stepSprite = static_cast<uint32_t>(
-            static_cast<int32_t>(load<int16_t>(kStepSprites + 2 * static_cast<uint32_t>(load<uint8_t>(frame[4])))));
-        stepY = load<uint32_t>(frame[16]);
-        stepX = load<uint32_t>(frame[12]) + LayoutEntry(kFrameLayout).width() + 1;
+            static_cast<int32_t>(load<int16_t>(kStepSprites + 2 * static_cast<uint32_t>(keptStep))));
+        stepY = baseY;
+        stepX = baseX + LayoutEntry(kFrameLayout).width() + 1;
     }
     call::sprite_layer_free_at_position.tail(kLayer, stepX, stepY, stepSprite);
 }

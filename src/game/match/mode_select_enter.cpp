@@ -43,12 +43,10 @@ void mode_select_enter(ContextPointer context) {
     const auto state = [context] { return MatchContext(context).match_state(); };
 
     SavedMacl savedMacl;     // the original saves MACL around its squaring
-    GuestFrame frame(24);    // saved r13, fr15, pr and MACL; the state record and the saved wait mode
     call::screen_fade_reset();
     store<int32_t>(state() + kStepTimer, load<int32_t>(state() + kStepTimer) + 1);
 
     const uint32_t record = state();
-    store<uint32_t>(frame[0], record);
     const uint32_t timer = load<uint32_t>(record + kStepTimer);
     const float squared = static_cast<float>(static_cast<int32_t>(timer * timer));
     float opacity = squared / kFadeSteps / kFadeSteps;
@@ -56,12 +54,12 @@ void mode_select_enter(ContextPointer context) {
     call::hud_draw_sprite_alpha(kQuadSprite, kQuadOrigin, kQuadOrigin, kQuadWidth, kQuadHeight, kQuadDepth, opacity);
 
     if (load<int32_t>(state() + kStepTimer) == kSoundsAt) {
-        store<uint32_t>(frame[4], call::asset_wait_mode_get());
+        const uint32_t modeGet = call::asset_wait_mode_get();
         call::asset_wait_mode_set(kWaitModePlain);
         call::snd_channel_load_sound(kSoundA, kChannelA, kBankA);
         call::snd_channel_load_sound(kSoundB, kChannelB, kBankB);
         call::snd_play_track(kTrack);
-        call::asset_wait_mode_set(load<uint32_t>(frame[4]));
+        call::asset_wait_mode_set(modeGet);
     }
     if (!(load<int32_t>(state() + kStepTimer) > kCursorAfter)) return;
 

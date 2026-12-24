@@ -66,17 +66,15 @@ void pose_step_anim_limit(uint32_t player, ContextPointer context) {
     constexpr float kTeam1Z = 0x1.333332p-1f;  // 0.6 (0x3F199999)
     constexpr float kDepthStep = 0x1.333332p-2f;  // 0.3 (0x3E999999)
     constexpr float kLimit = 31.0f;
-    // r13, fr13..fr15, pr and one local (the AI record).
-    const GuestFrame frame(24);
     const MatchContext ctx(context);
     const int8_t side = load<int8_t>(player + kPlayerTeam);
     const uint32_t team = ctx.team(side);
-    store<uint32_t>(frame[0], ai_of(player));
+    const uint32_t ai = ai_of(player);
     const float depth = load<float>(team + kTeamDepth);
     float x = depth * 53.0f;
     const float z = kBaseZ + (side == 0 ? kTeam0Z : kTeam1Z);
     x = kDepthStep * depth + x;
-    call::player_probe_advance_to_anim_limit(load<uint32_t>(frame[0]) + kAiProbe, player, kNoLimit, kLimit, x, z);
+    call::player_probe_advance_to_anim_limit(ai + kAiProbe, player, kNoLimit, kLimit, x, z);
     if (load<float>(player + kPlayerAnimTime) > kLimit) {
         store<float>(player + kPlayerX, x);
         store<float>(player + kPlayerZ, z);
@@ -122,8 +120,6 @@ void pose_step_advance(uint32_t player, ContextPointer context) {
     constexpr float kBack = -0x1.604188p-3f;  // -0.172 (0xBE3020C4)
     constexpr float kMain = 0x1.333332p+2f;   // 4.8 (0x40999999)
     constexpr float kSide = 0x1.999998p-3f;   // 0.2 (0x3E4CCCCC)
-    // r10..r13, fr14, fr15, pr and 12 bytes of locals: sine, cosine and the heading.
-    const GuestFrame frame(40);
     const MatchContext ctx(context);
     const uint32_t ai = ai_of(player);
     const uint32_t partner = ctx.player(load<int32_t>(ai + kAiPartner));
@@ -135,11 +131,10 @@ void pose_step_advance(uint32_t player, ContextPointer context) {
     const float window = code == 30 ? 30.0f : 120.0f;
     const uint32_t heading = static_cast<uint16_t>(angle);
     const math::SineCosine sc = math::fsca_sin_cos(heading);
-    store<uint32_t>(frame[8], heading);
-    store<float>(frame[0], sc.sin);
-    store<float>(frame[4], sc.cos);
-    store<float>(frame[0], load<float>(frame[0]) * kBack);
-    store<float>(frame[4], load<float>(frame[4]) * kBack);
+    float sinKept = sc.sin;
+    float cosKept = sc.cos;
+    sinKept = sinKept * kBack;
+    cosKept = cosKept * kBack;
     mark_slot(player, context);
     if (code == 31 && time > 120.0f) return;
     const auto isFocus = [&] {
@@ -150,24 +145,24 @@ void pose_step_advance(uint32_t player, ContextPointer context) {
         float x, z;
         if (isFocus()) {
             x = kSide * (kMain * load<float>(partner + kPlayerX) + load<float>(player + kPlayerX) * kSide) +
-                load<float>(frame[0]);
+                sinKept;
             z = kSide * (kMain * load<float>(partner + kPlayerZ) + load<float>(player + kPlayerZ) * kSide) +
-                load<float>(frame[4]);
+                cosKept;
         } else {
             x = kSide * (kSide * load<float>(partner + kPlayerX) + load<float>(player + kPlayerX) * kMain) +
-                load<float>(frame[0]);
+                sinKept;
             z = kSide * (kSide * load<float>(partner + kPlayerZ) + load<float>(player + kPlayerZ) * kMain) +
-                load<float>(frame[4]);
+                cosKept;
         }
         call::player_probe_advance_to_anim_limit(ai + kAiProbe, player, static_cast<int32_t>(angle), 30.0f, x, z);
         return;
     }
-    store<uint32_t>(player + kPlayerHeading, load<uint32_t>(frame[8]));
+    store<uint32_t>(player + kPlayerHeading, heading);
     store<float>(player + kPlayerX,
-                 0.5f * (load<float>(partner + kPlayerX) + load<float>(player + kPlayerX)) + load<float>(frame[0]));
+                 0.5f * (load<float>(partner + kPlayerX) + load<float>(player + kPlayerX)) + sinKept);
     store<float>(ai + kAiPointX, load<float>(player + kPlayerX));
     store<float>(player + kPlayerZ,
-                 0.5f * (load<float>(partner + kPlayerZ) + load<float>(player + kPlayerZ)) + load<float>(frame[4]));
+                 0.5f * (load<float>(partner + kPlayerZ) + load<float>(player + kPlayerZ)) + cosKept);
     store<float>(ai + kAiPointZ, load<float>(player + kPlayerZ));
 }
 

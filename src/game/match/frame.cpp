@@ -90,7 +90,6 @@ void state_dispatch(ContextPointer context) {
     constexpr float kWhite = 1.0f;
     const MatchContext match(context);
     {
-        GuestFrame frame(20);    // two saved registers, fr15, pr and a local word
         const uint32_t savedFr15 = g_cpu.fr.u[15];
         call::asset_wait_mode_set(static_cast<uint32_t>(-1));
         const uint32_t view = load<uint32_t>(context.address + kViewSettings);
@@ -118,7 +117,6 @@ void state_dispatch(ContextPointer context) {
         const uint32_t red = float_to_unsigned(load<float>(kFade + 28)) + load<uint32_t>(settings + kViewRed);
         call::gfx_set_color_u8x3(red, green, blue);
         const uint32_t scaled = load<uint32_t>(context.address + kViewSettings);
-        store<uint32_t>(frame[0], scaled);
         const float track0 = load<float>(kFade + 20);
         call::gfx_set_scale_pair(load<float>(scaled + kViewScaleA), load<float>(scaled + kViewScaleB) + track0);
         g_cpu.fr.u[15] = savedFr15;

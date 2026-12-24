@@ -49,37 +49,33 @@ int32_t origin_y() { return static_cast<int32_t>(call::gd_status_second_word_get
 void draw_side_marker(ContextPointer context, uint32_t level, uint32_t sideArgument, uint32_t layerArgument) {
     constexpr uint32_t kTeamTable = 0x4C, kTeamByte = 0x11D, kTeamFrames = 0x148;
     const SavedMacl savedMacl;
-    // Saved r8..r13, pr, MACL and 20 bytes of locals.
-    GuestFrame frame(52);
     const uint32_t side = sideArgument & 0xFF;
-    store<int8_t>(frame[0], static_cast<int8_t>(layerArgument));
+    const int8_t keptLayerArgument = static_cast<int8_t>(layerArgument);
     const uint32_t slotOffset = 36 * side;
-    store<uint32_t>(frame[16], slotOffset);
     const int8_t state = load<int8_t>(load<uint32_t>(context.address + 0x0C) + 0x24 + slotOffset + 0x08);
-    store<uint32_t>(frame[12], 4 * side);
+    const uint32_t sideOffset = 4 * side;
     const uint32_t team = load<uint32_t>(context.address + kTeamTable + 4 * side);
     const uint32_t keys = kStateKeys + 3 * static_cast<uint8_t>(state);
     int32_t teamByte = load<int8_t>(team + kTeamByte);
-    store<int8_t>(frame[8], static_cast<int8_t>(teamByte));
+    const int8_t keptTeamByte = static_cast<int8_t>(teamByte);
     if (!(load<uint8_t>(kKeyOrder + load<uint8_t>(keys)) >= load<uint8_t>(kKeyOrder + load<uint8_t>(keys + 1)))) {
         teamByte ^= 1;
     }
     if (!(load<int32_t>(level + 4) > kMinimumLevel)) return;
 
-    const uint32_t layer = static_cast<uint8_t>(load<int8_t>(frame[0]));
+    const uint32_t layer = static_cast<uint8_t>(keptLayerArgument);
     call::sprite_layer_set_words(layer, 0, 0, 19, (origin_y() >> 2) + 13);
     call::sprite_layer_set_words(layer + 1, 0, 0, 19, (origin_y() >> 2) + 13);
     const uint32_t panelX = side * kPanelWidth;
-    store<uint32_t>(frame[4], panelX + kPanelX);
     const uint32_t panelY = static_cast<uint32_t>(origin_y()) + kPanelY;
     mark_sprite(call::sprite_layer_alloc(layer, panelX + kPanelX, panelY, kPanelFrame));
 
-    const uint32_t savedTeamByte = load<uint8_t>(frame[8]);
+    const uint32_t savedTeamByte = static_cast<uint8_t>(keptTeamByte);
     uint32_t x;
     int32_t markerFrame;
-    const uint32_t slot = load<uint32_t>(context.address + 0x0C) + 0x24 + load<uint32_t>(frame[16]);
+    const uint32_t slot = load<uint32_t>(context.address + 0x0C) + 0x24 + slotOffset;
     if (static_cast<uint8_t>(state) == static_cast<uint8_t>(kStateSpecial) || load<int32_t>(slot + 0x14) == 1) {
-        const uint32_t teamRecord = load<uint32_t>(context.address + kTeamTable + load<uint32_t>(frame[12]));
+        const uint32_t teamRecord = load<uint32_t>(context.address + kTeamTable + sideOffset);
         const int32_t marker = load<int8_t>(teamRecord + kTeamFrames + savedTeamByte);
         x = load<uint8_t>(kSpriteLayouts + 18118) + panelX + load<uint8_t>(kSpriteLayouts + 18112);
         markerFrame = load<int16_t>(kMarkerFrames + 4 * static_cast<uint32_t>(marker));
@@ -93,7 +89,7 @@ void draw_side_marker(ContextPointer context, uint32_t level, uint32_t sideArgum
     x += kPanelX;
     const uint32_t markerY = kMarkerY + static_cast<uint32_t>(origin_y());
     mark_sprite(
-        call::sprite_layer_alloc(static_cast<uint8_t>(load<int8_t>(frame[0])), x, markerY, markerFrame));
+        call::sprite_layer_alloc(static_cast<uint8_t>(keptLayerArgument), x, markerY, markerFrame));
 }
 
 // hud_draw_marker_pair @0C09B3B4: two marker sprites side by side on layer 0 in the panel of `side` (x = 48 * side

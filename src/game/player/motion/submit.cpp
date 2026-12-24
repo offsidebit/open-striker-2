@@ -333,17 +333,14 @@ int32_t player_act_aim_submit(uint32_t player) {
 // The same cycle mark, then, unless player_act_walk_if_mate_near (0C0DF174) already walked to the slot's
 // point of the first event list, the record is walked there (mode 4) with the action the AI chooses for index 1.
 int32_t player_act_slot_submit_checked(uint32_t player, uint32_t slot) {
-    constexpr uint32_t kSavedBytes = 16, kLocalBytes = 4;  // a register, fr14, fr15, the return address; the record
-    constexpr uint32_t kLocalRecord = 0;
-    const GuestFrame frame(kSavedBytes + kLocalBytes);
-    store<uint32_t>(frame[kLocalRecord], action_record(player));
+    const uint32_t record = action_record(player);
     const uint32_t entry = kSlotTable + (slot & 0xFF) * kSlotSize;
     const float x = load<float>(entry + kSlotX);
     const float z = load<float>(entry + kSlotZ);
     call::player_ai_mark_default_on_cycle(player, kMarkPeriod, kMarkWindow);
     if (static_cast<int8_t>(call::player_act_walk_if_mate_near(player, x, z)) == 0) {
         const uint32_t action = call::ai_turn_heading(player, 1u);
-        call::player_move_to_refined(load<uint32_t>(frame[kLocalRecord]), 4u, action, 0u, x, z, 0);
+        call::player_move_to_refined(record, 4u, action, 0u, x, z, 0);
     }
     return kSubmitted;
 }
@@ -468,18 +465,15 @@ int32_t player_act_apply_preset_and_hold(uint32_t player, ContextPointer context
 // player_act_walk_if_mate_near (0C0DF174) already walked to the slot's point of the first event list, the record is
 // walked there with the action the AI chooses for index 1.
 int32_t player_act_slot_submit_refined(uint32_t player, uint32_t slot) {
-    constexpr uint32_t kSavedBytes = 16, kLocalBytes = 4;  // a register, fr15, fr14, the return address; the record
-    constexpr uint32_t kLocalRecord = 0;
     constexpr uint32_t kMoveMode = 3, kRefineKind = 2;
-    const GuestFrame frame(kSavedBytes + kLocalBytes);
-    store<uint32_t>(frame[kLocalRecord], action_record(player));
+    const uint32_t record = action_record(player);
     const uint32_t entry = kSlotTable + (slot & 0xFF) * kSlotSize;
     const float x = load<float>(entry + kSlotX);
     const float z = load<float>(entry + kSlotZ);
     call::player_ai_mark_default_on_cycle(player, kMarkPeriod, kMarkWindow);
     if (static_cast<int8_t>(call::player_act_walk_if_mate_near(player, x, z)) == 0) {
         const uint32_t action = call::ai_turn_heading(player, 1u);
-        call::player_move_to_refined(load<uint32_t>(frame[kLocalRecord]), kMoveMode, action, 0u, x, z, kRefineKind);
+        call::player_move_to_refined(record, kMoveMode, action, 0u, x, z, kRefineKind);
     }
     return kSubmitted;
 }

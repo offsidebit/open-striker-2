@@ -44,7 +44,6 @@ void set_pending_action(uint32_t argument, uint32_t code, float x, float y, Cont
 int32_t request_target_position(uint32_t player) {
     constexpr uint32_t kPlayerOwner = 3328;
     constexpr uint32_t kOwnerVelocityX = 464, kOwnerVelocityZ = 468, kOwnerParameter = 520;
-    constexpr uint32_t kSavedBytes = 12;            // one saved register, the return address and one local
     constexpr int32_t kModeSlow = 4, kModeFast = 1;
     constexpr int32_t kResult = 7;
     const float kLimit = float_from_bits(0x41126666);  // 9.15
@@ -57,8 +56,6 @@ int32_t request_target_position(uint32_t player) {
         const float magnitudeZ = 0.0f > z ? -z : z;
         if (kLimit > magnitudeZ) mode = kModeSlow;
     }
-    const GuestFrame frame(kSavedBytes);
-    store<uint8_t>(frame[0], static_cast<uint8_t>(mode));
     call::player_set_target_pos(owner, static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(mode))),
                     load<uint32_t>(owner + kOwnerParameter), x, z);
     return kResult;

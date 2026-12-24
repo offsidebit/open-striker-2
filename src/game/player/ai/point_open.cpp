@@ -40,13 +40,9 @@ int32_t ai_target_point_open(uint32_t actor, uint32_t record, uint8_t skipDiamon
     constexpr float kConeOffset = 2.0f;  // built as 1 + 1
     constexpr uint32_t kGateTime = 90, kGateStep = 30;
 
-    // Three saved registers, three saved floats, the return address, and two locals: the record (+4) and the flag
-    // byte (+0), which the original keeps on the stack.
-    GuestFrame frame(36);
-    store<uint32_t>(frame[4], record);
-    store<uint8_t>(frame[0], skipDiamond);
+    const uint8_t keptSkipDiamond = skipDiamond;
     const uint32_t other = load<uint32_t>(context.address + kContextPlayers +
-                                          4 * load<uint32_t>(load<uint32_t>(frame[4]) + kRecordPlayerIndex));
+                                          4 * load<uint32_t>(record + kRecordPlayerIndex));
     const uint32_t ai = Player(other).team();
     call::player_ai_pick_target_point(other);
     const float point_x = load<float>(ai + kAiPointX);
@@ -57,12 +53,12 @@ int32_t ai_target_point_open(uint32_t actor, uint32_t record, uint8_t skipDiamon
         const int8_t in_window = static_cast<int8_t>(
             call::ai_heading_in_target_window(other, load<float>(ai + kAiPointX), load<float>(ai + kAiPointZ)));
         if (in_window == 0) return 0;
-        if (load<int8_t>(frame[0]) == 0) {
+        if (static_cast<int8_t>(keptSkipDiamond) == 0) {
             if (std::fabs(point_z) > -std::fabs(point_x) + kDiamond) return 0;
         }
     }
 
-    const uint32_t heading = load<uint32_t>(load<uint32_t>(frame[4]) + kRecordHeading);
+    const uint32_t heading = load<uint32_t>(record + kRecordHeading);
     const int32_t team_index = load<int8_t>(actor + kPlayerTeamIndex);
     if (call::team_any_in_cone(actor, static_cast<uint32_t>(team_index), heading, kBandNear, kBandFar,
                            kConeOffset) != 0)

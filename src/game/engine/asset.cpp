@@ -242,10 +242,6 @@ void asset_requery_banks() {
 // error the descriptor is relocated first. Returns the bind result, or the index_set result after a
 // successful bind.
 int32_t asset_bind(uint32_t index, uint32_t descriptor, uint32_t offset, uint32_t argument) {
-    constexpr uint32_t kSavedBytes = 28;  // four registers, the return address and two locals
-    GuestFrame frame(kSavedBytes);
-    store<uint32_t>(frame[4], offset);
-    store<uint32_t>(frame[0], argument);
     const uint32_t bank = index & 0xFFFF;
     if ((kIndexReservedBits & bank) != 0) return -1;
     if ((static_cast<uint32_t>(call::asset_lookup_index(index)) & 0xFFFF) != 0) return -1;
@@ -254,13 +250,13 @@ int32_t asset_bind(uint32_t index, uint32_t descriptor, uint32_t offset, uint32_
     shared.set_half_0(source.half_0());
     shared.set_half_2(source.half_2());
     shared.set_word_4(source.word_4());
-    shared.set_data_address(source.data_address() + load<uint32_t>(frame[4]));
+    shared.set_data_address(source.data_address() + offset);
     shared.set_word_12(source.word_12());
     if (call::gd_get_error_code() != 0) {
         call::engine_bit_test_1024(descriptor, shared.data_address());
     }
     call::tex_set_active_bank(bank);
-    int32_t result = static_cast<int32_t>(call::gfx_tex_bind_all(kTextureDescriptor, load<uint32_t>(frame[0])));
+    int32_t result = static_cast<int32_t>(call::gfx_tex_bind_all(kTextureDescriptor, argument));
     if (result == 0) result = call::asset_index_set(index);
     return result;
 }
@@ -268,14 +264,11 @@ int32_t asset_bind(uint32_t index, uint32_t descriptor, uint32_t offset, uint32_
 // Releases the textures of asset `index` and clears its index entry; -1 when the index has a reserved bit set
 // or is not in use.
 int32_t asset_unbind(uint32_t index, uint32_t argument) {
-    constexpr uint32_t kSavedBytes = 16;  // two registers, the return address and a local
-    GuestFrame frame(kSavedBytes);
-    store<uint32_t>(frame[0], argument);
     const uint32_t bank = index & 0xFFFF;
     if ((kIndexReservedBits & bank) != 0) return -1;
     if ((static_cast<uint32_t>(call::asset_lookup_index(index)) & 0xFFFF) == 0) return -1;
     call::tex_set_active_bank(bank);
-    call::gfx_tex_release_all(kTextureDescriptor, load<uint32_t>(frame[0]));
+    call::gfx_tex_release_all(kTextureDescriptor, argument);
     return call::asset_index_clear(index);
 }
 
@@ -306,9 +299,6 @@ uint32_t asset_free_entry(uint32_t entry_address) {
 // After a disc error, relocates the +14 children of an entry (16-byte records listed from +20) by `offset`,
 // unless the entry's status says otherwise.
 void asset_relocate_children(uint32_t entry_address, uint32_t offset) {
-    constexpr uint32_t kSavedBytes = 20;  // three registers, the return address and a local
-    GuestFrame frame(kSavedBytes);
-    store<uint32_t>(frame[0], offset);
     if (call::gd_get_error_code() == 0) return;
     const uint32_t status = call::asset_relocate_block(entry_address);
     if (status != 0 && status != kStatusRelocatable) return;
@@ -316,7 +306,7 @@ void asset_relocate_children(uint32_t entry_address, uint32_t offset) {
     const uint32_t children = entry.sub_entries();
     for (int32_t i = 0; i < static_cast<int32_t>(entry.sub_entry_count()); ++i) {
         const uint32_t child = children + (static_cast<uint32_t>(i) << 4);
-        call::engine_bit_test_1024(child, AssetSubEntry(child).data_offset() + load<uint32_t>(frame[0]));
+        call::engine_bit_test_1024(child, AssetSubEntry(child).data_offset() + offset);
     }
 }
 

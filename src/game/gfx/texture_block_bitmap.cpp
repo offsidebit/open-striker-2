@@ -76,12 +76,9 @@ int32_t find_free_block_run(uint32_t mode, uint32_t bytes) {
 
 // tex_mark_block_run_used: sets the bits of the blocks a texture of `bytes` takes from block `first` on.
 void mark_block_run_used(uint32_t first, uint32_t bytes) {
-    GuestFrame frame(12);   // r14, and two locals: the size and the first block's row
-    store<uint32_t>(frame[0], bytes);
     const uint32_t row = op_shad(first, static_cast<uint32_t>(-4));
-    store<uint32_t>(frame[4], row);
     uint32_t bit = op_shad(1, first & 15);
-    int32_t count = block_count(load<uint32_t>(frame[0]));
+    int32_t count = block_count(bytes);
     uint32_t word = kBlockBitmap + 2 * row;
     for (;;) {
         const bool more = count > 0;
@@ -102,7 +99,6 @@ void mark_block_run_used(uint32_t first, uint32_t bytes) {
 // entry is cleared (first block, +2 and +6 to -1, use count 0) and the bits of its blocks in the bitmap are freed.
 // Leaves the last comparison in T (1 after a decrement, 0 after the clearing loop).
 void free_entry_blocks(uint32_t index) {
-    GuestFrame frame(8);   // r14, and the first block's row at frame[0]
     const uint32_t entry = load<uint32_t>(kEntryTable) + 8 * index;
     if (load<int16_t>(entry + kEntryUses) > 1) {
         store<uint16_t>(entry + kEntryUses, static_cast<uint16_t>(load<int16_t>(entry + kEntryUses) - 1));
@@ -117,7 +113,6 @@ void free_entry_blocks(uint32_t index) {
     store<uint16_t>(entry + kEntryUses, 0);
     uint32_t bit = op_shad(1, first & 15);
     const uint32_t row = op_shad(first, static_cast<uint32_t>(-4));
-    store<uint32_t>(frame[0], row);
     uint32_t word = kBlockBitmap + 2 * row;
     for (;;) {
         const bool more = count > 0;

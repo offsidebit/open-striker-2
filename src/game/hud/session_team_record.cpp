@@ -150,12 +150,7 @@ void draw_number_2_digits(int32_t value, float x, float y, float z) {
 // line, 192 pixels apart; lines 32 pixels apart from y 192): a frame, the opponent's name, the score ("for - against",
 // or two dashes when the result is 0 = not played yet) and the result's sprite.
 void draw_opponent_row(int32_t row, int32_t teamCode, int32_t goalsFor, int32_t goalsAgainst, int32_t result) {
-    constexpr uint32_t kFrameBytes = 36;   // r12, r13, fr13..fr15, pr and the three spilled arguments
     constexpr uint32_t kRowFrame = 19758, kDash = 19743;
-    GuestFrame frame(kFrameBytes);
-    store<int32_t>(frame[0], teamCode);
-    store<int32_t>(frame[8], goalsFor);
-    store<int32_t>(frame[4], goalsAgainst);
     float x = 32.0f;
     {
         const float column_step = 192.0f;

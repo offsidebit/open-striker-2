@@ -35,8 +35,6 @@ int32_t adjusted_rank(uint32_t player, ContextPointer context) {
     constexpr int32_t kTimePerShare = 120, kTimePerGoal = 600, kMaxLead = 3;
     const uint32_t ctx = context.address;
 
-    GuestFrame frame(36);  // three saved registers, the return address, MACL and four local words
-    store<uint32_t>(frame[0], player);
     int32_t level = load<int8_t>(load<uint32_t>(ctx + kContextMatch) + kMatchBaseLevel);
     if (call::goal_is_clear_to_score() != 0) return level;
     if (static_cast<int8_t>(level) == kTopLevel) return level;

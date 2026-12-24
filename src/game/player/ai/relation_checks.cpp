@@ -87,8 +87,6 @@ int32_t side_relation_check(uint32_t first, uint32_t second, ContextPointer cont
 // its entity id and its reach against its limit); returns 1 when both found something. Independently stores 1
 // through `outFlag` when the first player's slot is found with the self mask, else 0.
 int32_t pair_mask_check(uint32_t first, uint32_t second, uint32_t outFlag, ContextPointer context) {
-    GuestFrame frame(32);  // six saved registers, return address and one local word
-    store<uint32_t>(frame[0], outFlag);
     const uint32_t owner = load<uint32_t>(second + kOwnerOffset);
     const uint32_t row = kTypeRows + 4 * load<uint8_t>(owner + kOwnerTypeByte);
     const float limit = load<float>(second + kPlayerLimit);
@@ -119,7 +117,7 @@ int32_t pair_mask_check(uint32_t first, uint32_t second, uint32_t outFlag, Conte
     }
     const uint32_t selfFound = static_cast<uint32_t>(call::obj_pair_get_field(load<uint32_t>(context.address + kContextPairTable),
         static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(first + kSlotIndexOffset))), kMaskSelf));
-    store<uint32_t>(load<uint32_t>(frame[0]), selfFound != 0 ? 1 : 0);
+    store<uint32_t>(outFlag, selfFound != 0 ? 1 : 0);
     return static_cast<int32_t>(found);
 }
 

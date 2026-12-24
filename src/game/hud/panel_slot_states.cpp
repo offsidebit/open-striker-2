@@ -25,21 +25,20 @@ void panel_slot_state_update(ContextPointer context, uint32_t panel) {
     constexpr uint32_t kRowOffset = 53;
     constexpr uint32_t kSides = 2, kSlotsPerSide = 3, kMiddleSlot = 1;
 
-    GuestFrame frame(36);   // saved r8..r13 and pr; the row and the side's column pointer
     uint32_t row = kRowOffset;
     if (load<int16_t>(match::MatchContext(context).match_state() + kStateMode) != kFixedRowMode) {
         row = call::gd_status_second_word_get() + kRowOffset;
     }
-    store<uint32_t>(frame[0], row);
+    const uint32_t keptRow = row;
     for (uint32_t side = 0;;) {
-        store<uint32_t>(frame[4], kSideColumns + 4 * side);
+        const uint32_t sideColumn = kSideColumns + 4 * side;
         for (uint32_t slot = 0;;) {
             const uint32_t entry = panel + kSlots + kSideBytes * side + kSlotBytes * slot;
             call::player_set_slot_state_word(entry, load<uint32_t>(panel + kPanelStateWord));
             store<uint32_t>(entry + kSlotFlag, slot == kMiddleSlot ? 1 : 0);
             call::util_copy_short3(entry, kSlotShapes + 6 * slot);
-            const uint32_t x = load<uint32_t>(kSlotOffsets + 4 * slot) + load<uint32_t>(load<uint32_t>(frame[4]));
-            call::util_set_xy(entry, x, load<uint32_t>(frame[0]));
+            const uint32_t x = load<uint32_t>(kSlotOffsets + 4 * slot) + load<uint32_t>(sideColumn);
+            call::util_set_xy(entry, x, keptRow);
             store<uint32_t>(entry + kSlotFlag, 0);
             if (++slot >= kSlotsPerSide) break;
             loop_back_edge(0x0C09ACBE);

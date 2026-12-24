@@ -24,20 +24,19 @@ constexpr uint32_t kRecordDigit = 11;             // byte of a record: the file'
 // slot's bit in the mask when the scan failed) and returns the length of the run of file numbers '0', '1', ...
 // found among the records: each number is searched from the first record again.
 int32_t save_entry_scan_step(uint32_t slotArgument) {
-    GuestFrame frame(36);   // r13..r8, pr, the mask byte and the record pointer
     const uint32_t slot = slotArgument & 0xFF;
-    store<uint8_t>(frame[0], static_cast<uint8_t>(~(1u << (slot & 31))));
+    const uint8_t otherSlots = static_cast<uint8_t>(~(1u << (slot & 31)));
 
     for (;;) {
-        store<uint32_t>(frame[4], call::vmu_get_slot_record(slot));
+        const uint32_t slotRecord = call::vmu_get_slot_record(slot);
         if (call::vmu_slot_responds_thunk(slot) == 0) return -1;
         store<uint8_t>(kFoundCount, 0);
-        if (load<int16_t>(load<uint32_t>(frame[4])) != 0) break;
+        if (load<int16_t>(slotRecord) != 0) break;
         loop_back_edge(0x0C11DB40);
     }
 
     if (static_cast<uint32_t>(call::save_entry_scan(slot, kRecords, kFoundCount, kFoundValues)) != 0)
-        store<uint8_t>(kSlotMask, static_cast<uint8_t>(load<int8_t>(kSlotMask) & load<int8_t>(frame[0])));
+        store<uint8_t>(kSlotMask, static_cast<uint8_t>(load<int8_t>(kSlotMask) & static_cast<int8_t>(otherSlots)));
 
     const int32_t found = load<int8_t>(kFoundCount);
     if (found == 0) return 0;

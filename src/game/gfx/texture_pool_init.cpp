@@ -15,15 +15,12 @@ void tex_pool_init(uint32_t base, int32_t slots, int32_t entries) {
     constexpr uint32_t kReferences = 0x0C1ABFDC, kBitmap = 0x0C1ABFE0;
     constexpr uint32_t kEntryCount = 0x0C18A600, kBitmapWords = 0x0C18A604, kReferenceBase = 0x0C1BED3C;
     constexpr int32_t kBitsPerWord = 32;
-    constexpr uint32_t kFrameBytes = 20;           // two saved registers, pr, MACL and the base
     const SavedMacl saved_macl;
-    GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[0], base);
     const int32_t slot_records = slots + 1, reference_entries = entries + 1;
     call::tex_slots_setup(base, slot_records);
 
     const uint32_t references =
-        multiply_32(static_cast<uint32_t>(slot_records), kSlotBytes) + load<uint32_t>(frame[0]) + kTableGap;
+        multiply_32(static_cast<uint32_t>(slot_records), kSlotBytes) + base + kTableGap;
     store<uint32_t>(kReferences, references);
     store<uint32_t>(kBitmap, static_cast<uint32_t>(reference_entries) * kReferenceBytes + references);
     store<int32_t>(kBitmapWords, (reference_entries + kBitsPerWord - 1) / kBitsPerWord);

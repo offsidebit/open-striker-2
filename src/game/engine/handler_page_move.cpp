@@ -37,14 +37,12 @@ void purge_page_lines(uint32_t loopHead) {
 // new handler address, through the uncached mirror. SR is restored at the end.
 void move_handler_page(uint32_t page) {
     constexpr uint32_t kCopyWords = 64;
-    GuestFrame frame(16);   // saved r14, r13, r12 and SR
     const uint32_t savedSr = get_sr(&g_cpu);
-    store<uint32_t>(frame[0], savedSr);
     set_sr(&g_cpu, savedSr | kBlockExceptions);
     const uint32_t current = load<uint32_t>(kCurrentPage);
     if (page == 0) {
         if (current == 0) {
-            set_sr(&g_cpu, load<uint32_t>(frame[0]));
+            set_sr(&g_cpu, savedSr);
             return;
         }
         page = load<uint32_t>(kFirstPage);
@@ -71,7 +69,7 @@ void move_handler_page(uint32_t page) {
         }
         store<uint32_t>((g_cpu.vbr + kVectorOffset) | kUncachedMirror, load<uint32_t>(kHandlerAddress));
     }
-    set_sr(&g_cpu, load<uint32_t>(frame[0]));
+    set_sr(&g_cpu, savedSr);
 }
 
 // engine_irq_restore_sr_tail: the end of the routine above - restores SR from @r15 and returns through its frame

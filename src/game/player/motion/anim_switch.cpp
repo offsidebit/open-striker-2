@@ -35,11 +35,6 @@ constexpr uint32_t kOffsetX = 1204, kOffsetZ = 1208;
 // the current animation the switch happens at (clamped to 1..length).
 void player_anim_switch(uint32_t record, uint32_t anim, uint32_t flags, float frame, float rate, float target,
                         ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 56;  // four registers, fr12..fr15, pr and five local words
-    constexpr uint32_t kLocalSin = 0, kLocalCos = 4, kLocalAnim = 8, kLocalFlags = 12, kLocalBlend = 16;
-    const GuestFrame guestFrame(kFrameBytes);
-    store<uint32_t>(guestFrame[kLocalAnim], anim);
-    store<uint32_t>(guestFrame[kLocalFlags], flags);
     const uint32_t probe = load<uint32_t>(context.address + kCtxProbe);
     const float current = load<float>(record + kFrame);
     const float step = load<float>(record + kRate);
@@ -48,13 +43,13 @@ void player_anim_switch(uint32_t record, uint32_t anim, uint32_t flags, float fr
     if (end > load<float>(record + kLength)) end = load<float>(record + kLength);
 
     const auto restart = [&]() {
-        call::player_anim_set(record, load<uint32_t>(guestFrame[kLocalAnim]),
-                        load<uint32_t>(guestFrame[kLocalFlags]), frame, rate);
+        call::player_anim_set(record, anim,
+                        flags, frame, rate);
     };
     if (current > end || end > current + step || step == 0.0f) return restart();
 
     const float steps = (end - current) / step;
-    store<float>(guestFrame[kLocalBlend], rate * (1.0f - steps) + frame);
+    const float blend = rate * (1.0f - steps) + frame;
     const uint32_t rootOut = probe + kRootX;
     const auto evaluate_root = [&]() {
         const uint32_t value = call::player_clamped_fixed_value(record);
@@ -75,15 +70,13 @@ void player_anim_switch(uint32_t record, uint32_t anim, uint32_t flags, float fr
     evaluate_root();
     const float startZ = load<float>(probe + kRootZ);
     const float startX = load<float>(probe + kRootX);
-    call::player_anim_set_frame(record, load<float>(guestFrame[kLocalBlend]));
+    call::player_anim_set_frame(record, blend);
     evaluate_root();
     float driftX = load<float>(probe + kRootX) - startX;
     const float driftZ = load<float>(probe + kRootZ) - startZ;
     if (mirrored()) driftX = -driftX;
 
     const math::SineCosine turn = math::fsca_sin_cos(load<uint32_t>(record + kHeading));
-    store<float>(guestFrame[kLocalSin], turn.sin);
-    store<float>(guestFrame[kLocalCos], turn.cos);
     store<float>(record + kOffsetX, turn.cos * dx + dz * turn.sin);
     store<float>(record + kOffsetZ, dz * turn.cos - dx * turn.sin);
     store<float>(record + kDriftX, driftX);

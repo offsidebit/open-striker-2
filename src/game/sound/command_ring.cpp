@@ -243,10 +243,6 @@ void channel_release(uint32_t channel) {
 // Sends global command 0x10A4 to `channel` with `value` and logs it (with the send's result as parameter B).
 // Returns what the logger leaves in the result register.
 uint32_t send_global_10a4(uint32_t channel, uint32_t value) {
-    constexpr uint32_t kFrameBytes = 12;  // return address + two locals (channel, value)
-    GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[0], channel);
-    store<uint32_t>(frame[4], value);
     const uint32_t result = static_cast<uint32_t>(call::snd_global_command(channel, kGlobalCode, value));
     return call::snd_log_command_3p(kLogGlobal10A4, kGlobalCode, value, channel, result);
 }

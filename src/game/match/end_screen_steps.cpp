@@ -115,14 +115,12 @@ void anim_frame_players(ContextPointer context) {
 // record's slot. Steps on when the timer runs out.
 void reset_fade_and_layers(ContextPointer context) {
     constexpr uint32_t kModeSlot = 10;
-    GuestFrame frame(12);  // r13, pr and a local word
     const uint32_t t = timer(context);
     if (t == 16) {
         call::screen_fade_reset();
         fade(2, 8);
         const uint32_t record = load<uint32_t>(context.address + kCtxModeRecord);
-        store<uint32_t>(frame[0], record);
-        call::player_set_mode_from_code(load<uint32_t>(frame[0]), static_cast<uint32_t>(load<int8_t>(record)));
+        call::player_set_mode_from_code(record, static_cast<uint32_t>(load<int8_t>(record)));
     } else if (t == 7) {
         clear_panel_layers();
         call::hud_clear_layer_flags();
@@ -183,7 +181,6 @@ void team_stats_step(ContextPointer context) {
     bool releaseGroup = false;
     {
         SavedMacl savedMacl;
-        GuestFrame frame(20);  // r12, r13, pr, macl and a local word
         const uint32_t passed = call::match_side_state_check_stride36();
         call::match_anim_frame_wrapper();
         if (load<int16_t>(state(context) + kStateFlag) != 0) {
@@ -194,7 +191,6 @@ void team_stats_step(ContextPointer context) {
             }
             if (timer(context) == kSoundTime) {
                 const uint32_t opts = options(context);
-                store<uint32_t>(frame[0], opts);
                 const int32_t kind = load<int8_t>(side_record(opts, load<int8_t>(opts + kOptionsSide)) + kSideKind);
                 call::snd_play_se_command_3(load<uint32_t>(kKindSounds + kKindEntryBytes * static_cast<uint32_t>(kind)));
             }
@@ -268,9 +264,8 @@ void wait_fade_reset(ContextPointer context) {
     uint32_t savedMode;
     {
         SavedMacl savedMacl;
-        GuestFrame frame(32);  // r9-r13, pr, macl and a local word
         savedMode = call::asset_wait_mode_get();
-        store<uint32_t>(frame[0], savedMode);
+        const uint32_t keptSavedMode = savedMode;
         call::asset_wait_mode_set(static_cast<uint32_t>(-2));
         uint32_t goals = load<uint8_t>(options(context) + kOptionsKind);
         if (static_cast<int32_t>(goals) > 4) goals = load<uint8_t>(options(context) + kOptionsKind) - 1;
@@ -350,7 +345,7 @@ void wait_fade_reset(ContextPointer context) {
                 }
             }
         }
-        savedMode = load<uint32_t>(frame[0]);
+        savedMode = keptSavedMode;
     }
     call::asset_wait_mode_set.tail(savedMode);
 }
@@ -362,9 +357,8 @@ void wait_fade_step(ContextPointer context) {
     constexpr uint32_t kLongMatch = 6;
     uint32_t savedMode;
     {
-        GuestFrame frame(12);  // r13, pr and a local word
         savedMode = call::asset_wait_mode_get();
-        store<uint32_t>(frame[0], savedMode);
+        const uint32_t keptSavedMode = savedMode;
         call::asset_wait_mode_set(static_cast<uint32_t>(-2));
         if (load<uint8_t>(options(context) + kOptionsKind) != kLongMatch) {
             const uint32_t t = timer(context);
@@ -381,7 +375,7 @@ void wait_fade_step(ContextPointer context) {
             set_timer(context, 340);
             fade(2, 20);
         }
-        savedMode = load<uint32_t>(frame[0]);
+        savedMode = keptSavedMode;
     }
     call::asset_wait_mode_set.tail(savedMode);
 }
@@ -391,9 +385,8 @@ void wait_fade_step(ContextPointer context) {
 void wait_screen_step(ContextPointer context) {
     uint32_t savedMode;
     {
-        GuestFrame frame(8);  // pr and a local word
         savedMode = call::asset_wait_mode_get();
-        store<uint32_t>(frame[0], savedMode);
+        const uint32_t keptSavedMode = savedMode;
         call::asset_wait_mode_set(static_cast<uint32_t>(-2));
         if (timer(context) == 320) {
             call::sprite_layer_clear_flags_all_thunk();
@@ -405,7 +398,7 @@ void wait_screen_step(ContextPointer context) {
             set_timer(context, 340);
             fade(2, 20);
         }
-        savedMode = load<uint32_t>(frame[0]);
+        savedMode = keptSavedMode;
     }
     call::asset_wait_mode_set.tail(savedMode);
 }
@@ -447,8 +440,6 @@ void sprite_slot_step(ContextPointer context) {
 void release_handles_step(ContextPointer context) {
     constexpr uint32_t kPlayerSide = 14, kPlayerParts = 16;
     constexpr uint8_t kNoTeamParts = 37;
-    GuestFrame frame(32);  // r9-r13, pr and two local words
-    store<uint32_t>(frame[0], 0);
     call::match_scene_step_hook_noop();
     const uint32_t t = timer(context);
     if (t == 30) {
@@ -461,11 +452,10 @@ void release_handles_step(ContextPointer context) {
         call::engine_state_store_mode_value(load<uint32_t>(context.address + kCtxModeRecord));
     } else if (t == 10) {
         const uint32_t first = active_side(context) == 0 ? 1 : 0;
-        store<uint32_t>(frame[4], first);
         call::match_update_slot_roles(first);
         call::player_read_state_bytes(load<uint32_t>(context.address + kCtxModeRecord));
     }
-    if (load<uint32_t>(frame[0]) != 0 || !timer_ran_out(context)) return;
+    if (!timer_ran_out(context)) return;
 
     call::gfx_set_slot_position(2u, 0u, 0u);
     call::gfx_set_slot_position(3u, 0u, 0u);
@@ -502,13 +492,12 @@ void next_goal_setup(ContextPointer context) {
     constexpr int32_t kFirstSideB = 11, kPlayers = 22;
 
     SavedMacl savedMacl;
-    GuestFrame frame(40);  // r8-r13, pr, macl and two local words
     const uint32_t record = goal_record(load<uint8_t>(kGoalIndex));
     call::hud_display_apply_clock(load<uint32_t>(context.address + kCtxDisplay), load<uint32_t>(record + kRecordClock));
     call::hud_display_state_step_thunk(load<uint32_t>(context.address + kCtxDisplay));
     const uint32_t modeRecord = load<uint32_t>(context.address + kCtxModeRecord);
-    store<uint32_t>(frame[0], modeRecord);
-    call::player_set_mode_from_code(load<uint32_t>(frame[0]), static_cast<uint32_t>(load<int8_t>(modeRecord)));
+    uint32_t keptModeRecord = modeRecord;
+    call::player_set_mode_from_code(keptModeRecord, static_cast<uint32_t>(load<int8_t>(modeRecord)));
     call::asset_group_release_all(load<uint32_t>(kSlotGroups + 4 * load<uint32_t>(kCurrentSlot)));
     const uint32_t slot = load<uint8_t>(load<uint32_t>(context.address + kCtxModeRecord) + kModeSlot);
     store<uint32_t>(kCurrentSlot, slot);
@@ -518,21 +507,21 @@ void next_goal_setup(ContextPointer context) {
     call::match_set_slot_value(0u, bitfield_extract_u32(record + kGoalBits, kFieldA));
     call::match_set_slot_value(1u, bitfield_extract_u32(record + kGoalBits, kFieldB));
 
-    store<uint32_t>(frame[4], kFlagB);
-    store<uint32_t>(frame[0], kFlagA);
+    const uint32_t keptFlagB = kFlagB;
+    keptModeRecord = kFlagA;
     for (int32_t i = 0;;) {
         const uint32_t player = load<uint32_t>(context.address + kCtxPlayers + 4 * static_cast<uint32_t>(i));
         store<uint32_t>(player, 1);
         if (i >= kFirstSideB) {
             store<uint8_t>(player + kPlayerParts, static_cast<uint8_t>(bitfield_extract_u32(record + kGoalBits, kFieldB)));
             if (load<int8_t>(options(context) + kOptionsTeamB) != kNoTeam) {
-                const uint32_t flag = load<uint32_t>(frame[4]);
+                const uint32_t flag = keptFlagB;
                 store<uint32_t>(flag, bitfield_extract_u32(record + kGoalBits, kFlagFieldB) & 1);
             }
         } else {
             store<uint8_t>(player + kPlayerParts, static_cast<uint8_t>(bitfield_extract_u32(record + kGoalBits, kFieldA)));
             if (load<int8_t>(options(context) + kOptionsTeamA) != kNoTeam) {
-                const uint32_t flag = load<uint32_t>(frame[0]);
+                const uint32_t flag = keptModeRecord;
                 store<uint32_t>(flag, bitfield_extract_u32(record + kGoalBits, kFlagFieldA) & 1);
             }
         }
@@ -592,14 +581,14 @@ void event_track_and_panels(ContextPointer context) {
     const float kTrackY = 0x1.D3458Cp-4f;        // 0.11408 (0x3DE9A2C6)
 
     {
-        const GuestFrame frame(56);  // r8-r13, fr12-fr15, pr and three local words
+        uint32_t keptDisplay = 0;
         const uint32_t team =
             load<uint32_t>(context.address + kCtxTeams + 4 * static_cast<uint32_t>(active_side(context)));
         if (load<int8_t>(load<uint32_t>(context.address + kCtxDisplay) + kDisplayClockDone) == 0) {
             store<uint8_t>(load<uint32_t>(context.address + kCtxDisplay) + kDisplayClockFlag, 0);
             const uint32_t display = load<uint32_t>(context.address + kCtxDisplay);
-            store<uint32_t>(frame[0], display);
-            call::hud_display_apply_clock(load<uint32_t>(frame[0]), load<uint32_t>(display + kDisplayClock));
+            keptDisplay = display;
+            call::hud_display_apply_clock(keptDisplay, load<uint32_t>(display + kDisplayClock));
             call::hud_display_state_step(load<uint32_t>(context.address + kCtxDisplay));
         }
         {
@@ -611,12 +600,12 @@ void event_track_and_panels(ContextPointer context) {
         call::team_clear_pending_roles(team);
 
         const int32_t count = load<int32_t>(team + kTeamCount);
-        store<uint32_t>(frame[4], static_cast<uint32_t>(count + 11));
-        store<uint32_t>(frame[8], static_cast<uint32_t>(count + 6));
-        store<uint32_t>(frame[0], kLineupAnims);
+        const uint32_t firstAfterSubstitutes = static_cast<uint32_t>(count + 11);
+        const uint32_t firstOfLastRow = static_cast<uint32_t>(count + 6);
+        keptDisplay = kLineupAnims;
         for (int32_t i = 0;;) {
             const uint32_t player = load<uint32_t>(context.address + kCtxPlayers + 4 * static_cast<uint32_t>(i));
-            if (i < count || i >= load<int32_t>(frame[4])) {
+            if (i < count || i >= static_cast<int32_t>(firstAfterSubstitutes)) {
                 store<uint32_t>(player, 0);
             } else {
                 call::player_pose_record_init(player);
@@ -639,7 +628,7 @@ void event_track_and_panels(ContextPointer context) {
                 const uint32_t wide = load<uint32_t>(kWideLineup);
                 const int32_t position = i - count;
                 uint32_t anim;
-                if (i < load<int32_t>(frame[8])) {
+                if (i < static_cast<int32_t>(firstOfLastRow)) {
                     if (wide != 0) {
                         store<float>(player + kPlayerX, (static_cast<float>(position) + kBackRowOffset) * 1.0f);
                         if (load<float>(player + kPlayerX) > 0.0f) {
@@ -654,7 +643,7 @@ void event_track_and_panels(ContextPointer context) {
                     } else {
                         anim = load<int8_t>(player + kPlayerRole) == 2 ? 1 : 0;
                     }
-                    call::player_anim_set(player, load<uint32_t>(load<uint32_t>(frame[0]) + 4 * anim + 12),
+                    call::player_anim_set(player, load<uint32_t>(keptDisplay + 4 * anim + 12),
                               load<uint32_t>(player + kPlayerFlags), 1.0f, 1.0f);
                 } else {
                     const int32_t front = position - 6;
@@ -670,7 +659,7 @@ void event_track_and_panels(ContextPointer context) {
                     } else {
                         anim = op_ftrc(call::rand_float_abs() * (1.0f + 1.0f));
                     }
-                    call::player_anim_set(player, load<uint32_t>(load<uint32_t>(frame[0]) + 4 * anim),
+                    call::player_anim_set(player, load<uint32_t>(keptDisplay + 4 * anim),
                               load<uint32_t>(player + kPlayerFlags), 1.0f, 1.0f);
                 }
                 call::player_anim_frame(player);

@@ -21,10 +21,6 @@ constexpr uint32_t kKeptWordB = 0x39A4;
 void ring_reset_keep_event_words(uint32_t ring, float x, float y, float z) {
     gfx::vector_unit::require_single_moves("match_ring_reset_keep_event_words");
     {
-        GuestFrame frame(28);   // three registers, pr and the point at frame[0..8]
-        store<float>(frame[0], x);
-        store<float>(frame[4], y);
-        store<float>(frame[8], z);
         const uint32_t keptA = load<uint32_t>(ring + kKeptWordA);
         const uint32_t keptB = load<uint32_t>(ring + kKeptWordB);
         call::match_ring_reset_all(ring);
@@ -32,7 +28,7 @@ void ring_reset_keep_event_words(uint32_t ring, float x, float y, float z) {
             store<uint32_t>(ring + kKeptWordA, keptA);
             store<uint32_t>(ring + kKeptWordB, keptB);
         }
-        call::match_event_init_entry(ring, load<float>(frame[0]), load<float>(frame[4]), load<float>(frame[8]));
+        call::match_event_init_entry(ring, x, y, z);
         call::match_ring_restart_samples(ring);
     }
     call::goal_net_reset.tail();

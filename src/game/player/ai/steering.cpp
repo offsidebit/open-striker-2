@@ -61,8 +61,6 @@ void steer_to_point(uint32_t request, int32_t mode, uint32_t heading, float x, f
     }
     if (!steer) return;
 
-    GuestFrame frame(16);  // three saved registers (one float), the return address, one local byte
-    store<int8_t>(frame[0], static_cast<int8_t>(mode));  // the original keeps the mode byte in its frame
     call::player_set_target_pos(player, static_cast<int32_t>(static_cast<int8_t>(mode)), heading, x, z);
     store<float>(player + kPlayerTargetDistance, distance);
     store<uint32_t>(player + kPlayerTimer, kSteerTime);

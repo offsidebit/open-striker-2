@@ -30,9 +30,7 @@ void player_compute_motion_scales(uint32_t keys, uint32_t player) {
     constexpr uint32_t kTeamMode = 18, kRecordForward = 58, kRecordBackward = 59, kRecordSpeed = 52;
     constexpr uint32_t kTeamUnit = 320, kTeamAlt = 364;
     constexpr uint32_t kOutFirst = 464, kOutSecond = 468, kOutThird = 456, kOutFourth = 460;
-    constexpr uint32_t kFrameBytes = 16;
     const float kWide = float_from_bits(0x42260000);  // 41.5
-    const GuestFrame frame(kFrameBytes);
     const uint32_t team = load<uint32_t>(player + kTeamBase);
     const int32_t mode = load<int8_t>(team + kTeamMode);
     const uint32_t record = load<uint32_t>(keys + kKeysRecord);
@@ -44,10 +42,8 @@ void player_compute_motion_scales(uint32_t keys, uint32_t player) {
     const int32_t key_b = load<int8_t>(keys + kKeysSecond);
 
     // The first two tables are indexed by 3 * mode + key A, the last two by 9 * mode + 3 * key A + key B.
-    store<uint32_t>(frame[0], static_cast<uint32_t>(key_a));
     const int32_t first = load<int8_t>(kTableFirstA + 3 * mode_index + static_cast<uint32_t>(key_a));
     const int32_t second = load<int8_t>(kTableFirstB + 3 * mode_index + static_cast<uint32_t>(key_a));
-    store<uint32_t>(frame[0], 9 * mode_index);
     const uint32_t cell = 9 * mode_index + static_cast<uint32_t>(3 * key_a + key_b);
     const int32_t third = load<int8_t>(kTableSecondA + cell);
     const int32_t fourth = load<int8_t>(kTableSecondB + cell);

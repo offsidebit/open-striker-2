@@ -56,9 +56,7 @@ constexpr uint32_t kMove = 0x0C07D618;            // ai_pick_rest_heading(step, 
 
 // ai_select_action: see the file comment. The order of the checks is the game's priority order.
 void select_ai_action(uint32_t step, uint32_t player, ContextPointer context) {
-    GuestFrame frame(24);  // four saved registers, the return address and one local byte
     const int8_t slotIndex = load<int8_t>(player + kPlayerSlot);
-    store<int8_t>(frame[0], slotIndex);
     const uint32_t slot = load<uint32_t>(context.address + kContextSlots + 4 * slotIndex);
     const uint32_t team = load<uint32_t>(player + kPlayerTeam);
     store<uint8_t>(step + kStepRank,

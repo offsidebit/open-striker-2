@@ -48,22 +48,17 @@ constexpr uint32_t kBlockCount = 0x0C, kBlockDescriptors = 0x10;
 // slot_table_clear_range: clears the block's slots from `first` on (the
 // count is re-read each step, as the original does).
 void slot_table_clear_range(uint32_t block, uint32_t first) {
-    // Saved r11..r13, pr and a local (the next slot).
-    GuestFrame frame(20);
     uint32_t slot = first;
     for (int32_t i = 0; i < static_cast<int32_t>(load<uint16_t>(block + kBlockCount)); ++i) {
-        store<uint32_t>(frame[0], slot + 1);
+        const uint32_t nextSlot = slot + 1;
         call::slot_table_clear(slot);
-        slot = load<uint32_t>(frame[0]);
+        slot = nextSlot;
     }
 }
 
 // slot_table_insert_range: inserts the block's descriptors into the slots
 // from `first` on.
 void slot_table_insert_range(uint32_t block, uint32_t first) {
-    // Saved r10..r13, pr and a local (`first`).
-    GuestFrame frame(24);
-    store<uint32_t>(frame[0], first);
     const uint32_t descriptors = load<uint32_t>(block + kBlockDescriptors);
     for (int32_t i = 0; i < static_cast<int32_t>(load<uint16_t>(block + kBlockCount)); ++i) {
         call::slot_table_insert(first + static_cast<uint32_t>(i),

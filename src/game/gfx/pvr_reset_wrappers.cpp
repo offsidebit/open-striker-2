@@ -20,9 +20,6 @@ int32_t pvr_soft_reset_ta_core() {
 // with the store queues. Returns 1.
 int32_t pvr_copy_from_video_memory(uint32_t destination, uint32_t videoOffset, uint32_t bytes) {
     constexpr uint32_t kVideoMemory = 0xA5000000;
-    constexpr uint32_t kFrameBytes = 8;   // pr and the spilled offset
-    GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[0], videoOffset);   // stored by the library and never read back
     call::sq_copy_words(destination, videoOffset + kVideoMemory, bytes);
     return 1;
 }

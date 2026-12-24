@@ -425,14 +425,13 @@ void sequence_d_wait(ContextPointer context) {
     constexpr uint32_t kHoldWord = 0x10;           // context: u32 address of a word that keeps the timer running
     constexpr uint32_t kStateWord60 = 60;
     constexpr int32_t kOverrun = -60;
-    GuestFrame frame(24);    // four saved registers, pr and the subtype byte
     const uint32_t sideData = side_data(context);
     const uint32_t player = active_player(context, sideData);
     const uint32_t event = current_event(context, player);
-    store<int8_t>(frame[0], load<int8_t>(event + 17));
+    const int8_t eventSubtype = load<int8_t>(event + 17);
     const uint8_t type = load<uint8_t>(event + 16);
     draw_minute_marker(context, sideData);
-    const uint8_t subtype = load<uint8_t>(frame[0]);
+    const uint8_t subtype = static_cast<uint8_t>(eventSubtype);
     const bool reached = (subtype == kSubtypeFar && load<float>(player + kPlayerValue) > 14.0f) ||
                          (subtype == kSubtypeNear && load<float>(player + kPlayerValue) > 10.0f) ||
                          ((type == kTypeA || type == kTypeB) && load<float>(player + kPlayerValue) > 18.0f);

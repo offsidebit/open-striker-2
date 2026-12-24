@@ -46,12 +46,10 @@ int32_t callback_remove(uint32_t handle) {
 // util_cb_remove_masked: util_cb_remove with the interrupt mask at 15, restored afterwards. Returns the status
 // register it restores (the original leaves it in r0, overwriting the removal's result).
 uint32_t callback_remove_masked(uint32_t handle) {
-    GuestFrame frame(8);   // pr, and the saved interrupt mask at frame[0]
-    store<uint32_t>(frame[4], g_cpu.pr);
-    store<uint32_t>(frame[0], interrupt_mask());
+    const uint32_t interruptMask = interrupt_mask();
     set_interrupt_mask(15);
     call::util_cb_remove(handle);
-    return set_interrupt_mask(load<uint32_t>(frame[0]) & 15);
+    return set_interrupt_mask(interruptMask & 15);
 }
 
 }  // namespace vs2::game::engine

@@ -728,10 +728,9 @@ int32_t vmu_file_screen_step(uint32_t operation, ContextPointer context) {
 uint32_t vmu_file_screen_entry_step(uint32_t mode) {
     constexpr uint32_t kCounter = 0x0C349F38, kStage = 0x0C349F2A, kLabelSet = 0x0C2DB4B4;
     constexpr uint32_t kStageSlots = 0x0C1A191C, kScreenA = 0x0C349F1E, kScreenB = 0x0C349F1F;
-    const GuestFrame frame(16);   // r13, r12, pr and the mode byte
-    store<uint8_t>(frame[0], static_cast<uint8_t>(mode));
+    const uint8_t keptMode = static_cast<uint8_t>(mode);
     if (load<uint32_t>(kCounter) != 0)
-        return static_cast<uint32_t>(call::vmu_file_screen_step(signed_index(load<int8_t>(frame[0])) + 6));
+        return static_cast<uint32_t>(call::vmu_file_screen_step(signed_index(static_cast<int8_t>(keptMode)) + 6));
     store<uint8_t>(kStage, load<uint8_t>(kLabelSet));
     call::asset_slot_update(static_cast<uint32_t>(load<uint8_t>(kStageSlots + load<uint8_t>(kStage))));
     store<uint8_t>(kScreenA, 20);

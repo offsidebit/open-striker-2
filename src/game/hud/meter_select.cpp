@@ -35,8 +35,7 @@ void meter_select_step(uint32_t record, ContextPointer context) {
     uint32_t frames;
     {
         SavedMacl macl;  // pushed on entry, popped before the tail jump
-        GuestFrame frame(12);  // pr, macl and the record
-        store<uint32_t>(frame[0], record);
+        const uint32_t keptRecord = record;
         const int32_t side = load<int8_t>(load<uint32_t>(context.address + 0x0C) + kRecordCurrentSide);
         const uint32_t list = load<uint32_t>(context.address + kSideLists + 4 * static_cast<uint32_t>(side));
         const uint32_t index = load<uint32_t>(list);
@@ -52,11 +51,11 @@ void meter_select_step(uint32_t record, ContextPointer context) {
         if (pressed) {
             store<uint32_t>(match.match_state() + kStateTimer28, 0);
             const int8_t selection = load<int8_t>(load<uint32_t>(context.address + 0x0C) + kRecordSelection);
-            store<int8_t>(load<uint32_t>(frame[0]) + kMeterSelection, selection);
+            store<int8_t>(keptRecord + kMeterSelection, selection);
         }
         call::hud_marker_second_pair();
         frames = load<uint32_t>(match.match_state() + kStateTimer28);
-        record = load<uint32_t>(frame[0]);
+        record = keptRecord;
     }
     call::hud_draw_tournament_bracket.tail(record, frames);
 }

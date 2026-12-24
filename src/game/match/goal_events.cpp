@@ -94,11 +94,8 @@ int32_t goal_count_flagged_frames(uint32_t record, int32_t first, int32_t last) 
 // its height at the start of event `index` during that event, else 0.
 int32_t goal_event_stays_low(uint32_t record, int32_t index) {
     constexpr float kMaxRise = 0x1.999998p-1f;    // 0.8 as the game stores it (0x3F4CCCCC)
-    // Saved r8..r13, fr15, pr and a local (the next event's address).
-    GuestFrame frame(36);
     const uint32_t event = event_at(record, index);
     const uint32_t next = event + kEventSize;
-    store<uint32_t>(frame[0], next);
     call::replay_read_kind1_record(static_cast<int32_t>(event_frame(event)), 0);
     const float limit = load<float>(kFrameHeight) + kMaxRise;
     for (int32_t current = event_frame(event); current < event_frame(next); ++current) {

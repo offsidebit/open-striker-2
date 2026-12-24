@@ -303,9 +303,11 @@ void obj_motion_limit_back(ContextPointer context, uint32_t object_address) {
 // modes 2/3 and 4 add their push to the cosine resp. sine component of the velocity, recompute speed and heading
 // from it and damp unless push and component agree in sign. In modes 1-4, +68 and +72 are then damped as well.
 void obj_update_motion(ContextPointer context, uint32_t object_address) {
-    constexpr uint32_t kFrameBytes = 48;   // a saved register, four saved floats, pr and the velocity locals
     const MotionObject object(object_address);
-    GuestFrame frame(kFrameBytes);
+    float sinKept = 0.0f;
+    float cosKept = 0.0f;
+    float sin2 = 0.0f;
+    float cos2 = 0.0f;
     const auto set_heading = [&](float x, float y) {
         const uint32_t heading_function = load<uint32_t>(context.address);
         const uint32_t angle = call_game<uint32_t>(heading_function, context, x + kNegativeZero, y + kNegativeZero);
@@ -325,29 +327,29 @@ void obj_update_motion(ContextPointer context, uint32_t object_address) {
         call::goal_net_limit_side(object_address);
         const math::SineCosine direction = math::fsca_sin_cos(object.heading());
         const float speed = object.speed();
-        store<float>(frame[16], direction.sin);
-        store<float>(frame[20], direction.cos);
-        store<float>(frame[16], load<float>(frame[16]) * speed);
-        store<float>(frame[20], load<float>(frame[20]) * speed);
-        store<float>(frame[4], load<float>(frame[16]));
-        const float x = load<float>(frame[4]);
-        const float y = load<float>(frame[20]) + object.push_y();
+        sin2 = direction.sin;
+        cos2 = direction.cos;
+        sin2 = sin2 * speed;
+        cos2 = cos2 * speed;
+        const float local4 = sin2;
+        const float x = local4;
+        const float y = cos2 + object.push_y();
         object.set_speed(speed_of(x, y));
-        set_heading(load<float>(frame[4]), y);
+        set_heading(local4, y);
         if (!(object.push_y() * y > 0.0f)) damp_speed(object);
     } else if (object.mode() == 4) {
         call::goal_net_limit_back(object_address);
         const math::SineCosine direction = math::fsca_sin_cos(object.heading());
         const float speed = object.speed();
-        store<float>(frame[8], direction.sin);
-        store<float>(frame[12], direction.cos);
-        store<float>(frame[8], load<float>(frame[8]) * speed);
-        store<float>(frame[12], load<float>(frame[12]) * speed);
-        const float x = load<float>(frame[8]) + object.push_x();
-        store<float>(frame[0], load<float>(frame[12]));
-        const float y = load<float>(frame[0]);
+        sinKept = direction.sin;
+        cosKept = direction.cos;
+        sinKept = sinKept * speed;
+        cosKept = cosKept * speed;
+        const float x = sinKept + object.push_x();
+        const float local0 = cosKept;
+        const float y = local0;
         object.set_speed(speed_of(x, y));
-        set_heading(x, load<float>(frame[0]));
+        set_heading(x, local0);
         if (!(object.push_x() * x > 0.0f)) damp_speed(object);
     } else {
         return;

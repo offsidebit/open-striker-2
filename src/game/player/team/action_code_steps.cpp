@@ -82,12 +82,10 @@ int32_t team_rand_pick_step(ContextPointer context) {
 // clock word's parity otherwise.
 int32_t team_fallback_action_code(ContextPointer context) {
     constexpr float kRollScale = 8.0f, kChance3031 = 0.25f;
-    const GuestFrame frame(16);   // r13, pr and 8 bytes of locals
-    store<int32_t>(frame[0], static_cast<int32_t>(op_ftrc(call::rand_float_abs() * kRollScale)));
+    const int32_t rollScale = static_cast<int32_t>(op_ftrc(call::rand_float_abs() * kRollScale));
     const int32_t side = load<int8_t>(focus_player(context) + kPlayerSide);
-    store<int32_t>(frame[4], side);
     if (kChance3031 > call::rand_float_abs() && call::team_action_30_31_step(side, 30) != 0) return 30;
-    switch (load<int32_t>(frame[0])) {
+    switch (rollScale) {
     case 1: return 11;
     case 2: return 13;
     case 3: return 16;

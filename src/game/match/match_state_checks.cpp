@@ -182,7 +182,6 @@ void late_lead_check(ContextPointer context) {
     constexpr int32_t kEventCode = 19, kEventFrames = 30, kSideWordStep = 5;
 
     game::SavedMacl macl;  // pushed on entry, popped on exit
-    GuestFrame frame(36);  // r9..r13, pr, macl and two local words
     const MatchContext match(context);
     const int8_t current = MatchRecord(context).current_slot();
     const int8_t other = static_cast<int8_t>(1 - current);
@@ -197,15 +196,15 @@ void late_lead_check(ContextPointer context) {
     const float opponent = static_cast<float>(load<int32_t>(match.team(static_cast<uint32_t>(other)) + kTeamCount));
     const int32_t share = static_cast<int32_t>(op_ftrc(own * kPercent / ((own + opponent) + 1.0f)));
     const int32_t clamped = share >= kShareLow ? (share > kShareHigh ? kShareHigh : share) : kShareLow;
-    store<int32_t>(frame[4], clamped - kShareLow);
-    store<uint32_t>(frame[0], record.address());
+    const int32_t aboveLow = clamped - kShareLow;
+    record.address();
     const int32_t lead = static_cast<int32_t>(record.slot(static_cast<uint32_t>(current)).counter()) -
                          static_cast<int32_t>(record.slot(static_cast<uint32_t>(other)).counter());
     const uint8_t entry = static_cast<uint8_t>(static_cast<uint32_t>(call::match_phase_stat_code()));
     const int32_t half_entry = load<int32_t>(kEntryTable + 4 * entry) / 2;  // the original rounds toward zero
     const int32_t capped_lead = lead >= 0 ? (lead > kLeadCap ? kLeadCap : lead) : 0;
     const uint32_t threshold = static_cast<uint32_t>(half_entry) +
-                               static_cast<uint32_t>(load<int32_t>(frame[4])) * kShareWeight +
+                               static_cast<uint32_t>(aboveLow) * kShareWeight +
                                static_cast<uint32_t>(capped_lead) * kLeadWeight;
     if (lead < 0) return;
     if (!(static_cast<int32_t>(threshold) > load<int32_t>(match.match_state() + kClock))) return;
@@ -251,7 +250,6 @@ void update_side_balances(ContextPointer context) {
     constexpr uint32_t kSides = 2;
 
     game::SavedMacl macl;  // pushed on entry, popped on exit
-    GuestFrame frame(36);  // r8..r13, pr, macl and one local word
     const MatchContext match(context);
     const auto record = [&]() { return load<uint32_t>(context.address + 12); };
     const auto clock = [&]() { return load<int32_t>(match.match_state() + kClock); };
@@ -296,7 +294,7 @@ void update_side_balances(ContextPointer context) {
             store<uint32_t>(balance, load<uint32_t>(balance) - goals(scorer));
             continue;
         }
-        store<uint32_t>(frame[0], record());
+        record();
         const uint32_t own_goals = static_cast<uint32_t>(load<int8_t>(MatchRecord(context).slot_at(side) + kGoals));
         const uint32_t other_goals = static_cast<uint32_t>(load<int8_t>(MatchRecord(context).slot_at(other) + kGoals));
         if (own_goals > other_goals && !(clock() >= kLeadClock)) {

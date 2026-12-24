@@ -27,7 +27,6 @@ constexpr uint32_t kRow3Values = 0x0C1A0264;                                    
 constexpr uint32_t kFrameMask = 0xBFFF;          // bit 14 of a sprite id is not part of its frame number
 
 constexpr uint32_t kRowLoop = 0x0C10F69A, kRow0Loop = 0x0C10F7E2, kRow2Loop = 0x0C10F898;
-constexpr uint32_t kFrameBytes = 72;             // r8..r13, fr12..fr15, pr and 28 bytes of locals
 
 constexpr float kUnit = 0x1p+3f;                 // 8 (0x41000000)
 constexpr float kDepth = 0x1.0385c4p-9f;         // 0.0019799997 (0x3B01C2E2)
@@ -64,8 +63,9 @@ void draw_scaled(uint32_t sprite, float x, float y) { call::hud_draw_sprite_scal
 // hud_draw_panel_cells(selectedRow): see the file comment. selectedRow 4 also draws the headings 20113 and 20114.
 void draw_panel_cells(uint32_t selectedRow) {
     const SavedCalleeSavedFloats savedFloats;
-    const GuestFrame frame(kFrameBytes);   // frame[k] = r15 after the original's prologue + k
-    store<uint32_t>(frame[4], selectedRow);
+    float keptLabelX = 0.0f;
+    float keptRow0X = 0.0f;
+    float keptRightEdge = 0.0f;
 
     // Title: x = ((80 - width) / 2, halved toward zero) * 8.
     int32_t column = 80 - static_cast<int32_t>(load<uint8_t>(kTitleWidth));
@@ -82,7 +82,7 @@ void draw_panel_cells(uint32_t selectedRow) {
     }
     call::hud_draw_unit_sprite(20111u, 0x1.fp+8f /* 496 = 0x43F80000 */, kHeadingY, kDepth);
     call::hud_draw_unit_sprite(20115u, 0x1.04p+9f /* 520 = 0x44020000 */, kHeadingY, kDepth);
-    store<uint32_t>(frame[24], kValueGapLayout);
+    const uint32_t keptValueGapLayout = kValueGapLayout;
 
     float y = kFirstRowY;
     for (int32_t row = 0; row < 5; ++row, y = y + kRowStep) {
@@ -90,12 +90,12 @@ void draw_panel_cells(uint32_t selectedRow) {
         const uint32_t r = static_cast<uint32_t>(row);
 
         // The row's label.
-        store<float>(frame[20], kOne);
+        const float keptOne = kOne;
         draw_scaled(table_sprite(selectedRow == r ? kRowLabelsSelected : kRowLabels, r), kLabelX, y);
         if (row != 4) {
             const float separatorY = y + kSeparatorDrop;
             call::hud_draw_sprite_alpha(20081u, kSeparatorX, separatorY, kSeparatorWidth, kOne, kDepth,
-                      load<float>(frame[20]));
+                      keptOne);
         } else {
             const uint32_t sprite = static_cast<int8_t>(load<uint8_t>(kScreenMode)) == row ? 17888u : 17875u;
             draw_scaled(sprite, kLabelX, y);
@@ -107,16 +107,16 @@ void draw_panel_cells(uint32_t selectedRow) {
         // The row's value.
         switch (row) {
             case 0: {
-                store<float>(frame[8], kRow0X);
+                keptRow0X = kRow0X;
                 for (uint32_t i = 0; i < 4; ++i) {
                     if (i != 0) loop_back_edge(kRow0Loop);
                     const uint32_t table = i == load<uint8_t>(kSettings + 19) ? kRow0ChoicesSelected : kRow0Choices;
-                    store<uint16_t>(frame[16], static_cast<uint16_t>(load<int16_t>(table + 2 * i)));
-                    const uint32_t sprite = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(frame[16])));
-                    draw_scaled(sprite, load<float>(frame[8]), y);
-                    const uint32_t width = frame_width(load<uint16_t>(frame[16])) + 1;
+                    const uint16_t cellFrame = static_cast<uint16_t>(load<int16_t>(table + 2 * i));
+                    const uint32_t sprite = static_cast<uint32_t>(static_cast<int32_t>(static_cast<int16_t>(cellFrame)));
+                    draw_scaled(sprite, keptRow0X, y);
+                    const uint32_t width = frame_width(cellFrame) + 1;
                     const float step = kUnit * static_cast<float>(static_cast<int32_t>(width));
-                    store<float>(frame[8], step + load<float>(frame[8]));
+                    keptRow0X = step + keptRow0X;
                 }
                 break;
             }
@@ -129,15 +129,15 @@ void draw_panel_cells(uint32_t selectedRow) {
             }
             case 2: {
                 const int32_t choice = static_cast<int8_t>(load<uint8_t>(kSettings + 18));
-                store<float>(frame[12], kRightEdge);
+                keptRightEdge = kRightEdge;
                 for (int32_t i = 2; i >= 0; --i) {
                     if (i != 2) loop_back_edge(kRow2Loop);
                     const uint32_t index = static_cast<uint32_t>(i);
                     const uint32_t sprite = table_sprite(choice == i ? kRow2ChoicesSelected : kRow2Choices, index);
                     const uint32_t width = frame_width(sprite) + 1;
                     const float step = static_cast<float>(static_cast<int32_t>(width)) * kUnit;
-                    const float x = load<float>(frame[12]) - step;
-                    store<float>(frame[12], x);
+                    const float x = keptRightEdge - step;
+                    keptRightEdge = x;
                     draw_scaled(sprite, x, y);
                 }
                 break;
@@ -146,25 +146,25 @@ void draw_panel_cells(uint32_t selectedRow) {
                 const uint32_t label = selectedRow == r ? 20105u : 19989u;
                 const float labelStep = static_cast<float>(static_cast<int32_t>(frame_width(label))) * kUnit;
                 const float labelX = -labelStep + kRightEdge;
-                store<float>(frame[0], labelX);
+                keptLabelX = labelX;
                 draw_scaled(label, labelX, y);
 
                 const uint32_t setting = load<uint8_t>(kSettings);
                 const uint32_t value = table_sprite(kRow3Values, setting);
                 const uint32_t valueWidth = frame_width(value) + 1;
                 const float valueStep = static_cast<float>(static_cast<int32_t>(valueWidth)) * kUnit;
-                store<float>(frame[0], load<float>(frame[0]) - valueStep);
+                keptLabelX = keptLabelX - valueStep;
                 switch (setting) {
-                    case 0: store<float>(frame[0], load<float>(frame[0]) + kUnit); break;
+                    case 0: keptLabelX = keptLabelX + kUnit; break;
                     case 1:
-                    case 3: store<float>(frame[0], load<float>(frame[0]) + 0x1.4p+2f /* 5 = 0x40A00000 */); break;
-                    case 4: store<float>(frame[0], load<float>(frame[0]) + 0x1.8p+1f /* 3 = 0x40400000 */); break;
+                    case 3: keptLabelX = keptLabelX + 0x1.4p+2f /* 5 = 0x40A00000 */; break;
+                    case 4: keptLabelX = keptLabelX + 0x1.8p+1f /* 3 = 0x40400000 */; break;
                     default: break;   // 2 and others: no nudge
                 }
-                draw_scaled(value, load<float>(frame[0]), y);
+                draw_scaled(value, keptLabelX, y);
 
                 const uint32_t unit = selectedRow == r ? 20104u : 19988u;
-                const uint32_t unitWidth = frame_width(unit) + load<uint8_t>(load<uint32_t>(frame[24]) + 4) + 2;
+                const uint32_t unitWidth = frame_width(unit) + load<uint8_t>(keptValueGapLayout + 4) + 2;
                 const float unitStep = static_cast<float>(static_cast<int32_t>(unitWidth)) * kUnit;
                 const float unitX = -unitStep + kRightEdge;
                 draw_scaled(unit, unitX, y);

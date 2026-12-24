@@ -57,12 +57,10 @@ float kind_height_difference(uint32_t holder, uint32_t player) {
     constexpr float kStatusResult = 1.5f;
     constexpr uint8_t kStatusFixed = 0x4;
     constexpr uint32_t kOffsetY = 4;
-    GuestFrame frame(4);  // the entity record word
     const uint32_t teamKind = load<uint8_t>(load<uint32_t>(player + kPlayerTeam) + kTeamKind);
     if ((load<uint8_t>(player + kPlayerStatus) & kStatusFixed) != 0) return kStatusResult;
     if (load<int8_t>(player + kPlayerKind) == static_cast<int32_t>(teamKind)) return 0.0f;
     const uint32_t entity = load<uint32_t>(holder + kPlayerEntity);
-    store<uint32_t>(frame[0], entity);
     const float own = load<float>(kind_offset(entity, load<int8_t>(player + kPlayerKind)) + kOffsetY);
     const float team = load<float>(kind_offset(entity, static_cast<int32_t>(teamKind)) + kOffsetY);
     return team - own;
@@ -72,10 +70,8 @@ float kind_height_difference(uint32_t holder, uint32_t player) {
 // the player's reference point and turned by its heading, plus the player's position. The x offset is mirrored when
 // bit 1 of the player's flags is set.
 void place_at_player_anchor(uint32_t player, uint32_t which, ContextPointer context) {
-    GuestFrame frame(12);  // the sine, the cosine and the reference point's address
     const uint32_t placed = load<uint32_t>(context.address + kContextPlaced);
     const uint32_t object = object_record(context.address, load<int16_t>(player + kPlayerObject));
-    store<uint32_t>(frame[8], player + kPlayerReferenceX);
     const float referenceZ = load<float>(player + kPlayerReferenceZ);
     const float referenceX = load<float>(player + kPlayerReferenceX);
     const uint32_t anchor = object + ((which & 0xFF) == 1 ? kObjectAnchorA : kObjectAnchorB);
@@ -83,8 +79,6 @@ void place_at_player_anchor(uint32_t player, uint32_t which, ContextPointer cont
     const float az = load<float>(anchor + 4);
     if (((load<uint32_t>(player + kPlayerFlags) >> 1) & 1) != 0) ax = -ax;
     const math::SineCosine unit = math::fsca_sin_cos(load<uint32_t>(player + kPlayerHeading));
-    store<float>(frame[0], unit.sin);
-    store<float>(frame[4], unit.cos);
     const float dx = ax - referenceX, dz = az - referenceZ;
     store<float>(placed + kPlacedX, unit.cos * dx + dz * unit.sin);
     store<float>(placed + kPlacedZ, dz * unit.cos - dx * unit.sin);
@@ -111,17 +105,13 @@ void place_at_turned_anchor(uint32_t /*unused*/, uint32_t objectIndex, uint32_t 
 void place_at_kind_anchor(uint32_t player, uint32_t objectIndex, uint32_t flags, uint32_t heading, float dx, float dz,
                           ContextPointer context) {
     constexpr uint32_t kOffsetZ = 8;
-    GuestFrame frame(16);  // a saved register, the sine, the cosine and the kind offset's address
     const uint32_t placed = load<uint32_t>(context.address + kContextPlaced);
     const uint32_t object = load<uint32_t>(load<uint32_t>(context.address + kContextObjects) + 4 * objectIndex);
     const uint32_t offset = kind_offset(object, load<int8_t>(player + kPlayerKind));
-    store<uint32_t>(frame[8], offset);
     float ax = load<float>(object + kObjectAnchorA) + load<float>(offset);
     const float az = load<float>(object + kObjectAnchorA + 4) + load<float>(offset + kOffsetZ);
     if ((flags & kFlagMirror) != 0) ax = -ax;
     const math::SineCosine unit = math::fsca_sin_cos(heading & 0xFFFF);
-    store<float>(frame[0], unit.sin);
-    store<float>(frame[4], unit.cos);
     place_turned(placed, ax, az, unit, dx, dz);
 }
 

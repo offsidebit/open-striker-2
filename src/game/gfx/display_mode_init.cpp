@@ -52,16 +52,6 @@ uint32_t init_display_mode(uint32_t mode, uint32_t flags, uint32_t tileCount) {
     Sh4Ctx& cpu = g_cpu;
     cpu.r[7] = 0;
     loop_back_edge(0x0C025D50);   // the entry branch into the shared body is a safe point of the original
-    GuestFrame frame(40);   // r14..r9, fr15, pr, then two local words
-    store<uint32_t>(frame[36], cpu.r[14]);
-    store<uint32_t>(frame[32], cpu.r[13]);
-    store<uint32_t>(frame[28], cpu.r[12]);
-    store<uint32_t>(frame[24], cpu.r[11]);
-    store<uint32_t>(frame[20], cpu.r[10]);
-    store<uint32_t>(frame[16], cpu.r[9]);
-    store<uint32_t>(frame[12], cpu.fr.u[15]);
-    store<uint32_t>(frame[8], cpu.pr);
-    store<uint32_t>(frame[4], tileCount);
 
     store<uint32_t>(kModeIsZero, 0);
     if (mode == 0) store<uint32_t>(kModeIsZero, 1);
@@ -81,19 +71,19 @@ uint32_t init_display_mode(uint32_t mode, uint32_t flags, uint32_t tileCount) {
 
     const uint32_t entryOffset = kModeEntryBytes * mode;
     store<uint32_t>(kClipMode, load<uint32_t>(kClipModes + 4 * (flags & kFlagClipModeBits)));
-    store<uint32_t>(frame[0], entryOffset);
+    uint32_t keptEntryOffset = entryOffset;
     call::gfx_init_kamui_mode(load<uint32_t>(kModeTable + entryOffset));
     if (load<uint32_t>(kStretchEnabled) == 1) call::sdk_table_set_entry_9(kGfxStoreGlobalWordInField4);
 
-    const uint32_t entry = load<uint32_t>(frame[0]) + kModeTable;
+    const uint32_t entry = keptEntryOffset + kModeTable;
     const int32_t wide = load<int16_t>(kDisplayMode + 8), doubled = load<int16_t>(kDisplayMode + 10);
     call::gfx_apply_display_config(load<uint32_t>(entry + 4), load<uint32_t>(kClipMode), wide, doubled);
     store<uint16_t>(kDisplayMode + 4, load<uint16_t>(entry + 8));
     store<uint16_t>(kDisplayMode + 6, load<uint16_t>(entry + 10));
     call::gfx_state_default_to_packed_colours(kPackedColoursState);
-    store<uint32_t>(frame[0], kPolygonHeaderState);
+    keptEntryOffset = kPolygonHeaderState;
     call::gfx_state_default_to_polygon_header(kPolygonHeaderState);
-    store<uint32_t>(kDefaultState, load<uint32_t>(frame[0]));
+    store<uint32_t>(kDefaultState, keptEntryOffset);
 
     store<uint32_t>(kResetWordA, 0);
     store<int32_t>(kResetMinusOne, -1);
@@ -125,8 +115,8 @@ uint32_t init_display_mode(uint32_t mode, uint32_t flags, uint32_t tileCount) {
 
     store<uint32_t>(kQueueAddressControl0, kQueueArea);
     store<uint32_t>(kQueueAddressControl1, kQueueArea);
-    store<uint32_t>(kTileCount, load<uint32_t>(frame[4]));
-    call::ta_set_tile_count_minus1(load<uint32_t>(frame[4]));
+    store<uint32_t>(kTileCount, tileCount);
+    call::ta_set_tile_count_minus1(tileCount);
     call::gfx_setup_ctx_block(kContextBlockParameter);
     call::gfx_set_fn_pair(0u);
 

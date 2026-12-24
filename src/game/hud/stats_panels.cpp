@@ -50,9 +50,8 @@ void draw_numbered_list(uint32_t kind) {
 }
 
 void draw_set_6() {
-    GuestFrame frame(20);  // r11-r13, pr and a local word
     const uint32_t title = sprite_layout(2734);  // frame 19118
-    store<uint32_t>(frame[0], title);
+    uint32_t keptTitle = title;
     const int32_t titleHeight = static_cast<int32_t>(load<uint8_t>(title + 5));
     int32_t y = (60 - titleHeight - titleHeight / 2 - static_cast<int32_t>(height_of(2733))) / 2;
     alloc(kPanelLayer, 20, y, 19118);
@@ -60,32 +59,30 @@ void draw_set_6() {
     y += static_cast<int32_t>(height_of(2649));
     alloc(kPanelLayer, 35, y, 19032);
     y += static_cast<int32_t>(height_of(2648));
-    y += static_cast<int32_t>(load<uint8_t>(load<uint32_t>(frame[0]) + 5)) / 2;
+    y += static_cast<int32_t>(load<uint8_t>(keptTitle + 5)) / 2;
     alloc(kPanelLayer, 6, y, 19117);
-    store<uint32_t>(frame[0], static_cast<uint32_t>(y + 5));
+    keptTitle = static_cast<uint32_t>(y + 5);
     alloc(kPanelLayer, 17, y + 5, 19024);
-    alloc(kPanelLayer, static_cast<int32_t>(width_of(2640) + 17), static_cast<int32_t>(load<uint32_t>(frame[0])), 19025);
+    alloc(kPanelLayer, static_cast<int32_t>(width_of(2640) + 17), static_cast<int32_t>(keptTitle), 19025);
 }
 
 void draw_set_7() {
-    GuestFrame frame(36);  // r8-r13, pr and two local words
     const uint32_t top = sprite_layout(2678), middle = sprite_layout(2739), bottom = sprite_layout(2736);
     int32_t y = (60 - static_cast<int32_t>(load<uint8_t>(top + 5)) - static_cast<int32_t>(load<uint8_t>(middle + 5)) -
                  static_cast<int32_t>(load<uint8_t>(bottom + 5))) / 2;
     const int32_t left = (80 - static_cast<int32_t>(load<uint8_t>(top + 4)) - static_cast<int32_t>(width_of(2750))) / 2;
-    store<uint32_t>(frame[0], static_cast<uint32_t>(left));
+    uint32_t keptLeft = static_cast<uint32_t>(left);
     alloc(kPanelLayer, left, y, 19062);
-    alloc(kPanelLayer, static_cast<int32_t>(load<uint32_t>(frame[0]) + load<uint8_t>(top + 4)), y, 19134);
+    alloc(kPanelLayer, static_cast<int32_t>(keptLeft + load<uint8_t>(top + 4)), y, 19134);
     y += static_cast<int32_t>(load<uint8_t>(top + 5));
     const uint32_t right = sprite_layout(2740);
-    store<uint32_t>(frame[0], right);
+    keptLeft = right;
     alloc(kPanelLayer, (80 - static_cast<int32_t>(load<uint8_t>(middle + 4)) - static_cast<int32_t>(load<uint8_t>(right + 4))) / 2,
           y, 19123);
     const uint32_t middleWidth = load<uint8_t>(middle + 4);
-    store<uint32_t>(frame[4], middleWidth);
     const int32_t pair = (80 - static_cast<int32_t>(middleWidth) -
-                          static_cast<int32_t>(load<uint8_t>(load<uint32_t>(frame[0]) + 4))) / 2;
-    alloc(kPanelLayer, pair + static_cast<int32_t>(load<uint32_t>(frame[4])), y, 19124);
+                          static_cast<int32_t>(load<uint8_t>(keptLeft + 4))) / 2;
+    alloc(kPanelLayer, pair + static_cast<int32_t>(middleWidth), y, 19124);
     y += static_cast<int32_t>(load<uint8_t>(middle + 5));
     alloc(kPanelLayer, (80 - static_cast<int32_t>(load<uint8_t>(bottom + 4))) / 2, y, 19120);
 }
@@ -105,29 +102,28 @@ void draw_numbered_panel(uint32_t panel) {
     constexpr uint32_t kAtLayout = 0x0C1A6B00;  // layout entry of frame 19132
     constexpr int32_t kNoSprite = 19036, kAtFrame = 19132;
     constexpr uint32_t kSpriteX = 4;
-    GuestFrame frame(48);  // r8-r13, pr and 20 bytes of locals
-    store<uint8_t>(frame[16], ' ');
-    store<uint32_t>(frame[4], 0);
-    store<uint32_t>(frame[0], 0);
+    uint8_t keptText = ' ';
+    uint32_t nextIndex = 0;
+    uint32_t keptStyle = 0;
     uint32_t x = load<uint32_t>(panel + kPanelColumn) << 3;
-    store<uint32_t>(frame[8], load<uint32_t>(panel + kPanelRow));
-    store<uint32_t>(frame[12], kAtLayout);
+    const uint32_t panelRow = load<uint32_t>(panel + kPanelRow);
+    const uint32_t keptAtLayout = kAtLayout;
     uint32_t advance = 0;
     for (;;) {
-        const uint32_t index = load<uint32_t>(frame[4]);
-        store<uint32_t>(frame[4], index + 1);
+        const uint32_t index = nextIndex;
+        nextIndex = index + 1;
         const int8_t text = load<int8_t>(load<uint32_t>(panel + kPanelText) + index);
         if (text == 0) break;
         loop_back_edge(0x0C0EB1D2);
 
         const int32_t ch = text;
-        advance += load<uint32_t>(frame[0]);
+        advance += keptStyle;
         x += advance;
         int32_t sprite;
         uint32_t width;
         if (ch >= 'a' && ch <= 'z') {
             const uint32_t style = load<uint32_t>(panel + kPanelStyle);
-            store<uint32_t>(frame[0], style);
+            keptStyle = style;
             const uint32_t letter = static_cast<uint32_t>(ch - 'a');
             sprite = load<int16_t>(kLowerFrames + 4 * letter + 2 * style);
             width = load<uint32_t>(kAdvances + 16 * letter + 8 * style);
@@ -144,30 +140,30 @@ void draw_numbered_panel(uint32_t panel) {
             sprite = kNoSprite, width = 12;
         } else if (ch == '@') {
             sprite = kAtFrame;
-            width = 8 * static_cast<uint32_t>(load<uint8_t>(load<uint32_t>(frame[12]) + 4));
+            width = 8 * static_cast<uint32_t>(load<uint8_t>(keptAtLayout + 4));
         } else {
             sprite = kNoSprite, width = 8;
         }
 
-        store<uint32_t>(frame[0], 0);
+        keptStyle = 0;
         bool spaced = ch == 'i' || ch == 'r';
         if (!spaced && (ch == 'm' || ch == 'w' || ch == 'M' || ch == 'W')) {
-            const int32_t previous = load<int8_t>(frame[16]);
+            const int32_t previous = static_cast<int8_t>(keptText);
             spaced = previous == 'm' || previous == 'w';
         }
         uint32_t extra = 0;
         if (spaced) {
             extra = 1;
-            store<uint32_t>(frame[0], extra);
+            keptStyle = extra;
         }
-        store<uint8_t>(frame[16], static_cast<uint8_t>(text));
+        keptText = static_cast<uint8_t>(text);
         x += extra;
         advance = width + 1;
         if (static_cast<uint16_t>(sprite) == kNoSprite) continue;
         const int32_t sx = static_cast<int32_t>(x);
         const int32_t column = (sx < 0 ? sx + 7 : sx) >> 3;
         const uint32_t placed = call::sprite_layer_alloc(load<uint32_t>(panel + kPanelLayerWord),
-                                                    static_cast<uint32_t>(column), load<uint32_t>(frame[8]),
+                                                    static_cast<uint32_t>(column), panelRow,
                                                     static_cast<uint32_t>(sprite));
         if (placed != 0) store<float>(placed + kSpriteX, static_cast<float>(sx));
     }
@@ -235,32 +231,30 @@ void draw_side_panel(uint32_t side, uint32_t first, uint32_t second, ContextPoin
     constexpr uint32_t kHeaderFrame = 2749;  // frame 19133
     constexpr uint32_t kNameFrame = 2620;
     constexpr uint32_t kRowFrame = 2742;
-    GuestFrame frame(32);  // r11-r13, pr and 16 bytes of locals
-    store<uint8_t>(frame[0], static_cast<uint8_t>(side));
-    store<uint8_t>(frame[8], static_cast<uint8_t>(first));
-    store<uint8_t>(frame[4], static_cast<uint8_t>(second));
+    const uint8_t keptSide = static_cast<uint8_t>(side);
+    const uint8_t keptFirst = static_cast<uint8_t>(first);
+    const uint8_t keptSecond = static_cast<uint8_t>(second);
     call::sprite_layer_free_at_position_26_thunk(0u);
     const uint32_t header = sprite_layout(kHeaderFrame);
-    store<uint32_t>(frame[12], header);
     const int32_t headerY = 56 - static_cast<int32_t>(load<uint8_t>(header + 5));
-    const int32_t headerX = (80 - static_cast<int32_t>(load<uint8_t>(load<uint32_t>(frame[12]) + 4))) / 2;
+    const int32_t headerX = (80 - static_cast<int32_t>(load<uint8_t>(header + 4))) / 2;
     call::sprite_layer_alloc(0u, static_cast<uint32_t>(headerX), static_cast<uint32_t>(headerY), 19133u);
 
     const uint32_t name = sprite_layout(kNameFrame);
-    const int32_t nameFrame = load<int16_t>(kSideNames + 2 * static_cast<uint32_t>(load<uint8_t>(frame[0])));
+    const int32_t nameFrame = load<int16_t>(kSideNames + 2 * static_cast<uint32_t>(keptSide));
     call::sprite_layer_alloc(0u, static_cast<uint32_t>(77 - static_cast<int32_t>(load<uint8_t>(name + 4))), 3u,
               static_cast<uint32_t>(nameFrame));
 
     const bool sideSet = load<int8_t>(load<uint32_t>(context.address + kCtxOptions) + kOptionsSide) != 0;
-    const int32_t code = sideSet ? load<int8_t>(frame[8]) : load<int8_t>(frame[4]);
+    const int32_t code = sideSet ? static_cast<int8_t>(keptFirst) : static_cast<int8_t>(keptSecond);
     const int32_t rowY = load<int8_t>(sprite_layout(kRowFrame) + 5) + 3;
     const int32_t rowX = 77 - load<int8_t>(name + 4);
     call::hud_alloc_sprite_from_table(static_cast<uint32_t>(rowX), static_cast<uint32_t>(rowY),
                                       static_cast<uint32_t>(code));
 
-    call::hud_draw_team_stats_panel(static_cast<uint32_t>(load<uint8_t>(frame[0])),
-                                    static_cast<uint32_t>(load<uint8_t>(frame[8])),
-                                    static_cast<uint32_t>(load<uint8_t>(frame[4])), 0u, 62, 10);
+    call::hud_draw_team_stats_panel(static_cast<uint32_t>(keptSide),
+                                    static_cast<uint32_t>(keptFirst),
+                                    static_cast<uint32_t>(keptSecond), 0u, 62, 10);
 }
 
 }  // namespace vs2::game::hud

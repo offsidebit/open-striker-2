@@ -106,8 +106,6 @@ void model_draw_index_saved_mtx(uint32_t index) { model_draw_index_saved_mtx_ler
 // into the draw body.
 void model_begin_draw(uint32_t entry) {
     {
-        GuestFrame frame(8);  // pr and the pushed entry
-        store<uint32_t>(frame[0], entry);
         if (!(ModelEntry(entry).flags() & kFlagBasisValid)) call::camera_basis_update();
         call::gfx_mtx_push(0);
         call::math_mtx_multiply_paired(kCameraBasisMatrix);
@@ -118,9 +116,6 @@ void model_begin_draw(uint32_t entry) {
 // Same with a fraction for the draw body.
 void model_begin_draw_fraction(uint32_t entry, float fraction) {
     {
-        GuestFrame frame(12);  // pr and two local words: the entry and the fraction
-        store<uint32_t>(frame[0], entry);
-        store<float>(frame[4], fraction);
         if (!(ModelEntry(entry).flags() & kFlagBasisValid)) call::camera_basis_update();
         call::gfx_mtx_push(0);
         call::math_mtx_multiply_paired(kCameraBasisMatrix);
@@ -146,13 +141,9 @@ void gfx_draw_submit(uint32_t entry) {
     constexpr uint32_t kNoSecondary = 0xFFFFFFFF;
 
     {
-        GuestFrame frame(8);  // pr and the pushed entry
-        store<uint32_t>(frame[0], entry);
         model_push_and_load_basis();
     }
     {
-        GuestFrame frame(8);  // pr and the pushed -1 (no secondary)
-        store<uint32_t>(frame[0], kNoSecondary);
         const ModelEntry model(entry);
         const uint32_t attributes = model.attributes();
         if (model.first_word() >= 0 && attributes != 0) {

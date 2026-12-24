@@ -101,7 +101,6 @@ int32_t pairing_win_balance(uint32_t record) {
 // and restored.
 void simulate_unattended_pairings(uint32_t record) {
     const SavedMacl savedMacl;
-    const GuestFrame frame(40);   // r8..r13, pr, MACL and two local words
     for (bool first = true;; first = false) {
         const int32_t played = load<int16_t>(session_record() + kPairIndex);
         if (played >= pairing_count()) return;
@@ -111,8 +110,6 @@ void simulate_unattended_pairings(uint32_t record) {
         if (!first) loop_back_edge(0x0C083504);
         const int32_t a = load<int8_t>(pair), b = load<int8_t>(pair + 1);
         const uint32_t rowB = cell_row(record, b), rowA = cell_row(record, a);   // MACL ends with row A
-        store<uint32_t>(frame[0], record + kCells);
-        store<uint32_t>(frame[4], record + kMarks);
         const uint32_t teamA = static_cast<uint32_t>(load<int8_t>(record + kMarks + 2 * static_cast<uint32_t>(a) + 1));
         const uint32_t teamB = static_cast<uint32_t>(load<int8_t>(record + kMarks + 2 * static_cast<uint32_t>(b) + 1));
         call::group_simulate_match(teamA, teamB, rowA + kCellBytes * static_cast<uint32_t>(b),

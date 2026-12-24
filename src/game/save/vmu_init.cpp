@@ -33,8 +33,6 @@ constexpr uint32_t kSlotCount = 8;
 // the work buffers (the old way when `count` is nonzero, the new way otherwise) and clears the work entries.
 // Returns 0.
 uint32_t init_handler_table(uint32_t argument, uint32_t slot_mask, uint32_t count) {
-    GuestFrame frame(32);  // six saved registers, the return address and the spilled argument
-    store<uint32_t>(frame[0], argument);
     store<uint32_t>(kModeBlockPointer, kHandlerBlock);
     for (uint32_t slot = 0; slot < kSlotCount; ++slot) store<uint32_t>(kMountedFlags + slot * 4, 0);
     call::mem_set_bytes(kHandlerBlock, 0u, kHandlerBlockBytes);
@@ -46,10 +44,10 @@ uint32_t init_handler_table(uint32_t argument, uint32_t slot_mask, uint32_t coun
         if (slot_mask & (1u << slot)) store<uint32_t>(kPresentCount, load<uint32_t>(kPresentCount) + 1);
     }
     if (count != 0) {
-        static_cast<uint32_t>(call::vmu_init_work_buffers(load<uint32_t>(frame[0]), slot_mask, count));
+        static_cast<uint32_t>(call::vmu_init_work_buffers(argument, slot_mask, count));
         store<uint32_t>(load<uint32_t>(kModeBlockPointer) + kHandlerFlagOffset, 0);
     } else {
-        static_cast<uint32_t>(call::vmsfs_init_work_new(load<uint32_t>(frame[0])));
+        static_cast<uint32_t>(call::vmsfs_init_work_new(argument));
         store<uint32_t>(load<uint32_t>(kModeBlockPointer) + kHandlerFlagOffset, 1);
     }
     store<uint32_t>(kWorkEntryCount, kInitialEntryCount);

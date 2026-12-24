@@ -36,8 +36,6 @@ constexpr uint32_t kHalfTurn = 0x8000;
 
 // match_bounce_text_step: one frame of the animation.
 void bounce_text_step() {
-    // Saved r12, r13, pr and two locals (the sine and cosine).
-    GuestFrame frame(20);
     if (load<int32_t>(kFrame) < kLastFrame) {
         store<int32_t>(kShownFrame, load<int32_t>(kFrame));
         if (load<int32_t>(kFrame) < kBounceFrames) {
@@ -45,8 +43,6 @@ void bounce_text_step() {
             uint32_t angle = (static_cast<uint32_t>(now) + 1) * kAngleStep;
             if ((static_cast<uint32_t>(now) & 4) == 0) angle += kHalfTurn;
             const math::SineCosine wave = math::fsca_sin_cos(angle & 0xFFFF);
-            store<float>(frame[0], wave.sin);
-            store<float>(frame[4], wave.cos);
             const float damping = 1.0f - static_cast<float>(load<int32_t>(kFrame)) / kAmplitude;
             store<uint32_t>(kOffset, op_ftrc(damping * wave.sin * kAmplitude));
         } else {

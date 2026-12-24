@@ -319,15 +319,11 @@ void player_ai_tick(uint32_t ai, ContextPointer context) {
     constexpr uint32_t kAiReferenceA = 0x34, kAiReferenceB = 0x238, kAiReferenceC = 0x21C;
     constexpr uint32_t kAiFlagB = 0x23C;          // s8: 1 selects kAiReferenceB
     constexpr uint32_t kControllerAi = 4;         // controller record word: its AI record
-    constexpr uint32_t kSavedBytes = 16;          // two saved registers, the return address and one local
-    constexpr uint32_t kLocalTeam = 0;
 
     const MatchContext ctx(context);
     {
-        const GuestFrame frame(kSavedBytes);
         const uint32_t team = ctx.team(load<int8_t>(ai + kAiSide));
         const uint32_t player = load<uint32_t>(ai);
-        store<uint32_t>(frame[kLocalTeam], team);
         call::player_latch_prev_state(ai);
         if (load<int8_t>(ai + kAiGateDone) == 0) {
             store<uint8_t>(ai + kAiGate, static_cast<uint8_t>(static_cast<uint32_t>(call::player_mode_gate_check(ai))));
@@ -344,7 +340,7 @@ void player_ai_tick(uint32_t ai, ContextPointer context) {
                 call::ai_update_pass_state(ai);
                 break;
             case 2:
-                if (TeamRecord(load<uint32_t>(frame[kLocalTeam])).list_flag() == 0) {
+                if (TeamRecord(team).list_flag() == 0) {
                     call::ai_player_tick(ai);
                 } else {
                     call::ai_snap_heading_step(ai);

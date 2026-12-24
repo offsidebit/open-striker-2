@@ -60,9 +60,7 @@ uint32_t word_entry(uint32_t table, int32_t index) { return load<uint32_t>(table
 // group; 2 runs the no-op hook. Then counts the step down; when it was 0: cue 12, and unless the state's kind is 1,
 // the team bytes for the finals, the banner pair and - in the pause - the team voices; finally counts state +14 up.
 void scene_play_setup(ContextPointer context) {
-    GuestFrame frame(52);   // saved r8..r13 and pr, 24 bytes of locals
-    constexpr uint32_t kHookLocal = 4;
-    store<uint32_t>(frame[kHookLocal], 0);
+    const uint32_t hookLocal = 0;
 
     const int32_t mode = state_s16(context, kStateMode);
     if (mode == 1 || mode == 12) {
@@ -109,7 +107,7 @@ void scene_play_setup(ContextPointer context) {
             break;
         }
         case 2:
-            if (load<uint32_t>(frame[kHookLocal]) != 0) break;
+            if (hookLocal != 0) break;
             if (load<uint8_t>(match_record(context) + kRecordKind) != 4) break;
             call::match_noop_hook();
             break;

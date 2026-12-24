@@ -83,15 +83,13 @@ uint32_t parse_directory_record(uint32_t raw_address, uint32_t entry_address) {
 // instead of a case-folded comparison, which is attempted only on entries whose hash already matches.
 // Returns the 1-based index of the match, or 0.
 uint32_t find_directory_entry(uint32_t name, uint32_t table, uint32_t exact) {
-    GuestFrame frame(28);  // five saved registers, the return address and the spilled `exact` argument
-    store<uint32_t>(frame[0], exact);
     const int32_t count = load<int32_t>(table);
     const uint32_t hash = call::file_name_hash(name);
     uint32_t entry_address = table + kFirstEntryOffset;
     for (int32_t index = 0; index < count; ++index, entry_address += kEntryBytes) {
         const Entry entry(entry_address);
         if (load<uint8_t>(entry.hash_address()) != (hash & 0xFF)) continue;
-        const uint32_t equal = call_game<uint32_t>(load<uint32_t>(frame[0]) == 1 ? kNamesEqualExact : kNamesEqualFolded,
+        const uint32_t equal = call_game<uint32_t>(exact == 1 ? kNamesEqualExact : kNamesEqualFolded,
                                                    name, entry.name());
         if (equal == 1) return static_cast<uint32_t>(index) + 1;
     }

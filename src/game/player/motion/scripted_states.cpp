@@ -145,7 +145,6 @@ void timed_orbit_state(uint32_t self, ContextPointer context) {
     constexpr float kDepth = 34.0f;
     constexpr float kOrbitRadius = 32.0f;
     constexpr float kHeightStep = 0x1.47ae14p-6f;    // 0.02 (0x3CA3D70A)
-    const GuestFrame frame(44);  // r10..r13, fr12..fr15, the return address and the orbit's sine and cosine
     const int32_t base = load<uint8_t>(load<uint32_t>(context.address + kCtxOptions) + kOptionsMode) == kDelayedMode
                              ? kDelay
                              : 0;
@@ -205,8 +204,6 @@ void timed_orbit_state(uint32_t self, ContextPointer context) {
     constexpr float kLiftStep = 0x1.47ae14p-6f;      // 0.02 (0x3CA3D70A)
     constexpr float kOrbitHeightStep = 0x1.a9fbe6p-7f;  // 0.013 (0x3C54FDF3)
     const math::SineCosine orbit = math::fsca_sin_cos(load<uint16_t>(kOrbitAngle));
-    store<float>(frame[0], orbit.sin);
-    store<float>(frame[4], orbit.cos);
     store<int16_t>(kOrbitAngle, static_cast<int16_t>(load<int16_t>(kOrbitAngle) + kOrbitStep));
     if (elapsed(context) == base) restart_fade(1, kFadeOutFrame);
     set_position(self, 0.0f, load<float>(kOrbitLift), 0.0f);
@@ -226,13 +223,8 @@ void timed_orbit_state(uint32_t self, ContextPointer context) {
 void timed_shots_state(uint32_t self, ContextPointer context) {
     constexpr float kNear = 7.0f;
     constexpr float kHeight = 0x1.b33332p+0f;  // 1.7 (0x3FD99999)
-    const GuestFrame frame(44);  // r9..r13, the return address, MACL and the two angles' sines and cosines
     const math::SineCosine a = math::fsca_sin_cos(load<uint16_t>(kShotAngleA));
-    store<float>(frame[0], a.sin);
-    store<float>(frame[4], a.cos);
     const math::SineCosine b = math::fsca_sin_cos(load<uint16_t>(kShotAngleB));
-    store<float>(frame[8], b.sin);
-    store<float>(frame[12], b.cos);
     const int32_t team = load<int8_t>(load<uint32_t>(context.address + kCtxOptions) + kOptionsTeam);
     const int32_t first = static_cast<int16_t>(team) * 11;  // muls.w (MACL is saved and restored around the body)
     const float nearCos = a.cos * kNear;

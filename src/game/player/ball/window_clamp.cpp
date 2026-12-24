@@ -30,14 +30,12 @@ void clamp_angle_to_window(uint32_t player, uint32_t angle, uint32_t kind) {
     constexpr uint32_t kPlayerAi = 3328, kAiReference = 660, kAiPreferSecond = 752;
     constexpr int32_t kWideWindow = 24575, kNarrowWindow = 16383;
     constexpr uint32_t kStepMask = 0xFFFFE000u, kHalfStep = 4096;
-    const GuestFrame frame(16);   // r11-r13 and a local
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     const int32_t window = kind == 1 ? kWideWindow : kind == 2 ? kNarrowWindow : 0;
     const uint32_t original = load<uint32_t>(angle);
     const uint32_t reference = load<uint32_t>(ai + kAiReference);
     const uint32_t nudge = static_cast<int32_t>(reference) >= 0 ? kHalfStep : 0u - kHalfStep;
     const uint32_t step = (nudge + reference) & kStepMask;
-    store<uint32_t>(frame[0], step);
 
     uint32_t first = original;
     const int16_t stepGap = gap16(original, step);

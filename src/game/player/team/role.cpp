@@ -42,12 +42,10 @@ void ai_update_pose(uint32_t ai, uint32_t modeArgument, ContextPointer context) 
     constexpr uint32_t kRowLast = 8;             // the row tested last: no hit here clears the pose
     constexpr uint32_t kAnchorBias = 0xFFFF8000u;  // -32768
     constexpr uint32_t kFlagBit = 10;
-    constexpr uint32_t kFrameBytes = 24;  // three saved registers, return address, product register and one local
 
     const SavedMacl savedMacl;
     const int32_t mode = static_cast<int8_t>(modeArgument);
-    const GuestFrame frame(kFrameBytes);
-    store<uint8_t>(frame[0], static_cast<uint8_t>(mode));
+    const uint8_t keptMode = static_cast<uint8_t>(mode);
     const MatchContext ctx(context);
 
     const uint32_t player = load<uint32_t>(ai + kAiPlayer);
@@ -118,7 +116,7 @@ void ai_update_pose(uint32_t ai, uint32_t modeArgument, ContextPointer context) 
         }
     }
 
-    const int32_t latchedMode = load<int8_t>(frame[0]);
+    const int32_t latchedMode = static_cast<int8_t>(keptMode);
     if (latchedMode == 0) {
         if (load<int8_t>(ai + kAiPose) != load<int8_t>(ai + kAiPrevPose)) {
             store<uint32_t>(ai + kAiStable, 0);

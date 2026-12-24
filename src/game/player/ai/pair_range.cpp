@@ -44,17 +44,16 @@ int32_t pair_range_result(uint32_t player, uint32_t other, ContextPointer contex
     constexpr int32_t kNotChosen = 5;
     constexpr int32_t kCategoryOne = 1;
 
-    GuestFrame frame(28);  // four saved registers, saved fr15, the return address and the roll byte
     const uint32_t team = load<uint32_t>(other + kOtherTeam);
     const float random = call::rand_float_abs();
-    store<uint8_t>(frame[0], static_cast<uint8_t>(op_ftrc(random * kRollScale)));
+    const uint8_t rollScale = static_cast<uint8_t>(op_ftrc(random * kRollScale));
 
     if ((static_cast<uint32_t>(call::ai_classify_by_type(team + kTeamClassify, other)) & 0xFF) != kCategoryOne) {
         return kNotChosen;
     }
     const int32_t steps =
         static_cast<int32_t>(load<uint8_t>(player + kPlayerKind)) + load<int8_t>(player + kPlayerBonus) + 1;
-    const int32_t roll = load<uint8_t>(frame[0]);
+    const int32_t roll = rollScale;
     if (!(roll > 100 - steps * 20)) return kNotChosen;
 
     const bool variant_a = load<int8_t>(load<uint32_t>(context.address + kContextFlags) + kFlagsLookupSelect) == 1;

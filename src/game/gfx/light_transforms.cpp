@@ -40,9 +40,7 @@ void gfx_light_table_transform_entries_to_view_space() {
 // transposed back by tail call. The frame is pr and the table's address.
 void gfx_transform_first_light_and_ambient_dirs() {
     {
-        GuestFrame frame(8);
         call::gfx_mtx_transpose();
-        store<uint32_t>(frame[0], kLights);
         call::gfx_mtx_transform_dir(kLights + kDirection, kLights + kViewDirection);
         call::gfx_mtx_transform_dir(kAmbientDirection, kViewAmbientDirection);
     }

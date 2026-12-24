@@ -35,9 +35,6 @@ uint32_t pack_components(uint32_t components) {
 
 // kmSetPaletteMode: sets the palette RAM format (0..3; anything else is ignored). Returns 0.
 int32_t km_set_palette_mode(uint32_t format) {
-    const GuestFrame frame(8);   // saved r14 and pr
-    store<uint32_t>(frame[4], g_cpu.r[14]);
-    store<uint32_t>(frame[0], g_cpu.pr);
     if ((format & ~3u) == 0) {
         store<uint32_t>(kPaletteFormat, format);
         call::pvr_write_reg(kPaletteRamControl, format);
@@ -47,13 +44,6 @@ int32_t km_set_palette_mode(uint32_t format) {
 
 // kmSetPaletteData: writes the 1024 palette words at `palette` to the PVR's palette RAM. Returns 0.
 int32_t km_set_palette_data(uint32_t palette) {
-    const GuestFrame frame(24);  // saved r14, r13, r12, r11, r10 and pr
-    store<uint32_t>(frame[20], g_cpu.r[14]);
-    store<uint32_t>(frame[16], g_cpu.r[13]);
-    store<uint32_t>(frame[12], g_cpu.r[12]);
-    store<uint32_t>(frame[8], g_cpu.r[11]);
-    store<uint32_t>(frame[4], g_cpu.r[10]);
-    store<uint32_t>(frame[0], g_cpu.pr);
     for (uint32_t entry = 0;;) {
         call::pvr_write_reg(kPaletteRam + 4 * entry, load<uint32_t>(palette + 4 * entry));
         if (++entry >= kPaletteEntries) break;
@@ -66,15 +56,6 @@ int32_t km_set_palette_data(uint32_t palette) {
 // fog table, from the last entry down. Each register holds a density byte and, below it, the next entry's; the
 // last entry is paired with itself. Returns 0.
 int32_t km_write_fog_table(uint32_t table) {
-    const GuestFrame frame(32);  // saved r14, r13, r12, r11, r10, r9, fr15 and pr
-    store<uint32_t>(frame[28], g_cpu.r[14]);
-    store<uint32_t>(frame[24], g_cpu.r[13]);
-    store<uint32_t>(frame[20], g_cpu.r[12]);
-    store<uint32_t>(frame[16], g_cpu.r[11]);
-    store<uint32_t>(frame[12], g_cpu.r[10]);
-    store<uint32_t>(frame[8], g_cpu.r[9]);
-    store<uint32_t>(frame[4], g_cpu.fr.u[15]);
-    store<uint32_t>(frame[0], g_cpu.pr);
     const auto density = [table](uint32_t entry) {
         return op_ftrc(load<float>(table + 4 * entry) * kByteScale) & kByteMask;
     };

@@ -23,11 +23,9 @@ void ai_event_begin(uint32_t record, ContextPointer context) {
     constexpr uint32_t kSlotOwner = 792, kSlotKind = 120;
     constexpr uint32_t kPlayerFacing = 44, kPlayerX = 1136, kPlayerZ = 1144;
     constexpr uint8_t kModeOnce = 2, kModeDefault = 1;
-    constexpr uint32_t kFrameBytes = 16;  // two saved registers, the return address and one local word
     uint32_t handOver = 0;
     bool handOverNeeded = false;
     {
-        const GuestFrame frame(kFrameBytes);
         const int32_t slotIndex = load<int8_t>(record + kRecordSlot);
         const uint32_t queueSlot = load<uint8_t>(load<uint32_t>(context.address + kCtxQueue) + kQueueSlot);
         const uint32_t player = load<uint32_t>(record + kRecordPlayer);
@@ -39,7 +37,6 @@ void ai_event_begin(uint32_t record, ContextPointer context) {
             store<uint32_t>(player + kPlayerFacing, load<uint16_t>(queue + kQueueFacing));
         } else {
             const uint32_t queue = load<uint32_t>(context.address + kCtxQueue);
-            store<uint32_t>(frame[0], queue);
             const float dz = load<float>(queue + kQueuePointZ) - load<float>(player + kPlayerZ);
             const float dx = load<float>(queue + kQueuePointX) - load<float>(player + kPlayerX);
             const uint16_t angle = static_cast<uint16_t>(static_cast<int16_t>(context_angle(context, dx, dz)));

@@ -342,9 +342,8 @@ void cache_slot_states(ContextPointer context) {
 // 5, 10, 20, 26, 28, 30, 31. The original asks match_get_slot_state twice
 // (and reads the other side's state byte in between); both calls are kept.
 int32_t slot_state_allows(ContextPointer context, uint32_t side, uint32_t wanted) {
-    GuestFrame frame(24);                             // r10..r13, pr and the saved byte
-    store<uint8_t>(frame[0], static_cast<uint8_t>(wanted));
-    const uint32_t code = static_cast<uint8_t>(load<int8_t>(frame[0]));
+    const uint8_t keptWanted = static_cast<uint8_t>(wanted);
+    const uint32_t code = static_cast<uint8_t>(static_cast<int8_t>(keptWanted));
     if (static_cast<int8_t>(static_cast<uint32_t>(call::match_get_slot_state(side))) == static_cast<int32_t>(code)) return 1;
     const uint32_t other = (side & 0xFF) ^ 1;
     const uint8_t other_state = static_cast<uint8_t>(MatchRecord(context).slot(other).state());
@@ -386,8 +385,6 @@ void settle_slot_transitions(ContextPointer context, uint32_t side) {
     constexpr uint32_t kStateTable = 0x0C1359FE;      // s8 pairs per state code
     constexpr uint32_t kSubState = 0x07, kStateByte = 0x08, kTransition = 0x0C, kTransitionSet = 0x0D;
     // Locals of the original frame.
-    constexpr uint32_t kOtherOffset = 0, kEntry = 4, kRecord = 8, kOtherSlot = 12, kOwnEntry = 16, kOtherSide = 20;
-    GuestFrame frame(52);    // r8..r13, pr and 24 bytes of locals
 
     const auto entry = [](uint32_t slot, int8_t column) {
         return load<int8_t>(kStateTable + 2 * static_cast<uint32_t>(load<int8_t>(slot + kStateByte)) +
@@ -396,31 +393,29 @@ void settle_slot_transitions(ContextPointer context, uint32_t side) {
     const auto slot_of = [&](uint32_t offset) { return load<uint32_t>(context.address + 12) + 0x24 + offset; };
 
     const int8_t own_code = static_cast<int8_t>(static_cast<uint32_t>(call::match_get_slot_state(side)));
-    store<uint8_t>(frame[kOtherSide], static_cast<uint8_t>(side ^ 1));
-    store<int8_t>(frame[kEntry], static_cast<int8_t>(static_cast<uint32_t>(call::match_get_slot_state(side ^ 1))));
+    const uint8_t otherSide = static_cast<uint8_t>(side ^ 1);
+    int8_t entryKept = static_cast<int8_t>(static_cast<uint32_t>(call::match_get_slot_state(side ^ 1)));
     const uint32_t own_offset = 0x24 * (side & 0xFF);
     const uint32_t record = load<uint32_t>(context.address + 12);
-    store<uint32_t>(frame[kRecord], record);
     const uint32_t own = record + 0x24 + own_offset;
-    store<int8_t>(frame[kOwnEntry], entry(own, load<int8_t>(own + kSubState)));
-    store<uint32_t>(frame[kOtherOffset], 0x24 * ((side & 0xFF) ^ 1));
-    const uint32_t other = record + 0x24 + load<uint32_t>(frame[kOtherOffset]);
-    store<uint32_t>(frame[kOtherSlot], other);
+    const int8_t ownEntry = entry(own, load<int8_t>(own + kSubState));
+    const uint32_t otherKept = 0x24 * ((side & 0xFF) ^ 1);
+    const uint32_t other = record + 0x24 + otherKept;
     const int8_t other_sub = load<int8_t>(other + kSubState);
     const int8_t other_first = entry(other, other_sub);
     const int8_t other_second = entry(other, static_cast<int8_t>(other_sub ^ 1));
     store<uint8_t>(own + kTransition, 0);
-    store<uint8_t>(slot_of(load<uint32_t>(frame[kOtherOffset])) + kTransition, 0);
+    store<uint8_t>(slot_of(otherKept) + kTransition, 0);
 
-    if (load<int8_t>(frame[kOwnEntry]) == load<int8_t>(frame[kEntry]) && call::match_slot_can_act(side) == 0) {
+    if (ownEntry == entryKept && call::match_slot_can_act(side) == 0) {
         store<uint8_t>(slot_of(own_offset) + kTransition, 1);
         store<uint8_t>(slot_of(own_offset) + kTransitionSet, 1);
     }
     const uint32_t own_now = slot_of(own_offset);
-    store<int8_t>(frame[kEntry], entry(own_now, static_cast<int8_t>(load<int8_t>(own_now + kTransition) ^
-                                                                    load<int8_t>(own_now + kSubState))));
-    const int8_t new_entry = load<int8_t>(frame[kEntry]);
-    const int32_t other_side = load<int8_t>(frame[kOtherSide]);
+    entryKept = entry(own_now, static_cast<int8_t>(load<int8_t>(own_now + kTransition) ^
+                                                                    load<int8_t>(own_now + kSubState)));
+    const int8_t new_entry = entryKept;
+    const int32_t other_side = static_cast<int8_t>(otherSide);
     if (call::match_slot_can_act(static_cast<uint32_t>(other_side)) != 0) return;
     bool mark = false;
     if (other_second != new_entry && other_first == own_code) {
@@ -429,8 +424,8 @@ void settle_slot_transitions(ContextPointer context, uint32_t side) {
         mark = true;
     }
     if (!mark) return;
-    store<uint8_t>(slot_of(load<uint32_t>(frame[kOtherOffset])) + kTransition, 1);
-    store<uint8_t>(slot_of(load<uint32_t>(frame[kOtherOffset])) + kTransitionSet, 1);
+    store<uint8_t>(slot_of(otherKept) + kTransition, 1);
+    store<uint8_t>(slot_of(otherKept) + kTransitionSet, 1);
 }
 
 // match_begin_side_turn: starts a turn of `side`: commits the save counter of that

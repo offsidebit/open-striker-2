@@ -12,12 +12,11 @@ namespace vs2::game::sdk {
 // in the frame; returns the status register as restored (what the original leaves in r0).
 uint32_t sy_hw_finish() {
     constexpr uint32_t kAllMasked = 15;
-    GuestFrame frame(8);   // pr, then the saved interrupt level
-    store<uint32_t>(frame[0], interrupt_mask());
+    const uint32_t interruptMask = interrupt_mask();
     set_interrupt_mask(kAllMasked);
     call::engine_hw_finish_hook_empty();
     call::sdk_or_flags_jump();
-    return set_interrupt_mask(load<uint32_t>(frame[0]));
+    return set_interrupt_mask(interruptMask);
 }
 
 }  // namespace vs2::game::sdk

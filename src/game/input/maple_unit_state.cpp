@@ -51,14 +51,13 @@ constexpr uint32_t kPortChanged = 16;              // byte of the port record
 // byte-swapped when the context asks for it; then the port's device information is parsed (attached) or cleared
 // (detached). `frame` is the received frame. Returns 0.
 int32_t update_unit_state(uint32_t unit_bit, uint32_t masks, uint32_t port, uint32_t status_address, uint32_t frame) {
-    GuestFrame stack(28);  // five saved registers, the return address and the spilled unit bit
-    store<uint8_t>(stack[0], static_cast<uint8_t>(unit_bit));
+    const uint8_t keptUnitBit = static_cast<uint8_t>(unit_bit);
     const UnitStatus status(status_address);
     call::maple_read_status_word(status.address(), frame);
     status.set_attached(0);
     status.set_detached(0);
 
-    const uint32_t bit = load<uint8_t>(stack[0]);
+    const uint32_t bit = keptUnitBit;
     if ((load<uint8_t>(masks + kMaskAttached) & bit) != 0) {
         status.set_mode(kModeWaiting);
         status.set_current(0);

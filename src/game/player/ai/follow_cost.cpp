@@ -67,11 +67,6 @@ void add_count(uint32_t count, uint32_t amount) { store<uint32_t>(count, load<ui
 // `flag` is set and then 0.9 / 15; any other kind adds 1.5 / 13.
 void follow_base_cost(uint32_t step, uint32_t flag, uint32_t kind, uint32_t count, uint32_t allowance) {
     constexpr uint32_t kKindOne = 1;
-    constexpr uint32_t kStep = 0, kFlag = 4, kKind = 8;
-    GuestFrame frame(24);  // two saved registers, the return address and the step, flag and kind locals
-    store<uint32_t>(frame[kStep], step);
-    store<uint32_t>(frame[kFlag], flag);
-    store<uint32_t>(frame[kKind], kind);
     if (flag != 0) {
         if (static_cast<int32_t>(call::player_target_action_code_ge_71(step)) != 0) {
             add_count(count, load<uint8_t>(step + kStepSubState) == kSubStateLate ? kLateCountSubState2 : kLateCount);

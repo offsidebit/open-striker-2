@@ -33,10 +33,7 @@ int32_t anim_id(uint32_t player) { return load<int16_t>(player + kAnimId); }
 // Puts the probe in the player's pose at `frame` of the player's animation (copying the pose groups of `mask`) and
 // draws it there.
 void player_probe_pose(uint32_t player, uint32_t mask, float frame) {
-    constexpr uint32_t kFrameBytes = 16;  // a register, fr15, the return address and the mask
-    const GuestFrame guestFrame(kFrameBytes);
-    store<uint32_t>(guestFrame[0], mask);
-    call::player_probe_run(player, anim_id(player), load<uint32_t>(player + kAnimFlags), load<uint32_t>(guestFrame[0]),
+    call::player_probe_run(player, anim_id(player), load<uint32_t>(player + kAnimFlags), mask,
                            frame, frame, load<float>(player + kPositionX), load<float>(player + kPositionZ),
                            load<float>(player + kScaleX), load<float>(player + kScaleZ),
                            load<uint32_t>(player + kHeading), kHold);
@@ -45,11 +42,8 @@ void player_probe_pose(uint32_t player, uint32_t mask, float frame) {
 // Plays the player's animation on the probe from the current frame to `endFrame`, moving it by the root motion; no
 // pose groups are copied and the probe is not drawn.
 void player_probe_advance(uint32_t player, float endFrame) {
-    constexpr uint32_t kFrameBytes = 12;  // a register, the return address and the end frame
-    const GuestFrame guestFrame(kFrameBytes);
-    store<float>(guestFrame[0], endFrame);
     call::player_probe_run(player, anim_id(player), load<uint32_t>(player + kAnimFlags), 0u,
-                           load<float>(player + kFrame), load<float>(guestFrame[0]), load<float>(player + kPositionX),
+                           load<float>(player + kFrame), endFrame, load<float>(player + kPositionX),
                            load<float>(player + kPositionZ), load<float>(player + kScaleX),
                            load<float>(player + kScaleZ), load<uint32_t>(player + kHeading), kAdvance);
 }
@@ -58,21 +52,14 @@ void player_probe_advance(uint32_t player, float endFrame) {
 // fourth argument is the heading.
 void player_probe_advance_unscaled(uint32_t source, uint32_t anim, uint32_t flags, uint32_t heading, float startFrame,
                                    float endFrame, float x, float z) {
-    constexpr uint32_t kFrameBytes = 12;  // fr15, the return address and the heading
-    const GuestFrame guestFrame(kFrameBytes);
-    store<uint32_t>(guestFrame[0], heading);
     call::player_probe_run(source, anim, flags, 0u, startFrame, endFrame, x, z, 1.0f, 1.0f,
-                           load<uint32_t>(guestFrame[0]), kAdvance);
+                           heading, kAdvance);
 }
 
 // As player_probe_advance, copying the pose groups of `mask` first (and drawing the probe unless the mask is empty).
 void player_probe_advance_masked(uint32_t player, uint32_t mask, float endFrame) {
-    constexpr uint32_t kFrameBytes = 16;  // a register, the return address, the mask and the end frame
-    const GuestFrame guestFrame(kFrameBytes);
-    store<uint32_t>(guestFrame[0], mask);
-    store<float>(guestFrame[4], endFrame);
-    call::player_probe_run(player, anim_id(player), load<uint32_t>(player + kAnimFlags), load<uint32_t>(guestFrame[0]),
-                           load<float>(player + kFrame), load<float>(guestFrame[4]), load<float>(player + kPositionX),
+    call::player_probe_run(player, anim_id(player), load<uint32_t>(player + kAnimFlags), mask,
+                           load<float>(player + kFrame), endFrame, load<float>(player + kPositionX),
                            load<float>(player + kPositionZ), load<float>(player + kScaleX),
                            load<float>(player + kScaleZ), load<uint32_t>(player + kHeading), kAdvance);
 }

@@ -63,7 +63,6 @@ void defend_store_target(uint32_t step, float x, float z, ContextPointer context
     constexpr uint32_t kStepX = 160, kStepSpeed = 164, kStepZ = 168, kStepClear = 144, kStepWord = 56;
     constexpr uint32_t kStepFlag = 34, kAiCode = 264, kPlayerX = 1136, kPlayerZ = 1144;
     const float kSpeed = 0x1.d3458cp-4f;   // 0.11408 (0x3DE9A2C6)
-    const GuestFrame frame(28);   // r11-r13, fr14, fr15, pr and the halfword local
     const uint32_t player = load<uint32_t>(step + 0);
     const uint32_t ai = load<uint32_t>(step + 4);
     store<float>(step + kStepX, x);
@@ -72,9 +71,9 @@ void defend_store_target(uint32_t step, float x, float z, ContextPointer context
     const float dz = z - load<float>(player + kPlayerZ);
     const float dx = x - load<float>(player + kPlayerX);
     const uint16_t heading = static_cast<uint16_t>(context_angle(context, dx, dz));
-    store<uint16_t>(frame[0], heading);
+    const uint16_t keptHeading = heading;
     store<uint32_t>(step + kStepClear, 0);
-    call::player_set_target_pos(ai, 2u, static_cast<uint32_t>(load<uint16_t>(frame[0])), load<float>(step + kStepX),
+    call::player_set_target_pos(ai, 2u, static_cast<uint32_t>(keptHeading), load<float>(step + kStepX),
               load<float>(step + kStepZ));
     store<uint32_t>(ai + kAiCode, 25);
     call::ai_store_speed_level(step);
@@ -118,15 +117,13 @@ int32_t turn_request_smoothstep(uint32_t record, uint32_t request) {
     constexpr uint32_t kCurve = 0x0C2E4970;           // word: the curve record
     constexpr uint32_t kTick = 168, kLastTick = 172, kWanted = 164, kDone = 165;
     const float kUnitsPerRadian = 0x1.45f306p+13f;   // 10430.378 (0x4622F983)
-    const GuestFrame frame(20);   // r11-r13, pr and the saved request
-    store<uint32_t>(frame[0], request);
     const uint32_t tick = load<uint32_t>(record + kTick);
     const float value = call::curve_smoothstep_eval(load<uint32_t>(kCurve), tick);
     const int32_t angle = static_cast<int32_t>(op_ftrc(value * kUnitsPerRadian));
     if (static_cast<uint8_t>(static_cast<uint32_t>(call::util_ge_u32(load<uint32_t>(record + kLastTick), tick))) == 0)
         store<uint32_t>(record + kTick, tick + 1);
     if (load<int8_t>(record + kDone) != load<int8_t>(record + kWanted))
-        call::ai_set_turn_request(record, load<uint32_t>(frame[0]), angle);
+        call::ai_set_turn_request(record, request, angle);
     store<int8_t>(record + kDone, load<int8_t>(record + kWanted));
     return angle;
 }

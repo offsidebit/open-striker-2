@@ -75,8 +75,6 @@ void draw_main_menu(ContextPointer context) {
     constexpr float kPulseRange = 50.0f, kPulseFloor = 0x1.999998p-2f;    // 0.4
     constexpr uint32_t kStateFrames = 0x2C;
 
-    // Saved r8, r10..r13, fr12..fr15, pr and a local.
-    GuestFrame frame(44);
     call::hud_place_panel_cells(kPanelLayer);
     call::hud_draw_sprite_alpha(kBackdrop, -1.0f, -1.0f, 81.0f, 61.0f, kBackdropDepth, 0x1.999998p-3f);   // 0.2
     call::hud_draw_unit_sprite(kBanner, 40.0f, 416.0f, kMenuDepth);
@@ -105,7 +103,6 @@ void draw_main_menu(ContextPointer context) {
         if (firstSprite == kNoSprite) {
             if (secondSprite == kNoSprite) continue;
             const float x = centred_x(kGridColumns - static_cast<int32_t>(layout_width(secondSprite)));
-            store<float>(frame[0], x);
             call::hud_draw_sprite_scaled(second, x, y, kMenuDepth, opacity);
         } else if (secondSprite == kNoSprite) {
             const float x = centred_x(kGridColumns - static_cast<int32_t>(layout_width(firstSprite)));
@@ -114,11 +111,9 @@ void draw_main_menu(ContextPointer context) {
             // Both sprites side by side, one column apart.
             const int32_t width = static_cast<int32_t>(layout_width(firstSprite) + layout_width(secondSprite));
             const float x = centred_x(kGridColumns - 1 - width);
-            store<float>(frame[0], x);
             call::hud_draw_sprite_scaled(first, x, y, kMenuDepth, opacity);
             const float secondX =
                 kColumnWidth * static_cast<float>(static_cast<int32_t>(layout_width(firstSprite) + 1)) + x;
-            store<float>(frame[0], secondX);
             call::hud_draw_sprite_scaled(second, secondX, y, kMenuDepth, opacity);
         }
     }

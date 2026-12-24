@@ -27,20 +27,16 @@ uint32_t post_heading(ContextPointer context, uint32_t player, uint32_t team, ui
 // minus `margin` when below it, or to the first post's heading plus `margin` when above it.
 uint32_t heading_within_goal_posts(uint32_t player, uint32_t heading, uint32_t out, uint32_t margin,
                                    ContextPointer context) {
-    GuestFrame frame(32);   // three registers, fr15, pr; out, margin and heading at frame[0], [4] and [8]
-    store<uint32_t>(frame[8], heading);
-    store<uint32_t>(frame[0], out);
-    store<uint32_t>(frame[4], margin);
     const uint32_t team = load<uint32_t>(context.address + kContextTeams + 4 * load<int8_t>(player + kPlayerTeam));
     const uint32_t firstPost = post_heading(context, player, team, kTeamFirstPost);
     const uint32_t secondPost = post_heading(context, player, team, kTeamSecondPost);
-    const uint32_t wanted = static_cast<uint16_t>(load<uint32_t>(frame[8]));
+    const uint32_t wanted = static_cast<uint16_t>(heading);
     if (static_cast<int32_t>(wanted) < static_cast<int32_t>(secondPost)) {
-        store<uint32_t>(load<uint32_t>(frame[0]), static_cast<uint16_t>(secondPost - load<uint32_t>(frame[4])));
+        store<uint32_t>(out, static_cast<uint16_t>(secondPost - margin));
         return 0;
     }
     if (static_cast<int32_t>(wanted) > static_cast<int32_t>(firstPost)) {
-        store<uint32_t>(load<uint32_t>(frame[0]), static_cast<uint16_t>(load<uint32_t>(frame[4]) + firstPost));
+        store<uint32_t>(out, static_cast<uint16_t>(margin + firstPost));
         return 0;
     }
     return 1;

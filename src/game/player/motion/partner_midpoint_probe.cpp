@@ -41,33 +41,28 @@ constexpr float kSideB = -0x1.78d4fcp-4f;      // game value -0.09199999 (0xBDBC
 // then advances the player's animation probe to that point. Nothing happens without a partner.
 void player_probe_to_partner_midpoint(uint32_t player, ContextPointer context) {
     SavedCalleeSavedFloats saved_floats;  // the original keeps fr12..fr15 as locals and restores them on return
-    GuestFrame frame(56);  // 2 registers, 4 floats, pr and 28 bytes of locals
     const uint32_t record = load<uint32_t>(player + kPlayerRecord);
-    store<uint32_t>(frame[8], static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(player + kPlayerAction))));
+    uint32_t actionKept = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(player + kPlayerAction)));
     if (static_cast<int32_t>(load<uint32_t>(record + kRecordPartner)) == kNoPartner) return;
 
     const uint32_t partner_index = load<uint32_t>(record + kRecordPartner);
     const uint32_t partner = load<uint32_t>(context.address + kContextPlayers + 4 * partner_index);
     const float own_x = load<float>(player + kPlayerX);
-    store<float>(frame[24], own_x);
     const float partner_x = load<float>(partner + kPlayerX);
-    store<float>(frame[20], partner_x);
     float mid_x = (own_x + partner_x) * kHalf;
     const float own_z = load<float>(player + kPlayerZ);
-    store<float>(frame[16], own_z);
     const float partner_z = load<float>(partner + kPlayerZ);
-    store<float>(frame[12], partner_z);
     float mid_z = (own_z + partner_z) * kHalf;
 
     const uint32_t angle_routine = load<uint32_t>(context.address + kContextAngleRoutine);
     const int32_t heading = static_cast<int16_t>(call_game<int32_t>(
-        angle_routine, load<float>(frame[20]) - load<float>(frame[24]), partner_z - load<float>(frame[16])));
+        angle_routine, partner_x - own_x, partner_z - own_z));
     const uint32_t team_flags = load<uint32_t>(context.address + kContextTeamFlags);
     const int32_t team = load<int8_t>(player + kPlayerTeam);
     store<uint8_t>(team_flags + kFlagsStart + static_cast<uint32_t>(team), 1);
 
     float forward = 0.0f, side = 0.0f;
-    const int32_t action = static_cast<int32_t>(load<uint32_t>(frame[8]));
+    const int32_t action = static_cast<int32_t>(actionKept);
     if (action == kActionA) {
         forward = kForwardA;
         side = kSideA;
@@ -76,21 +71,21 @@ void player_probe_to_partner_midpoint(uint32_t player, ContextPointer context) {
         side = kSideB;
     }
     const uint32_t angle = static_cast<uint32_t>(heading) & 0xFFFF;
-    store<uint32_t>(frame[8], angle);
+    actionKept = angle;
     const math::SineCosine first = math::fsca_sin_cos(angle);
-    store<float>(frame[0], first.sin);
-    store<float>(frame[4], first.cos);
-    store<float>(frame[0], load<float>(frame[0]) * forward);
-    store<float>(frame[4], load<float>(frame[4]) * forward);
-    const math::SineCosine second = math::fsca_sin_cos(load<uint32_t>(frame[8]));
-    mid_z = mid_z + load<float>(frame[4]);
-    mid_x = mid_x + load<float>(frame[0]);
-    store<float>(frame[0], second.sin);
-    store<float>(frame[4], second.cos);
-    store<float>(frame[0], load<float>(frame[0]) * side);
-    store<float>(frame[4], load<float>(frame[4]) * side);
-    mid_z = mid_z + load<float>(frame[0]);
-    mid_x = mid_x - load<float>(frame[4]);
+    float sinKept = first.sin;
+    float cosKept = first.cos;
+    sinKept = sinKept * forward;
+    cosKept = cosKept * forward;
+    const math::SineCosine second = math::fsca_sin_cos(actionKept);
+    mid_z = mid_z + cosKept;
+    mid_x = mid_x + sinKept;
+    sinKept = second.sin;
+    cosKept = second.cos;
+    sinKept = sinKept * side;
+    cosKept = cosKept * side;
+    mid_z = mid_z + sinKept;
+    mid_x = mid_x - cosKept;
     call::player_probe_advance_to_anim_limit(record + kRecordProbe, player, static_cast<uint32_t>(heading),
                     load<float>(player + kPlayerAnimLimit), mid_x, mid_z);
 }

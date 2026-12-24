@@ -198,10 +198,7 @@ void goal_crowd_reaction(ContextPointer context, uint32_t side) {
     constexpr int16_t kBalanceStep = 1000;
 
     const SavedMacl savedMacl;
-    // Saved r8, r10..r13, pr, macl and two locals.
-    GuestFrame frame(36);
     const uint32_t sideOffset = 4 * (side & 0xFF);
-    store<uint32_t>(frame[0], sideOffset);
     const auto team = [&](uint32_t offset) { return load<uint32_t>(context.address + 0x4C + offset); };
     const auto factor = [&] { return op_ftrc(load<float>(team(sideOffset) + kTeamFactor)); };
 
@@ -219,8 +216,6 @@ void goal_crowd_reaction(ContextPointer context, uint32_t side) {
         const int8_t other = static_cast<int8_t>(1 - current);
         const int32_t counterLead = static_cast<int32_t>(record.slot(static_cast<uint32_t>(current)).counter()) -
                                     static_cast<int32_t>(record.slot(static_cast<uint32_t>(other)).counter());
-        store<int32_t>(frame[0], counterLead);
-        store<uint32_t>(frame[4], context.address + 0x4C);
         const float own = static_cast<float>(load<int32_t>(team(4 * static_cast<uint32_t>(current)) + kTeamCount));
         const float theirs = static_cast<float>(load<int32_t>(team(4 * static_cast<uint32_t>(other)) + kTeamCount));
         const int32_t share = static_cast<int32_t>(op_ftrc((own * kPercent) / ((own + theirs) + 1.0f)));

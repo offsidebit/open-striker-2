@@ -104,8 +104,6 @@ void kickoff_start_play(ContextPointer context) {
     constexpr uint32_t kPlayersPerTeam = 11;
     const auto team = [&](uint32_t index) { return load<uint32_t>(context.address + kTeamTable + 4 * index); };
     {
-        // Saved r8..r13, pr and a local.
-        GuestFrame frame(32);
         for (uint32_t i = 0; i < kTeamCount; ++i) call::player_eligible_check(team(i));
         const uint32_t timer = load<uint32_t>(match_state(context) + kStateTimer);
         store<uint32_t>(match_state(context) + kStateTimer, timer - 1);
@@ -121,7 +119,7 @@ void kickoff_start_play(ContextPointer context) {
         }
 
         const MatchRecord record(context);
-        store<uint32_t>(frame[0], record.address());
+        record.address();
         if (record.slot(0).counter() + record.slot(1).counter() == 0 ||
             load<int16_t>(match_state(context) + kStateWord12) == 0) {
             call::snd_play_se_command_3(kKickoffCue);

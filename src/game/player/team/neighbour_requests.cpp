@@ -25,30 +25,27 @@ void ai_request_neighbour_actions(ContextPointer context) {
     constexpr uint32_t kFirstAction = 0x0C1397B0;
     constexpr uint32_t kActionTable[kActionModulus] = {0x0C139680, 0x0C139740, 0x0C1396A0, 0x0C1396C0, 0x0C1396E0};
     constexpr int32_t kNoPartner = -2;
-    constexpr uint32_t kFrameBytes = 40;  // seven saved words and 12 bytes of locals
-    constexpr uint32_t kOffsetSlot = 0, kCountSlot = 4, kSideSlot = 8;
-    const GuestFrame frame(kFrameBytes);
     const uint32_t state = load<uint32_t>(context.address + kCtxState);
     const uint32_t owner = load<uint32_t>(context.address + kCtxPlayers + 4 * load<uint32_t>(state + kStateOwner));
     const int32_t side = load<int8_t>(owner + kPlayerSide);
-    store<uint8_t>(frame[kSideSlot], static_cast<uint8_t>(side));
+    const uint8_t sideSlot = static_cast<uint8_t>(side);
     const uint32_t ownerTeam = load<uint32_t>(owner + kPlayerTeamRecord);
     const int32_t partner = static_cast<int32_t>(load<uint32_t>(ownerTeam + kTeamPartner));
-    store<uint32_t>(frame[kCountSlot], kNeighbours);
+    const uint32_t countSlot = kNeighbours;
     call::player_collect_team_neighbours(kNeighbours, static_cast<uint32_t>(side), 0u, load<float>(owner + kPlayerX),
               load<float>(owner + kPlayerZ));
-    store<uint32_t>(frame[kOffsetSlot], 4 * load<uint8_t>(frame[kSideSlot]));
+    const uint32_t offsetSlot = 4 * sideSlot;
 
     const auto neighbours_left = [&](uint32_t index) {
-        return static_cast<int32_t>(index) < static_cast<int32_t>(load<uint32_t>(frame[kCountSlot]));
+        return static_cast<int32_t>(index) < static_cast<int32_t>(countSlot);
     };
     for (uint32_t index = 1, listOffset = 4; neighbours_left(index); ++index, listOffset += 4) {
-        const uint32_t sideTeam = load<uint32_t>(context.address + kCtxTeams + load<uint32_t>(frame[kOffsetSlot]));
+        const uint32_t sideTeam = load<uint32_t>(context.address + kCtxTeams + offsetSlot);
         const uint32_t mate = load<uint32_t>(sideTeam + kTeamList + listOffset);
         const uint32_t mateTeam =
             load<uint32_t>(load<uint32_t>(context.address + kCtxPlayers + 4 * mate) + kPlayerTeamRecord);
         if (partner != kNoPartner && static_cast<uint32_t>(partner) == mate) continue;
-        const uint32_t team = load<uint32_t>(context.address + kCtxTeams + load<uint32_t>(frame[kOffsetSlot]));
+        const uint32_t team = load<uint32_t>(context.address + kCtxTeams + offsetSlot);
         const int32_t first = load<int8_t>(team + kTeamFirstOfSide);
         if (mate == load<uint32_t>(team + kTeamFirstTable + 4 * static_cast<uint32_t>(first))) {
             call::player_request_action_with_bit(mateTeam, kFirstAction, 0u, 0u);

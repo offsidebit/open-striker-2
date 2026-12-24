@@ -78,10 +78,8 @@ int32_t heading_difference(uint32_t heading, uint32_t step) {
 
 // ai_check_wide_option. Returns 1 when an option was found (and recorded), else 0.
 int32_t check_wide_option(uint32_t step, uint32_t player, ContextPointer context) {
-    constexpr uint32_t kAiLocal = 0;
-    GuestFrame frame(44);  // six saved registers, three saved floats, the return address and the AI record
     const uint32_t team = load<uint32_t>(context.address + kContextTeams + 4 * side(player));
-    store<uint32_t>(frame[kAiLocal], load<uint32_t>(player + kPlayerAi));
+    const uint32_t aiLocal = load<uint32_t>(player + kPlayerAi);
     const float far = -std::fabs(load<float>(player + kPlayerX)) + kHalfLength;
     if (kMinWideZ > std::fabs(load<float>(player + kPlayerZ))) return 0;
     const uint32_t halfCode = load<float>(player + kPlayerX) > 0.0f ? kTeamHalfCodeAhead : kTeamHalfCodeBehind;
@@ -115,7 +113,7 @@ int32_t check_wide_option(uint32_t step, uint32_t player, ContextPointer context
     const float direction = load<float>(team + kTeamDirection);
     const int32_t nearest = call::player_nearest_in_lane(side(player), 1, direction * kHalfLength, 0.0f,
                                                direction * kLaneEndX, 0.0f, 0.0f, kLaneFactor);
-    const uint32_t aiHeading = load<uint16_t>(load<uint32_t>(frame[kAiLocal]) + kAiHeading);
+    const uint32_t aiHeading = load<uint16_t>(aiLocal + kAiHeading);
     uint32_t inward;
     if (load<float>(player + kPlayerZ) > 0.0f) {
         inward = side(player) == 0 ? kInwardPositiveZSide0 : kInwardPositiveZSide1;

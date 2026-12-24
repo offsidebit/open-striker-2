@@ -23,12 +23,7 @@ constexpr uint32_t kPlayerOwner = 0xD00;
 // +382/+383/+385/+386, or the fixed indices +157/+158/+160/+161) and stores the averages of roles 1 and 3, 1 and 0,
 // and 3 and 4 into the three floats `outA`, `outB`, `outC`.
 void team_role_axis_means(uint32_t team, uint32_t outA, uint32_t outB, uint32_t outC, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 36;  // r12, r13, fr13..fr15, pr and three saved arguments
-    const GuestFrame frame(kFrameBytes);
     // The original keeps the three output addresses in its frame across the calls.
-    store<uint32_t>(frame[4], outA);
-    store<uint32_t>(frame[8], outB);
-    store<uint32_t>(frame[0], outC);
 
     const bool fromTables = load<int8_t>(team + kFixedRoles) == 0;
     const auto step = [&](uint32_t role) {

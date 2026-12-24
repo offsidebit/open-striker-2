@@ -14,15 +14,9 @@ constexpr int32_t kRowCount = 3;
 // ai_set_three_rows: hud_draw_team_cell_row(a, b, row, c, d) for rows 0, 1 and 2. The original keeps its four arguments in its
 // frame and reloads them for every call.
 void set_three_rows(uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
-    constexpr uint32_t kLocalC = 0, kLocalA = 4, kLocalB = 8, kLocalD = 12;
-    GuestFrame frame(64);  // two saved registers, the return address and 52 bytes of locals
-    store<uint32_t>(frame[kLocalA], a);
-    store<uint32_t>(frame[kLocalB], b);
-    store<uint32_t>(frame[kLocalC], c);
-    store<uint32_t>(frame[kLocalD], d);
     for (int32_t row = 0; row < kRowCount; ++row) {
-        call::hud_draw_team_cell_row(load<uint32_t>(frame[kLocalA]), load<uint32_t>(frame[kLocalB]), row,
-                                     load<uint32_t>(frame[kLocalC]), load<uint32_t>(frame[kLocalD]));
+        call::hud_draw_team_cell_row(a, b, row,
+                                     c, d);
     }
 }
 

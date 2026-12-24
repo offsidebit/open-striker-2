@@ -94,3 +94,10 @@ code that writes to models.
 
 Still on the old path: blocks that cross the near plane (clipped vertex by vertex), meshes with a colour in every
 vertex, meshes in RAM lists that go on with the face colours of the mesh before, and the bump-mapped ones.
+
+## Stack frames that never leave their function (2026-12-24)
+
+360 of the 914 remaining `GuestFrame` objects were only used by the function that made them. A script turned them into
+C++ variables: words the original stored and never read are gone, a stored parameter is the parameter again, the rest got
+names from what is stored in them. Left are the frames whose address goes to another function (528) and a few whose
+words are read with different widths (10), through a computed offset (9) or without having been written (6).

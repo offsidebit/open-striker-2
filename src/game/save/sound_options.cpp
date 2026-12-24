@@ -78,22 +78,19 @@ void play_voice_entry(int32_t index) {
 // 2 voice; any other kind plays nothing) with the asset loader in plain-wait mode, and then restores its mode. The
 // original keeps the kind and the saved mode in its frame and reads them back from there.
 void play_sound_options_entry(int32_t index, uint32_t kind, uint32_t pad) {
-    constexpr uint32_t kSavedModeSlot = 0, kKindSlot = 4;   // frame words
     uint32_t savedMode = 0;
     {
-        GuestFrame frame(20);   // r13, r12, pr and two local words
-        store<uint32_t>(frame[kKindSlot], kind);
-        store<uint32_t>(frame[kSavedModeSlot], pad);
+        uint32_t modeSlot = pad;
         if (static_cast<uint32_t>(call::input_button_4_free(pad)) == 0) return;
-        store<uint32_t>(frame[kSavedModeSlot], call::asset_wait_mode_get());
+        modeSlot = call::asset_wait_mode_get();
         call::asset_wait_mode_set(kPlainWaits);
-        switch (load<uint32_t>(frame[kKindSlot])) {
+        switch (kind) {
             case kKindTrack: play_track_entry(index); break;
             case kKindEffect: play_effect_entry(index); break;
             case kKindVoice: play_voice_entry(index); break;
             default: break;
         }
-        savedMode = load<uint32_t>(frame[kSavedModeSlot]);
+        savedMode = modeSlot;
     }
     call::asset_wait_mode_set.tail(savedMode);
 }

@@ -34,15 +34,13 @@ int32_t half_toward_zero(int32_t value) { return (value + (value < 0 ? 1 : 0)) >
 // the clock id 28695) or 236/237 into it and the work buffer, binds it with the variant's palette and inserts its
 // entries into the slot table under id, id + 1, ...
 void bind_clock_asset_block(uint32_t variant, uint32_t id) {
-    GuestFrame frame(28);   // r9..r13, pr and the variant at frame[0]
-    store<uint32_t>(frame[0], variant);
     store<uint32_t>(kSlotTableBlock, load<uint32_t>(variant == 0 ? kBlockA : kBlockB));
     store<uint16_t>(kSlotTableId, static_cast<uint16_t>(id));
     const bool clock = id == kClockId;
     call::asset_load(clock ? 238u : 236u, load<uint32_t>(kSlotTableBlock));
     call::asset_load(clock ? 239u : 237u, load<uint32_t>(kAssetWork + kAssetWorkBuffer));
     const uint32_t palette = static_cast<uint32_t>(static_cast<int32_t>(
-        load<int16_t>(load<uint32_t>(frame[0]) * 2 + kAssetWork + kAssetWorkPalettes)));
+        load<int16_t>(variant * 2 + kAssetWork + kAssetWorkPalettes)));
     call::asset_bind_block(load<uint32_t>(kSlotTableBlock), load<uint32_t>(kAssetWork + kAssetWorkBuffer),
               palette);
     uint32_t entry = load<uint32_t>(load<uint32_t>(kSlotTableBlock) + kBlockEntries);

@@ -30,10 +30,9 @@ constexpr uint32_t kUpdateModeBias = 8;                 // the update takes the 
 // configuration becomes the panel side, its asset entry is updated and the counter moves on; the result is 0. On
 // every other frame the result is that of the screen update (0C11EEEC) for mode + 8.
 uint32_t vmu_screen_frame(uint32_t mode) {
-    GuestFrame frame(16);
-    store<uint8_t>(frame[0], static_cast<uint8_t>(mode));
+    const uint8_t keptMode = static_cast<uint8_t>(mode);
     if (load<uint32_t>(kFrameCounter) != 0) {
-        return static_cast<uint32_t>(call::vmu_file_screen_step(static_cast<uint32_t>(load<int8_t>(frame[0])) + kUpdateModeBias));
+        return static_cast<uint32_t>(call::vmu_file_screen_step(static_cast<uint32_t>(static_cast<int8_t>(keptMode)) + kUpdateModeBias));
     }
     call::sprite_layer_clear_flags_all();
     call::asset_group_release_all(kReleasedAssetGroup);

@@ -57,8 +57,7 @@ uint32_t display_word(uint32_t offset) { return load<uint32_t>(kDisplayBlock + o
 // the current one, its state is cleared and the TA is reset and pointed at the slot parity's buffers. Returns the
 // first error, else 0.
 int32_t ta_reinitialise(uint32_t state) {
-    GuestFrame frame(36);   // r8..r14, pr and the state
-    store<uint32_t>(frame[0], state);
+    uint32_t keptState = state;
     uint32_t requests = 2;
     if (state == 1) {
         const uint32_t error = call::gfx_ta_list_setup_full(
@@ -66,7 +65,7 @@ int32_t ta_reinitialise(uint32_t state) {
             display_word(kSetupWords + 12), display_word(kSetupWords + 16));
         if (error != 0) return static_cast<int32_t>(error);
     }
-    if (load<uint32_t>(frame[0]) == 2) {
+    if (keptState == 2) {
         const uint32_t error =
             call::gfx_ta_list_setup_partial(display_word(kSetupWords), display_word(kListSetupWord));
         if (error != 0) return static_cast<int32_t>(error);
@@ -88,10 +87,10 @@ int32_t ta_reinitialise(uint32_t state) {
     store<uint32_t>(kCurrentSlot, load<uint32_t>(kFillingSlot));
     store<uint32_t>(kSlotStates + 4 * load<uint32_t>(kFillingSlot), 0);
     store<uint32_t>(kRenderStartPending, 1);
-    store<uint32_t>(frame[0], load<uint32_t>(kFillingSlot) & 1);
+    keptState = load<uint32_t>(kFillingSlot) & 1;
     call::pvr_write_reg(kSoftReset, 1);
     call::pvr_write_reg(kSoftReset, 0);
-    const uint32_t buffers = kBuffers + kParityBytes * load<uint32_t>(frame[0]);
+    const uint32_t buffers = kBuffers + kParityBytes * keptState;
     call::pvr_write_reg(kTaListBase, load<uint32_t>(buffers + kListBase));
     call::pvr_write_reg(kTaListLimit, load<uint32_t>(buffers + kListLimit));
     call::pvr_write_reg(kTaIspBase, load<uint32_t>(buffers + kIspBase));
@@ -111,12 +110,10 @@ int32_t ta_reinitialise(uint32_t state) {
 // the TA state bits 2048 are set and, when that gives 2816, the TA is re-initialised from the display block.
 // Returns 0, the re-initialisation's result, or 14 (no surface), 15 (format) or 16 (size).
 int32_t ta_bind_render_targets(uint32_t first, uint32_t second, uint32_t custom, uint32_t word) {
-    GuestFrame frame(32);   // r9..r14, pr and `word`
-    store<uint32_t>(frame[0], word);
     if (first == 0 || second == 0) return kErrorNoTarget;
     store<uint32_t>(kDisplayBlock + kFirstTarget, first);
     store<uint32_t>(kDisplayBlock + kSecondTarget, second);
-    store<uint32_t>(kDisplayBlock + kTargetWord, load<uint32_t>(frame[0]));
+    store<uint32_t>(kDisplayBlock + kTargetWord, word);
     store<uint32_t>(kDisplayBlock + kCustomHeight, custom);
     store<uint32_t>(kHoldBase, custom);
     if (static_cast<uint32_t>(call::ta_get_init_state()) != kTaInitialised) {
@@ -149,7 +146,7 @@ int32_t ta_bind_render_targets(uint32_t first, uint32_t second, uint32_t custom,
         call::pvr_write_reg(kFbReadStart2, load<uint32_t>(kReadStart1));
     }
     store<uint32_t>(kPendingVideo, 1);
-    store<uint32_t>(kTargetWordCopy, load<uint32_t>(frame[0]));
+    store<uint32_t>(kTargetWordCopy, word);
     return 0;
 }
 

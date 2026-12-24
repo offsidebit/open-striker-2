@@ -21,8 +21,6 @@ namespace vs2::game::player {
 // team's side bytes +58/+59 (picked by whether the player's z is past a post's 3.318 line) can move the first post's
 // aim (side byte 0) or else the second post's (side byte 1) to that line plus 0.3 times the other post's side.
 void shot_choose_aim(uint32_t record, uint32_t player, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 44;  // four registers, fr15, fr14, fr13, the return address and three locals
-    constexpr uint32_t kLocalFirstPost = 0, kLocalSecondPost = 4, kLocalAi = 8;
     constexpr uint32_t kPlayerTeam = 14, kPlayerOtherTeam = 15;  // s8
     constexpr uint32_t kPlayerAi = 3328, kPlayerX = 1136, kPlayerZ = 1144;
     constexpr uint32_t kTeamFirstPost = 64, kTeamSecondPost = 68, kTeamGoalLine = 752;  // floats
@@ -46,10 +44,11 @@ void shot_choose_aim(uint32_t record, uint32_t player, ContextPointer context) {
     const float kPostLine = float_from_bits(0x4054562D);        // 3.31776
     const float kHalf = 0.5f;
     const MatchContext ctx(context);
-    const GuestFrame frame(kFrameBytes);
+    uint32_t firstPost = 0;
+    uint32_t secondPost = 0;
 
     const uint32_t team = ctx.team(load<int8_t>(player + kPlayerTeam));
-    store<uint32_t>(frame[kLocalAi], load<uint32_t>(player + kPlayerAi));
+    const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     const uint32_t otherTeam = ctx.team(load<int8_t>(player + kPlayerOtherTeam));
     const uint32_t keeper =
         load<uint32_t>(context.address + kContextPlayers + 4 * load<uint32_t>(otherTeam + kTeamFirstListed));
@@ -61,19 +60,19 @@ void shot_choose_aim(uint32_t record, uint32_t player, ContextPointer context) {
         const float postZ = load<float>(team + kTeamFirstPost) * kHalfGoalWidth;
         const float dz = postZ - load<float>(player + kPlayerZ);
         const float dx = load<float>(team + kTeamGoalLine) - load<float>(player + kPlayerX);
-        store<uint32_t>(frame[kLocalFirstPost], angle_to(dx, dz));
+        firstPost = angle_to(dx, dz);
     }
     {
         const float postZ = load<float>(team + kTeamSecondPost) * kHalfGoalWidth;
         const float dz = postZ - load<float>(player + kPlayerZ);
         const float dx = load<float>(team + kTeamGoalLine) - load<float>(player + kPlayerX);
-        store<uint32_t>(frame[kLocalSecondPost], angle_to(dx, dz));
+        secondPost = angle_to(dx, dz);
     }
     const float keeperDz = load<float>(keeper + kPlayerZ) - load<float>(player + kPlayerZ);
     const float keeperDx = load<float>(keeper + kPlayerX) - load<float>(player + kPlayerX);
     const uint32_t keeperAngle = angle_to(keeperDx, keeperDz);
-    const int32_t firstGap = static_cast<int16_t>(load<uint32_t>(frame[kLocalFirstPost]) - keeperAngle);
-    const int32_t secondGap = static_cast<int16_t>(load<uint32_t>(frame[kLocalSecondPost]) - keeperAngle);
+    const int32_t firstGap = static_cast<int16_t>(firstPost - keeperAngle);
+    const int32_t secondGap = static_cast<int16_t>(secondPost - keeperAngle);
     float secondAim = load<float>(team + kTeamSecondPost) * kAimInsidePost;
     float firstAim = load<float>(team + kTeamFirstPost) * kAimInsidePost;
 
@@ -88,7 +87,7 @@ void shot_choose_aim(uint32_t record, uint32_t player, ContextPointer context) {
 
     const uint8_t kind = load<uint8_t>(record + kRecordKind);
     const bool shootingKind = kind == 1 || kind == 2 || kind == 3 || kind == 4 || kind == 5 || kind == 6 || kind == 10;
-    if (shootingKind && load<float>(load<uint32_t>(frame[kLocalAi]) + kAiReach) > kReachNeeded) {
+    if (shootingKind && load<float>(ai + kAiReach) > kReachNeeded) {
         const float firstLine = load<float>(team + kTeamFirstPost) * kPostLine;
         const float secondLine = load<float>(team + kTeamSecondPost) * kPostLine;
         const auto side_byte = [&](float line) {

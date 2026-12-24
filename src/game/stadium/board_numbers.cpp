@@ -194,11 +194,9 @@ void draw_models_26119_26120(uint32_t board, ContextPointer context) {
     const float clockScale = bits(0x3F4CCCCC);        // 0.8
     const float shortStep = bits(0x3F570A3D), longStep = bits(0x3F9EB851);                         // 0.84, 1.24
 
-    GuestFrame frame(32);   // r13..r10, fr15, fr14, pr and the board word
-    store<uint32_t>(frame[0], board);
     if (load<uint32_t>(kBoardShown) != 1) return;
     call::model_draw_index_saved_mtx(kFirstModel);
-    call::stadium_board_draw_scrolled_model(load<uint32_t>(frame[0]), kScrolledModel, 1u, 0u);
+    call::stadium_board_draw_scrolled_model(board, kScrolledModel, 1u, 0u);
     call::model_draw_index_saved_mtx(kThirdModel);
     call::model_draw_index_saved_mtx(kFourthModel);
 

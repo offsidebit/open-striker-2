@@ -61,7 +61,6 @@ uint32_t lead_player(uint32_t team, ContextPointer context) {
 // team-mate player_find_slot_by_probe picks. In any other state: state 9 for the player named at [context +0x10]+0x18
 // while the world clock is below 90, then, unless that player is the lead one, its state 9 or default event.
 void team_queue_lead_events(uint32_t team_index, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 16;  // r12, r13, pr and a slot
     constexpr uint32_t kStateCode = 0x04, kStateProbeEnable = 0xD8;
     constexpr int32_t kProbeState = 8;
     constexpr int32_t kClockLimit = 90;
@@ -91,16 +90,13 @@ void team_queue_lead_events(uint32_t team_index, ContextPointer context) {
     float x, z;
     int32_t found;
     {
-        const GuestFrame frame(kFrameBytes);
         queue_player_state(player, context);
         if (!world_flag_set(context) || load<uint32_t>(match.state() + kStateProbeEnable) != 1) return;
         const uint32_t world = match.world();
-        store<uint32_t>(frame[0], world);  // the original parks the world record in its frame slot
         found = call::player_find_slot_by_probe(player, load<float>(world + kWorldPointX),
                                    load<float>(world + kWorldPointZ));
         if (found == kNone) return;
         const uint32_t reloaded = match.world();
-        store<uint32_t>(frame[0], reloaded);
         z = load<float>(reloaded + kWorldPointZ);
         x = load<float>(reloaded + kWorldPointX);
     }

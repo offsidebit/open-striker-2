@@ -47,8 +47,6 @@ constexpr uint32_t kAllLists = 15;                  // the TA list mask of every
 // The start-up before the frame loop runs: context fields, game_main_init, and the block table. The original runs
 // this part with its return address pushed (4 bytes of stack).
 void start_up(Sh4Ctx& cpu) {
-    GuestFrame savedReturn(4);
-    store<uint32_t>(savedReturn[0], cpu.pr);
     cpu.r[14] = kGameContext;
     store<uint32_t>(kGameContext + kContextScreenRecord, kScreenRecord);
     store<uint32_t>(kGameContext + kContextWorkArea, kGameContext + kWorkAreaOffset);

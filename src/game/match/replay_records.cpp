@@ -80,9 +80,6 @@ void merge_byte(uint32_t address, int32_t bits) {
 // replay_write_kind4_record: on the first frame of a block, writes the kind-4 record.
 void replay_write_kind4_record(ContextPointer context, int32_t frame) {
     if ((static_cast<uint32_t>(frame) & kFramesPerBlockMask) != 0) return;
-    // Saved r10..r13, pr and a word holding `frame`.
-    GuestFrame stack(24);
-    store<int32_t>(stack[0], frame);
     const uint32_t record = call::replay_record_address(kKindTeams, frame);
 
     for (uint32_t i = 0; i < kPlayerCount; ++i) {
@@ -106,9 +103,6 @@ void replay_write_kind4_record(ContextPointer context, int32_t frame) {
 // Returns the second team's selected word (the original leaves it in r0, and
 // callers of its callers read r0).
 uint32_t replay_read_kind4_record(ContextPointer context, int32_t frame) {
-    // Saved r8..r13, pr and a word holding `frame`.
-    GuestFrame stack(32);
-    store<int32_t>(stack[0], frame);
     const uint32_t record = call::replay_record_address(kKindTeams, frame);
 
     for (uint32_t i = 0; i < kPlayerCount; ++i) {
@@ -316,9 +310,6 @@ int32_t delta(uint32_t value, uint32_t keyValue) { return limit(static_cast<int3
 // replay_write_kind1_record: records the ball for `frame`: on even frames its
 // position and the two slots in full, on odd frames the differences.
 void replay_write_kind1_record(ContextPointer context, int32_t frame) {
-    // Saved r11..r13, pr and three locals (the frame first).
-    GuestFrame stack(28);
-    store<int32_t>(stack[0], frame);
     const uint32_t record = call::replay_record_address(kKindBall, frame);
     const bool evenFrame = (static_cast<uint32_t>(frame) & 1) == 0;
 
@@ -357,9 +348,6 @@ void replay_write_kind1_record(ContextPointer context, int32_t frame) {
 void replay_read_kind1_record(int32_t frame, int32_t fraction) {
     constexpr float kFractionScale = 256.0f;
     constexpr int32_t kLastSlot = 21;
-    // Saved r12, r13, fr15, pr and a word holding `fraction`.
-    GuestFrame stack(20);
-    store<int32_t>(stack[0], fraction);
     const uint32_t record = call::replay_record_address(kKindBall, frame);
     const uint32_t next = call::replay_record_address(kKindBall, frame + 2);
     const bool evenFrame = (static_cast<uint32_t>(frame) & 1) == 0;
@@ -420,10 +408,6 @@ void replay_write_kind2_record(ContextPointer context, int32_t frame) {
     const uint32_t subFrame = static_cast<uint32_t>(frame) & 3;
     const bool firstFrame = subFrame == 0;
 
-    // Saved r8..r13, pr and two locals: the frame, then the frame within the record.
-    GuestFrame stack(36);
-    store<int32_t>(stack[0], frame);
-    store<uint32_t>(stack[4], subFrame);
     const uint32_t record = call::replay_record_address(kKindActions, frame);
     const auto matchStateZero = [&] {
         return load<uint32_t>(load<uint32_t>(context.address + kContextState) + kStateWord24) == 0;
@@ -482,12 +466,6 @@ void replay_write_kind3_record(ContextPointer context, int32_t frame) {
     const uint32_t subFrame = static_cast<uint32_t>(frame) & 7;
     const bool firstFrame = subFrame == 0;
 
-    // Saved r12, r13, pr and three locals: the frame, the frame within the
-    // record and whether it is the first.
-    GuestFrame stack(24);
-    store<int32_t>(stack[0], frame);
-    store<uint32_t>(stack[4], subFrame);
-    store<uint32_t>(stack[8], firstFrame ? 1 : 0);
     const uint32_t record = call::replay_record_address(kKindPositions, frame);
 
     if (firstFrame) {
@@ -545,29 +523,20 @@ void replay_read_kind3_record(ContextPointer context, int32_t frame, int32_t fra
     constexpr uint32_t kActionRecordFlags = 25;
     constexpr uint32_t kRiseStart = 152, kPeak = 116, kFallEnd = 156;    // action record floats (action times)
 
-    // Saved r8..r13, fr12..fr15, pr and seven locals.
-    GuestFrame stack(72);
-    store<int32_t>(stack[24], fraction);
     const uint32_t record = call::replay_record_address(kKindPositions, frame);
     const uint32_t next = call::replay_record_address(kKindPositions, frame + 8);
-    store<uint32_t>(stack[16], next);
     const uint32_t subFrame = static_cast<uint32_t>(frame) & 7;
-    store<uint32_t>(stack[20], subFrame);
     const float t =
         (static_cast<float>(static_cast<int32_t>(subFrame)) + static_cast<float>(fraction) / kFractionScale) /
         kFramesPerRecord;
-    store<float>(stack[0], t);
 
     for (uint32_t i = 0; i < kPlayerCount; ++i) {
         const ReplayPlayer player(player_at(context, i));
         if (player.presence() == 0) continue;
         const float x0 = signed_field(record + 4 * i, kPositionX, kPlanarSteps);
-        store<float>(stack[4], x0);
         const float z0 = signed_field(record + 4 * i, kPositionZ, kPlanarSteps);
         const float x1 = signed_field(next + 4 * i, kPositionX, kPlanarSteps);
-        store<float>(stack[8], x1);
         const float z1 = signed_field(next + 4 * i, kPositionZ, kPlanarSteps);
-        store<float>(stack[12], z1);
 
         const uint32_t action = action_record(context, player);
         const float lift = call::ai_kind_height_difference(player.linked() + kKindEntry, player.address());

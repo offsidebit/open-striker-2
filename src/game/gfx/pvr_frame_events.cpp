@@ -139,17 +139,15 @@ void pvr_start_render() {
     constexpr uint32_t kSpgSelect = 0xFFFFFFED, kSpgShadow = 0x0C23A95C;
     constexpr uint32_t kSpgFixedSlot0 = 0x00020000, kSpgOtherSlot = 0x00060000;
     constexpr uint32_t kRenderStart = 0x0C23ABA4, kRenderSlot = 0x0C23A9BC, kRenderStarted = 0x0C23ABB8;
-    constexpr uint32_t kFrameBytes = 36;  // seven saved registers, pr and the parity bit local
-    GuestFrame frame(kFrameBytes);
     for (uint32_t slot = 0; slot < kSlotCount; ++slot) {
         if (load<int32_t>(slot_state_address(slot)) != kListsDone) continue;
         if (load<uint32_t>(kRenderBusy) != 0) continue;
         const uint32_t parity = slot & 1;
-        store<uint32_t>(frame[0], parity + 1);
+        const uint32_t nextParity = parity + 1;
         if (load<uint32_t>(kDummyPending) & (parity + 1)) {
             call::ta_build_region_array(load<uint32_t>(kDummyArgA), load<uint32_t>(kDummyArgB), 0u, 0u, parity,
                                         ~load<uint32_t>(kDummyFlagSource) & 1);
-            const uint32_t done = ~load<uint32_t>(frame[0]);
+            const uint32_t done = ~nextParity;
             store<uint32_t>(kDummyPending, done & load<uint32_t>(kDummyPending) & kDummyParityMask);
         }
         store<uint32_t>(kRenderBusy, 1);
@@ -297,17 +295,12 @@ void pvr_set_tile_regs(uint32_t width, uint32_t height, uint32_t parity) {
     constexpr uint32_t kListInitStart = 0x80000000;
     constexpr uint32_t kBlockSizeCodes = 0x0C23AB0C, kDirection = 0x0C23AB08, kAllocMode = 0x0C23A65C;
     constexpr int32_t kModeWithFifthList = 6;
-    constexpr uint32_t kFrameBytes = 24;  // two saved registers, pr and the three arguments
-    GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[0], width);
-    store<uint32_t>(frame[4], height);
-    store<uint32_t>(frame[8], parity);
     const TaBuffers buffers(kSlotLists + parity * kSlotListBytes);
     call::pvr_write_reg(kOlBase, buffers.list_base());
     call::pvr_write_reg(kOlLimit, buffers.list_limit());
     call::pvr_write_reg(kIspBase, buffers.isp_base());
     call::pvr_write_reg(kIspLimit, buffers.isp_limit());
-    call::pvr_write_reg(kGlobalTileClip, ((load<uint32_t>(frame[4]) - 1) << 16) + load<uint32_t>(frame[0]) - 1);
+    call::pvr_write_reg(kGlobalTileClip, ((height - 1) << 16) + width - 1);
     const auto code = [](uint32_t list) { return load<uint32_t>(kBlockSizeCodes + 4 * list) & 3; };
     uint32_t control = code(0) | code(1) << 4 | code(2) << 8 | code(3) << 12;
     if (load<int32_t>(kAllocMode) == kModeWithFifthList) {

@@ -101,7 +101,6 @@ void hud_draw_unit_row(uint32_t rightSide, uint32_t count, ContextPointer contex
     constexpr int32_t kLeftStart = 4, kRightStart = 74;  // x start in eighths
     constexpr int32_t kStepLeft = 3, kStepRight = -3;
     constexpr uint32_t kSpriteId = 19256;
-    constexpr uint32_t kSavedBytes = 40;  // five saved registers, two floats, return address, MACL, one local
     const float kScale = float_from_bits(0x3B007357);
 
     const int32_t mode = load<int16_t>(load<uint32_t>(context.address + kCtxModeRecord) + kModeValue);
@@ -109,10 +108,8 @@ void hud_draw_unit_row(uint32_t rightSide, uint32_t count, ContextPointer contex
     int32_t n = static_cast<int32_t>(count);
     if (!(n > 0)) return;
     if (n > kMaxCount) n = kMaxCount;
-    const GuestFrame frame(kSavedBytes);
     const int32_t start = rightSide == 0 ? kLeftStart : kRightStart;
     const int32_t step = rightSide == 0 ? kStepLeft : kStepRight;
-    store<uint32_t>(frame[0], static_cast<uint32_t>(start));
     const uint32_t word = call::gd_status_second_word_get();
     // x advances by 8 * step per sprite; y is derived from the engine word.
     int32_t x = 8 * start;

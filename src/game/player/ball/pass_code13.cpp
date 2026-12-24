@@ -60,8 +60,6 @@ int8_t zone_code(uint32_t team, uint32_t player, float scale) {
 // 1.0 (classified 2) or 1.1, times 0.75 when the AI record's mode byte +766 is 5. Records whose descriptor is
 // 0x0C1385A4, and situations that match no preset, are left alone.
 void ball_pass_code13_update(uint32_t ai, uint32_t player, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 44;  // six registers, fr14/fr15, pr and two local words
-    constexpr uint32_t kLocalBand = 0, kLocalAi = 4;
     constexpr int8_t kNoPreset = -1;
     const float kNearZ = float_from_bits(0x41700000);        // 15.0
     const float kZoneScaleA = float_from_bits(0x417BFFFF);   // 15.749999
@@ -76,19 +74,18 @@ void ball_pass_code13_update(uint32_t ai, uint32_t player, ContextPointer contex
     const float kOne = 1.0f;
 
     if (load<uint32_t>(ai + kAction) == kSkipAction) return;
-    const GuestFrame frame(kFrameBytes);
     const MatchContext ctx(context);
     int8_t preset = kNoPreset;
     float cut = 0.0f;
-    store<uint32_t>(frame[kLocalAi], load<uint32_t>(player + kAiRecord));
+    const uint32_t aiKept = load<uint32_t>(player + kAiRecord);
     const uint32_t team = ctx.team(load<int8_t>(player + kTeamIndex));
-    store<uint8_t>(frame[kLocalBand],
-                   static_cast<uint8_t>(static_cast<uint32_t>(call::player_distance_band(team, load<float>(player + kPositionX)))));
+    const uint8_t band = 
+                   static_cast<uint8_t>(static_cast<uint32_t>(call::player_distance_band(team, load<float>(player + kPositionX))));
     const uint32_t action = ai + kAction;
 
     if (classify(player) == 0 && kNearZ > std::fabs(load<float>(player + kPositionZ))) {
         preset = load<uint32_t>(action) == kDescriptorA ? 0 : 1;
-    } else if (load<uint8_t>(frame[kLocalBand]) == 2) {
+    } else if (band == 2) {
         if (zone_code(team, player, kZoneScaleA) == kZoneCode3) {
             preset = load<uint32_t>(action) == kDescriptorA ? 2 : 3;
         } else if (load<uint32_t>(action) == kDescriptorA) {
@@ -112,7 +109,7 @@ void ball_pass_code13_update(uint32_t ai, uint32_t player, ContextPointer contex
 
     float scale = classify(player) == kClassified2 ? kOne : kOtherScale;
     if (preset == kNoPreset) return;
-    scale *= load<uint8_t>(load<uint32_t>(frame[kLocalAi]) + kTeamMode) == kTeamMode5 ? kMode5Scale : kOne;
+    scale *= load<uint8_t>(aiKept + kTeamMode) == kTeamMode5 ? kMode5Scale : kOne;
     const uint32_t pair = kPresetPairs + 8 * static_cast<uint32_t>(static_cast<int32_t>(preset));
     store<float>(ai + kNearDistance, scale * (load<float>(pair) - cut));
     store<float>(ai + kRadius, scale * (load<float>(pair + 4) - cut));

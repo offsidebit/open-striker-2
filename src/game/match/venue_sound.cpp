@@ -20,12 +20,11 @@ void start_class_sounds(uint32_t index) {
     constexpr int32_t kBankFor0And1 = 442, kBankFor2And3 = 441, kBankOther = 440;
     constexpr int32_t kFirstSound = 509, kLastSound = 516;    // class 0..7; the last also for any other class
     {
-        GuestFrame frame(16);    // r12, r13, pr and the byte argument
-        store<uint8_t>(frame[0], static_cast<uint8_t>(index));
+        const uint8_t keptIndex = static_cast<uint8_t>(index);
         call::snd_broadcast_command_10a5(kSilent);
         call::snd_broadcast_command_a6(kSilent);
         call::snd_send_global_10a4(0, 0);
-        const uint32_t key = static_cast<uint8_t>(load<int8_t>(frame[0]));
+        const uint32_t key = static_cast<uint8_t>(static_cast<int8_t>(keptIndex));
         const int32_t bank_class = call::util_lookup_byte_0c(key);
         int32_t bank = kBankOther;
         if (bank_class == 0 || bank_class == 1)

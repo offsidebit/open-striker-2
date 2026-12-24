@@ -149,8 +149,6 @@ void stat_record_goal_time(ContextPointer context, uint32_t side) {
     constexpr uint8_t kModeNotRecorded = 2, kListedGoals = 10, kMaxGoals = 99;
     constexpr uint32_t kFramesPerSecond = 60, kMaxSeconds = 9999;
     constexpr uint32_t kOptionBit = 1;
-    // Saved r8..r13, pr and a local (`side`, later the phase's frames).
-    GuestFrame frame(32);
     const auto record = [&context]() { return load<uint32_t>(context.address + 0x0C); };
     const auto state = [&context]() { return load<uint32_t>(context.address + 0x34); };
     const auto kind = [&]() { return load<uint8_t>(record() + kRecordKind); };
@@ -166,13 +164,11 @@ void stat_record_goal_time(ContextPointer context, uint32_t side) {
         store<uint16_t>(address, static_cast<uint16_t>(load<uint16_t>(address) + seconds));
     };
 
-    store<uint32_t>(frame[0], side);
     if (load<uint8_t>(record() + kRecordMode) == kModeNotRecorded) return;
     const uint32_t entry = team_stat_address(load<uint8_t>(record() + kRecordTeam), side);
 
     {
         const uint32_t frames = phaseFrames();
-        store<uint32_t>(frame[0], frames);
         const uint32_t seconds = game_udiv(frames, kFramesPerSecond);
         switch (kind()) {
             case 0:

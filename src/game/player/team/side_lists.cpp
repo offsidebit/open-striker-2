@@ -23,10 +23,7 @@ void ai_build_side_lists(uint32_t record, ContextPointer context) {
     constexpr uint32_t kRecordLimit = 126, kRecordZeroed = 128, kRecordWord = 140;
     constexpr uint32_t kSides = 2, kSideSlots = 11, kZeroedPerSide = 5, kRowSize = 11;
     constexpr uint32_t kUnlimitedMarker = 12345;
-    constexpr uint32_t kFrameBytes = 44;  // eight saved words and 12 bytes of locals
-    constexpr uint32_t kSlotRecordSlot = 0, kListBaseSlot = 4, kSlotOffsetSlot = 8;
     const SavedMacl savedMacl;  // the original keeps the multiply register across its call
-    const GuestFrame frame(kFrameBytes);
     const uint32_t modeIndex = static_cast<uint8_t>(static_cast<uint32_t>(call::match_mode_setting_column3()));
     const uint32_t modeWord = load<uint32_t>(kModeWords + 4 * modeIndex);
     store<uint8_t>(record + kRecordFlag, 0);
@@ -35,22 +32,22 @@ void ai_build_side_lists(uint32_t record, ContextPointer context) {
     const uint32_t stopAt = unlimited ? kSideSlots : modeWord;
 
     for (uint32_t side = 0; side < kSides; ++side) {
-        store<uint32_t>(frame[kSlotRecordSlot], load<uint32_t>(context.address + kCtxSlotRecords + 4 * side));
-        store<uint32_t>(frame[kSlotOffsetSlot], kSlotSize * side);
-        store<uint32_t>(frame[kListBaseSlot], kSideSlots * side);
+        const uint32_t slotRecordSlot = load<uint32_t>(context.address + kCtxSlotRecords + 4 * side);
+        const uint32_t slotOffsetSlot = kSlotSize * side;
+        const uint32_t listBaseSlot = kSideSlots * side;
         uint32_t kept = 0;
         uint32_t position = 0;
         do {
             const uint32_t slots = load<uint32_t>(context.address + kCtxSlots);
-            const uint32_t descriptor = slots + kSlotsFirst + load<uint32_t>(frame[kSlotOffsetSlot]);
+            const uint32_t descriptor = slots + kSlotsFirst + slotOffsetSlot;
             const int16_t row = load<int8_t>(descriptor + kSlotOrderRow);
             const uint32_t order = kSlotOrders + static_cast<uint32_t>(row * static_cast<int16_t>(kRowSize));
             const uint32_t entry = load<uint8_t>(order + position);
-            const uint32_t player = load<uint32_t>(load<uint32_t>(frame[kSlotRecordSlot]) + 4 + 4 * entry);
+            const uint32_t player = load<uint32_t>(slotRecordSlot + 4 + 4 * entry);
             const uint32_t team =
                 load<uint32_t>(load<uint32_t>(context.address + kCtxPlayers + 4 * player) + kPlayerTeamRecord);
             if (load<int8_t>(team + kTeamExcluded) == 0) {
-                store<uint8_t>(record + kRecordLists + load<uint32_t>(frame[kListBaseSlot]) + kept, player);
+                store<uint8_t>(record + kRecordLists + listBaseSlot + kept, player);
                 ++kept;
                 if (kept == stopAt) break;
             }

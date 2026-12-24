@@ -124,8 +124,6 @@ int32_t vmu_write_fat_with_retry(uint32_t drive_index) {
 // The handle is released in every case but a null one (-256). Returns 0 - also when the drive is not usable - or the
 // directory write's error.
 int32_t vmu_write_dir_entry(uint32_t handle_address, uint32_t restart_progress) {
-    GuestFrame frame(28);  // five saved registers, the return address and the spilled second argument
-    store<uint32_t>(frame[0], restart_progress);
     if (handle_address == 0) return kErrorNoHandle;
     const FileHandle handle(handle_address);
 
@@ -142,7 +140,7 @@ int32_t vmu_write_dir_entry(uint32_t handle_address, uint32_t restart_progress) 
         const uint32_t drive = handle.drive();
         if (handle.mode() == 0) return;
 
-        if (load<uint32_t>(frame[0]) != 0) {
+        if (restart_progress != 0) {
             const DriveRecord record = drive_record(drive);
             record.set_steps_done(1);
             const int32_t kindOffset = static_cast<int16_t>(record.kind() * kKindEntryBytes);

@@ -21,14 +21,12 @@ void player_update_timer_state(uint32_t state, uint32_t player, ContextPointer c
     constexpr uint32_t kCtxSlotRecords = 76, kCtxRows = 92, kCtxMaskA = 60, kCtxMaskB = 64;
     constexpr uint32_t kCtxRecord = 24, kRecordLimit = 84, kCtxWorld = 4, kWorldFlag = 14680;
     constexpr uint32_t kObjectKind = 16, kObjectType = 17, kSlotGate = 120, kRowSize = 44, kRowTable = 0x0C192ED4;
-    constexpr uint32_t kFrameBytes = 20;
     constexpr int32_t kFrameLimit = 25;
     constexpr uint32_t kWaitFrames = 60;
     const float kOne = 1.0f, kBoundary = float_from_bits(0x41200000), kTenth = float_from_bits(0x3DCCCCCC);
     const float kStep = float_from_bits(0x40800000), kMax = float_from_bits(0x42C80000);
     const SavedMacl savedMacl;
     const MatchContext ctx(context);
-    const GuestFrame frame(kFrameBytes);
     const uint32_t team = load<uint32_t>(player + kPlayerTeamRecord);
     const uint32_t object = load<uint32_t>(
         ctx.object_array() + 4 * static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(player + kPlayerId))));
@@ -39,13 +37,13 @@ void player_update_timer_state(uint32_t state, uint32_t player, ContextPointer c
     if (load<uint32_t>(state + kStateFlag) == 1) {
         const uint8_t mode = load<uint8_t>(team + kTeamMode);
         if (mode == 2) {
-            store<uint8_t>(frame[0], load<uint8_t>(object + kObjectType));
+            const uint8_t objectType = load<uint8_t>(object + kObjectType);
             const uint32_t object_kind = load<uint8_t>(object + kObjectKind);
             const uint32_t slot = load<uint32_t>(context.address + kCtxSlotRecords + 4 * slot_index);
             if (load<uint32_t>(slot + kSlotGate) == 0) {
                 first = kOne > load<float>(state + kStateCharge) ? 1 : 0;
             } else {
-                const uint32_t type = load<uint8_t>(frame[0]);
+                const uint32_t type = objectType;
                 if (type == 50 || object_kind == 13 || type == 54 || object_kind == 15) {
                     const float charge = load<float>(state + kStateCharge);
                     const float limit = load<float>(load<uint32_t>(context.address + kCtxRecord) + kRecordLimit);

@@ -138,10 +138,7 @@ int32_t vmu_slot_check_find_entry(uint32_t drive, uint32_t name) {
 // record's +24 index) and puts the first file entry's name into `out`. The index counts the entries passed and ends
 // one past the one found. Returns 0, -251 when there is none, or the drive check's error.
 int32_t vmu_slot_first_file_name(uint32_t drive, uint32_t out) {
-    GuestFrame frame(24);   // r12..r14, pr and 8 bytes of locals
-    store<uint32_t>(frame[0], out);
     const uint32_t offset = record_offset(drive);
-    store<uint32_t>(frame[4], offset);
     const DriveRecord record(kDriveRecords + offset);
     const int32_t status = check_drive(drive, record);
     if (status != 0) return status;
@@ -150,7 +147,7 @@ int32_t vmu_slot_first_file_name(uint32_t drive, uint32_t out) {
     const uint32_t first = call::vmu_slot_addr(drive, 0u);
     const Walk walk = find_file_entry(kDriveRecords + offset, first, 0, false, 0x0C034894);
     if (!walk.found) return kErrorNoEntry;
-    copy_name(load<uint32_t>(frame[0]), walk.entry, 0x0C0348F8);
+    copy_name(out, walk.entry, 0x0C0348F8);
     store<uint32_t>(scanIndex, load<uint32_t>(scanIndex) + 1);
     return 0;
 }
@@ -159,10 +156,7 @@ int32_t vmu_slot_first_file_name(uint32_t drive, uint32_t out) {
 // drive record's index, which it counts before examining each entry, and puts the next file entry's name into `out`.
 // Returns 0, -251 when there is none, or the drive check's error.
 int32_t vmu_slot_next_file_name(uint32_t drive, uint32_t out) {
-    GuestFrame frame(24);   // r11, r13, r14, pr and 8 bytes of locals
-    store<uint32_t>(frame[0], out);
     const uint32_t offset = record_offset(drive);
-    store<uint32_t>(frame[4], offset);
     const DriveRecord record(kDriveRecords + offset);
     const int32_t status = check_drive(drive, record);
     if (status != 0) return status;
@@ -170,7 +164,7 @@ int32_t vmu_slot_next_file_name(uint32_t drive, uint32_t out) {
     const uint32_t first = call::vmu_slot_addr(drive, load<uint32_t>(scanIndex));
     const Walk walk = find_file_entry(kDriveRecords + offset, first, load<uint32_t>(scanIndex), true, 0x0C034994);
     if (!walk.found) return kErrorNoEntry;
-    copy_name(load<uint32_t>(frame[0]), walk.entry, 0x0C0349D0);
+    copy_name(out, walk.entry, 0x0C0349D0);
     return 0;
 }
 
@@ -179,9 +173,7 @@ int32_t vmu_slot_next_file_name(uint32_t drive, uint32_t out) {
 // 0 (also when the card is not ready), or the error of a read. A read that reports -65536 sets the drive's word of
 // 0C1B53A8; when all three reads went through the three bytes are set.
 int32_t vmu_read_drive_blocks_dispatch(uint32_t drive) {
-    GuestFrame frame(20);   // r12..r14, pr and the saved drive index * 4
     const uint32_t flagSlot = drive << 2;
-    store<uint32_t>(frame[0], flagSlot);
     const uint32_t record = kDriveRecords + record_offset(drive);
     int32_t status;
     store<uint32_t>(kBlockReadFlags + flagSlot, 0);
@@ -202,7 +194,7 @@ int32_t vmu_read_drive_blocks_dispatch(uint32_t drive) {
     return 0;
 failed:
     if (status != kErrorNoData) return status;
-    store<uint32_t>(kBlockReadFlags + load<uint32_t>(frame[0]), 1);
+    store<uint32_t>(kBlockReadFlags + flagSlot, 1);
     return 0;
 }
 

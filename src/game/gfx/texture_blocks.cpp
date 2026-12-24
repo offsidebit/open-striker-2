@@ -97,8 +97,6 @@ void tex_slot_clear(int32_t index) {
 int32_t tex_bank_alloc_block(uint32_t bank_index, int32_t size, uint32_t owner) {
     constexpr int32_t kAlignment = 32;
     constexpr int32_t kNoMemory = 3;
-    constexpr uint32_t kFrameBytes = 36;  // seven saved registers, pr and one local
-    GuestFrame frame(kFrameBytes);
     // The remainder as C computes it (negative for a negative size).
     const int32_t remainder = size >= 0 ? (size & (kAlignment - 1)) : -((-size) & (kAlignment - 1));
     if (remainder != 0) size += kAlignment - remainder;
@@ -131,7 +129,7 @@ int32_t tex_bank_alloc_block(uint32_t bank_index, int32_t size, uint32_t owner) 
     block.set_size(size);
     free_block.set_size(free_block.size() - size);
     free_block.set_start(free_block.start() + static_cast<uint32_t>(size));
-    store<uint32_t>(frame[0], bank.address());
+    bank.address();
     call::util_list_insert_front(bank.used_head(), bank.used_tail(), record);
     give_block(block, owner);
     mark_allocated(block, bank_index);
@@ -147,8 +145,6 @@ int32_t tex_bank_alloc_kind_block(uint32_t bank_index, int32_t size, uint32_t ow
     constexpr int32_t kAlignment = 32;
     constexpr int32_t kNoMemory = 3;
     constexpr int16_t kKindAt28 = 8, kKindAtStart = 0x2000;  // also the block flags they set
-    constexpr uint32_t kFrameBytes = 36;  // seven saved registers, pr and one local
-    GuestFrame frame(kFrameBytes);
     const int32_t remainder = size >= 0 ? (size & (kAlignment - 1)) : -((-size) & (kAlignment - 1));
     if (remainder != 0) size += kAlignment - remainder;
     const Bank bank = bank_at(bank_index);
@@ -196,8 +192,8 @@ int32_t tex_bank_alloc_kind_block(uint32_t bank_index, int32_t size, uint32_t ow
     block.set_size(size);
     free_block.set_size(free_block.size() - size);
     free_block.set_start(free_block.start() + static_cast<uint32_t>(size));
-    store<uint32_t>(frame[0], bank.address());
-    call::util_list_insert_front(load<uint32_t>(frame[0]), bank.used_tail(), record);
+    const uint32_t addressKept = bank.address();
+    call::util_list_insert_front(addressKept, bank.used_tail(), record);
     if (!give_by_kind(block)) return kNoMemory;
     block.set_flags(block.flags() | kBlockAllocated);
     bank.set_free_bytes(bank.free_bytes() - block.size());
@@ -208,8 +204,6 @@ int32_t tex_bank_alloc_kind_block(uint32_t bank_index, int32_t size, uint32_t ow
 // to the free byte count, then merges it with every adjacent free block (the merged-away record is released).
 // Returns 0.
 int32_t tex_bank_free_block(uint32_t bank_index, uint32_t block_address) {
-    constexpr uint32_t kFrameBytes = 32;  // six saved registers, pr and one local
-    GuestFrame frame(kFrameBytes);
     Block block(block_address);
     block.set_flags(block.flags() & static_cast<uint16_t>(~kBlockAllocated));
     const Bank bank = bank_at(bank_index);
@@ -230,7 +224,7 @@ int32_t tex_bank_free_block(uint32_t bank_index, uint32_t block_address) {
         block = merged;
         neighbour = adjacent_free_block(bank, block);
     }
-    store<uint32_t>(frame[0], bank.address());
+    bank.address();
     call::util_list_insert_front(bank.free_head(), bank.free_tail(), block.address());
     return 0;
 }

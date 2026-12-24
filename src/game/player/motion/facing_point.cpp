@@ -19,7 +19,6 @@ namespace vs2::game::player {
 // the reverse of the direction from the record's position (+0x00, +0x08) to its point ahead (+0x18, +0x20). The point
 // ahead is then set to the position plus (sin, cos) of the heading.
 void motion_record_update_facing(uint32_t record, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 40;  // r11..r13, pr and six local words
     constexpr uint32_t kStateOwner = 0xB0;         // word of the match state: a player number
     constexpr uint32_t kWorldTracked = 0x3898;     // pointer in the world record
     constexpr uint32_t kTrackedX = 0x08, kTrackedZ = 0x10;
@@ -31,7 +30,6 @@ void motion_record_update_facing(uint32_t record, ContextPointer context) {
     constexpr uint32_t kRecordAction = 0xCC, kRecordStance = 0xCD;  // u8
     constexpr uint32_t kHalfTurn = 0x8000;
 
-    const GuestFrame frame(kFrameBytes);
     const MatchContext match(context);
     const uint32_t owner = match.player(static_cast<int32_t>(load<uint32_t>(match.state() + kStateOwner)));
     const uint8_t stance = load<uint8_t>(record + kRecordStance);
@@ -41,9 +39,7 @@ void motion_record_update_facing(uint32_t record, ContextPointer context) {
     uint32_t heading;
     if (action == 1) {
         const uint32_t world = match.world();
-        store<uint32_t>(frame[12], world);  // locals the original keeps in its frame
         const uint32_t tracked = load<uint32_t>(world + kWorldTracked);
-        store<uint32_t>(frame[0], tracked);
         const float dz = load<float>(tracked + kTrackedZ) - load<float>(owner + kPlayerZ);
         const float dx = load<float>(tracked + kTrackedX) - load<float>(owner + kPlayerX);
         heading = static_cast<uint16_t>(direction(dx, dz));

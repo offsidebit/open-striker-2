@@ -52,10 +52,8 @@ constexpr uint32_t kSecondHandler = 0x0C1223CA;
 // Sets the interrupt mask from the argument, then writes the cache control
 // register with the enable bit forced on and sets bit 3 in a second write.
 void cpu_write_ccr(uint32_t value) {
-    GuestFrame frame(8);
-    store<uint32_t>(frame[0], value);
     call::cpu_invalidate_operand_cache();
-    const uint32_t first = (load<uint32_t>(frame[0]) & ~kCacheEnableBit) | kCacheEnableBit;
+    const uint32_t first = (value & ~kCacheEnableBit) | kCacheEnableBit;
     store<uint32_t>(kCacheControlRegister, first);
     const uint32_t second = (load<uint32_t>(kCacheControlRegister) & ~kCacheSecondBit) | kCacheSecondBit;
     store<uint32_t>(kCacheControlRegister, second);
@@ -81,8 +79,6 @@ uint32_t slot_is_not_busy(uint32_t slot) {
 // drive error code, which is also stored: ready -> 0; not ready and unknown
 // states -> 9; state 2 -> 9 when the argument is 1, otherwise 26.
 uint32_t map_drive_status_to_error(uint32_t mode) {
-    GuestFrame frame(16);
-    store<uint32_t>(frame[0], mode);
     uint32_t error = kErrorNotReady;
     const uint32_t status = call::sys_combined_drive_status();
     if (status == kDriveStatusReady) {
@@ -90,7 +86,7 @@ uint32_t map_drive_status_to_error(uint32_t mode) {
     } else if (status == kDriveStatusNotReady) {
         error = kErrorNotReady;
     } else if (status == kDriveStatusDisc) {
-        error = load<uint32_t>(frame[0]) == 1 ? kErrorNotReady : kErrorOpenTray;
+        error = mode == 1 ? kErrorNotReady : kErrorOpenTray;
     }
     store<uint32_t>(kDriveErrorCode, error);
     return error;
@@ -99,11 +95,9 @@ uint32_t map_drive_status_to_error(uint32_t mode) {
 // Combines the port D state with the BIOS status: 1 when port D bits 8-9 are
 // zero, otherwise 2 for BIOS status 1 or 3 and 0 for the other statuses.
 uint32_t combined_drive_status() {
-    GuestFrame frame(8);
     const uint32_t port_bits = call::engine_port_d_bits_8_9();
-    store<uint32_t>(frame[0], port_bits);
     const uint32_t status = static_cast<uint32_t>(call::sys_info_digit_index());
-    if (load<uint32_t>(frame[0]) == 0) return 1;
+    if (port_bits == 0) return 1;
     switch (status) {
         case 1:
         case 3: return 2;
@@ -152,9 +146,7 @@ void get_clock_year_month_day(uint32_t year_out, uint32_t month_out, uint32_t da
 // Two chained TA-guarded calls: the first one's result becomes the fourth
 // argument of the second (which also gets the fixed buffer address).
 uint32_t ta_guarded_pair(uint32_t first, uint32_t second) {
-    GuestFrame frame(16);
     const uint32_t result = static_cast<uint32_t>(call::vmu_next_entry_unless_busy(first, second));
-    store<uint32_t>(frame[8], result);
     return static_cast<uint32_t>(call::vmu_begin_operation_11(first, second, kTaBuffer, result));
 }
 

@@ -27,13 +27,11 @@ constexpr uint32_t kFixedIndex = 210;
 // type byte is 16 - and stores in the play block's +132 the table 0C12BD94 entry for the code's index, or 210
 // while the block's +136 is 1 or more. Returns the code. (The first argument is not used.)
 int32_t pick_action_code_store_index(uint32_t /*unused*/, uint32_t player, uint32_t other, ContextPointer context) {
-    GuestFrame frame(20);   // r8, r12, r13, pr and `other`
-    store<uint32_t>(frame[0], other);
     const uint32_t typeTable = load<uint32_t>(context.address + kContextTypeTable);
     const uint32_t entry = load<uint32_t>(typeTable + 4 * static_cast<uint32_t>(load<int16_t>(player + kPlayerId)));
     const uint32_t type = load<uint8_t>(entry + kTypeByte);
     const int32_t code =
-        call_game<int32_t>(type == kAngleType ? kPickByAngle : kPickCode, player, load<uint32_t>(frame[0]));
+        call_game<int32_t>(type == kAngleType ? kPickByAngle : kPickCode, player, other);
     const uint32_t play = load<uint32_t>(context.address + kContextPlayBlock);
     if (load<int8_t>(play + kPlayCount) >= 1) {
         store<uint32_t>(play + kPlayActionIndex, kFixedIndex);

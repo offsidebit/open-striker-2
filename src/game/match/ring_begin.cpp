@@ -39,7 +39,6 @@ constexpr uint32_t kLogEntrySize = 20;
 constexpr uint32_t kSampleAngleX = 0, kSampleAngleY = 2, kSampleAngleZ = 4, kSamplePosition = 8;
 constexpr uint8_t kStateNoEvents = 2;
 
-constexpr uint32_t kSavedBytes = 12, kLocalBytes = 12;    // r12, r13, pr; then y, z, x
 
 // The previous sample's position becomes the object's previous position (the pointer re-read for every axis).
 void take_previous_position(uint32_t ring) {
@@ -56,10 +55,6 @@ uint32_t current_sample_angle(uint32_t ring, uint32_t offset) {
 
 // Everything up to the event handling; false when the state byte says to skip it.
 bool restart(uint32_t ring, float x, float y, float z) {
-    GuestFrame frame(kSavedBytes + kLocalBytes);
-    store<float>(frame[8], x);
-    store<float>(frame[0], y);
-    store<float>(frame[4], z);
 
     store<uint32_t>(ring + kMarkCopy, load<uint32_t>(ring + kMark));
     store<uint32_t>(ring + kRestartCount, load<uint32_t>(ring + kRestartCount) + 1);
@@ -88,9 +83,9 @@ bool restart(uint32_t ring, float x, float y, float z) {
     }
 
     call::match_ring_reset_events(ring);
-    store<float>(ring + kPosition, load<float>(frame[8]));
-    store<float>(ring + kPosition + 4, load<float>(frame[0]));
-    store<float>(ring + kPosition + 8, load<float>(frame[4]));
+    store<float>(ring + kPosition, x);
+    store<float>(ring + kPosition + 4, y);
+    store<float>(ring + kPosition + 8, z);
     call::match_step_moving_object(ring);
     call::match_ring_record_sample(ring);
     return load<uint8_t>(ring + kState) != kStateNoEvents;

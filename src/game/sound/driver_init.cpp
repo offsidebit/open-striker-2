@@ -39,13 +39,10 @@ void sound_system_init(uint32_t parameter_c, uint32_t parameter_a, uint32_t para
     uint32_t failed_code = 0;
     uint32_t failed_address = 0;
     {
-        GuestFrame frame(16);  // saved register, return address and two locals
-        store<uint32_t>(frame[4], load_argument);
         store<uint32_t>(kParameterA, parameter_a);
         store<uint32_t>(kParameterB, parameter_b);
         store<uint32_t>(kParameterC, parameter_c);
         store<uint32_t>(kCounter, 0);
-        store<uint32_t>(frame[0], kVoiceTable);
         for (uint32_t record = kVoiceTable; record < kVoiceTable + kVoiceTableBytes; record += kVoiceRecordBytes) {
             store<int32_t>(record, kFreeVoice);
             for (uint32_t i = 0; i < kVoiceClearBytes; ++i) store<uint8_t>(record + kVoiceClearOffset + i, 0);

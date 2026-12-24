@@ -100,29 +100,21 @@ constexpr uint32_t kFrameHookTable = 0x0C129AF0;     // word: the table the poll
 uint32_t sys_peripheral_system_start(uint32_t a, uint32_t b, uint32_t slotOperation, uint32_t readyCallback) {
     Sh4Ctx& cpu = g_cpu;
     const uint32_t savedMask = interrupt_mask();
-    GuestFrame frame(28);  // r14, pr, the saved mask, then the four arguments
-    store<uint32_t>(frame[24], cpu.r[14]);
-    store<uint32_t>(frame[20], cpu.pr);
-    store<uint32_t>(frame[12], a);
-    store<uint32_t>(frame[4], b);
-    store<uint32_t>(frame[8], slotOperation);
-    store<uint32_t>(frame[0], readyCallback);
-    store<uint32_t>(frame[16], savedMask);
     set_interrupt_mask(15);
-    store<uint32_t>(kUseSlotOperation, load<uint32_t>(frame[8]));
+    store<uint32_t>(kUseSlotOperation, slotOperation);
     for (uint32_t word = 0; word < 4; ++word) store<uint32_t>(kPeripheralWords + 4 * word, 0);
     // The port tasks record the scratch registers and the return address of this call, so they are the original's.
     cpu.r[1] = kPeripheralWords + 8;
     cpu.r[3] = kPeripheralWords + 12;
     cpu.r[2] = kVmuPortTasksStart;
-    call_game_returning_to(0x0C0227C8, kVmuPortTasksStart, load<uint32_t>(frame[4]));
-    const uint32_t result = call::vmu_init_handler_table(load<uint32_t>(frame[12]),
-                                                load<uint32_t>(frame[4]), load<uint32_t>(frame[8]));
+    call_game_returning_to(0x0C0227C8, kVmuPortTasksStart, b);
+    const uint32_t result = call::vmu_init_handler_table(a,
+                                                b, slotOperation);
     LentRegister held(14, result);
     call::util_store_word_idx(load<uint32_t>(kFrameHookTable), kHotplugPoll);
-    if (result == 0 && load<uint32_t>(frame[0]) != 0) call_game(load<uint32_t>(frame[0]));
+    if (result == 0 && readyCallback != 0) call_game(readyCallback);
     store<uint32_t>(kHotplugEnabled, 1);
-    set_interrupt_mask(load<uint32_t>(frame[16]));
+    set_interrupt_mask(savedMask);
     return result;
 }
 

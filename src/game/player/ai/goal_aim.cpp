@@ -34,11 +34,10 @@ uint32_t post_angle(uint32_t ctx, float dx, float dz) {
 // ai_heading_on_goal @0C062F7A: 1 when the heading of `ai` (offset by the team) aims into the goal for `player`, else 0.
 int32_t heading_on_goal(uint32_t ai, uint32_t player, ContextPointer context) {
     const uint32_t ctx = context.address;
-    GuestFrame frame(36);  // three saved registers, three floats, the return address and two local words
     const uint32_t team = load<uint32_t>(ctx + kContextTeams + 4 * load<int8_t>(player + kPlayerTeam));
     const uint32_t heading =
         load<uint32_t>(ai + kAiHeading) + static_cast<uint32_t>(load<int16_t>(team + kTeamHeadingOffset));
-    store<uint16_t>(frame[0], static_cast<uint16_t>(heading));
+    const uint16_t keptHeading = static_cast<uint16_t>(heading);
 
     const float x =
         load<int8_t>(team + kTeamMirrored) == 0 ? load<float>(player + kPlayerX) : -load<float>(player + kPlayerX);
@@ -46,10 +45,10 @@ int32_t heading_on_goal(uint32_t ai, uint32_t player, ContextPointer context) {
         load<int8_t>(team + kTeamMirrored) == 0 ? load<float>(player + kPlayerZ) : -load<float>(player + kPlayerZ);
     const float toLine = kGoalLineX - x;
     const uint32_t nearPost = post_angle(ctx, toLine, -kPostZ - z);
-    store<uint16_t>(frame[4], static_cast<uint16_t>(nearPost));
+    const uint16_t keptNearPost = static_cast<uint16_t>(nearPost);
     const uint32_t farPost = post_angle(ctx, toLine, kPostZ - z);
 
-    const int32_t h = load<uint16_t>(frame[0]);
+    const int32_t h = keptHeading;
     const int8_t flag = load<float>(player + kPlayerZ) > 0.0f ? load<int8_t>(team + kTeamFlagUpper)
                                                               : load<int8_t>(team + kTeamFlagLower);
     if (flag == 0) {
@@ -63,7 +62,7 @@ int32_t heading_on_goal(uint32_t ai, uint32_t player, ContextPointer context) {
     if (!(h >= 36863) && h >= 20479) return 1;
     if (h > 20479) return 0;
     if (!(h > 12287)) return 0;
-    if (static_cast<int32_t>(load<uint16_t>(frame[4])) > 24575) return 0;
+    if (static_cast<int32_t>(keptNearPost) > 24575) return 0;
     return 1;
 }
 

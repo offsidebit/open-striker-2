@@ -138,11 +138,9 @@ void follow_state_step(uint32_t self, float value, uint32_t holdTime, uint32_t b
 // of the original's frame (two saved words and one local).
 void follow_target_step(uint32_t self, float limit) {
     {
-        const GuestFrame frame(12);
-        store<float>(frame[0], limit);
         call::camera_classify_target(self);
         call::camera_smooth_follow(self, kFollowRate);
-        call::player_step_toward_target_limited(self, load<float>(frame[0]));
+        call::player_step_toward_target_limited(self, limit);
     }
     call::player_update_movement.tail(self);
 }

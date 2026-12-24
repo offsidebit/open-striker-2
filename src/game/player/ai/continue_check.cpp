@@ -52,9 +52,8 @@ int32_t ai_continue_check(uint32_t record, ContextPointer context) {
     constexpr int32_t kNoPlayer = -2;
 
     // Three saved registers, the return address and the word that holds the partner record.
-    GuestFrame frame(20);
     const uint32_t actor = load<uint32_t>(record + kRecordActor);
-    store<uint32_t>(frame[0], load<uint32_t>(record + kRecordPartner));
+    const uint32_t partner = load<uint32_t>(record + kRecordPartner);
     const int32_t team_index = load<int8_t>(actor + kPlayerTeamIndex);
     const uint32_t team = load<uint32_t>(context.address + kContextTeams + 4 * static_cast<uint32_t>(team_index));
     const int32_t number = load<int8_t>(actor + kPlayerNumber);
@@ -63,7 +62,7 @@ int32_t ai_continue_check(uint32_t record, ContextPointer context) {
                                                          load<uint32_t>(team + kTeamCurrent)));
     if (preferred != load<int8_t>(actor + kPlayerNumber)) return 1;
 
-    bool near_test = (load<uint32_t>(load<uint32_t>(frame[0]) + kPartnerFlags) & kPartnerFlagNear) != 0;
+    bool near_test = (load<uint32_t>(partner + kPartnerFlags) & kPartnerFlagNear) != 0;
     if (!near_test) {
         const uint32_t world = load<uint32_t>(context.address + kContextWorld);
         near_test = load<uint32_t>(world + kWorldOwner) ==

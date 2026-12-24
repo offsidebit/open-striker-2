@@ -37,29 +37,24 @@ uint32_t server() { return load<uint32_t>(kServerPointer); }
 // returned.
 int32_t file_ctx_init(uint32_t maxOpenFiles, uint32_t block, uint32_t nodeValue, uint32_t node, uint32_t fifth) {
     {
-        GuestFrame frame(40);   // r8, r12..r14, pr and five locals
         // The mount routine reads the block word at frame[0] from its own frame without writing it, so it is kept
         // exactly where the original stores it.
-        store<uint32_t>(frame[4], maxOpenFiles);
-        store<uint32_t>(frame[0], block);
-        store<uint32_t>(frame[16], nodeValue);
-        store<uint32_t>(frame[12], node);
         const uint32_t current = server();
         if (current != 0 && load<int16_t>(current + kInstalled) == 1) return 0;
-        if (load<uint32_t>(frame[0]) & kAlignmentMask) return kErrorUnaligned;
+        if (block & kAlignmentMask) return kErrorUnaligned;
         const uint32_t handlers = call::util_get_ptr_table();
         // Handler entry 0 (gd_bios_call_3_ret1, into the GD BIOS) takes no arguments; the original still
         // has the server pointer in r4.
         call_game(load<uint32_t>(handlers), current);
 
-        store<uint32_t>(frame[8], (get_sr(&g_cpu) >> kInterruptMaskShift) & 15);
+        const uint32_t interruptMask = (get_sr(&g_cpu) >> kInterruptMaskShift) & 15;
         set_sr(&g_cpu, (get_sr(&g_cpu) & ~kInterruptMaskBits) | kInterruptMaskBits);
-        store<uint32_t>(kServerPointer, load<uint32_t>(frame[0]));
-        store<uint16_t>(load<uint32_t>(frame[0]) + kInstalled, 0);
+        store<uint32_t>(kServerPointer, block);
+        store<uint16_t>(block + kInstalled, 0);
         store<uint32_t>(server() + kWord32, 0);
-        store<uint32_t>(server() + kMaxOpenFiles, load<uint32_t>(frame[4]));
+        store<uint32_t>(server() + kMaxOpenFiles, maxOpenFiles);
         const uint32_t nodeWord = server() + kNode;
-        store<uint32_t>(nodeWord, call::engine_file_node_init(load<uint32_t>(frame[12]), load<uint32_t>(frame[16])));
+        store<uint32_t>(nodeWord, call::engine_file_node_init(node, nodeValue));
         store<uint32_t>(server() + kHandlers, handlers);
         store<uint32_t>(server() + kCurrentRequest, 0);
         store<uint16_t>(server() + kHalf58, 0);
@@ -76,7 +71,7 @@ int32_t file_ctx_init(uint32_t maxOpenFiles, uint32_t block, uint32_t nodeValue,
         store<uint32_t>(server() + kSharedRequest, server() + kRequests);
         store<uint32_t>(server() + kSecondRequest, server() + kRequests + kRequestBytes);
         call::file_req_init(load<uint32_t>(server() + kSharedRequest), 0, 0, 0);
-        set_sr(&g_cpu, (get_sr(&g_cpu) & ~kInterruptMaskBits) | (load<uint32_t>(frame[8]) & 15) << kInterruptMaskShift);
+        set_sr(&g_cpu, (get_sr(&g_cpu) & ~kInterruptMaskBits) | (interruptMask & 15) << kInterruptMaskShift);
     }
     return call::gdfs_init_mount_disc_and_load_root_directory.tail();
 }

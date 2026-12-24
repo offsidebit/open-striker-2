@@ -142,9 +142,8 @@ uint32_t irq_dispatch_holly_status() {
     constexpr Source kNormalSources[] = {{0x1000, 2},  {0x2000, 3},  {0x4000, 4},  {0x8000, 5},
                                          {0x10000, 6}, {0x20000, 7}, {0x40000, 8}};
     constexpr Source kExternalSources[] = {{1, 9}, {2, 10}, {4, 11}, {8, 12}};
-    GuestFrame frame(16);   // r13, r14, return address and the saved level
     store<uint32_t>(kEventBefore, load<uint32_t>(kEventCode));
-    store<uint32_t>(frame[0], interrupt_mask());
+    const uint32_t interruptMask = interrupt_mask();
     set_interrupt_mask(kHandlerLevel);
     const uint32_t external = load<uint32_t>(kExternalStatus);
     const uint32_t normal = load<uint32_t>(kNormalStatus);
@@ -155,7 +154,7 @@ uint32_t irq_dispatch_holly_status() {
     for (const Source& source : kExternalSources) {
         if (external & source.bit) call::util_cb_run_list(source.list);
     }
-    set_interrupt_mask(load<uint32_t>(frame[0]) & 15);
+    set_interrupt_mask(interruptMask & 15);
     store<uint32_t>(kEventAfter, load<uint32_t>(kEventCode));
     return 0;
 }

@@ -103,8 +103,7 @@ void menu_draw_step(ContextPointer context) {
     int32_t tailArgument = 0;
     {
         const SavedMacl savedMacl;
-        GuestFrame frame(24);   // r13, fr15, fr14, pr, macl and one local word
-        store<uint32_t>(frame[0], match_state(context));
+        match_state(context);
         const uint32_t timer = load<uint32_t>(match_state(context) + kStateTimer);
         const float squared = static_cast<float>(static_cast<int32_t>(multiply_32(timer, timer)));
         float alpha = squared / 144.0f / 2.0f + 0.5f;
@@ -334,7 +333,6 @@ void menu_cursor_step(ContextPointer context) {
     constexpr float kHintY = 424.0f, kHintDepth = 0x1.0385c4p-9f, kTitleY = 32.0f, kCell = 8.0f;
     const SavedMacl savedMacl;
     const SavedCalleeSavedFloats savedFloats;
-    GuestFrame frame(60);   // r8..r13, fr12..fr15, pr, macl and three local words
     // The original keeps its values in r8..r13 and fr12..fr15 across its calls; the callees save those registers on
     // the stack, where the values stay after they return. They are mirrored here at each call.
     Sh4Ctx& cpu = g_cpu;
@@ -356,13 +354,12 @@ void menu_cursor_step(ContextPointer context) {
         }
     }
     const int32_t page = choice() == 6 ? 6 : game_mod(choice(), 7);
-    store<int32_t>(frame[4], page);
+    uint32_t keptPage = static_cast<uint32_t>( page);
     const uint32_t rows = load<uint8_t>(kRowCounts + static_cast<uint32_t>(page));
     const uint32_t portBits = static_cast<uint32_t>(port + 1);
-    store<uint32_t>(frame[0], portBits);
     const auto repeat_mask = [&]() {
-        const uint32_t low = multiply_32(load<uint32_t>(frame[0]) & 1, 240);
-        return low | multiply_32(load<uint32_t>(frame[0]) & 2, 0x00780000);
+        const uint32_t low = multiply_32(portBits & 1, 240);
+        return low | multiply_32(portBits & 2, 0x00780000);
     };
     if ((repeat_mask() & ctx_word(context, kCtxHeld)) != 0)
         store<int8_t>(kOptionsRepeat2, static_cast<int8_t>(load<int8_t>(kOptionsRepeat2) + 1));
@@ -374,9 +371,8 @@ void menu_cursor_step(ContextPointer context) {
     cpu.r[11] = 1;
     call::menu_cursor_vertical_step(port, rows);
     store<uint32_t>(kPageCount, load<uint32_t>(kPageCount) + 1);
-    const uint32_t list = load<uint32_t>(kRowLists + 4 * static_cast<uint32_t>(load<int32_t>(frame[4])));
+    const uint32_t list = load<uint32_t>(kRowLists + 4 * static_cast<uint32_t>(static_cast<int32_t>(keptPage)));
     const int32_t row = load<int8_t>(static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(kCursor))) + list);
-    store<int32_t>(frame[8], row);
     int32_t result = call::menu_option_row_change(port, row);
     cpu.r[9] = static_cast<uint32_t>(result);
     if (static_cast<uint32_t>(call::input_button_2_free(port)) != 0) result = -1;
@@ -390,7 +386,7 @@ void menu_cursor_step(ContextPointer context) {
             result = 1;
         }
     } else {
-        const uint32_t bits = load<uint32_t>(frame[0]);
+        const uint32_t bits = portBits;
         const uint32_t mask = ((bits & 2) << 18) | ((bits & 1) << 3);
         if ((mask & ctx_word(context, kCtxPressed)) != 0) result = 1;
     }
@@ -441,13 +437,13 @@ void menu_cursor_step(ContextPointer context) {
     cpu.fr.f[15] = kHintDepth;
     call::hud_draw_unit_sprite(21118, 496.0f, kHintY, kHintDepth);
     call::hud_draw_unit_sprite(21120, 520.0f, kHintY, kHintDepth);
-    if (load<int32_t>(frame[8]) == 0) {
+    if (row == 0) {
         call::hud_draw_unit_sprite(21117, 432.0f, kHintY, kHintDepth);
         call::hud_draw_unit_sprite(21119, 456.0f, kHintY, kHintDepth);
     }
     // The title: sprite ids index 6-byte glyph records (bit 14 masked off) whose byte +4 is the width in 8-pixel
     // cells; each sprite advances the pen by its width plus one cell.
-    const int32_t title = load<int16_t>(kTitles + 2 * static_cast<uint32_t>(load<int32_t>(frame[4])));
+    const int32_t title = load<int16_t>(kTitles + 2 * static_cast<uint32_t>(static_cast<int32_t>(keptPage)));
     const auto glyph = [&](int32_t sprite) {
         return kGlyphs + kGlyphBytes * (static_cast<uint32_t>(static_cast<uint16_t>(sprite)) & kGlyphIdMask);
     };
@@ -463,13 +459,13 @@ void menu_cursor_step(ContextPointer context) {
     int32_t sprite = title;
     if (shared_page()) {
         const uint32_t entry = glyph(title);
-        store<uint32_t>(frame[4], entry);
+        keptPage = entry;
         const int32_t span = width(entry) + static_cast<int32_t>(load<uint8_t>(kGlyphs + 28114)) +
                              width(kGlyphs + 28098) + 2;
         x = centred(span);
         cpu.fr.f[14] = x;
         call::hud_draw_unit_sprite(title, x, kTitleY, kHintDepth);
-        x = kCell * static_cast<float>(width(load<uint32_t>(frame[4])) + 1) + x;
+        x = kCell * static_cast<float>(width(keptPage) + 1) + x;
         sprite = 21069;
         cpu.r[13] = static_cast<uint32_t>(sprite);
     } else {

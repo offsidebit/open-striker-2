@@ -73,11 +73,9 @@ uint32_t direct_heading(ContextPointer context, uint32_t player, float x, float 
 
 // player_adjust_point_angle @0C0C8930: halves along the axis on which the point lies farther from the player.
 void adjust_point_angle(uint32_t ai, uint32_t outX, uint32_t outZ, ContextPointer context, float x, float z) {
-    GuestFrame frame(44);   // five registers, four floats, pr and the AI record kept at frame[0]
-    store<uint32_t>(frame[0], ai);
     const uint32_t player = load<uint32_t>(ai + kAiPlayer);
     const uint32_t direct = direct_heading(context, player, x, z);
-    const uint32_t reference = load<uint32_t>(load<uint32_t>(frame[0]) + kAiReferenceHeading);
+    const uint32_t reference = load<uint32_t>(ai + kAiReferenceHeading);
     const float gapX = std::fabs(load<float>(player + kPlayerX) - x);
     const float gapZ = std::fabs(load<float>(player + kPlayerZ) - z);
     const Axis axis = gapZ > gapX ? Axis::Z : Axis::X;
@@ -105,10 +103,8 @@ void adjust_point_marked(uint32_t ai, uint32_t outX, uint32_t outZ, ContextPoint
 // player_adjust_point_near @0C0C8DCC: halves along x when the player is farther from the point than the ball is,
 // or the ball is beyond the record's distance limit; along z otherwise.
 void adjust_point_near(uint32_t ai, uint32_t outX, uint32_t outZ, ContextPointer context, float x, float z) {
-    GuestFrame frame(48);   // six registers, four floats, pr and the world record kept at frame[0]
     const uint32_t world = load<uint32_t>(context.address + kContextWorld);
     const uint32_t player = load<uint32_t>(ai + kAiPlayer);
-    store<uint32_t>(frame[0], world);
     const uint32_t ball = load<uint32_t>(world + kWorldBall);
     const float ballDistance = planar_distance(x - load<float>(ball + kBallX), z - load<float>(ball + kBallZ));
     const float playerDistance =

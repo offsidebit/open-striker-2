@@ -40,19 +40,17 @@ void copy_to_queue(uint32_t writePosition, uint32_t source, uint32_t bytes) {
 // kmStartVertexStrip @0C0515E0(strip): `strip` is {write positions, source pointer, pointer to {list index, byte
 // count}}; copies the source's `count` bytes to the list. Returns 0.
 uint32_t km_start_vertex_strip(uint32_t strip) {
-    GuestFrame frame(20);   // r14, r13, r12, pr and the list's slot
     const uint32_t request = load<uint32_t>(strip + 8);
     const uint32_t slotWord = load<uint32_t>(request);
     const uint32_t bytes = load<uint32_t>(request + 4);
     const uint32_t slot = slotWord << 2;
-    store<uint32_t>(frame[0], slot);
     const uint32_t table = load<uint32_t>(strip);
     const uint32_t source = load<uint32_t>(strip + 4);
     const uint32_t writePosition = load<uint32_t>(slot + table);
     copy_to_queue(writePosition, source, bytes);
     const uint32_t advance = (bytes >> 2) << 2;
     const uint32_t listBase = load<uint32_t>(strip);
-    const uint32_t address = load<uint32_t>(frame[0]) + listBase;
+    const uint32_t address = slot + listBase;
     store<uint32_t>(address, load<uint32_t>(address) + advance);
     return 0;
 }
@@ -60,15 +58,13 @@ uint32_t km_start_vertex_strip(uint32_t strip) {
 // kmSetVertex @0C051644(strip, source, owner, bytes): as kmStartVertexStrip for the list the first word of the
 // request designates and `bytes` of vertex data at `source`; also stores `owner` in the word at 0C20F38C. Returns 0.
 uint32_t km_set_vertex(uint32_t strip, uint32_t source, uint32_t owner, uint32_t bytes) {
-    GuestFrame frame(20);   // r14, r13, r12, pr and the list's slot
     store<uint32_t>(kStripOwnerWord, owner);
     const uint32_t slot = load<uint32_t>(load<uint32_t>(strip + 8)) << 2;
-    store<uint32_t>(frame[0], slot);
     const uint32_t writePosition = load<uint32_t>(slot + load<uint32_t>(strip));
     copy_to_queue(writePosition, source, bytes);
     const uint32_t advance = static_cast<uint32_t>(static_cast<int32_t>(bytes) >> 2) << 2;
     const uint32_t listBase = load<uint32_t>(strip);
-    const uint32_t address = load<uint32_t>(frame[0]) + listBase;
+    const uint32_t address = slot + listBase;
     store<uint32_t>(address, load<uint32_t>(address) + advance);
     return 0;
 }

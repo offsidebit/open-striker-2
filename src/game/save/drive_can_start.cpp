@@ -9,12 +9,10 @@ namespace vs2::game::save {
 // byte is set, else 0. The original computes the record address (a 16-bit product, muls.w, left in MACL) before
 // the call and keeps it in its frame across it.
 int32_t drive_can_start(uint32_t drive) {
-    GuestFrame frame(8);   // pr and the record address
-    store<uint32_t>(frame[4], g_cpu.pr);
     const int16_t offset = static_cast<int16_t>(multiply_s16(drive, kDriveRecordBytes));
-    store<uint32_t>(frame[0], kDriveRecords + static_cast<uint32_t>(static_cast<int32_t>(offset)));
+    const uint32_t recordAddress = kDriveRecords + static_cast<uint32_t>(static_cast<int32_t>(offset));
     if (static_cast<uint32_t>(call::io_port_can_start(drive)) == 0) return 0;
-    const DriveRecord record(load<uint32_t>(frame[0]));
+    const DriveRecord record(recordAddress);
     return record.mounted() != 0 ? 1 : 0;
 }
 

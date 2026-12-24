@@ -106,9 +106,6 @@ void hide_side_markers(uint32_t sideArgument) {
     constexpr uint32_t kUpperEntry = 0x0C1A9C1A, kLowerEntry = 0x0C1A9C74;
     constexpr uint32_t kUpperY = 42, kLowerY = 47;
     const int32_t side = static_cast<int8_t>(sideArgument);
-    // Saved pr and a local holding `side`.
-    GuestFrame frame(8);
-    store<int32_t>(frame[0], side);
     const uint32_t upperX = side != 0 ? 47 : 26;
     call::sprite_layer_free_in_rect(0u, upperX, kUpperY, upperX + LayoutEntry(kUpperEntry).width(),
                                     LayoutEntry(kUpperEntry).height() + kUpperY);
@@ -124,9 +121,6 @@ void hide_side_markers_b(uint32_t sideArgument) {
     constexpr uint32_t kLowerEntry = kSpriteLayouts + 29148;
     constexpr uint32_t kUpperY = 42, kLowerY = 45;
     const int32_t side = static_cast<int8_t>(sideArgument);
-    // Saved r13, pr and a local holding `side`.
-    GuestFrame frame(12);
-    store<int32_t>(frame[0], side);
     const uint32_t upperX = side != 0 ? 55 : 4;
     call::sprite_layer_free_in_rect(0u, upperX, kUpperY,
                                     upperX + LayoutEntry(kUpperEntry).width() + load<uint8_t>(kUpperExtraWidth),
@@ -224,8 +218,6 @@ void draw_minute_marker(ContextPointer context, uint32_t side, int32_t frames) {
     constexpr int16_t kModeTimed = 3;
     constexpr int32_t kFramesPerMinute = 60;  // the units of `frames` are the caller's
     if (HudMatchState(match::MatchContext(context).match_state()).phase() != kModeTimed) return;
-    // Saved r8..r13, pr and 12 bytes of locals (the y byte, the text entry, the minute).
-    GuestFrame frame(40);
 
     const uint32_t textWidth = LayoutEntry(kTextEntry).width();
     const int32_t markerHalf = centred_half(LayoutEntry(kMarkerEntry).width());
@@ -233,26 +225,25 @@ void draw_minute_marker(ContextPointer context, uint32_t side, int32_t frames) {
     if ((side & 0xFF) == 0) {
         x = centred_half(3 * textWidth) - markerHalf + 3;
     } else {
-        store<uint32_t>(frame[4], kTextEntry);
         const int32_t signedWidth = LayoutEntry(kTextEntry).width_signed();
         x = centred_half(3 * textWidth) - markerHalf - 3 * signedWidth + 77;
     }
 
     const int32_t origin = static_cast<int32_t>(call::gd_status_second_word_get());
     const int32_t y = wrapping_add(wrapping_add(origin, -LayoutEntry(kMarkerEntry).height_signed()), 31);
-    store<int8_t>(frame[0], static_cast<int8_t>(y));
+    const int8_t keptY = static_cast<int8_t>(y);
     if (!(frames > 0)) return;
     if (game_mod(frames, kFramesPerMinute) != 0) return;
-    store<int32_t>(frame[8], game_div(frames, kFramesPerMinute) - 1);
+    const int32_t minutesLeft = game_div(frames, kFramesPerMinute) - 1;
 
     const uint32_t markerX = static_cast<uint32_t>(x) & 0xFF;
-    const uint32_t markerY = load<uint8_t>(frame[0]);
+    const uint32_t markerY = static_cast<uint8_t>(keptY);
     call::sprite_layer_alloc(1u, markerX, markerY, kMarkerFrame);
     call::sprite_layer_free_in_rect(0u, markerX, markerY, markerX + LayoutEntry(kMarkerEntry).width(),
                                     markerY + LayoutEntry(kMarkerEntry).height());
     const int32_t numberX = x + centred_half(LayoutEntry(kMarkerEntry).width());
-    const int32_t numberY = load<int8_t>(frame[0]) + 1;
-    call::hud_draw_number_row(1, game_mod(load<int32_t>(frame[8]), kFramesPerMinute), kDigits, 0, numberX, numberY,
+    const int32_t numberY = keptY + 1;
+    call::hud_draw_number_row(1, game_mod(minutesLeft, kFramesPerMinute), kDigits, 0, numberX, numberY,
                               kNumberFrame);
 }
 

@@ -130,8 +130,6 @@ int32_t aim_at_point(ContextPointer context, int32_t index, float x, float z) {
     constexpr float kMinimumDistanceSquared = 9.9999994e-08f;    // 0x33D6BF94
     constexpr float kMaxDistance = 90.0f, kZoneScale = 0.07142857f;    // 1/14, 0x3D924924
     constexpr int32_t kLastZone = 6, kTooFar = -1;
-    GuestFrame frame(24);   // saved fr12..fr15, pr and the copy of x
-    store<float>(frame[0], x);
     AimBlock& aim = aim_block("camera_aim_at_point");
 
     if (aim.preset_flag() == 0) {

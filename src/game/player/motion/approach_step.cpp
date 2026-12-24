@@ -31,7 +31,6 @@ void approach_angle_and_step(uint32_t object, ContextPointer context) {
     const float kSpeedStep = 0x1.58ed22p-6f;    // 0.0210526 (0x3CAC7691)
     const float kDegreeUnits = 0x1.6c16c0p+7f;  // 182.04443 = 65536 / 360 (0x43360B60)
     constexpr float kPitchStart = -5.5f, kPitchLimit = 6.0f, kRestSpeed = 13.0f, kStepLimit = 0.01f;
-    const GuestFrame frame(24);   // r13, fr14, fr15, pr and the sine/cosine pair
     const auto clockFrames = [&] {
         return load<int32_t>(load<uint32_t>(context.address + kCtxClock) + kClockFrames);
     };
@@ -60,11 +59,11 @@ void approach_angle_and_step(uint32_t object, ContextPointer context) {
     call::player_step_toward_target_limited(object, kStepLimit);
 
     const math::SineCosine heading = math::fsca_sin_cos(load<uint32_t>(object + kHeading));
-    store<float>(frame[0], heading.sin);
-    store<float>(frame[4], heading.cos);
-    store<float>(object + kVelocityX, load<float>(object + kBaseX) - load<float>(object + kSpeed) * load<float>(frame[0]));
+    const float sinKept = heading.sin;
+    const float cosKept = heading.cos;
+    store<float>(object + kVelocityX, load<float>(object + kBaseX) - load<float>(object + kSpeed) * sinKept);
     store<float>(object + kVelocityZ,
-                 1.0f * (load<float>(object + kSpeed) * load<float>(frame[4])) + load<float>(object + kBaseZ));
+                 1.0f * (load<float>(object + kSpeed) * cosKept) + load<float>(object + kBaseZ));
     store<float>(object + kVelocityY, slope * load<float>(object + kSpeed));
     call::player_step_toward_target_clamped(object);
 }

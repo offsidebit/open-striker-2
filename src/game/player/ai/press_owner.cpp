@@ -42,7 +42,6 @@ uint32_t ai_press_owner_target(uint32_t record, ContextPointer context) {
     constexpr int32_t kNobody = -2;
 
     // Two saved registers, the return address and the word that holds the owner's team record.
-    GuestFrame frame(16);
     const uint32_t actor = load<uint32_t>(record + kSeekActor);
     const int32_t team_index = load<int8_t>(actor + kPlayerTeamIndex);
     const uint32_t team_record =
@@ -62,7 +61,6 @@ uint32_t ai_press_owner_target(uint32_t record, ContextPointer context) {
     if (distance_squared > kMaxDistanceSquared) return 0;
 
     const uint32_t team = Player(owner).team();
-    store<uint32_t>(frame[0], team);
     const int32_t kind = load<int8_t>(team + kTeamKind);
     if (call::player_kind_flag_test(static_cast<uint32_t>(kind), kKindMask) == 0) return 0;
     if (call::ai_point_is_free_lane(owner, kZoneMask) == kHasFreeLane) return 0;

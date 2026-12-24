@@ -82,18 +82,17 @@ void mode_substate_announce(ContextPointer context) {
     constexpr uint32_t kVoiceBase = 110, kVoiceCount = 5;
     constexpr int32_t kWaitFrames = 300;
     {
-        GuestFrame frame(12);  // saved register, pr and the saved engine word
         call::gfx_set_slot_position(2, 0, 0);
         call::gfx_set_slot_position(3, 0, 0);
         call::hud_reset_layer_offsets();
         const ModeState state(ModeContext(context).state());
         if (state.timer() == kReloadAt) {
-            store<uint32_t>(frame[0], call::asset_wait_mode_get());
+            const uint32_t modeGet = call::asset_wait_mode_get();
             call::asset_wait_mode_set(kEngineWordWhileLoading);
             call::sprite_layer_clear_flags_all_thunk();
             call::util_init_six_slots();
             call::asset_slot_update(kAssetEntry);
-            call::asset_wait_mode_set(load<uint32_t>(frame[0]));
+            call::asset_wait_mode_set(modeGet);
         } else if (ModeState(ModeContext(context).state()).timer() > kSlideThreshold) {
             call::sprite_layers_set_pos_negated(kSlideCount);
         } else {
@@ -219,11 +218,10 @@ void mode_reset_to_phase_0() {
     // The original switches on a constant 1 here; its case 0 is kept for the record.
     constexpr int32_t kVariant = 1;
     {
-        GuestFrame frame(12);  // saved register, pr and the saved engine word
-        store<uint32_t>(frame[0], call::asset_wait_mode_get());
+        const uint32_t modeGet = call::asset_wait_mode_get();
         call::asset_wait_mode_set(kEngineWordWhileLoading);
         call::asset_slot_update(kAssetGroup);
-        call::asset_wait_mode_set(load<uint32_t>(frame[0]));
+        call::asset_wait_mode_set(modeGet);
         call::gfx_set_pair(kPairValue, kPairValue);
         call::mode_reset_to_phase_0_hook_a_noop();
         if (kVariant == 0) {
@@ -291,9 +289,8 @@ void mode_name_entry_setup(ContextPointer context) {
     constexpr uint32_t kRoundPeriod = 10;
     uint32_t savedWaitMode;
     {
-        GuestFrame frame(16);  // two saved registers, pr and the saved wait mode
         savedWaitMode = call::asset_wait_mode_get();
-        store<uint32_t>(frame[0], savedWaitMode);
+        const uint32_t keptSavedWaitMode = savedWaitMode;
         call::gfx_set_slot_position(2, 0, 0);
         call::gfx_set_slot_position(3, 0, 0);
         call::hud_clear_name_table(load<uint32_t>(kNameRecordPointer));
@@ -321,7 +318,7 @@ void mode_name_entry_setup(ContextPointer context) {
                 call::snd_play_track(kOtherTrack);
             }
         }
-        savedWaitMode = load<uint32_t>(frame[0]);
+        savedWaitMode = keptSavedWaitMode;
     }
     call::asset_wait_mode_set.tail(savedWaitMode);
 }
@@ -335,10 +332,8 @@ void mode_name_entry_setup(ContextPointer context) {
 void mode_slot_release_and_save(ContextPointer context) {
     constexpr uint32_t kAssetGroup = 26, kRecordWord = 32, kSetupFlag = 8;
     constexpr int32_t kTimerSaved = 20, kTimerIdle = 45;
-    GuestFrame frame(8);   // pr and the flag word
-    store<uint32_t>(frame[0], 0);
     call::match_scene_step_hook_noop();
-    if (load<int32_t>(frame[0]) != 1) call::match_cache_slot_states();
+    call::match_cache_slot_states();
     if (!timer_expired(context)) return;
     call::sprite_layer_clear_flag0_all(1);
     call::sprite_layer_clear_flag0_all(2);
@@ -375,7 +370,6 @@ void mode_after_handler_push_sound_bytes(ContextPointer context) {
     constexpr uint32_t kCounterMask = 0x7F, kCounterRare = 63;
     uint32_t target = 0, a = 0, b = 0, c = 0;   // the second request
     {
-        GuestFrame frame(12);   // r13, pr and a local
         const uint32_t setup = load<uint32_t>(context.address + kSetupWord);
         const int32_t shown = load<int8_t>(setup + kShownIndex);
         const int32_t shownByte =
@@ -383,7 +377,6 @@ void mode_after_handler_push_sound_bytes(ContextPointer context) {
         const uint32_t counter = load<uint32_t>(kFrameCounter) & kCounterMask;
         if (counter != 0 && counter != kCounterRare) return;
         const uint32_t firstEntry = load<uint32_t>(context.address + kSetupWord);
-        store<uint32_t>(frame[0], firstEntry);
         if (load<int8_t>(firstEntry + kEntries + kFirstEntryFlagA) == 0 &&
             load<int8_t>(firstEntry + kEntries + kFirstEntryFlagB) == 0)
             return;

@@ -481,9 +481,7 @@ void curve_shot(ContextPointer context, uint32_t kick, uint32_t player) {
 // turns off the jitter of very strong kicks and the shortcut for a power below 70 (which otherwise skips the rows).
 void kick_adjust_flight(uint32_t kick, uint32_t player, uint32_t alternatePower, ContextPointer context) {
     {
-        GuestFrame frame(8);  // r13 and the AI record
         const uint32_t ai = load<uint32_t>(player + kPlayerAi);
-        store<uint32_t>(frame[0], ai);
         const uint32_t team = player_team(context, player);
         const uint32_t teamForward = static_cast<uint32_t>(load<int16_t>(team + kTeamForward));
         const int32_t offForward = static_cast<int16_t>(load<uint32_t>(kick + kKickDirection) - teamForward);

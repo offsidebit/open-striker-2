@@ -55,8 +55,6 @@ int32_t turn_request_from_ball(uint32_t player, ContextPointer context) {
     constexpr uint8_t kModeAim = 10, kModeAimClamped = 11, kModeOwn = 14, kModeMirrored = 2;
     constexpr uint32_t kAimTime = 120, kOwnTime = 240;
 
-    // Three saved registers, the return address and four locals: the world record (+0, +4, +8) and the ball (+12).
-    GuestFrame frame(32);
     const uint32_t state = load<uint32_t>(context.address + kContextState);
     const auto team_at = [&](uint32_t index) { return load<uint32_t>(context.address + kContextTeams + 4 * index); };
     const auto player_at = [&](uint32_t index) {
@@ -72,10 +70,8 @@ int32_t turn_request_from_ball(uint32_t player, ContextPointer context) {
     const uint32_t second = player_at(load<uint32_t>(team_at(state_word(kStateTeamB)) + kTeamCurrent));
 
     const uint32_t world_a = load<uint32_t>(context.address + kContextWorld);
-    store<uint32_t>(frame[8], world_a);
     const float first_distance = distance_to_ball(first, load<uint32_t>(world_a + kWorldBall));
     const uint32_t world_b = load<uint32_t>(context.address + kContextWorld);
-    store<uint32_t>(frame[4], world_b);
     const float second_distance = distance_to_ball(second, load<uint32_t>(world_b + kWorldBall));
 
     if (!(first_distance > kFarFromBall) || !(second_distance > kFarFromBall)) {
@@ -86,9 +82,7 @@ int32_t turn_request_from_ball(uint32_t player, ContextPointer context) {
     }
 
     const uint32_t world = load<uint32_t>(context.address + kContextWorld);
-    store<uint32_t>(frame[0], world);
     const uint32_t ball = load<uint32_t>(world + kWorldBall);
-    store<uint32_t>(frame[12], ball);
     const float dz = load<float>(ball + kBallZ) - load<float>(first + kPlayerZ);
     const float dx = load<float>(ball + kBallX) - load<float>(first + kPlayerX);
     const uint32_t angle_routine = load<uint32_t>(context.address);

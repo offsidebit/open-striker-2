@@ -81,7 +81,6 @@ void player_ai_update_pass_wait(uint32_t ai, ContextPointer context) {
     constexpr uint32_t kAiPosture = 0x2FE;     // u8
     constexpr uint32_t kAiStateCopy = 0x339;
     constexpr uint8_t kStateWaiting = 8;
-    constexpr uint32_t kFrameBytes = 16;       // r12, r13, pr and 4 bytes of locals
     const uint32_t input =
         load<uint32_t>(context.address + kContextInputs +
                        4 * static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(ai + kAiTeamByte))));
@@ -91,8 +90,7 @@ void player_ai_update_pass_wait(uint32_t ai, ContextPointer context) {
     };
     uint32_t inputWord;
     {
-        const GuestFrame frame(kFrameBytes);
-        store<uint32_t>(frame[0], load<uint32_t>(input));
+        const uint32_t inputWordKept = load<uint32_t>(input);
         if (static_cast<int32_t>(call::player_target_action_code_ge_71(input)) != 0) return set_waiting();
         if ((load<int8_t>(input + kInputActiveA) != 0 || load<int8_t>(input + kInputActiveB) != 0) &&
             load<uint8_t>(ai + kAiPosture) == 1) {
@@ -101,7 +99,7 @@ void player_ai_update_pass_wait(uint32_t ai, ContextPointer context) {
         call::player_ai_cancel_invalid_pass(ai);
         call::ai_update_pass_state(ai);
         if (load<int8_t>(ai + kAiState) == load<int8_t>(ai + kAiPreviousState)) return;
-        inputWord = load<uint32_t>(frame[0]);
+        inputWord = inputWordKept;
     }
     call::player_sync_state_flag.tail(ai + kAiStateBlock, inputWord);  // a tail jump in the original
 }
@@ -173,11 +171,9 @@ int32_t player_can_act(uint32_t player, ContextPointer context) {
     constexpr float kReach = 2.5f;
     constexpr uint32_t kContextMatch = 0x14, kMatchFree = 0x140;  // pointer in the context, word in it
     constexpr uint8_t kInactiveBlocked = 8;
-    constexpr uint32_t kFrameBytes = 20;     // r11-r13, pr and 4 bytes of locals
     const uint32_t ai = load<uint32_t>(player + Player::kTeamPointer);
     const uint8_t gate = static_cast<uint8_t>(load<int8_t>(ai + kAiGate));
     if (load<uint8_t>(ai + kAiHeld) == 1) return 0;
-    const GuestFrame frame(kFrameBytes);
     if (load<uint32_t>(load<uint32_t>(context.address + kContextMatch) + kMatchFree) != 1 &&
         call::player_check_match_owner() != 1) {
         return 0;
@@ -185,9 +181,9 @@ int32_t player_can_act(uint32_t player, ContextPointer context) {
     if (load<uint8_t>(ai + kAiPosture) != kPostureReady) return 0;
     if (load<float>(ai + kAiDistance) > kReach) return 0;
     if (gate != 4 && gate != 3) return 0;
-    store<uint8_t>(frame[0], static_cast<uint8_t>(call::player_get_field78_active(ai)));
+    const uint8_t field78Active = static_cast<uint8_t>(call::player_get_field78_active(ai));
     const uint8_t inactive = static_cast<uint8_t>(call::player_get_field78_inactive(ai));
-    if (load<int8_t>(frame[0]) != 0) return 1;
+    if (static_cast<int8_t>(field78Active) != 0) return 1;
     if (inactive == 0 || inactive == kInactiveBlocked) return 0;
     return 1;
 }

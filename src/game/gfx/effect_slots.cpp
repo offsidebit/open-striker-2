@@ -177,12 +177,10 @@ void effect_setup_slot_from_table(uint32_t record, int32_t index, ContextPointer
     constexpr float kDoubleSize = 2.0f;   // fldi1 + fadd
     constexpr int32_t kFullTurn = 0x10000;
 
-    GuestFrame frame(32);   // r12, r13, fr13-fr15, pr and two local words
     if (!choose_layout(context, index)) return;
 
     // The table address is re-read from its global each time the entry is used.
     const uint32_t entryOffset = static_cast<uint32_t>(index) * LayoutEntry::kBytes;
-    store<uint32_t>(frame[0], entryOffset);
     const auto entry = [&] { return LayoutEntry(load<uint32_t>(kLayoutTable) + entryOffset); };
     const LayoutEntry position = entry();
     const float x = position.x(), y = position.y(), mirroredZ = -position.z();
@@ -203,13 +201,13 @@ void effect_setup_slot_from_table(uint32_t record, int32_t index, ContextPointer
     slot.set_frame_count(frameCount);
 
     // The facing is kept as a halfword local and read back from there for the rotation.
-    store<uint16_t>(frame[4], static_cast<uint16_t>(bearing + kHalfTurn));
+    const uint16_t halfTurn = static_cast<uint16_t>(bearing + kHalfTurn);
     slot.set_position(static_cast<uint16_t>(op_ftrc(call::rand_float_abs() * kStartFrames) << kFrameShift));
     slot.set_speed(static_cast<uint16_t>(op_ftrc(call::rand_float_abs() * kSpeedRange) + kBaseSpeed));
 
     vector_unit::load_identity();
     vector_unit::translate(x, y, mirroredZ);
-    const math::SineCosine facing = math::fsca_sin_cos(load<uint16_t>(frame[4]));
+    const math::SineCosine facing = math::fsca_sin_cos(halfTurn);
     vector_unit::rotate_y(facing.sin, facing.cos);
     if (entry().kind() == kKindDoubleSize) vector_unit::scale_columns(kDoubleSize, kDoubleSize, kDoubleSize);
     vector_unit::store_matrix(slot.matrix());

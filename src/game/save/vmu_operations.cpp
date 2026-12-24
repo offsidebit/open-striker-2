@@ -24,10 +24,7 @@ int32_t vmu_begin_operation_1(uint32_t slot) {
 // Runs vmu_slot_next_entry (0C0353B8) on (slot, argument) unless the slot is busy.
 int32_t vmu_next_entry_unless_busy(uint32_t slot, uint32_t argument) {
     {
-        GuestFrame frame(12);   // pr and the two arguments, kept in the frame as in the original
-        store<uint32_t>(frame[0], slot);
-        store<uint32_t>(frame[4], argument);
-        if (call::vmu_get_slot_flag(load<uint32_t>(frame[0])) != 0) return kBusy;
+        if (call::vmu_get_slot_flag(slot) != 0) return kBusy;
     }
     return call::vmu_slot_next_entry.tail(slot, argument);
 }
@@ -35,10 +32,6 @@ int32_t vmu_next_entry_unless_busy(uint32_t slot, uint32_t argument) {
 // Starts operation 11 on `slot` with the name `name` and the parameters `a` and `b`.
 int32_t vmu_begin_operation_11(uint32_t slot, uint32_t name, uint32_t a, uint32_t b) {
     constexpr uint32_t kOperation = 11;
-    constexpr uint32_t kFrameBytes = 24;   // three saved registers, pr and the two last arguments
-    GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[0], a);
-    store<uint32_t>(frame[4], b);
     if (call::vmu_get_slot_flag(slot) != 0) return kBusy;
     call::vmu_set_slot_operation(slot, kOperation);
     call::vmu_set_slot_params(slot, slot, name, a, b, 0u, 0u);
@@ -68,10 +61,6 @@ int32_t vmu_begin_operation_7(uint32_t slot, uint32_t name) {
 // Starts operation 14 on `slot` with the name `name` and the parameters `a`, `b` and `c`.
 int32_t vmu_begin_operation_14(uint32_t slot, uint32_t name, uint32_t a, uint32_t b, uint32_t c) {
     constexpr uint32_t kOperation = 14;
-    constexpr uint32_t kFrameBytes = 20;   // two saved registers, pr and the two last arguments
-    GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[4], a);
-    store<uint32_t>(frame[0], b);
     if (call::vmu_get_slot_flag(slot) != 0) return kBusy;
     call::vmu_set_slot_operation(slot, kOperation);
     call::vmu_set_slot_params(slot, slot, name, a, b, c, 0u);

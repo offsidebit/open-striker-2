@@ -24,8 +24,6 @@ void normalize_in_place(uint32_t v) {
 // vector's address is parked in the word below the stack pointer, as the original does; fr3 is untouched and fr4..fr7
 // hold the result and the factor.
 float normalize_return_length(uint32_t v) {
-    GuestFrame frame(4);
-    store<uint32_t>(frame[0], v);
     Sh4Ctx& cpu = g_cpu;
     cpu.fr.f[4] = load_float(v);
     cpu.fr.f[5] = load_float(v + 4);

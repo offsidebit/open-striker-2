@@ -66,10 +66,8 @@ uint32_t world_object(ContextPointer context) {
 // then also tests for phase 16 (kept as written; both cannot hold) before setting x to +-58.24 by the side of the
 // world's ball x.
 void phase17_look_target(uint32_t out, ContextPointer context) {
-    const GuestFrame frame(4);  // one local: the clock record
     const MatchContext ctx(context);
     const uint32_t clock = context_word(context, kCtxClockRecord);
-    store<uint32_t>(frame[0], clock);
     const int32_t phase = load<int16_t>(clock + kClockPhase);
     if (phase != 17) {
         if (phase != 14) return;
@@ -147,12 +145,10 @@ void ease_motion_set_position(uint32_t self, ContextPointer context) {
     // r13, fr14, fr15, pr and 12 bytes of locals (the world record, the object, the world record again).
     float limit;
     {
-        const GuestFrame frame(28);
         call::player_ease_motion_offsets(self);
         float lift = 0.0f;
         if (load<float>(world_object(context) + kObjectHeight) + -1.0f > 0.0f) {
             const uint32_t world = context_word(context, kCtxWorld);
-            store<uint32_t>(frame[4], world);
             const uint32_t object = load<uint32_t>(world + kWorldObject);
             lift = load<float>(object + kObjectHeight);
             const float z = load<float>(object + kObjectZ);
@@ -160,9 +156,7 @@ void ease_motion_set_position(uint32_t self, ContextPointer context) {
             if (z > 31.0f) lift = lift * kFarScale;
         }
         const uint32_t world = context_word(context, kCtxWorld);
-        store<uint32_t>(frame[0], world);
         const uint32_t object = load<uint32_t>(world + kWorldObject);
-        store<uint32_t>(frame[8], object);
         const float z = load<float>(object + kObjectZ) + load<float>(self + kOffsetZ);
         lift = lift + load<float>(self + kOffsetY);
         const float x = load<float>(object + kObjectX) + load<float>(self + kOffsetX);
@@ -229,19 +223,15 @@ void follow_view_matrix_tail(uint32_t self, ContextPointer context) {
     uint32_t matrix;
     float focal, x, z;
     {
-        // r13, pr and two locals: the world record and its object.
-        const GuestFrame frame(16);
         call::player_set_position(self, load<float>(self + kOwnX), load<float>(self + kOwnY),
                                   load<float>(self + kOwnZ));
         call::camera_smooth_follow(self, kHalf);
         call::player_step_toward_target_limited(self, kSmallStep);
         call::player_update_movement(self);
         const uint32_t world = context_word(context, kCtxWorld);
-        store<uint32_t>(frame[0], world);
         const uint32_t object = load<uint32_t>(world + kWorldObject);
-        store<uint32_t>(frame[4], object);
         z = load<float>(object + kObjectZ);
-        x = load<float>(load<uint32_t>(frame[4]) + kObjectX);
+        x = load<float>(object + kObjectX);
         matrix = call::gfx_get_view_matrix();
         focal = call::camera_get_focal();
     }

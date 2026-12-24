@@ -161,15 +161,13 @@ void copy_words(uint32_t from, uint32_t to, uint32_t count) {
 // blend flags are re-read after the calls), the envelope added in mode 1, and finally the lower block is truncated
 // into the s16 table at +764 (the original reaches that last loop by a branch into the code at 0C0A8BFC).
 void snapshot_pose(uint32_t player, uint32_t mode) {
-    // r13, the return address and one local word, the mode byte.
-    GuestFrame frame(12);
-    store<uint8_t>(frame[0], static_cast<uint8_t>(mode));
+    const uint8_t keptMode = static_cast<uint8_t>(mode);
     const uint32_t time = call::player_clamped_fixed_value(player);
     if (blending(player)) {
         copy_words(player + kUpperBlock, player + kSnapshotUpper, kUpperCount);
         copy_words(player + kLowerBlock, player + kSnapshotLower, kLowerCount);
     }
-    const int32_t signedMode = load<int8_t>(frame[0]);
+    const int32_t signedMode = static_cast<int8_t>(keptMode);
     call::anim_evaluate_pose(player, time, player + kUpperBlock, static_cast<uint32_t>(signedMode));
     if ((load<uint32_t>(player + kPoseFlags) & kFlagMirrored) != 0) call::player_mirror_pose_x(player);
     if (load<int8_t>(player + kBlendFrozen) == 0) {

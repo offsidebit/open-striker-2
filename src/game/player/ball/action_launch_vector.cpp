@@ -61,22 +61,19 @@ constexpr float kMinimumSpeed = 0x1.79c71ap+3f;    // game value 11.805554 (0x41
 // of the player's target; lift and side depend on the pose flag and the falloff.
 void ball_action_set_launch_vector(uint32_t action, uint32_t player, ContextPointer context) {
     SavedCalleeSavedFloats saved_floats;  // the original keeps fr12..fr15 as locals and restores them on return
-    GuestFrame frame(40);  // 3 registers, 4 floats, pr and 8 bytes of locals
     const uint32_t record = load<uint32_t>(player + kPlayerRecord);
     const uint32_t world = load<uint32_t>(context.address + kContextWorld);
-    store<uint32_t>(frame[0], world);
     const float velocity_x = load<float>(load<uint32_t>(world + kWorldBall) + kBallVelocityX);
     const float velocity_z = load<float>(load<uint32_t>(world + kWorldBall) + kBallVelocityZ);
 
     const float base_squared = velocity_x * velocity_x + velocity_z * velocity_z;
     float base_speed = kTinySquared > base_squared ? 0.0f : std::sqrt(base_squared);
     const int32_t ball_angle = call::math_read_angle_signed(velocity_x, velocity_z);
-    store<uint32_t>(frame[4], static_cast<uint32_t>(ball_angle));
 
     const uint32_t world_again = load<uint32_t>(context.address + kContextWorld);
     int32_t turn = load<int16_t>(load<uint32_t>(world_again + kWorldBall) + kBallQueueIndex);
     float lift = call::match_queue_a_head_value2(world_again);
-    const int32_t angle_word = static_cast<int32_t>(load<uint32_t>(frame[4]));
+    const int32_t angle_word = static_cast<int32_t>(static_cast<uint32_t>(ball_angle));
     const float angle_ratio = std::fabs(static_cast<float>(angle_word)) / kQuarterTurn;
     const float angle_factor = -angle_ratio + 1.0f;
     const uint32_t pose = load<uint32_t>(record + kRecordPose);

@@ -278,10 +278,6 @@ constexpr float kNoExtraX = 0x1.208f5cp+5f;       // 36.07 (0x421047AE)
 constexpr float kSupportReach = 0x1.64ccccp+3f;   // 11.15 (0x41326666)
 constexpr float kAheadDistance = 0x1.24ccccp+3f;  // 9.15 (0x41126666)
 
-constexpr uint32_t kLocalDirSin = 0, kLocalDirCos = 4;     // sin/cos of the action's direction
-constexpr uint32_t kLocalGoalSin = 8, kLocalGoalCos = 16;  // sin/cos of the heading to the target
-constexpr uint32_t kLocalAhead = 12;              // the target heading's sin times 9.15
-constexpr uint32_t kLocalPostHeading = 20;
 
 // |x| as the original computes it: negated when 0 > x (so -0 stays -0).
 float magnitude(float x) { return 0.0f > x ? -x : x; }
@@ -296,7 +292,6 @@ float magnitude(float x) { return 0.0f > x ? -x : x; }
 // heading to the target, and, when it lies inside the cone from the spot to the target's posts, pushed sideways
 // by the cone's half width at the target. The result is the AI's direct and held point.
 void action_support_point(uint32_t action, uint32_t player, ContextPointer context) {
-    const GuestFrame frame(kFrameBytes);
     const MatchContext ctx(context);
     const uint32_t actionTeam = ctx.team(load<uint8_t>(action + kActionTeam));
     const uint32_t team = ctx.team(load<int8_t>(player + kPlayerTeam));
@@ -335,13 +330,13 @@ void action_support_point(uint32_t action, uint32_t player, ContextPointer conte
         planar_distance(load<float>(action + kActionSpotX) - x, load<float>(action + kActionSpotZ) - z);
     if (kSupportReach > distance) {
         const math::SineCosine direction = math::fsca_sin_cos(load<uint16_t>(action + kActionDirection));
-        store<float>(frame[kLocalDirSin], direction.sin);
-        store<float>(frame[kLocalDirCos], direction.cos);
-        const float reachX = kSupportReach * load<float>(frame[kLocalDirSin]) + load<float>(action + kActionSpotX);
-        const float reachZ = kSupportReach * load<float>(frame[kLocalDirCos]) + load<float>(action + kActionSpotZ);
+        const float dirSin = direction.sin;
+        const float dirCos = direction.cos;
+        const float reachX = kSupportReach * dirSin + load<float>(action + kActionSpotX);
+        const float reachZ = kSupportReach * dirCos + load<float>(action + kActionSpotZ);
         const float push = planar_distance(reachX - x, reachZ - z);
-        x = push * load<float>(frame[kLocalDirSin]) + x;
-        z = push * load<float>(frame[kLocalDirCos]) + z;
+        x = push * dirSin + x;
+        z = push * dirCos + z;
     }
 
     if (band == 0) {
@@ -354,15 +349,13 @@ void action_support_point(uint32_t action, uint32_t player, ContextPointer conte
         const uint32_t toTarget =
             static_cast<uint16_t>(context_angle(context, target_x() - spot_x(), target_z() - spot_z()));
         const math::SineCosine aim = math::fsca_sin_cos(toTarget);
-        store<float>(frame[kLocalGoalSin], aim.sin);
-        store<float>(frame[kLocalGoalCos], aim.cos);
-        store<float>(frame[kLocalAhead], load<float>(frame[kLocalGoalSin]) * kAheadDistance);
+        const float goalSin = aim.sin;
+        const float ahead = goalSin * kAheadDistance;
         const uint32_t toFirstPost =
             static_cast<uint16_t>(context_angle(context, target_x() - spot_x(), -spot_z() + kHalfGoalWidth));
-        store<uint32_t>(frame[kLocalPostHeading], toFirstPost);
         const uint32_t toSecondPost =
             static_cast<uint16_t>(context_angle(context, target_x() - spot_x(), -spot_z() + -kHalfGoalWidth));
-        const int32_t opening = static_cast<int16_t>(toSecondPost - load<uint32_t>(frame[kLocalPostHeading]));
+        const int32_t opening = static_cast<int16_t>(toSecondPost - toFirstPost);
         // Half the opening (a non-negative 16-bit value, so the compiler's signed halving is a plain shift).
         const int32_t halfOpening =
             static_cast<int16_t>(static_cast<int32_t>(static_cast<uint16_t>(opening < 0 ? -opening : opening)) >> 1);
@@ -374,8 +367,8 @@ void action_support_point(uint32_t action, uint32_t player, ContextPointer conte
             halfWidth = call::math_tan_u16(halfOpening) * targetDistance;
         }
 
-        const uint32_t playByte = spot_x() + load<float>(frame[kLocalAhead]) > x ? kTeamPlayA : kTeamPlayB;
-        if (load<int8_t>(team + playByte) == kTeamPlayAhead) x = spot_x() + load<float>(frame[kLocalAhead]);
+        const uint32_t playByte = spot_x() + ahead > x ? kTeamPlayA : kTeamPlayB;
+        if (load<int8_t>(team + playByte) == kTeamPlayAhead) x = spot_x() + ahead;
         const int32_t inside =
             static_cast<int32_t>(call::math_point_in_view_band(toTarget, x, z, spot_x(), spot_z(), 0.0f, targetDistance,
                                                                halfWidth * 2.0f));

@@ -121,9 +121,7 @@ int32_t vmu_slot_open_entry(uint32_t slot, uint32_t name, uint32_t handle) {
 // marker byte; -255 when the slot or port is unavailable (resetting the port if it is not ready); -253 when
 // the card is already mounted or the marker block is wrong (which also clears two record bytes).
 int32_t vmu_slot_check_ready(uint32_t slot) {
-    GuestFrame frame(16);  // two saved registers, the return address and the spilled record offset
     const int32_t offset = static_cast<int16_t>(multiply_s16(slot, kDriveRecordBytes));
-    store<int32_t>(frame[0], offset);
     const uint32_t record = kDriveRecords + offset;
     if (load<uint8_t>(record + kActiveOffset) == 0) return kErrorNotAvailable;
     if (static_cast<uint32_t>(call::io_port_is_ready(slot)) == 0) {
@@ -131,7 +129,7 @@ int32_t vmu_slot_check_ready(uint32_t slot) {
         return kErrorNotAvailable;
     }
     if (static_cast<uint32_t>(call::io_port_can_start(slot)) == 0) return kErrorNotAvailable;
-    if (load<uint8_t>(kDriveRecords + load<uint32_t>(frame[0]) + kAcceptsOffset) == 0) return kErrorNotAvailable;
+    if (load<uint8_t>(kDriveRecords + static_cast<uint32_t>(offset) + kAcceptsOffset) == 0) return kErrorNotAvailable;
 
     const uint32_t markers = load<uint32_t>(record + kMarkerPointerOffset);
     for (uint32_t i = 0; i < kMarkerBytes; ++i) {

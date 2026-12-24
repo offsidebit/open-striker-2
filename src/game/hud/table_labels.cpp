@@ -31,19 +31,16 @@ uint32_t sign_extended_16(int16_t value) { return static_cast<uint32_t>(static_c
 void draw_indexed_label(uint32_t x, uint32_t y, uint32_t index) {
     constexpr uint32_t kLabelSprites = 0x0C1930D8, kLabelNudgeX = 0x0C193100, kLabelShadows = 0x0C193114;
     constexpr uint32_t kCellFrame = 20360;
-    constexpr uint32_t kFrameBytes = 28;   // four saved registers, pr, the index and its table offset
     gfx::vector_unit::require_single_moves("hud_draw_indexed_label entered with FPSCR.SZ=1");
 
-    const GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[0], index);
-    store<uint32_t>(frame[4], 4 * index);
+    const uint32_t indexOffset = 4 * index;
     const uint32_t label =
         call::sprite_layer_alloc(kLabelLayer, x, y, load<uint32_t>(kLabelSprites + 4 * index));
     if (label != 0) {
-        const int32_t nudge = load<int16_t>(kLabelNudgeX + 2 * load<uint32_t>(frame[0]));
+        const int32_t nudge = load<int16_t>(kLabelNudgeX + 2 * index);
         store<float>(label + kSpriteX, load<float>(label + kSpriteX) + static_cast<float>(nudge));
     }
-    call::sprite_layer_alloc(kShadowLayer, x, y, load<uint32_t>(kLabelShadows + load<uint32_t>(frame[4])));
+    call::sprite_layer_alloc(kShadowLayer, x, y, load<uint32_t>(kLabelShadows + indexOffset));
     call::sprite_layer_alloc(kBackLayer, x, y, kCellFrame);
 }
 

@@ -91,9 +91,7 @@ int32_t enter_seek(uint32_t seek, ContextPointer context) {
     constexpr uint32_t kMoverStateCode = 964;  // byte of the mover: its AI state code
     constexpr uint8_t kStateSeek = 7;
     constexpr int16_t kPhaseClear = 2;
-    GuestFrame frame(12);  // saved register, return address and the mover
     const uint32_t mover = load<uint32_t>(seek + kSeekMover);
-    store<uint32_t>(frame[0], mover);
     if (load<uint8_t>(seek + kSeekState) != kStateSeek) {
         store<uint8_t>(seek + kSeekState, kStateSeek);
         call::ai_seek_position_step(seek);
@@ -101,7 +99,7 @@ int32_t enter_seek(uint32_t seek, ContextPointer context) {
     if (load<int16_t>(load<uint32_t>(context.address + kContextPhase) + kPhaseCode) == kPhaseClear) {
         store<uint8_t>(seek + kSeekByte9, 0);
     }
-    store<uint8_t>(load<uint32_t>(frame[0]) + kMoverStateCode, kStateSeek);
+    store<uint8_t>(mover + kMoverStateCode, kStateSeek);
     return static_cast<int32_t>(kMoverStateCode);
 }
 

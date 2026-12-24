@@ -36,16 +36,15 @@ int32_t vmu_slot_dispatch(uint32_t drive_index) {
     }
     int32_t status;
     {
-        GuestFrame frame(24);  // four saved registers, the return address and the hook record address
         if (drive.enabled() == 0) return kErrorNoDrive;
         drive.set_steps_done(1);
         const int32_t kindOffset = static_cast<int16_t>(drive.kind() * kKindEntryBytes);
         drive.set_steps_total(load<uint32_t>(kKindTable + static_cast<uint32_t>(kindOffset)));
-        store<uint32_t>(frame[0], kSlotRecords + (drive_index << kSlotRecordShift));
+        const uint32_t slotRecord = kSlotRecords + (drive_index << kSlotRecordShift);
         const uint32_t done = drive.steps_done();
         const uint32_t total = drive.steps_total();
         drive.set_steps_done(done + 1);
-        call::vmu_invoke_slot_hook(drive_index, load<uint32_t>(load<uint32_t>(frame[0]) + kSlotWordB), done,
+        call::vmu_invoke_slot_hook(drive_index, load<uint32_t>(slotRecord + kSlotWordB), done,
                             total);
         status = call::vmu_entry_get_media_info(drive_index, drive.header());
         if (status < 0) {

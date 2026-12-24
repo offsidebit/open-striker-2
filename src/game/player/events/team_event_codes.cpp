@@ -104,10 +104,9 @@ void push_pending_codes_all(uint32_t side, ContextPointer context) {
 // player_dispatch_focus_decision_thunk @0C102C64: the focus decision of side `side`, then its pending codes.
 void dispatch_focus_then_push(int8_t side) {
     {
-        const GuestFrame frame(8);  // pr and the side byte
-        store<int8_t>(frame[0], side);
-        call::team_dispatch_focus_decision(static_cast<int32_t>(load<int8_t>(frame[0])));
-        side = load<int8_t>(frame[0]);
+        const int8_t keptSide = side;
+        call::team_dispatch_focus_decision(static_cast<int32_t>(keptSide));
+        side = keptSide;
     }
     call::player_event_queue_push_step.tail(static_cast<int32_t>(side));
 }
@@ -115,10 +114,9 @@ void dispatch_focus_then_push(int8_t side) {
 // player_dispatch_side_latch_676_thunk @0C102C4E: the side routine latch of side `side`, then its pending codes.
 void dispatch_latch_then_push(int8_t side) {
     {
-        const GuestFrame frame(8);  // pr and the side byte
-        store<int8_t>(frame[0], side);
-        call::team_dispatch_side_routine_latch_676c(static_cast<int32_t>(load<int8_t>(frame[0])));
-        side = load<int8_t>(frame[0]);
+        const int8_t keptSide = side;
+        call::team_dispatch_side_routine_latch_676c(static_cast<int32_t>(keptSide));
+        side = keptSide;
     }
     call::player_event_queue_push_alt.tail(static_cast<int32_t>(side));
 }

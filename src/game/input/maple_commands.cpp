@@ -88,13 +88,11 @@ int32_t get_media_info_locked(uint32_t port, uint32_t sub_port, uint32_t flags) 
 // Locked media-info request followed by a service poll when one is pending;
 // returns the request's result.
 uint32_t get_media_info_and_poll(uint32_t port, uint32_t sub_port, uint32_t flags) {
-    GuestFrame frame(8);
     const uint32_t result = static_cast<uint32_t>(call::mpdrv_set_getminfo(port, sub_port, flags));
-    store<uint32_t>(frame[0], result);
     if (MapleContext::current().poll_pending() != 0) {
         static_cast<uint32_t>(call::maple_service_poll());
     }
-    return load<uint32_t>(frame[0]);
+    return result;
 }
 
 // BLOCK_READ sender: block `block` of `partition` / `phase` of `function`'s storage.

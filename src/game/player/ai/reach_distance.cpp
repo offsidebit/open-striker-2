@@ -48,13 +48,12 @@ float scaled_reach_distance(uint32_t record, float value, ContextPointer context
     constexpr float kHalf = 0.5f;
 
     // Three saved registers, a saved float, the return address and the word holding the second record.
-    GuestFrame frame(24);
     const uint32_t state = load<uint32_t>(context.address + kContextState);
     if (!(load<int32_t>(state + kStateClock) >= kClockReady)) return kBase;
     if (load<uint8_t>(record + kRecordKind) == kKindSkip) return kBase;
 
     const uint32_t actor = load<uint32_t>(record + kRecordActor);
-    store<uint32_t>(frame[0], load<uint32_t>(record + kRecordOther));
+    const uint32_t otherKept = load<uint32_t>(record + kRecordOther);
     const int32_t team_index = load<int8_t>(actor + kPlayerTeamIndex);
     const uint8_t mode = load<uint8_t>(record + kRecordMode);
     const uint32_t team = load<uint32_t>(context.address + kContextTeams + 4 * static_cast<uint32_t>(team_index));
@@ -77,7 +76,7 @@ float scaled_reach_distance(uint32_t record, float value, ContextPointer context
     float distance = clamped / kLimit * kSpan;
     const int32_t actor_index = load<int8_t>(actor + kPlayerTeamIndex);
     if (load<uint32_t>(kAlertTable + 4 * static_cast<uint32_t>(actor_index)) != 0 && mode != kModeNoHalving) {
-        const uint32_t other = load<uint32_t>(frame[0]);
+        const uint32_t other = otherKept;
         if (load<float>(other + kOtherValue) > kHalvingThreshold) distance *= kHalf;
     }
     return distance + kBase;

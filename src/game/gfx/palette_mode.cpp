@@ -15,8 +15,6 @@ constexpr uint32_t kPaletteFormats = 0x0C129CD8;      // u32 Kamui palette forma
 // mode on the stack for a moment (a word below the caller's frame) and returns kmSetPaletteMode's result.
 uint32_t pal_set_mode_from_table(uint32_t mode) {
     {
-        const GuestFrame frame(4);
-        store<uint32_t>(frame[0], mode);
         store<uint8_t>(kPaletteModeByte, static_cast<uint8_t>(mode));
     }
     return static_cast<uint32_t>(call::kmSetPaletteMode.tail(load<uint32_t>(kPaletteFormats + 4 * mode)));

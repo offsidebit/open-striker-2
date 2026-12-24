@@ -17,15 +17,6 @@ constexpr uint16_t kLayerStateCleared = 3;
 // For each layer: clears its sprite records - the original clears the first one once per sprite, never advancing
 // (kept) - then its layer record, and sets the record's state halfword to 3. Counts are re-read every time round.
 void gfx_clear_sprite_layer_slot() {
-    const GuestFrame frame(32);   // saved r14, r13, r12, r11, r10, r9, r8 and pr
-    store<uint32_t>(frame[28], g_cpu.r[14]);
-    store<uint32_t>(frame[24], g_cpu.r[13]);
-    store<uint32_t>(frame[20], g_cpu.r[12]);
-    store<uint32_t>(frame[16], g_cpu.r[11]);
-    store<uint32_t>(frame[12], g_cpu.r[10]);
-    store<uint32_t>(frame[8], g_cpu.r[9]);
-    store<uint32_t>(frame[4], g_cpu.r[8]);
-    store<uint32_t>(frame[0], g_cpu.pr);
     for (int32_t layer = 0;;) {
         if (layer >= load<int32_t>(kSpriteLayerCount)) break;
         loop_back_edge(0x0C122590);

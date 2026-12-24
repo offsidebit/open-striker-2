@@ -51,12 +51,11 @@ constexpr uint32_t kNoParameter = 0, kFlags = 6, kOthersParameter = 30, kOthersF
 // The second argument register is not read.
 void player_request_restart_actions(uint32_t team_index, uint32_t /*unused*/, uint32_t subject,
                                     ContextPointer context) {
-    GuestFrame frame(32);  // 6 registers, pr and the team index byte
-    store<uint8_t>(frame[0], static_cast<uint8_t>(team_index));
+    const uint8_t keptTeamIndex = static_cast<uint8_t>(team_index);
     uint32_t mode = 0;
     const uint32_t situation = load<uint8_t>(load<uint32_t>(context.address + kContextSituation) + kSituationByte);
     const auto side_flag = [&]() {
-        const uint32_t index = load<uint8_t>(frame[0]);
+        const uint32_t index = keptTeamIndex;
         return load<int8_t>(load<uint32_t>(context.address + kContextSides) + kSideRecordsStart +
                             kSideRecordSize * index + kSideActiveByte);
     };
@@ -77,7 +76,7 @@ void player_request_restart_actions(uint32_t team_index, uint32_t /*unused*/, ui
     store<uint32_t>(kPendingMask, load<uint32_t>(kPendingMask) | load<uint16_t>(subject + kPlayerRequestBits));
 
     if (load<int16_t>(load<uint32_t>(context.address + kContextPhase) + 16) != kPhaseWatching) return;
-    const uint32_t team_offset = 4 * static_cast<uint32_t>(load<uint8_t>(frame[0]));
+    const uint32_t team_offset = 4 * static_cast<uint32_t>(keptTeamIndex);
     for (int32_t slot = 0; slot < static_cast<int32_t>(kTeamSize); ++slot) {
         const uint32_t team = load<uint32_t>(context.address + kContextTeams + team_offset);
         const uint32_t index = load<uint32_t>(team + kTeamPlayers + 4 * static_cast<uint32_t>(slot));

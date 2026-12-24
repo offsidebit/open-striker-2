@@ -135,8 +135,6 @@ int32_t flash_manager_append_block(uint32_t managerAddress) {
     constexpr uint32_t kCopyBytes = 0x0C03F440;     // util_copy_bytes_thunk(source, destination, count)
     constexpr int32_t kErrorFormat = -6, kErrorFull = -10, kErrorWrite = -2;
     constexpr uint32_t kCrcBytes = kRecordCrc;      // the CRC covers the number and the data
-    constexpr uint32_t kOffsetSlot = 0;             // frame word: the block offset just computed
-    GuestFrame frame(20);                           // r14, r13, r12, pr and one local word
     const FlashManager manager(managerAddress);
     if (manager.format() != 0) return kErrorFormat;
 
@@ -146,7 +144,7 @@ int32_t flash_manager_append_block(uint32_t managerAddress) {
     const uint32_t crc = call::util_crc16_table(kCrcBytes, record);
     store<uint16_t>(record + kRecordCrc, static_cast<uint16_t>(crc));
     const uint32_t imageOffset = block_offset(manager.block());
-    store<uint32_t>(frame[kOffsetSlot], imageOffset);
+    uint32_t offsetSlot = imageOffset;
     call::util_copy_words_n(record, manager.work_buffer() + imageOffset, kBlockBytes);
 
     const int32_t used = manager.records_used();
@@ -164,9 +162,9 @@ int32_t flash_manager_append_block(uint32_t managerAddress) {
     if (written != manager.bitmap_blocks() << kBlockShift) return kErrorWrite;
 
     const uint32_t slotOffset = block_offset(static_cast<uint32_t>(manager.records_used()));
-    store<uint32_t>(frame[kOffsetSlot], slotOffset);
+    offsetSlot = slotOffset;
     manager.set_records_used(manager.records_used() + 1);
-    const uint32_t destination = manager.flash_offset() + load<uint32_t>(frame[kOffsetSlot]);
+    const uint32_t destination = manager.flash_offset() + offsetSlot;
     if (call::bios_flash_write(destination, record, kBlockBytes) != kBlockBytes) return kErrorWrite;
     return 0;
 }
@@ -209,8 +207,6 @@ uint32_t flash_record_drop_if_blank(uint32_t, uint32_t record) {
 int32_t flash_partition_rewrite(uint32_t managerAddress) {
     constexpr int32_t kErrorFormat = -6, kErrorWrite = -2;
     constexpr uint16_t kUnusedBlock = 0xFFFF;
-    constexpr uint32_t kOffsetSlot = 0;             // frame word: the bitmap's offset in the partition
-    GuestFrame frame(36);                           // r8..r14, pr and one local word
     const FlashManager manager(managerAddress);
     if (manager.format() != 0) return kErrorFormat;
 
@@ -234,11 +230,11 @@ int32_t flash_partition_rewrite(uint32_t managerAddress) {
     }
 
     // `image` now points just after the last image block (the header's successor when there are no slots).
-    store<uint32_t>(frame[kOffsetSlot], block_offset(static_cast<uint32_t>(manager.block_count())));
+    const uint32_t offsetSlot = block_offset(static_cast<uint32_t>(manager.block_count()));
     call::flash_bitmap_build(kept, image, manager.bitmap_blocks());
     const uint32_t bitmapBytes = manager.bitmap_blocks() << kBlockShift;
     const uint32_t written =
-        call::bios_flash_write(load<uint32_t>(frame[kOffsetSlot]) + flashOffset, image, bitmapBytes);
+        call::bios_flash_write(offsetSlot + flashOffset, image, bitmapBytes);
     if (written != manager.bitmap_blocks() << kBlockShift) return kErrorWrite;
     manager.set_records_used(kept);
     return 0;

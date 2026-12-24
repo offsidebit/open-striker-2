@@ -59,14 +59,12 @@ void init_slot_and_clear_flags(uint32_t block, ContextPointer context) {
     constexpr uint32_t kOptionsCleared = 11, kOptionsMode = 10;
     constexpr uint8_t kCellValue = 112;
     {
-        GuestFrame frame(12);   // r13, pr and one local word
         call::match_init_slot_record(0);
         call::match_init_slot_record(1);
         store<uint8_t>(options_record(context) + kOptionsCleared, 0);
         call::player_clear_listed_flags();
         store<uint8_t>(block + kFirstCell, kCellValue);
         store<uint8_t>(block + kSecondCell, kCellValue);
-        store<uint32_t>(frame[0], block + kFirstCell);   // the first argument goes through the local word
     }
     const int32_t mode = load<int8_t>(options_record(context) + kOptionsMode);
     call::match_set_up_sides.tail(block + kFirstCell, block + kSecondCell, block + kSwapFlag, mode);
@@ -120,10 +118,8 @@ void init_stats_and_time_up(ContextPointer context) {
 int32_t level_session_step(ContextPointer context) {
     constexpr uint32_t kSideBlocks = 36, kSideBlockBytes = 36, kOptionsMode = 8;
     constexpr int32_t kSides = 2;
-    GuestFrame frame(28);   // r9..r13, pr and one local word
     const uint32_t options = options_record(context);
-    store<uint32_t>(frame[0], options);
-    call::stat_add_totals(load<uint32_t>(load<uint32_t>(frame[0])), load<uint32_t>(options + 4));
+    call::stat_add_totals(load<uint32_t>(options), load<uint32_t>(options + 4));
     const uint32_t cleared = options_record(context);
     store<uint32_t>(cleared + 4, 0);
     store<uint32_t>(cleared, 0);

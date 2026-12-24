@@ -20,7 +20,6 @@ constexpr uint32_t kCtxPair = 12, kPairSlotByte = 35;   // the context's record 
 constexpr uint32_t kCtxTeams = 76, kCtxSlotRecords = 196;
 constexpr int32_t kTeamKindSpecial = 37;
 constexpr uint32_t kStyles = 11;
-constexpr uint32_t kFrameBytes = 48;   // six saved registers, pr, MACL and 16 bytes of locals
 
 constexpr uint32_t kDestinationFlag = 1244;   // word set to 1 in the animation record
 
@@ -63,9 +62,7 @@ void copy_moves(const Move* moves, uint32_t count, uint32_t source_base, uint32_
 // styles whose row exists; a style whose clip byte is -1 is skipped.
 void player_load_slot_anim_sets(uint32_t slot, ContextPointer context) {
     SavedMacl saved;   // the original pushes MACL on entry and pops it on exit
-    GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[8], slot << 2);
-    store<uint32_t>(frame[12], multiply_32(slot, kStyles));
+    multiply_32(slot, kStyles);
 
     for (uint32_t style = 0; style < kStyles; ++style) {
         const uint32_t clip_table = role_clip_table(slot);
@@ -86,7 +83,6 @@ void player_load_slot_anim_sets(uint32_t slot, ContextPointer context) {
         }
 
         const uint32_t row = load<uint32_t>(kAnimRowTables + (static_cast<uint32_t>(clip_byte) << 2));
-        store<uint32_t>(frame[0], row);
         if (clip_byte == -1) continue;
 
         const uint32_t record = load<uint32_t>(context.address + kCtxSlotRecords + ((slot * kStyles + style) << 2));
@@ -94,7 +90,6 @@ void player_load_slot_anim_sets(uint32_t slot, ContextPointer context) {
             copy_moves(kElementMoves, sizeof kElementMoves / sizeof kElementMoves[0], row, record, 4 * element);
         }
         store<uint32_t>(record + kDestinationFlag, 1);
-        store<uint32_t>(frame[4], kElements << 2);
         copy_moves(kTailMoves, sizeof kTailMoves / sizeof kTailMoves[0], row + kTailSource, record, 0);
     }
 }

@@ -36,15 +36,14 @@ void shift_sub_entries(const AssetBlock& block, uint32_t sub_entries, uint32_t d
 // relocated.
 uint32_t relocate_asset_block(uint32_t block_address) {
     gfx::native_meshes_loaded();
-    GuestFrame frame(40);  // seven saved registers, the return address and two locals
     const AssetBlock block(block_address);
     if (block.flags() & kRelocatedFlag) return kAlreadyRelocated;
 
     store<uint32_t>(block.table_address(), block.table() + block_address);
     store<uint32_t>(block.sub_entries_address(), block.sub_entries() + block_address);
-    store<uint32_t>(frame[0], block.table());
+    const uint32_t tableKept = block.table();
     for (uint32_t i = 0; i < block.entry_count(); ++i) {
-        const uint32_t slot = load<uint32_t>(frame[0]) + 4 * i;
+        const uint32_t slot = tableKept + 4 * i;
         if (load<uint32_t>(slot) == 0) continue;
         if (load<uint32_t>(slot) < block_address) store<uint32_t>(slot, load<uint32_t>(slot) + block_address);
 
@@ -115,21 +114,19 @@ void release_asset_entries(uint32_t block_address) {
 // already bound; otherwise 0.
 uint32_t bind_asset_block(uint32_t block_address, uint32_t offset, uint32_t bank) {
     gfx::native_meshes_loaded();
-    GuestFrame frame(40);  // seven saved registers, the return address and two locals
     const AssetBlock block(block_address);
-    store<uint16_t>(frame[0], static_cast<uint16_t>(bank));
+    const uint16_t keptBank = static_cast<uint16_t>(bank);
     const uint32_t status = call::asset_relocate_block(block_address);
     if (status != 0 && status != kAlreadyRelocated) return status;
     if ((block.bank() | block.sub_bank()) != 0) return status;
 
     const uint32_t entries = block.table();
-    store<uint32_t>(frame[4], entries);
     const uint32_t sub_entries = block.sub_entries();
-    store<uint16_t>(block.bank_address(), static_cast<uint16_t>(static_cast<int16_t>(load<uint16_t>(frame[0]))));
+    store<uint16_t>(block.bank_address(), static_cast<uint16_t>(static_cast<int16_t>(keptBank)));
     call::tex_set_active_bank(block.bank());
     call::engine_asset_relocate_children(block_address, offset);
     for (uint32_t i = 0; i < block.entry_count(); ++i) {
-        const uint32_t slot = load<uint32_t>(frame[4]) + 4 * i;
+        const uint32_t slot = entries + 4 * i;
         if (load<uint32_t>(load<uint32_t>(slot) + 4) & kEntryTaggedFlag) {
             shift_sub_entries(block, sub_entries, offset);
             call::asset_parse_wrap_until_cursor_zero(load<uint32_t>(slot), sub_entries);
@@ -141,7 +138,7 @@ uint32_t bind_asset_block(uint32_t block_address, uint32_t offset, uint32_t bank
             call::gfx_walk_command_tree(load<uint32_t>(again), load<uint32_t>(again + 4), load<uint32_t>(again + 8));
         }
     }
-    const int16_t first_bank = static_cast<int16_t>(load<uint16_t>(frame[0]));
+    const int16_t first_bank = static_cast<int16_t>(keptBank);
     const int16_t sub_entry_count = static_cast<int16_t>(block.sub_entry_count());
     store<uint16_t>(block.sub_bank_address(), static_cast<uint16_t>(first_bank + sub_entry_count));
     return 0;

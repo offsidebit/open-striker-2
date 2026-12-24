@@ -31,8 +31,6 @@ DriveRecord drive_record(uint32_t drive) {
 // not usable, -191 when the chain reaches a free or unusable block, -65536 when it ends before the file's size, or
 // the read's error.
 int32_t vmu_read_next_chain_block(uint32_t handle_address, uint32_t destination) {
-    GuestFrame frame(20);  // three saved registers, the return address and the spilled destination
-    store<uint32_t>(frame[0], destination);
     const FileHandle handle(handle_address);
     if (call::io_port_is_ready(handle.drive()) == 0) {
         call::vmu_slot_entry_flag_check(handle.drive());
@@ -50,7 +48,7 @@ int32_t vmu_read_next_chain_block(uint32_t handle_address, uint32_t destination)
     if (handle.block() == kFreeBlock || handle.block() == kUnusableBlock) return kErrorBrokenChain;
 
     const uint32_t block = handle.block();
-    const int32_t status = call::vmu_entry_read_blocks(drive, block, load<uint32_t>(frame[0]));
+    const int32_t status = call::vmu_entry_read_blocks(drive, block, destination);
     if (status < 0) return status;
     handle.set_block(call::vmu_call_mode_handler(drive, block) & 0xFFFF);
     const uint32_t left = handle.blocks_left() - 1;

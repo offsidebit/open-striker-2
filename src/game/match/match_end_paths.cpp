@@ -562,8 +562,6 @@ void backdrop_camera_follow_frame(ContextPointer context) {
 // reset and the step advanced.
 void release_slot_table_and_randomize(ContextPointer context) {
     {
-        const GuestFrame frame(8);   // pr and a byte: the other side
-        store<uint8_t>(frame[0], static_cast<uint8_t>(load<int8_t>(options(context) + kOptionsSide) ^ 1));
         call::asset_group_release_all(45u);
         call::asset_group_release_all(load<uint32_t>(kSlotsByKind + 4 * load<uint32_t>(kSlotKind)));
         call::slot_table_release();

@@ -80,13 +80,11 @@ void draw_bottom_row() {
 // (`context` is the screen's object). The four sprites of the bottom row always follow.
 void vmu_screen_draw_prompt(uint32_t layout, uint32_t variant, ContextPointer context) {
     const SavedCalleeSavedFloats savedFloats;
-    GuestFrame frame(40);
     const uint32_t state = load<uint32_t>(context.address + kScreenState);
     const int32_t timer = load<int32_t>(state + kStateTimer);
     const float pulse =
         std::fabs(static_cast<float>(game_mod(timer, kPulsePeriod) - kPulseCentre)) / kPulseSpan + kPulseBase;
-    store<float>(frame[0], pulse);
-    const auto pulseAlpha = [&] { return load<float>(frame[0]); };
+    const auto pulseAlpha = [&] { return pulse; };
 
     if ((layout & 0xFF) == 0) {
         const uint32_t kind = variant & 0xFF;
@@ -130,7 +128,6 @@ void vmu_screen_draw_prompt(uint32_t layout, uint32_t variant, ContextPointer co
 // row. The arrows pulse with a triangle wave of the frame counter (0..9..0 over 20 frames).
 void vmu_screen_draw_list(ContextPointer context) {
     const SavedCalleeSavedFloats savedFloats;
-    GuestFrame frame(48);
     // The counter reads as unsigned, so a value with the top bit set is converted as a negative number and then
     // corrected by 2^32, as the original does.
     float blink = static_cast<float>(static_cast<int32_t>(game_umod(load<uint32_t>(kFrameCounter), 20)));
@@ -153,14 +150,13 @@ void vmu_screen_draw_list(ContextPointer context) {
     const int32_t cursor = load<int8_t>(kCursor);
     if (load<int8_t>(kCardCount) > kWindowRows) {
         const float arrowAlpha = (blink + kOne) * kArrowPulseStep;
-        store<float>(frame[0], arrowAlpha);
         if (cursor - static_cast<int32_t>(load<uint8_t>(kFirstShown)) >= kWindowRows) {
             // The cursor moved below the window: scroll so that it is the last visible row.
-            draw_sized(kSpriteArrowUp, kArrowX, kArrowUpY, kArrowSize, kArrowFactor, load<float>(frame[0]));
+            draw_sized(kSpriteArrowUp, kArrowX, kArrowUpY, kArrowSize, kArrowFactor, arrowAlpha);
             store<uint8_t>(kFirstShown, static_cast<uint8_t>(load<int8_t>(kCursor) + 252));
             row = load<int8_t>(kCursor) - load<int8_t>(kFirstShown);
         } else if (load<int8_t>(kFirstShown) != 0) {
-            draw_sized(kSpriteArrowUp, kArrowX, kArrowUpY, kArrowSize, kArrowFactor, load<float>(frame[0]));
+            draw_sized(kSpriteArrowUp, kArrowX, kArrowUpY, kArrowSize, kArrowFactor, arrowAlpha);
             row = load<int8_t>(kCursor) - load<int8_t>(kFirstShown);
             if (static_cast<int8_t>(row) < 0) {
                 // The cursor moved above the window: scroll up by one.
@@ -174,7 +170,7 @@ void vmu_screen_draw_list(ContextPointer context) {
         const int32_t count = load<int8_t>(kCardCount);
         if (count != static_cast<int32_t>(load<uint8_t>(kFirstShown)) + kWindowRows &&
             count != load<int8_t>(kCursor) + 1) {
-            draw_sized(kSpriteArrowDown, kArrowX, kArrowDownY, kArrowSize, kArrowFactor, load<float>(frame[0]));
+            draw_sized(kSpriteArrowDown, kArrowX, kArrowDownY, kArrowSize, kArrowFactor, arrowAlpha);
         }
     } else {
         row = cursor;

@@ -166,8 +166,6 @@ int32_t late_phase_heading_check(uint32_t step, uint32_t player, ContextPointer 
     if (phase != 3 && phase != 4) return 0;
     if (load<int8_t>(load<uint32_t>(context.address + kContextWorld) + kWorldMatchFlag) == 1) return 0;
     {
-        GuestFrame frame(12);  // two saved registers, the return address, one local word
-        store<uint32_t>(frame[0], player);
         if (static_cast<int32_t>(call::player_check_motion_flag(player)) == 0) return 0;
     }
     const uint32_t direction = z_heading(player);
@@ -183,9 +181,6 @@ int32_t heading_direction_check(uint32_t step, uint32_t player) {
     constexpr int32_t kDirectionTolerance = 12287;
     const uint32_t team = load<uint32_t>(player + kPlayerTeam);
     {
-        GuestFrame frame(16);  // two saved registers, the return address, two local words
-        store<uint32_t>(frame[0], step);
-        store<uint32_t>(frame[4], team);
         if ((static_cast<uint32_t>(call::ai_classify_by_type(team + kTeamCategoryKey, player)) & 0xFF) == 1) return 0;
     }
     const uint32_t rounded = round_to_octant(load<int32_t>(step + kStepHeading));
@@ -346,11 +341,10 @@ constexpr float kPercent = 100.0f;
 // stage and the roll.
 int32_t ai_heading_may_stand(uint32_t step, uint32_t player, ContextPointer context) {
     const uint32_t ctx = context.address;
-    GuestFrame frame(28);  // five saved registers, the return address and the classifier's byte
     const float roll = call::rand_float_abs() * kPercent;
     const uint32_t team = load<uint32_t>(player + kPlayerTeam);
     const int32_t chance = static_cast<int32_t>(op_ftrc(roll));
-    store<uint8_t>(frame[0], static_cast<uint8_t>(call::ai_classify_by_type(team + kTeamCategoryKey, player)));
+    const uint8_t byType = static_cast<uint8_t>(call::ai_classify_by_type(team + kTeamCategoryKey, player));
 
     const int32_t rank = load<int8_t>(team + kTeamRank);
     const int32_t mode = load<int8_t>(step + kStepMode);
@@ -374,7 +368,7 @@ int32_t ai_heading_may_stand(uint32_t step, uint32_t player, ContextPointer cont
 
     const uint8_t phase = load<uint8_t>(step + kStepPhase);
     int32_t wide = kWideLimit;
-    if ((phase == 3 || phase == 4) && load<uint8_t>(frame[0]) != 1) wide = kWiderLimit;
+    if ((phase == 3 || phase == 4) && byType != 1) wide = kWiderLimit;
 
     const uint32_t rounded = round_to_octant(load<int32_t>(step + kStepHeading));
     const int32_t turn = static_cast<uint16_t>(angle_magnitude(rounded - load<uint32_t>(step + kStepHeadingTo)));

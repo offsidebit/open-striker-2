@@ -22,7 +22,6 @@ namespace vs2::game::player {
 // player copies the event's +0x58 to +0x24 and clears the flag instead unless the event's +0x150 is set, any other
 // runs shot_choose_aim.
 void ai_record_set_depth(uint32_t record, uint32_t player, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 12;  // r13, pr and a slot
     constexpr uint32_t kPlayerSide = 0x0E, kPlayerObject = 0x44;  // s8, s16
     constexpr uint32_t kPlayerAi = 0xD00;
     constexpr uint32_t kPlayerX = 0x470, kPlayerZ = 0x478;
@@ -33,10 +32,8 @@ void ai_record_set_depth(uint32_t record, uint32_t player, ContextPointer contex
     constexpr uint32_t kWorldFlag = 0x3958;
     constexpr uint32_t kCtxEvent = 0x18, kEventValue = 0x58, kEventLatch = 0x150;
 
-    const GuestFrame frame(kFrameBytes);
     const MatchContext match(context);
     const uint32_t team = match.team(load<int8_t>(player + kPlayerSide));
-    store<uint32_t>(frame[0], team);  // kept in the original's frame slot
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     const uint32_t object = load<uint32_t>(
         match.object_array() + 4 * static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(player + kPlayerObject))));

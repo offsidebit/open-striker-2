@@ -414,10 +414,6 @@ void ball_zone_update(ContextPointer context, uint32_t record) {
 int32_t track_position(uint32_t track, uint32_t index, uint32_t outputA, uint32_t outputB) {
     constexpr uint32_t kFirst = 4, kEnd = 8, kMode = 20;
     constexpr int32_t kFixedMode = 15;
-    // Saved r12, r13, pr and copies of the two output pointers.
-    GuestFrame frame(20);
-    store<uint32_t>(frame[4], outputA);
-    store<uint32_t>(frame[0], outputB);
     index += load<uint32_t>(track + kFirst);
     if (static_cast<int32_t>(index) <= load<int32_t>(track + kEnd)) {
         call::match_event_get_xz(track, index, outputA, outputB);
@@ -464,16 +460,13 @@ int32_t track_point(uint32_t track, uint32_t index, uint32_t output) {
 // controller turns it into an angle, which is compared with the word at +0x84
 // of the player's second record and a sixth of the difference is added to that
 // word. The second argument is not used.
-uint32_t heading_target_angle(ContextPointer context, uint32_t player, uint32_t unusedArgument) {
+uint32_t heading_target_angle(ContextPointer context, uint32_t player, uint32_t /*unused*/) {
     constexpr uint32_t kTeamIndex = 14, kPlayerY = 1144, kPlayerX = 1136;
     constexpr uint32_t kWorldPointer = 4, kBallPointer = 14488, kBallValue = 16;
     constexpr uint32_t kSelectorA = 58, kSelectorB = 59, kPoints = 64, kSecondPoint = 12;
     constexpr uint32_t kExtra = 3328, kExtraWord = 132;
     constexpr float kScaleA = 3.7849998f, kScaleB = 52.375f;    // 0x40723D70, 0x42518000
     constexpr float kSteps = 6.0f;
-    // Saved r12, r13, fr13..fr15, pr and the copy of the unused second argument (only compared, for T, at the end).
-    GuestFrame frame(28);
-    store<uint32_t>(frame[0], unusedArgument);
     const MatchContext controller(context);
     const uint32_t teamIndex = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kTeamIndex)));
     const uint32_t team = controller.team(teamIndex);

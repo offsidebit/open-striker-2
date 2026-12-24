@@ -57,7 +57,6 @@ int32_t should_reposition(uint32_t ai, uint32_t player, ContextPointer context) 
     constexpr float kNearWindow = 6.0f;
     constexpr int32_t kMinCount = 8;
     const uint32_t ctx = context.address;
-    GuestFrame frame(24);  // three saved registers, the return address and two local words
     const auto world = [ctx] { return load<uint32_t>(ctx + kContextWorld); };
 
     if (load<uint8_t>(ai + kAiLinked) == 1 && load<uint8_t>(load<uint32_t>(ai + kAiEntry) + 24) == 1 &&
@@ -93,9 +92,7 @@ int32_t should_reposition(uint32_t ai, uint32_t player, ContextPointer context) 
     }
 
     const uint32_t match = load<uint32_t>(ctx + kContextMatch);
-    store<uint32_t>(frame[0], match);
     const int32_t sideA = load<int32_t>(match + kMatchSideA);
-    store<int32_t>(frame[4], sideA);
     bool checkMotion = true;
     if (side_matches(sideA, load<int8_t>(player + kPlayerSide))) {
         const int32_t controllerSide = load<int32_t>(load<uint32_t>(ctx + kContextController) + kControllerSide);

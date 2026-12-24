@@ -33,13 +33,12 @@ constexpr uint32_t kStateWordSpecial = 137, kStateWordNormal = 110;
 // gives the class (|d| below kSmallTurn: 0, from kLargeTurn: 2, else 1, plus 3 when d is negative) and the turn
 // limit handed on (kSmallTurn for class 1, else 0, negated with d). Returns player_turn_limit_near_corner's result.
 uint32_t turn_class_from_heading_delta(uint32_t player, ContextPointer context) {
-    GuestFrame frame(12);   // r13, pr and the state byte kept at frame[0]
     const uint32_t slot = load<uint32_t>(load<uint32_t>(context.address + kContextTimer) + kTimerOwnerSlot);
     const uint32_t owner = load<uint32_t>(context.address + kContextPlayers + 4 * slot);
     const uint32_t headingRecord = load<uint32_t>(owner + kPlayerHeadingRecord);
     const int32_t difference = static_cast<int16_t>(load<int16_t>(headingRecord + kHeading) - kHalfTurn);
     const int32_t magnitude = static_cast<uint16_t>(difference >= 0 ? difference : -difference);
-    store<int8_t>(frame[0], load<int8_t>(player + kTurnState));
+    const int8_t turnState = load<int8_t>(player + kTurnState);
 
     int32_t limit = 0;
     if (magnitude < kSmallTurn) {
@@ -55,7 +54,7 @@ uint32_t turn_class_from_heading_delta(uint32_t player, ContextPointer context) 
         store<int8_t>(player + kTurnClass, static_cast<int8_t>(load<int8_t>(player + kTurnClass) + kNegativeClasses));
     }
 
-    const uint8_t state = load<uint8_t>(frame[0]);
+    const uint8_t state = static_cast<uint8_t>(turnState);
     const bool special = state == kStateSixA || state == kStateSixB;
     store<uint32_t>(player + kTurnStateWord, special ? kStateWordSpecial : kStateWordNormal);
     return static_cast<uint32_t>(call::player_turn_limit_near_corner(player, limit, load<float>(player + kTargetX),

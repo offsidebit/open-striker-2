@@ -13,9 +13,6 @@ constexpr uint32_t kVibrationFunction = 0x100;   // function bit of the device w
 // vibration_unit_present @0C036F2C: 1 when the device word of `unit` has the vibration function bit, else 0. The
 // original keeps pr and the unit in its frame across the call.
 int32_t vibration_unit_present(uint32_t unit) {
-    GuestFrame frame(8);
-    store<uint32_t>(frame[4], g_cpu.pr);
-    store<uint32_t>(frame[0], unit);
     const uint32_t device = call::maple_touch_request_entry(unit);
     return (load<uint32_t>(device) & kVibrationFunction) != 0 ? 1 : 0;
 }

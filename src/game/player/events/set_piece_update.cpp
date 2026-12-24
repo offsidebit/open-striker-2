@@ -78,7 +78,7 @@ constexpr float kWideX = 26.25f;
 void set_piece_update_actions(uint32_t scan, ContextPointer context) {
     {
         SavedCalleeSavedFloats saved_floats;  // the original keeps fr12..fr15 as locals and restores them on return
-        GuestFrame frame(48);  // 6 registers, 4 floats, pr and one local word
+        uint32_t keptWide = 0;
         const auto team_record = [&]() {
             const uint32_t index = load<uint8_t>(scan + kScanTeam);
             return load<uint32_t>(context.address + kContextTeams + 4 * index);
@@ -197,10 +197,10 @@ void set_piece_update_actions(uint32_t scan, ContextPointer context) {
             if (magnitude16(summed) > kNarrowLimit && magnitude16(first) > kNarrowLimit) narrow = 0;
             uint32_t wide = 1;
             if (magnitude16(summed) > kWideLimit && magnitude16(first) > kWideLimit) wide = 0;
-            store<uint32_t>(frame[0], wide);
+            keptWide = wide;
             const uint32_t zones = static_cast<uint32_t>(call::player_classify_point(team, scan_x(), scan_z()));
             if ((zones & 0x12) != 0) {
-                store<uint32_t>(frame[0], 0);
+                keptWide = 0;
                 narrow = 0;
             }
             fr12 = -kDeepLane;
@@ -228,7 +228,7 @@ void set_piece_update_actions(uint32_t scan, ContextPointer context) {
                     return;
                 }
             }
-            if (scan_distance() > kFarDistance || load<uint32_t>(frame[0]) != 1) {
+            if (scan_distance() > kFarDistance || keptWide != 1) {
                 fallback_aim();
                 return;
             }

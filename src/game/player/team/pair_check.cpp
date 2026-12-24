@@ -160,7 +160,6 @@ int32_t player_pair_distance_check(uint32_t first, uint32_t second, ContextPoint
 // first of them (that team's word +256) becomes the partner, unless it is -2. The partner's record then names the
 // player as its partner too.
 int32_t player_pair_with_opponent(uint32_t player, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 28;  // four saved registers, pr, MACL and one local word
     constexpr uint32_t kPlayerNumber = 12, kPlayerOwnTeam = 14, kPlayerOtherTeam = 15;  // s8
     constexpr uint32_t kPartner = 500;      // word of the +0xD00 record: a player number, -2 for none
     constexpr int32_t kNoPartner = -2;
@@ -177,7 +176,6 @@ int32_t player_pair_with_opponent(uint32_t player, ContextPointer context) {
     constexpr int32_t kListed = 5;
     const MatchContext ctx(context);
     const SavedMacl savedMacl;
-    const GuestFrame frame(kFrameBytes);
     auto ai_of = [&](int32_t number) { return load<uint32_t>(ctx.player(number) + kPlayerTeamRecord); };
     auto options = [&] { return load<uint32_t>(context.address + kCtxOptions); };
     auto entry_in = [&](uint32_t optionsRecord, uint32_t teamIndexOffset) {
@@ -208,7 +206,6 @@ int32_t player_pair_with_opponent(uint32_t player, ContextPointer context) {
         if (load<int8_t>(ctx.team(0) + kTeamBusyA) + load<int8_t>(ctx.team(1) + kTeamBusyA) > 0) return 0;
         if (load<uint8_t>(options() + kOptionsMode) == kNoPairingMode) return 0;
         const uint32_t optionsRecord = options();
-        store<uint32_t>(frame[0], optionsRecord);
         const int32_t ownLevel = load<uint8_t>(entry_in(optionsRecord, kPlayerOwnTeam) + kEntryLevel);
         const int32_t otherLevel = load<uint8_t>(entry_in(optionsRecord, kPlayerOtherTeam) + kEntryLevel);
         const int32_t gap = ownLevel - otherLevel;

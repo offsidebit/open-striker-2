@@ -71,7 +71,6 @@ constexpr uint8_t kCodePhase12 = 7;
 
 // ai_phase_tick (see the file comment).
 void phase_tick(uint32_t state, ContextPointer context) {
-    constexpr uint32_t kLocalWorld = 0;
     const uint32_t ctx = context.address;
     const uint32_t subject = load<uint32_t>(state + kStateSubject);
     const uint32_t player = load<uint32_t>(state + kStatePlayer);
@@ -80,13 +79,11 @@ void phase_tick(uint32_t state, ContextPointer context) {
         return load<uint32_t>(ctx + kContextTeams + 4 * load<int8_t>(subject + kSubjectTeam));
     };
     {
-        GuestFrame frame(36);  // six saved registers, a saved float, the return address and a local
         // The ball event (at the ball's current sample) and the pass marks of the event phases.
         const auto push_events = [&](float time) {
             const uint32_t eventWorld = world();
-            store<uint32_t>(frame[kLocalWorld], eventWorld);
             const uint32_t sample = load<uint32_t>(eventWorld + kWorldBallNow);
-            call::match_ring_begin_at_point(load<uint32_t>(frame[kLocalWorld]), load<float>(sample + kSampleX),
+            call::match_ring_begin_at_point(eventWorld, load<float>(sample + kSampleX),
                             load<float>(sample + kSampleY), load<float>(sample + kSampleZ));
             call::ai_mark_pass_candidates(subject, kMarkCount, kMarkFlag);
             call::match_ring_launch(world(), static_cast<int32_t>(load<int8_t>(subject + kSubjectSide)),

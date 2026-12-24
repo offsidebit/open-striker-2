@@ -136,8 +136,6 @@ void write_parameter_block() {
 // copied as raw words, as the original's fmov.s pairs do (the last one is left in fr3).
 uint32_t ta_state_apply(uint32_t state) {
     Sh4Ctx& cpu = g_cpu;
-    GuestFrame savedRegister(4);
-    store<uint32_t>(savedRegister[0], cpu.r[14]);
 
     store<uint32_t>(kCurrent + kHeader, load<uint32_t>(state + kPackedHeader));
     store<uint32_t>(kCurrent + kIspTsp, load<uint32_t>(state + kPackedIspTsp));

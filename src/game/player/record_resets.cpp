@@ -186,7 +186,6 @@ void reset_option_record(uint32_t record, ContextPointer context) {
     constexpr uint32_t kDisplayValue = 168;  // word of the display record
     constexpr uint32_t kDisplayFlag = 0x0C345FA4;
 
-    GuestFrame frame(24);  // three saved registers, the return address and two local words
     store<uint8_t>(record + 0, 0);
     store<uint8_t>(record + 22, 0);
     store<uint8_t>(record + 41, 0);
@@ -198,7 +197,6 @@ void reset_option_record(uint32_t record, ContextPointer context) {
     store<uint8_t>(record + kCount, 0);
     for (int32_t option = 0; option < kOptionCount; ++option) {
         const uint32_t row = kOptions + kOptionStride * option;
-        store<uint32_t>(frame[0], row);
         const uint32_t mask = load<uint32_t>(row + kOptionMask);
         if ((mask & load<uint32_t>(kEnabledMask)) != 0 || mask == 0) {
             store<int8_t>(record + kList + load<int8_t>(record + kCount), static_cast<int8_t>(option));
@@ -206,7 +204,6 @@ void reset_option_record(uint32_t record, ContextPointer context) {
         }
     }
     const uint32_t display = load<uint32_t>(context.address + kContextDisplay);
-    store<uint32_t>(frame[4], display);
     call::hud_display_apply_clock(display, load<uint32_t>(display + kDisplayValue));
     call::hud_display_state_step(load<uint32_t>(context.address + kContextDisplay));
     store<uint8_t>(kDisplayFlag, 0);

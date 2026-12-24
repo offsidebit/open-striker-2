@@ -318,10 +318,9 @@ void match_post_intro_panels(ContextPointer context) {
     };
     const float backdropZ = bits(0x3B016EFE), panelZ = bits(0x3B026AA8);
 
-    const GuestFrame frame(56);   // r13..r8, fr15..fr12, pr and 12 bytes of locals
     int32_t option = load<int8_t>(load<uint32_t>(context.address + 12) + 10);
     if (load<int8_t>(load<uint32_t>(kSession) + kSessionCount) > 1) option = 2;
-    store<int32_t>(frame[8], option);
+    const int32_t keptOption = option;
     call::sprite_layer_clear_flags_all();
     call::hud_place_panel_cells(4u);
     const float fade = static_cast<float>(load<int8_t>(load<uint32_t>(kSession) + kSessionFade)) / 20.0f;
@@ -335,8 +334,6 @@ void match_post_intro_panels(ContextPointer context) {
         for (int32_t corner = 0; corner < 4; ++corner) {
             const float rowSide = static_cast<float>(corner / 2 * 2 - 1);
             const float columnSide = static_cast<float>((corner % 2 != 0 ? 1 : 0) * 2 - 1);
-            store<float>(frame[0], rowSide);
-            store<float>(frame[4], columnSide);
             int32_t weight = 3;
             for (int32_t trail = 0; trail < 18; trail += 6, --weight) {
                 const int32_t t = load<int16_t>(load<uint32_t>(kSession) + kSessionTimer) + trail - 1460;
@@ -356,7 +353,7 @@ void match_post_intro_panels(ContextPointer context) {
     if (load<int8_t>(session + kSessionFade) == 0) {
         bool pressed = false;
         if (kTimerStart - load<int16_t>(session + kSessionTimer) > 80) {
-            const uint32_t next = static_cast<uint32_t>(load<int32_t>(frame[8]) + 1);
+            const uint32_t next = static_cast<uint32_t>(keptOption + 1);
             const uint32_t buttons = ((next & 1) << 2) | ((next & 2) << 17);
             pressed = (load<uint32_t>(context.address + 68) & buttons) != 0;
         }

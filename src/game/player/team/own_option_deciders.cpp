@@ -71,15 +71,13 @@ uint32_t options_entry(uint32_t options, uint32_t index) {
 // player_decider_last_ball_player @0C0B99A0: collects seven neighbours of the side around the focus player and gives
 // the first seven players of the side the ball action request (22, 3).
 void decide_last_ball_player(uint32_t side, ContextPointer context) {
-    // r10..r13, pr and one local (the side byte).
-    const GuestFrame frame(24);
     const MatchContext ctx(context);
-    store<uint8_t>(frame[0], static_cast<uint8_t>(side));
+    const uint8_t keptSide = static_cast<uint8_t>(side);
     const uint32_t focus = ctx.player(load<int32_t>(ctx.state() + kStateFocus));
-    call::player_collect_team_neighbours(7, static_cast<int32_t>(load<int8_t>(frame[0])), 1,
+    call::player_collect_team_neighbours(7, static_cast<int32_t>(static_cast<int8_t>(keptSide)), 1,
                                          load<float>(focus + kPlayerX),
               load<float>(focus + kPlayerZ));
-    const uint32_t sideIndex = load<uint8_t>(frame[0]);
+    const uint32_t sideIndex = keptSide;
     for (uint32_t index = 0;;) {
         const uint32_t team = ctx.team(static_cast<int32_t>(sideIndex));
         const uint32_t ai = ai_of(ctx.player(load<int32_t>(team + kTeamPlayers + 4 * index)));
@@ -259,23 +257,20 @@ void own_option_decider_phase9(uint32_t side, ContextPointer context) {
 // this one, and the rest get the marking request when their flags +83 have bit 2 - a random action in every other
 // case.
 void pair_request_step(uint32_t side, ContextPointer context) {
-    // r8..r13, pr and 16 bytes of locals.
-    const GuestFrame frame(44);
     const MatchContext ctx(context);
-    store<uint32_t>(frame[4], 4 * (side & 0xFF));
+    const uint32_t sideOffset = 4 * (side & 0xFF);
     const int32_t count = -static_cast<int32_t>(load<int8_t>(ctx.team(static_cast<int32_t>(side & 0xFF)) +
                                                               kTeamReserve)) + 11;
     const uint32_t world = context_word(context, kCtxWorld);
-    store<uint32_t>(frame[12], world);
     const uint32_t ball = load<uint32_t>(world + kWorldBall);
-    store<uint32_t>(frame[0], ball);
+    uint32_t keptBall = ball;
     call::player_collect_team_neighbours(count, side, 0, load<float>(ball + 8), load<float>(ball + 16));
-    store<uint32_t>(frame[0], kOptionsEntrySize * (side & 0xFF));
+    keptBall = kOptionsEntrySize * (side & 0xFF);
 
     int32_t remembered = kNone;
     for (int32_t i = 0; i < count; ++i) {
         loop_back_edge(0x0C0B8A5A);
-        const uint32_t team = load<uint32_t>(context.address + kCtxTeams + load<uint32_t>(frame[4]));
+        const uint32_t team = load<uint32_t>(context.address + kCtxTeams + sideOffset);
         const int32_t number = load<int32_t>(team + kTeamPlayers + 4 * static_cast<uint32_t>(i));
         const uint32_t player = ctx.player(number);
         const uint32_t ai = ai_of(player);
@@ -292,9 +287,8 @@ void pair_request_step(uint32_t side, ContextPointer context) {
         }
         if (i == 2) {
             const uint32_t options = context_word(context, kCtxOptions);
-            store<uint32_t>(frame[8], options);
             const uint32_t entries = options + kOptionsEntries;
-            if (load<int8_t>(entries + load<uint32_t>(frame[0]) + kEntryKind) == 37 ||
+            if (load<int8_t>(entries + keptBall + kEntryKind) == 37 ||
                 load<int8_t>(entries + kOptionsEntrySize * signed_index(load<int8_t>(player + kPlayerOptionsEntry)) +
                              kEntryKind) == 37 ||
                 call::player_pair_with_opponent(player) == 0)

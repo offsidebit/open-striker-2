@@ -112,7 +112,6 @@ int32_t tex_compute_format_descriptor(uint32_t descriptor, uint32_t width, uint3
     constexpr uint32_t kKindSmallVq = 3, kKindOther = 2, kPixelSizeWide = 3, kPixelSizeNarrow = 1;
     constexpr uint32_t kPixelFormatShift = 27, kPixelFormatCount = 5, kPixelFormatPalette8 = 0x30000000;
     constexpr int32_t kUnsupported = 4;
-    constexpr uint32_t kFrameBytes = 28;                  // five saved registers, pr and the pixel format local
     const TextureFormat format(descriptor);
     const uint32_t storage = type & 0xFF00, pixel = type & 0xFF;
     const auto is = [storage](std::initializer_list<uint32_t> kinds) {
@@ -131,8 +130,6 @@ int32_t tex_compute_format_descriptor(uint32_t descriptor, uint32_t width, uint3
         return false;
     };
 
-    GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[0], pixel);
     int32_t result = 0;
     format.set_kind(is({kSmallVq, kSmallVqMipmapped}) ? kKindSmallVq : kKindOther);
     if (is({kPalette4, kPalette4Mipmapped})) {

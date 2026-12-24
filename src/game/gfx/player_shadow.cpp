@@ -169,20 +169,10 @@ int32_t draw_player_shadow(uint32_t player, uint32_t light, float x, float z, Co
     vector_unit::require_single_moves("model_draw_player_shadow entered with FPSCR.SZ=1");
     const ShadowPlayer shadowPlayer(player);
     const int8_t lightIndex = static_cast<int8_t>(light);
-    GuestFrame frame(36);
-    store<uint32_t>(frame[32], g_cpu.pr);
-    store<uint32_t>(frame[28], player);
-    store<int8_t>(frame[27], lightIndex);
-    store<float>(frame[20], x);
-    store<float>(frame[16], z);
     const uint32_t squad = shadowPlayer.squad();
-    store<uint32_t>(frame[12], squad);
     const float squadA = load<float>(squad + kSquadValueA);
-    store<float>(frame[8], squadA);
     const float squadB = load<float>(squad + kSquadValueB);
-    store<float>(frame[4], squadB);
     const int8_t modelSet = shadowPlayer.modelSet();
-    store<int8_t>(frame[3], modelSet);
 
     const uint32_t clock = load<uint32_t>(context.address + kContextClock);
     if (load<int16_t>(clock + kClockPhase) == kPhaseKickOff && load<int32_t>(clock + kClockTicks) < kKickOffTicks)
@@ -192,7 +182,6 @@ int32_t draw_player_shadow(uint32_t player, uint32_t light, float x, float z, Co
         return -1;
 
     const int8_t zone = static_cast<int8_t>(call::camera_aim_at_point(static_cast<int32_t>(lightIndex), x, z));
-    store<int8_t>(frame[2], zone);
     if (zone == -1) return -2;
     g_cpu.fpul = static_cast<uint32_t>(static_cast<int32_t>(zone));   // the original converts it through FPUL
     call::mtx_build_ground_projection(static_cast<float>(zone), x, z);
@@ -201,9 +190,7 @@ int32_t draw_player_shadow(uint32_t player, uint32_t light, float x, float z, Co
     store<int32_t>(kShadowsThisFrame, load<int32_t>(kShadowsThisFrame) + 1);
 
     int8_t detail = choose_detail(shadowPlayer, context.address, modelSet, squadA, squadB);
-    store<int8_t>(frame[1], detail);
     detail = resolve_by_zone(detail, zone, context.address);
-    store<int8_t>(frame[1], detail);
 
     const uint32_t drawer = detail == kFull      ? kDrawFullShadow
                             : detail == kReduced ? kDrawReducedShadow

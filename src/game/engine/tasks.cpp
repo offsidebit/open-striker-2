@@ -69,10 +69,6 @@ uint32_t boot_init_stage() {
 // Creates a task on the global task manager. The original spills its arguments to its frame first.
 uint32_t task_spawn_global(uint32_t entry, uint32_t a, uint32_t b) {
     {
-        GuestFrame locals(12);
-        store<uint32_t>(locals[0], entry);
-        store<uint32_t>(locals[4], a);
-        store<uint32_t>(locals[8], b);
     }
     // A tail jump: the task records its creator's return address.
     return tail_call_game<uint32_t>(kTaskCreate, load<uint32_t>(kGlobalManager), entry, a, b);
@@ -86,11 +82,6 @@ uint32_t task_spawn_global(uint32_t entry, uint32_t a, uint32_t b) {
 uint32_t task_manager_create(uint32_t entry) {
     Sh4Ctx& cpu = g_cpu;
     const uint32_t savedMask = interrupt_mask();
-    GuestFrame frame(16);  // r14, r13, pr, then the saved interrupt mask
-    store<uint32_t>(frame[12], cpu.r[14]);
-    store<uint32_t>(frame[8], cpu.r[13]);
-    store<uint32_t>(frame[4], cpu.pr);
-    store<uint32_t>(frame[0], savedMask);
     set_interrupt_mask(15);
     LentRegister zero(13, 0);
     LentRegister manager(14, kTaskManagers);
@@ -128,7 +119,7 @@ uint32_t task_manager_create(uint32_t entry) {
     // The scratch registers as the original's epilogue leaves them (a task created next records them).
     cpu.r[1] = 0xFFFFFF0F;
     cpu.r[2] = get_sr(&cpu) & cpu.r[1];
-    set_interrupt_mask(load<uint32_t>(frame[0]));
+    set_interrupt_mask(savedMask);
     return cpu.r[14];
 }
 

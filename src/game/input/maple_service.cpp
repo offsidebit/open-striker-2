@@ -68,7 +68,6 @@ constexpr int32_t kErrorCallbackCode = -8;
 // One service poll. Returns maple_check_ready's result: on -2 (busy) only the context's pending flag is raised
 // (the active flag stays set), on another negative value the error callback runs.
 int32_t service_poll() {
-    GuestFrame frame(36);  // seven saved registers, the return address and one local word
     const MapleCounters counters(kCounters);
     store<uint32_t>(kServiceActive, 1);
     const int32_t ready = call::maple_check_ready();
@@ -119,7 +118,6 @@ int32_t service_poll() {
             if (slot.callback() == 0) continue;
             if (call::maple_device_entry_word32_equals_thunk(slot.port(), slot.argument()) == 0) continue;
             const uint32_t callback = slot.callback();
-            store<uint32_t>(frame[0], callback);
             slot.set_callback(0);
             const uint32_t request = call::maple_touch_request_entry(slot.port());
             const uint32_t port_entry = call::maple_get_port_entry(slot.port());

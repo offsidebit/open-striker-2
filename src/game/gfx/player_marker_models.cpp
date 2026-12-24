@@ -36,15 +36,12 @@ void model_draw_player_unit_ctx_compact(uint32_t player, float scaleX, float sca
     static_assert(__builtin_bit_cast(uint32_t, kOffsetX) == 0x3D8F5C28u);
     static_assert(__builtin_bit_cast(uint32_t, kOffsetZ) == 0x3E570A3Du);
     {
-        GuestFrame frame(20);   // r12, r13, pr and the two arguments
-        store<float>(frame[0], scaleX);
-        store<float>(frame[4], scaleY);
         if ((load<uint32_t>(player + kFlags) & kDrawnThisPass) == 0) return;
         vector_unit::load_matrix(player + kBoneMatrices + kBoneMatrixBytes * kSecondBone);
         const uint32_t partScale = player + kPartScalesSecond;
         const float z = load<float>(partScale + 8);
-        const float x = load<float>(partScale) * load<float>(frame[0]);
-        const float y = load<float>(partScale + 4) * load<float>(frame[4]);
+        const float x = load<float>(partScale) * scaleX;
+        const float y = load<float>(partScale + 4) * scaleY;
         g_cpu.fpul = g_cpu.xf.u[15];
         vector_unit::scale_columns(x, y, z);
         vector_unit::translate(kOffsetX, 0.0f, kOffsetZ);
@@ -76,8 +73,7 @@ void model_draw_players_small_loop(uint32_t player, uint32_t marker, uint32_t sl
     uint32_t zone, matrix;
     int8_t slotByte;
     {
-        GuestFrame frame(28);   // r11-r13, fr14, fr15, pr and the slot byte
-        store<uint8_t>(frame[0], static_cast<uint8_t>(slot));
+        const uint8_t keptSlot = static_cast<uint8_t>(slot);
         const uint32_t state = load<uint32_t>(context.address + kMatchState);
         if (load<int16_t>(state + 16) == kPhaseKickOff && load<int32_t>(state + 32) < kKickOffDelay) return;
         if (load<int8_t>(kGameMode) != kUnlimitedMode && load<int32_t>(kShadowCount) >= kShadowLimit) return;
@@ -90,7 +86,7 @@ void model_draw_players_small_loop(uint32_t player, uint32_t marker, uint32_t sl
                                     << kMarkerMatrixShift);
         vector_unit::store_matrix(matrix);
         store<int32_t>(kShadowCount, load<int32_t>(kShadowCount) + 1);
-        slotByte = load<int8_t>(frame[0]);
+        slotByte = static_cast<int8_t>(keptSlot);
     }
     if (slotByte == 0)
         call::model_draw_indexed_set10.tail(player, zone, matrix);

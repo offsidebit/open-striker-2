@@ -63,7 +63,6 @@ uint8_t mode_setting_c() { return static_cast<uint8_t>(static_cast<uint32_t>(cal
 // 1: the original leaves its caller's r0 there, which in the one caller that looks at the result (0C0BF6A0) is a
 // field offset, 0x3C94.
 uint32_t check_golden_goal(ContextPointer context) {
-    GuestFrame frame(12);   // pr and two local words
     if (load<int16_t>(kPaused) != 0) return 1;
     if (load<int16_t>(state_record(context) + kScene) != kSceneMatch) return 0;
 
@@ -84,8 +83,6 @@ uint32_t check_golden_goal(ContextPointer context) {
         // The original keeps the match record and its first side record in its frame here.
         const uint32_t match = match_record(context);
         const uint32_t firstSide = match + kFirstSide;
-        store<uint32_t>(frame[0], match);
-        store<uint32_t>(frame[4], firstSide);
         if (load<int8_t>(firstSide + kSideScore) != load<int8_t>(firstSide + kSideSize + kSideScore)) return 1;
 
         if (load<uint32_t>(state_record(context) + kModeOverride) == 0 &&

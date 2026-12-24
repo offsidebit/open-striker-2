@@ -61,9 +61,7 @@ uint32_t ball_sample(ContextPointer context) {
 
 // ball_entry_heading_allowed: 1 when the entry may go ahead, else 0.
 int32_t entry_heading_allowed(uint32_t record, uint32_t player, ContextPointer context) {
-    constexpr uint32_t kLocalWorld = 0, kLocalSample = 4;
     const SavedMacl savedMacl;
-    GuestFrame frame(36);  // five saved registers, return address, MACL and two locals
     const uint32_t entry = record + kEntrySize * load<uint8_t>(record + kEntryIndex);
     const uint32_t team = load<uint32_t>(context.address + kContextTeams + 4 * load<int8_t>(player + kPlayerSide));
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
@@ -85,9 +83,7 @@ int32_t entry_heading_allowed(uint32_t record, uint32_t player, ContextPointer c
 
     // Heading from the ball to the member.
     const uint32_t world = load<uint32_t>(context.address + kContextWorld);
-    store<uint32_t>(frame[kLocalWorld], world);
     const uint32_t sample = load<uint32_t>(world + kWorldBallNow);
-    store<uint32_t>(frame[kLocalSample], sample);
     const float dz = load<float>(member + kPlayerZ) - load<float>(sample + kSampleZ);
     const float dx = load<float>(member + kPlayerX) - load<float>(sample + kSampleX);
     const uint32_t angleFunction = load<uint32_t>(context.address + kContextAngle);

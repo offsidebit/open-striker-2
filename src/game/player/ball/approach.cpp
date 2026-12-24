@@ -44,13 +44,8 @@ constexpr int32_t kQuarterTurn = 16383;
 // its floats, `passed` and `fifth` as its last two.
 int32_t ball_approach_choice(uint32_t player, uint32_t angle, uint32_t value, uint32_t passed, float x, float z,
                              uint32_t fifth, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 44;  // three registers, fr14, fr15, the return address and five local words
-    constexpr uint32_t kLocalPassed = 0, kLocalAngle = 4, kLocalValue = 8, kLocalWorld = 12, kLocalBall = 16;
-    const GuestFrame frame(kFrameBytes);
     const MatchContext ctx(context);
-    store<uint16_t>(frame[kLocalAngle], static_cast<uint16_t>(angle));
-    store<uint32_t>(frame[kLocalValue], value);
-    store<uint32_t>(frame[kLocalPassed], passed);
+    const uint16_t angleKept = static_cast<uint16_t>(angle);
     const uint32_t ai = load<uint32_t>(player + kAiRecord);
 
     uint32_t heading;
@@ -59,9 +54,7 @@ int32_t ball_approach_choice(uint32_t player, uint32_t angle, uint32_t value, ui
     } else {
         const uint32_t world = ctx.world();
         const uint32_t routine = load<uint32_t>(context.address);  // the context's direction routine (dx, dz)
-        store<uint32_t>(frame[kLocalWorld], world);
         const uint32_t ball = load<uint32_t>(world + kWorldBallBefore);
-        store<uint32_t>(frame[kLocalBall], ball);
         const float dz = load<float>(ball + kSampleZ) - load<float>(player + kPositionZ);
         const float dx = load<float>(ball + kSampleX) - load<float>(player + kPositionX);
         heading = static_cast<uint16_t>(call_game<int32_t>(routine, dx, dz));
@@ -92,8 +85,8 @@ int32_t ball_approach_choice(uint32_t player, uint32_t angle, uint32_t value, ui
         }
     }
 
-    return call::ai_choose_drop_point(player, table, static_cast<int32_t>(load<int16_t>(frame[kLocalAngle])),
-                                      load<uint32_t>(frame[kLocalValue]), x, z, load<uint32_t>(frame[kLocalPassed]),
+    return call::ai_choose_drop_point(player, table, static_cast<int32_t>(static_cast<int16_t>(angleKept)),
+                                      value, x, z, passed,
                                       fifth);
 }
 

@@ -63,7 +63,6 @@ uint32_t gfx_frame_dispatch_step(uint32_t kind) {
     constexpr uint32_t kGrowStep = 8192, kShrinkStep = 2048;
     constexpr uint32_t kLowerMargin = 192, kUpperMargin = 320;
     constexpr uint32_t kShrinkReportAbove = 10;
-    GuestFrame frame(36);
     if (kind == 0) {
         for (uint32_t i = 0;;) {
             const uint32_t slot = kSlotStride * i;
@@ -78,7 +77,6 @@ uint32_t gfx_frame_dispatch_step(uint32_t kind) {
             loop_back_edge(0x0C0585A8);
         }
     } else if (kind == 1) {
-        store<uint32_t>(frame[0], 0u);   // the loop counter
         for (uint32_t i = 0;;) {
             const uint32_t slot = kSlotStride * i;
             if (load<uint32_t>(kLowerEnd + slot) - kShrinkStep > load<uint32_t>(kUpperEnd + slot) + kUpperMargin) {
@@ -91,7 +89,7 @@ uint32_t gfx_frame_dispatch_step(uint32_t kind) {
             } else if (counter(kKind1Count) > kShrinkReportAbove) {
                 call::gfx_indirect_dispatch_pointer(kReportOverflow);
             }
-            store<uint32_t>(frame[0], ++i);
+            ++i;
             if (i >= kSlotCount) break;
             loop_back_edge(0x0C0585F2);
         }

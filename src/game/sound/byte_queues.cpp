@@ -39,15 +39,12 @@ void push(const ByteQueue& queue, int32_t count, uint32_t value) {
 void push_one(uint32_t select, uint32_t value) { call::snd_queue_push_bytes(select, 1u, value); }
 
 // The pattern helpers keep two registers, the return address and the selector (a local) on the stack.
-constexpr uint32_t kPatternFrameBytes = 16;
 
 // `count` times: for queue A the bytes `a`, for B the bytes `b`, for both A's then B's.
 void push_pattern(uint32_t select, int32_t count, std::initializer_list<uint32_t> a,
                   std::initializer_list<uint32_t> b) {
-    GuestFrame frame(kPatternFrameBytes);
-    store<uint32_t>(frame[0], select);
     for (int32_t i = 0; i < count; ++i) {
-        const uint32_t which = load<uint32_t>(frame[0]);
+        const uint32_t which = select;
         if (which != kSelectB)
             for (uint32_t value : a) push_one(kSelectA, value);
         if (which != kSelectA)

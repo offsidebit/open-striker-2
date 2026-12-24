@@ -63,16 +63,6 @@ void list_end(uint32_t status, uint32_t source, uint32_t listBit) {
 
 // gfx_vblank_frame_handler: returns 0. The original keeps seven registers and pr on the stack.
 uint32_t vblank_frame_handler() {
-    Sh4Ctx& cpu = g_cpu;
-    GuestFrame frame(32);
-    store<uint32_t>(frame[28], cpu.r[14]);
-    store<uint32_t>(frame[24], cpu.r[13]);
-    store<uint32_t>(frame[20], cpu.r[12]);
-    store<uint32_t>(frame[16], cpu.r[11]);
-    store<uint32_t>(frame[12], cpu.r[10]);
-    store<uint32_t>(frame[8], cpu.r[9]);
-    store<uint32_t>(frame[4], cpu.r[8]);
-    store<uint32_t>(frame[0], cpu.pr);
 
     const uint32_t status = load<uint32_t>(kNormalStatus);
     if (status & kVblankIn) run_and_dispatch(kPvrVblankInHandler);

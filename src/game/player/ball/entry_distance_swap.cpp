@@ -49,7 +49,6 @@ uint32_t action_row(uint32_t offset) { return kActionTable + offset; }
 // ball_entry_distance_action_swap @0C0B1578
 void entry_distance_action_swap(uint32_t record, ContextPointer context) {
     const SavedMacl savedMacl;
-    GuestFrame frame(28);   // four registers, pr, MACL and the entry player's AI record at frame[0]
     const uint32_t action = load<uint32_t>(record + kAction);
     const uint32_t entry = record + multiply_u16(kEntrySize, load<uint8_t>(record + kEntryIndex));
     if (action == action_row(kActionIdle)) return;
@@ -60,12 +59,12 @@ void entry_distance_action_swap(uint32_t record, ContextPointer context) {
     }
 
     const uint32_t player = load<uint32_t>(context.address + kContextPlayers + 4 * load<int8_t>(entry + kEntryPlayer));
-    store<uint32_t>(frame[0], load<uint32_t>(player + kPlayerAi));
+    const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     store<uint32_t>(record + kHeading, call::ball_entry_heading(record));
     store<float>(entry + kEntryDistance, call::ball_dist_to_point(record));
 
     if (kCloseDistance > load<float>(entry + kEntryDistance) &&
-        load<uint8_t>(load<uint32_t>(frame[0]) + kAiStance) == kStanceClose) {
+        load<uint8_t>(ai + kAiStance) == kStanceClose) {
         bool beforeClose = false;
         for (const uint32_t offset : kActionsBeforeClose) beforeClose = beforeClose || action == action_row(offset);
         if (beforeClose) {

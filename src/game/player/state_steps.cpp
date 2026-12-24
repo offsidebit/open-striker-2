@@ -66,7 +66,6 @@ void step_player_state(uint32_t ai, uint32_t player, ContextPointer context) {
     constexpr uint32_t kContextTeams = 84, kTeamPending = 36, kTeamCount = 47;
     constexpr float kEndDelay = 3.0f;
 
-    GuestFrame frame(32);  // r8..r13, pr and one local word
     const uint32_t block = load<uint32_t>(player + kBlock);
     auto descriptor = [&] { return load<uint32_t>(ai); };
     auto team = [&] {
@@ -134,8 +133,8 @@ void step_player_state(uint32_t ai, uint32_t player, ContextPointer context) {
     call::ai_mark_pass_candidates(player, load<uint32_t>(descriptor() + kDescriptorAnimation), 1u);
     const float head1 = call::match_queue_a_head_value1(context_word(context, kContextEvents));
     const float head2 = call::match_queue_a_head_value2(context_word(context, kContextEvents));
-    store<uint32_t>(frame[0], descriptor());
-    const uint32_t moveDescriptor = load<uint32_t>(frame[0]);
+    const uint32_t descriptorKept = descriptor();
+    const uint32_t moveDescriptor = descriptorKept;
     call::match_ring_launch(context_word(context, kContextEvents), sign_extended_byte(player + kSide), target,
                     load<uint32_t>(moveDescriptor + kDescriptorB), load<float>(moveDescriptor + kDescriptorX), head2,
                     head1);

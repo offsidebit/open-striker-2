@@ -15,23 +15,20 @@ void player_probe_behind_target(uint32_t player, ContextPointer context) {
     constexpr uint32_t kCtxPlayers = 196;
     constexpr uint32_t kPlayerTeamRecord = 3328, kPlayerX = 1136, kPlayerZ = 1144;
     constexpr uint32_t kTeamTarget = 500, kTeamProbe = 628;
-    constexpr uint32_t kSinSlot = 0, kCosSlot = 4;
-    constexpr uint32_t kFrameBytes = 24;  // three saved registers, the return address and 8 bytes of locals
     const float kBehind = float_from_bits(0xBF666666);  // -0.9
     const float kProbeLimit = float_from_bits(0x42700000);  // 60
-    const GuestFrame frame(kFrameBytes);
     const uint32_t team = load<uint32_t>(player + kPlayerTeamRecord);
     const uint32_t target = load<uint32_t>(context.address + kCtxPlayers + 4 * load<uint32_t>(team + kTeamTarget));
     const int32_t angle =
         static_cast<int16_t>(context_angle(context, load<float>(target + kPlayerX) - load<float>(player + kPlayerX),
                                            load<float>(target + kPlayerZ) - load<float>(player + kPlayerZ)));
     const math::SineCosine direction = math::fsca_sin_cos(static_cast<uint32_t>(angle) & 0xFFFF);
-    store<float>(frame[kSinSlot], direction.sin);
-    store<float>(frame[kCosSlot], direction.cos);
-    store<float>(frame[kSinSlot], load<float>(frame[kSinSlot]) * kBehind);
-    store<float>(frame[kCosSlot], load<float>(frame[kCosSlot]) * kBehind);
-    const float startZ = load<float>(target + kPlayerZ) + load<float>(frame[kCosSlot]);
-    const float startX = load<float>(target + kPlayerX) + load<float>(frame[kSinSlot]);
+    float sinSlot = direction.sin;
+    float cosSlot = direction.cos;
+    sinSlot = sinSlot * kBehind;
+    cosSlot = cosSlot * kBehind;
+    const float startZ = load<float>(target + kPlayerZ) + cosSlot;
+    const float startX = load<float>(target + kPlayerX) + sinSlot;
     call::player_probe_advance_to_anim_limit(team + kTeamProbe, player, angle, kProbeLimit, startX, startZ);
 }
 

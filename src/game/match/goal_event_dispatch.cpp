@@ -78,7 +78,6 @@ int32_t first_entry(uint32_t record) {
 
 void goal_event_dispatch(uint32_t record, ContextPointer context) {
     {
-        GuestFrame frame(36);   // r8..r13, pr and two local words
         if (load<int16_t>(ctx(context, kCtxState) + 4) != 3) return;
         call::match_update_balance(load<uint32_t>(kFocus));
         // The leading side by the options record's side bytes +50 / +86 (compared as unsigned words): 0, 1, or -2
@@ -86,13 +85,11 @@ void goal_event_dispatch(uint32_t record, ContextPointer context) {
         int32_t leader;
         {
             const uint32_t options = ctx(context, kCtxOptions);
-            store<uint32_t>(frame[4], options);
             if (static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(options + 50))) >
                 static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(options + 86)))) {
                 leader = 0;
             } else {
                 const uint32_t again = ctx(context, kCtxOptions);
-                store<uint32_t>(frame[0], again);
                 leader = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(again + 50))) >=
                                  static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(again + 86)))
                              ? -2

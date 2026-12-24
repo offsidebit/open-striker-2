@@ -142,7 +142,6 @@ void start_state_clip(uint32_t player, ContextPointer context) {
     constexpr int32_t kTeamKindSpecial = 37;
     constexpr uint32_t kModeRecordFlag = 4;  // s16 in the mode record: 1 clears the clip bits
     constexpr uint32_t kClipBitsOffset = 0, kClipByteOffset = 10, kClipAnimRow = 12;
-    constexpr uint32_t kSavedBytes = 20;  // two saved registers, return address, MACL and one local
     constexpr int16_t kUnset = -1;
     struct Copy {
         uint32_t slot;
@@ -161,15 +160,13 @@ void start_state_clip(uint32_t player, ContextPointer context) {
         static_cast<int32_t>(load<uint8_t>(pair + kPairPose)) == pose) {
         return;
     }
-    const GuestFrame frame(kSavedBytes);
     const uint32_t clipBase = load<uint32_t>(kClipTables + 4 * static_cast<uint32_t>(pose));
-    store<uint32_t>(frame[0], clipBase);
     const int32_t style = load<int8_t>(player + kPlayerStyle);
     int32_t clip = style;
     if (load<int8_t>(team + kTeamKind) == kTeamKindSpecial) {
         clip = static_cast<int32_t>(call::match_init_menu_table(team, static_cast<uint32_t>(style), 0u));
     }
-    const uint32_t row = load<uint32_t>(frame[0]) + kClipRowSize * static_cast<uint32_t>(clip);
+    const uint32_t row = clipBase + kClipRowSize * static_cast<uint32_t>(clip);
     if (load<int16_t>(load<uint32_t>(context.address + kCtxModeRecord) + kModeRecordFlag) == 1) {
         store<uint8_t>(player + kPlayerClipBits, 0);
     } else {

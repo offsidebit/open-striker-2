@@ -24,10 +24,8 @@ constexpr uint32_t kTargets[5] = {8, 12, 32, 68, 64};
 // pvr_pack_polygon_header on the context.
 int32_t apply_polygon_preset(uint32_t preset) {
     {
-        GuestFrame frame(12);   // r13, r14 and one word
         const uint32_t entry = kPresets + preset * kPresetBytes;
         store<uint32_t>(load<uint32_t>(kCurrentContext), kChangeMask);
-        store<uint32_t>(frame[0], entry + 8);
         for (uint32_t i = 0; i < 5; ++i)
             store<uint32_t>(load<uint32_t>(kCurrentContext) + kTargets[i], load<uint32_t>(entry + 4 * i));
         for (uint32_t i = 0; i < 5; ++i) store<uint32_t>(kLastPreset + 4 * i, load<uint32_t>(entry + 4 * i));

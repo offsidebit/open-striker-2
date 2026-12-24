@@ -41,8 +41,6 @@ constexpr Frame kFrames[2] = {
 // match_draw_meter_sprites (half, labels): `half` places the label column (y 72 + 200 * half) and picks the frame;
 // `labels` non-zero takes the six label sprites from the s16 table 0x0C1A0690 instead of 0x0C1A0684.
 void match_draw_meter_sprites(uint32_t half, uint32_t labels) {
-    constexpr uint32_t kFrameBytes = 48;  // five registers, fr12..fr15, pr and two local words
-    constexpr uint32_t kLocalHalf = 0, kLocalLabels = 4;
     constexpr uint32_t kHeaderWidth = 0x0C1A80CA;   // u8
     constexpr uint32_t kHeader = 20061;
     constexpr uint32_t kLabelsA = 0x0C1A0684, kLabelsB = 0x0C1A0690;
@@ -56,18 +54,15 @@ void match_draw_meter_sprites(uint32_t half, uint32_t labels) {
     const float kDepth = 0x1.0385c4p-9f;       // 0.00198 (0x3B01C2E2)
     const float kFrameDepth = 0x1.023638p-9f;  // 0.00197 (0x3B011B1C)
 
-    const GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[kLocalHalf], half);
-    store<uint32_t>(frame[kLocalLabels], labels);
 
     // Centred: (80 - width) / 2 columns of 8 (C's division, rounding towards zero).
     const int32_t columns = (kScreenColumns - static_cast<int32_t>(load<uint8_t>(kHeaderWidth))) / 2;
     call::hud_draw_unit_sprite(kHeader, static_cast<float>(columns) * kColumnWidth, kHeaderY, kDepth);
 
     float x = kLabelX;
-    float y = kHalfHeight * static_cast<float>(static_cast<int32_t>(load<uint32_t>(frame[kLocalHalf]))) + kLabelY;
+    float y = kHalfHeight * static_cast<float>(static_cast<int32_t>(half)) + kLabelY;
     for (int32_t i = 0;;) {
-        const uint32_t table = load<uint32_t>(frame[kLocalLabels]) != 0 ? kLabelsB : kLabelsA;
+        const uint32_t table = labels != 0 ? kLabelsB : kLabelsA;
         const uint32_t asset = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(table + 2 * i)));
         call::hud_draw_unit_sprite(asset, x, y, kDepth);
         if (i == 0) x = kLabelSecondX;
@@ -77,7 +72,7 @@ void match_draw_meter_sprites(uint32_t half, uint32_t labels) {
         loop_back_edge(0x0C110B44);
     }
 
-    const Frame& f = kFrames[load<uint32_t>(frame[kLocalHalf]) != 0 ? 1 : 0];
+    const Frame& f = kFrames[half != 0 ? 1 : 0];
     for (const Corner& c : f.corners) call::hud_draw_sprite_scaled(c.asset, c.x, c.y, kFrameDepth, kOne);
     for (const Edge& e : f.edges)
         call::hud_draw_sprite_alpha(e.asset, e.x, e.y, e.width, e.height, kFrameDepth, kOne);

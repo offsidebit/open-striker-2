@@ -31,7 +31,6 @@ uint32_t player_pick_preferred(uint32_t first, uint32_t second, ContextPointer c
     constexpr uint32_t kAiReach = 0x220;  // float
     constexpr uint32_t kAiPointWord = 0x248;  // word
     constexpr uint32_t kAiDistance = 0x250;  // float
-    constexpr uint32_t kFrameBytes = 32;  // r8-r13, pr and 4 bytes of locals
     const MatchContext ctx(context);
     const uint32_t firstPlayer = ctx.player(static_cast<int32_t>(first));
     const uint32_t secondPlayer = ctx.player(static_cast<int32_t>(second));
@@ -46,11 +45,10 @@ uint32_t player_pick_preferred(uint32_t first, uint32_t second, ContextPointer c
         if (load<uint8_t>(firstAi + kAiHeld) == 1 && current() == first) return first;
         if (load<uint8_t>(secondAi + kAiHeld) == 1 && current() == second) return second;
     }
-    const GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[0], static_cast<uint32_t>(call::player_role_check_0x11(firstPlayer)));
+    const uint32_t check0x11 = static_cast<uint32_t>(call::player_role_check_0x11(firstPlayer));
     const uint32_t secondRole = static_cast<uint32_t>(call::player_role_check_0x11(secondPlayer));
-    if (load<uint32_t>(frame[0]) == 0 && secondRole == 1) return first;
-    if (load<uint32_t>(frame[0]) == 1 && secondRole == 0) return second;
+    if (check0x11 == 0 && secondRole == 1) return first;
+    if (check0x11 == 1 && secondRole == 0) return second;
 
     if (load<uint8_t>(firstAi + kAiHeld) == 1 && load<uint8_t>(secondAi + kAiHeld) == 1) {
         const auto count = [](uint32_t ai) { return static_cast<int32_t>(load<uint32_t>(ai + kAiHoldCount)); };
@@ -85,7 +83,6 @@ int32_t player_try_switch_state(uint32_t ai, int32_t index, ContextPointer conte
     constexpr uint32_t kStateSelected = 0xE0;  // word: player number
     constexpr uint32_t kStatePlayer = 0x50;  // word: player number
     constexpr uint32_t kTeamSelected = 0x330;  // word in the team record
-    constexpr uint32_t kFrameBytes = 12;  // r13, pr and 4 bytes of locals
     const MatchContext ctx(context);
     const uint32_t state = ctx.state();
     if (load<uint32_t>(state + kStatePhase) != 0) return 0;
@@ -96,7 +93,6 @@ int32_t player_try_switch_state(uint32_t ai, int32_t index, ContextPointer conte
     if (load<uint32_t>(state + kStateMarkA) != load<uint32_t>(state + kStateMarkB)) return 0;
     if (load<uint8_t>(ai + kAiHeld) != 1 && load<int8_t>(ai + kAiAlternate) != 1) return 0;
     const uint32_t team = ctx.team(load<int8_t>(ai + kAiTeamByte));
-    const GuestFrame frame(kFrameBytes);
     const auto state_player = [&](uint32_t record) {
         return ctx.player(static_cast<int32_t>(load<uint32_t>(record + kStatePlayer)));
     };
@@ -106,10 +102,9 @@ int32_t player_try_switch_state(uint32_t ai, int32_t index, ContextPointer conte
         case 3:
         case 4: {
             const uint32_t current = ctx.state();
-            store<uint32_t>(frame[0], current);
             if (load<uint32_t>(current + kStateSelected) != load<uint32_t>(ai + kAiNumber)) return 0;
             if (call::player_pair_check_polar_and_intersection(load<uint32_t>(ai),
-                                                               state_player(load<uint32_t>(frame[0]))) != 0) {
+                                                               state_player(current)) != 0) {
                 return 0;
             }
             if (call::player_pair_check_lerp_and_intersection(load<uint32_t>(ai),

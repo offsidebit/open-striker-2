@@ -28,8 +28,6 @@ void request_ball_from_partner(uint32_t side, uint32_t player, uint32_t playerTe
     const float kBehind = float_from_bits(0x41200000);   // 10.0
     const float kAcross = float_from_bits(0x3F999999);   // 1.2
     const MatchContext ctx(context);
-    const GuestFrame frame(40);   // r8..r13, fr15, pr and two local words
-    store<uint32_t>(frame[0], playerTeam);
     const uint32_t sideIndex = side & 0xFF;
     const uint32_t sideTeam = ctx.team(static_cast<int32_t>(sideIndex));
 
@@ -41,14 +39,13 @@ void request_ball_from_partner(uint32_t side, uint32_t player, uint32_t playerTe
         partnerIndex = load<uint32_t>(ctx.team(static_cast<int32_t>(sideIndex)) + kSidePick);
     const uint32_t partner = ctx.player(static_cast<int32_t>(partnerIndex));
     const uint32_t partnerTeam = load<uint32_t>(partner + kPlayerTeam);
-    call::player_request_action_with_bit(load<uint32_t>(frame[0]), kPlayerTable, 0u, 6u);
+    call::player_request_action_with_bit(playerTeam, kPlayerTable, 0u, 6u);
 
-    store<uint32_t>(frame[4], sideIndex);
     const uint32_t angle = sideIndex != 0 ? 16384u : 49152u;
     call::player_set_pending_action(angle, 600u,
               load<float>(player + kPlayerX) - load<float>(sideTeam + kSideDirection) * kBehind,
               load<float>(player + kPlayerZ));
-    const uint32_t ownTeam = load<uint32_t>(frame[0]);
+    const uint32_t ownTeam = playerTeam;
     store<uint32_t>(ownTeam + kTeamFlags, load<uint32_t>(ownTeam + kTeamFlags) | kTeamBit);
 
     call::player_collect_team_neighbours(4u, side, 1u, load<float>(player + kPlayerX), load<float>(player + kPlayerZ));
@@ -65,12 +62,12 @@ void request_ball_from_partner(uint32_t side, uint32_t player, uint32_t playerTe
     direction = load<float>(sideTeam + kSideDirection);
     x = load<float>(player + kPlayerX) - direction * kBehind;
     z = 2.0f * direction + load<float>(player + kPlayerZ);
-    const uint32_t code = load<uint32_t>(frame[4]) != 0 ? 21845u : 54613u;
+    const uint32_t code = sideIndex != 0 ? 21845u : 54613u;
     call::player_set_team_request(partner, code, 0u, x, z);
     store<uint32_t>(partnerTeam + kTeamFlags, load<uint32_t>(partnerTeam + kTeamFlags) | kTeamBit);
     store<uint32_t>(partnerTeam + kTeamOtherSide,
                     static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerSide))));
-    store<uint32_t>(load<uint32_t>(frame[0]) + kTeamOtherSide,
+    store<uint32_t>(playerTeam + kTeamOtherSide,
                     static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(partner + kPlayerSide))));
 }
 

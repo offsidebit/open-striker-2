@@ -21,8 +21,6 @@ void model_leaf_24(Sh4Ctx& cpu) {
     const uint32_t* const u = cpu.fr.u;
     const uint32_t returnAddress = cpu.pr;
     {
-        GuestFrame frame(4);   // saved pr
-        store<uint32_t>(frame[0], returnAddress);
         r[0] = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(r[8])));
         r[8] += 2;
         r[0] <<= 2;

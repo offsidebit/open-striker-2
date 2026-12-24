@@ -115,7 +115,7 @@ void ai_heading_step(uint32_t ai, uint32_t player, ContextPointer context) {
     constexpr uint32_t kControlValue = 100;
 
     SavedMacl saved_macl;
-    GuestFrame frame(28);  // three saved registers, fr15, the return address, MACL and one local word
+    uint32_t keptBefore = 0;
 
     const uint32_t code = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(player + kPlayerCode)));
     float clock = load<float>(player + kPlayerClock);
@@ -127,12 +127,12 @@ void ai_heading_step(uint32_t ai, uint32_t player, ContextPointer context) {
         // Circling: rate from how many whole units remain on the action; the heading follows the ring scan.
         const int32_t units = call::ratio_round_up(clock + kRingBase, load<float>(player + kPlayerLength));
         const float ratio = static_cast<float>(units);
-        store<uint32_t>(frame[0], load<uint32_t>(player + kPlayerHeading) & 0xFFFF);
+        keptBefore = load<uint32_t>(player + kPlayerHeading) & 0xFFFF;
         store<uint32_t>(ai + kAiGoal, call::ai_step_heading_to_track(player));
         call::ai_turn_toward(ai, player);
         const uint32_t heading = load<uint32_t>(player + kPlayerHeading) & 0xFFFF;
         store<uint32_t>(ai + kAiHeading, heading);
-        store<int32_t>(ai + kAiDelta, static_cast<int16_t>(heading - load<uint32_t>(frame[0])));
+        store<int32_t>(ai + kAiDelta, static_cast<int16_t>(heading - keptBefore));
         if (ratio == 0.0f) {
             store<uint32_t>(ai + kAiRate, 0);
             store<uint32_t>(ai + kAiStepTotal, 0);
@@ -212,7 +212,7 @@ void ai_heading_step(uint32_t ai, uint32_t player, ContextPointer context) {
                 return;
             }
             const uint32_t before = load<uint32_t>(player + kPlayerHeading) & 0xFFFF;
-            store<uint32_t>(frame[0], before);
+            keptBefore = before;
             store<uint32_t>(ai + kAiGoal, load<uint32_t>(team + kTeamLink));
             call::ai_turn_toward(ai, player);
             store<uint32_t>(ai + kAiHeading, load<uint32_t>(player + kPlayerHeading) & 0xFFFF);
@@ -221,7 +221,7 @@ void ai_heading_step(uint32_t ai, uint32_t player, ContextPointer context) {
                              static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(ai + kAiRate)))) &
                                 0xFFFF);
             const uint32_t now = load<uint32_t>(ai + kAiHeading);
-            store<uint32_t>(ai + kAiHeading, (now - load<uint32_t>(frame[0]) + now) & 0xFFFF);
+            store<uint32_t>(ai + kAiHeading, (now - keptBefore + now) & 0xFFFF);
             return;
         }
         case kStateTrackA:
@@ -254,12 +254,12 @@ void ai_heading_step(uint32_t ai, uint32_t player, ContextPointer context) {
                 const uint32_t target = load<uint32_t>(ai + kAiTarget);
                 if (clock > load<float>(target + 124)) return;  // fr15 still holds the clock
                 const uint32_t before = load<uint32_t>(player + kPlayerHeading) & 0xFFFF;
-                store<uint32_t>(frame[0], before);
+                keptBefore = before;
                 const uint32_t side =
                     load<uint32_t>(context.address + kContextSides +
                                    4 * static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerSide))));
                 store<uint32_t>(ai + kAiGoal, load<uint32_t>(side + 116));
-                turn_and_record(ai, player, load<uint32_t>(frame[0]));
+                turn_and_record(ai, player, keptBefore);
                 return;
             }
             window_advance(ai, player);

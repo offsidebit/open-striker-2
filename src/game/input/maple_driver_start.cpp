@@ -136,15 +136,12 @@ uint32_t send_command_0xfc(uint32_t port) {
 // prepared (port, callback, result) when the result is positive, the lock released and the service poll run when one is
 // pending.
 int32_t send_cmd10_checked(uint32_t port, uint32_t function, uint32_t count, uint32_t callback) {
-    GuestFrame frame(16);   // r14, pr, then the port and the callback
-    store<uint32_t>(frame[0], port);
-    store<uint32_t>(frame[4], callback);
     if (!take_busy_lock()) {
         call::maple_device_entry_or_null(PrintfWords{kBusyMessage});
         return kErrorBusy;
     }
-    const int32_t result = call::maple_cmd_send_cmd10(load<uint32_t>(frame[0]), function, count);
-    if (result > 0) call::maple_cmd_common_prepare(load<uint32_t>(frame[0]), load<uint32_t>(frame[4]),
+    const int32_t result = call::maple_cmd_send_cmd10(port, function, count);
+    if (result > 0) call::maple_cmd_common_prepare(port, callback,
                                                    static_cast<uint32_t>(result));
     store<uint8_t>(load<uint32_t>(kBusyByteHolder), 0);
     if (MapleContext::current().poll_pending() != 0) static_cast<uint32_t>(call::maple_service_poll());
@@ -182,9 +179,7 @@ uint32_t wait_for_hardware_idle() {
 // interrupt handles, waits for the hardware to go idle and clears the 576-byte region. Returns the status register
 // the mask restore wrote.
 uint32_t clear_ram_region() {
-    GuestFrame frame(16);   // r14, r13, pr, the saved mask
     const uint32_t savedMask = interrupt_mask();
-    store<uint32_t>(frame[0], savedMask);
     set_interrupt_mask(15);
     store<uint32_t>(kDmaControl, load<uint32_t>(kDmaControl) & kDmaControlMask);
     call::util_cb_remove_masked(load<uint32_t>(kHandleTable + 12));
@@ -193,7 +188,7 @@ uint32_t clear_ram_region() {
     call::util_cb_remove_masked(load<uint32_t>(kHandleTable + 4));
     call::maple_timer_wait_counter();
     call::mem_set_bytes(kDmaRegion, 0, kDmaRegionBytes);
-    return set_interrupt_mask(load<uint32_t>(frame[0]) & 15);
+    return set_interrupt_mask(savedMask & 15);
 }
 
 // maple_scan_all_ports @0C03D194(ports, buffers, sendBuffer, count): the driver set-up. Points the context pointer at
@@ -203,13 +198,12 @@ uint32_t clear_ram_region() {
 // 18, 'e' for the others), asks the ports of the command-1 table for their device information and sets the ready
 // words. Returns 0.
 uint32_t start_driver(uint32_t ports, uint32_t buffers, uint32_t sendBuffer, uint32_t count) {
-    GuestFrame frame(44);   // r14..r8, pr, then 12 bytes: the two cursors and the ports pointer
-    store<uint32_t>(frame[4], ports);
-    store<uint32_t>(frame[0], buffers);
+    uint32_t keptPorts = ports;
+    uint32_t keptBuffers = buffers;
     store<uint32_t>(kMapleContextPointer, kContextBase);
     uint32_t context = kContextBase;
     store<uint32_t>(context + kOffsetSendBuffer, sendBuffer);
-    store<uint32_t>(context + kOffsetReceiveBuffer, load<uint32_t>(frame[0]));
+    store<uint32_t>(context + kOffsetReceiveBuffer, keptBuffers);
     // Round the two DMA buffer words up to the alignment, then mark them uncached.
     store<uint32_t>(context + kOffsetSendBuffer, align_buffer(load<uint32_t>(context + kOffsetSendBuffer)));
     store<uint32_t>(context + kOffsetReceiveBuffer, align_buffer(load<uint32_t>(context + kOffsetReceiveBuffer)));
@@ -223,20 +217,19 @@ uint32_t start_driver(uint32_t ports, uint32_t buffers, uint32_t sendBuffer, uin
         if (++i >= kPortCount) break;
         loop_back_edge(0x0C03D21C);
     }
-    const uint32_t savedPorts = load<uint32_t>(frame[4]);
-    store<uint32_t>(frame[8], savedPorts);
-    store<uint32_t>(frame[4], savedPorts);
-    store<uint32_t>(frame[0], load<uint32_t>(frame[0]));
+    const uint32_t savedPorts = keptPorts;
+    keptPorts = savedPorts;
+    keptBuffers = keptBuffers;
     if (static_cast<int32_t>(count) > 0) {
         for (uint32_t i = 0;;) {
-            uint32_t buffer = load<uint32_t>(frame[0]);
-            store<uint32_t>(frame[0], buffer + 4);
+            uint32_t buffer = keptBuffers;
+            keptBuffers = buffer + 4;
             buffer = load<uint32_t>(buffer);
             if ((buffer & (kAlign - 1)) != 0) buffer = (buffer + kAlign) & ~(kAlign - 1);
-            const uint32_t portsCursor = load<uint32_t>(frame[4]);
+            const uint32_t portsCursor = keptPorts;
             buffer |= kMaplePort;
             ++i;
-            store<uint32_t>(frame[4], portsCursor + 4);
+            keptPorts = portsCursor + 4;
             const uint32_t port = load<uint32_t>(portsCursor);
             const uint32_t slot = context + kOffsetBufferTable + (port << 2);
             store<uint32_t>(slot, buffer);
@@ -253,7 +246,7 @@ uint32_t start_driver(uint32_t ports, uint32_t buffers, uint32_t sendBuffer, uin
         if (++i >= kPortCount) break;
         loop_back_edge(0x0C03D2BC);
     }
-    uint32_t cursor = load<uint32_t>(frame[8]);
+    uint32_t cursor = savedPorts;
     if (static_cast<int32_t>(count) > 0) {
         for (uint32_t i = 0;;) {
             const uint32_t port = load<uint32_t>(cursor);
@@ -291,21 +284,17 @@ uint32_t start_driver(uint32_t ports, uint32_t buffers, uint32_t sendBuffer, uin
 // interrupts masked, snapshots the ports, flags the driver as started and restores the mask. Returns what the
 // set-up returned.
 uint32_t start_driver_masked(uint32_t ports, uint32_t buffers, uint32_t sendBuffer, uint32_t count) {
-    GuestFrame frame(24);   // pr, then the four arguments and the saved mask
-    store<uint32_t>(frame[8], ports);
-    store<uint32_t>(frame[12], buffers);
-    store<uint32_t>(frame[4], sendBuffer);
-    store<uint32_t>(frame[0], count);
-    store<uint32_t>(frame[16], interrupt_mask());
+    uint32_t keptCount = count;
+    const uint32_t interruptMask = interrupt_mask();
     set_interrupt_mask(15);
     call::maple_init_state();
-    const uint32_t result = call::maple_scan_all_ports(load<uint32_t>(frame[8]), load<uint32_t>(frame[12]),
-                                                load<uint32_t>(frame[4]), load<uint32_t>(frame[0]));
-    store<uint32_t>(frame[0], result);
+    const uint32_t result = call::maple_scan_all_ports(ports, buffers,
+                                                sendBuffer, keptCount);
+    keptCount = result;
     call::maple_snapshot_ports();
     store<uint32_t>(kReadyFlagWord, 1);
-    set_interrupt_mask(load<uint32_t>(frame[16]) & 15);
-    return load<uint32_t>(frame[0]);
+    set_interrupt_mask(interruptMask & 15);
+    return keptCount;
 }
 
 }  // namespace vs2::game::input

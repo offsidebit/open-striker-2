@@ -118,11 +118,8 @@ void ai_step_zone_counter(uint32_t ai, uint32_t counter, ContextPointer context)
     const float kLineScale = 0x1.6AAAAAp+4f;  // 22.666666 (0x41B55555)
     constexpr uint32_t kFarZones = 12;
     constexpr int8_t kCounterMax = 10;
-    constexpr uint32_t kSavedBytes = 8;  // one register and the return address
-    constexpr uint32_t kLocalBytes = 4;  // the active player's AI record
 
     const MatchContext ctx(context);
-    const GuestFrame frame(kSavedBytes + kLocalBytes);
     const uint32_t team = ctx.team(load<int8_t>(ai + kAiSide));
     const auto clamp_store = [counter](int32_t value) {
         store<int8_t>(counter, static_cast<int8_t>(value < 0 ? 0 : value > kCounterMax ? kCounterMax : value));
@@ -131,7 +128,6 @@ void ai_step_zone_counter(uint32_t ai, uint32_t counter, ContextPointer context)
     if (TeamRecord(team).list_flag() == 0) {
         const uint32_t activePlayer = ctx.player(static_cast<int32_t>(load<uint32_t>(ctx.state() + kStateActiveSlot)));
         const uint32_t activeAi = PlayerRecord(activePlayer).ai();
-        store<uint32_t>(frame[0], activeAi);
         if (load<uint32_t>(ctx.world() + kWorldSide) != static_cast<uint32_t>(load<int8_t>(activeAi + kAiSide))) return;
         if (call::ai_point_is_free_lane(activePlayer, kFarZones) != 1) return;
         clamp_store(load<int8_t>(counter) + 1);
@@ -181,13 +177,9 @@ uint32_t ai_turn_heading(uint32_t player, uint32_t mode, ContextPointer context)
     constexpr uint32_t kTurnStrong = 0x0FFF, kTurnWeak = 0x1555;
     constexpr int32_t kAxisFree = 3, kAxisLanes = 2;
     constexpr uint32_t kZonesNear = 3, kZonesMiddle = 6, kZonesFar = 12;  // zone masks for ai_point_is_free_lane
-    constexpr uint32_t kSavedBytes = 28;  // six registers and the return address
-    constexpr uint32_t kLocalBytes = 8;
-    constexpr uint32_t kLocalSlotBytes = 0, kLocalTurn = 4;
 
     const PlayerRecord self(player);
     const MatchContext ctx(context);
-    const GuestFrame frame(kSavedBytes + kLocalBytes);
     const uint32_t team = ctx.team(self.side());
     const uint32_t ai = self.ai();
     const uint32_t heading = load<uint32_t>(ai + kAiHeading);
@@ -217,7 +209,7 @@ uint32_t ai_turn_heading(uint32_t player, uint32_t mode, ContextPointer context)
         return call::s16_step_toward_masked(heading, half_way_heading(ai, heading), kStepDefault) & 0xFFFF;
     }
 
-    store<uint32_t>(frame[kLocalTurn], strong ? kTurnStrong : kTurnWeak);
+    const uint32_t turn = strong ? kTurnStrong : kTurnWeak;
     uint32_t zoneMask;
     const int8_t axis = static_cast<int8_t>(static_cast<uint32_t>(call::player_get_axis_value(ai)));
     if (axis == kAxisFree) {
@@ -238,11 +230,10 @@ uint32_t ai_turn_heading(uint32_t player, uint32_t mode, ContextPointer context)
         int32_t firstSlot, secondSlot;
         if (load<int8_t>(team + kTeamLaneSource) == 0) {
             const uint32_t pairBytes = team + kTeamPairBytes;
-            store<uint32_t>(frame[kLocalSlotBytes], pairBytes);
             const uint32_t map = team + kTeamSlotMap;
             firstSlot = load<int8_t>(map + static_cast<uint32_t>(load<int8_t>(pairBytes) - kSlotMapBias));
             secondSlot = load<int8_t>(
-                map + static_cast<uint32_t>(load<int8_t>(load<uint32_t>(frame[kLocalSlotBytes]) + 2) - kSlotMapBias));
+                map + static_cast<uint32_t>(load<int8_t>(pairBytes + 2) - kSlotMapBias));
         } else {
             const uint32_t pair = team + kTeamPairDirect;
             secondSlot = load<int8_t>(pair + 2);
@@ -260,7 +251,7 @@ uint32_t ai_turn_heading(uint32_t player, uint32_t mode, ContextPointer context)
     if (call::ai_point_is_free_lane(player, static_cast<int32_t>(static_cast<int8_t>(zoneMask))) == 0) {
         return heading & 0xFFFF;
     }
-    return call::s16_step_toward_masked(heading, half_way_heading(ai, heading), load<uint32_t>(frame[kLocalTurn])) &
+    return call::s16_step_toward_masked(heading, half_way_heading(ai, heading), turn) &
            0xFFFF;
 }
 

@@ -27,9 +27,8 @@ static_assert(__builtin_bit_cast(uint32_t, kSkew) == 0x3E999999u);
 void draw_scrolled_model(uint32_t board, uint32_t model, uint32_t reversed, uint32_t offset) {
     uint32_t modelId;
     {
-        GuestFrame frame(8);   // pr and the saved model id
-        store<uint16_t>(frame[0], static_cast<uint16_t>(model));
-        const uint32_t record = load<uint32_t>(kModelRecords + (static_cast<uint32_t>(load<int16_t>(frame[0])) << 2));
+        const uint16_t keptModel = static_cast<uint16_t>(model);
+        const uint32_t record = load<uint32_t>(kModelRecords + (static_cast<uint32_t>(static_cast<int16_t>(keptModel)) << 2));
         const uint32_t counter = load<uint32_t>(board + kBoardFrame) + offset;
         const uint32_t quotient = game_udiv(counter, kScrollSteps);
         g_cpu.t = reversed == 0;
@@ -45,7 +44,7 @@ void draw_scrolled_model(uint32_t board, uint32_t model, uint32_t reversed, uint
         store<float>(slot, phase);
         slot += kOffsetStride;
         store<float>(slot, phase);
-        modelId = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(frame[0])));
+        modelId = static_cast<uint32_t>(static_cast<int32_t>(static_cast<int16_t>(keptModel)));
     }
     call::model_draw_index_saved_mtx.tail(modelId);
 }

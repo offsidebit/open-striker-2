@@ -72,13 +72,12 @@ int32_t transfer_whole_card(uint32_t drive, uint32_t buffer, uint32_t stepsField
 // vmu_slot_entry_setup: the highest table index in low..high (searching downwards) whose 16-bit value is `value`,
 // read through the mode block's read handler; -1 when there is none.
 int32_t vmu_find_table_value_downward(uint32_t drive, uint32_t value, int32_t low, int32_t high) {
-    GuestFrame frame(24);  // four saved registers, pr and the value
-    store<uint16_t>(frame[0], static_cast<uint16_t>(value));
+    const uint16_t keptValue = static_cast<uint16_t>(value);
     const DriveRecord record = drive_record(drive);
     for (int32_t index = high; index >= low;) {
         const uint32_t handler = load<uint32_t>(load<uint32_t>(kModeBlockPointer) + kReadHandlerOffset);
         const uint32_t found = call_game<uint32_t>(handler, record.table(), static_cast<uint32_t>(index) << 1) & 0xFFFF;
-        if (found == load<uint16_t>(frame[0])) return index;
+        if (found == keptValue) return index;
         --index;
         if (index >= low) loop_back_edge(0x0C0339CC);
     }
@@ -89,18 +88,17 @@ int32_t vmu_find_table_value_downward(uint32_t drive, uint32_t value, int32_t lo
 // area [root - FAT blocks - directory blocks, root - FAT blocks - 1], then among the spare blocks after the user
 // blocks. Only a positive index counts as found; otherwise -1.
 int32_t vmu_find_spare_block(uint32_t drive, uint32_t value) {
-    GuestFrame frame(20);  // two saved registers, pr and two locals
-    store<uint16_t>(frame[4], static_cast<uint16_t>(value));
+    const uint16_t keptValue = static_cast<uint16_t>(value);
     const DriveRecord record = drive_record(drive);
-    const auto wanted = [&] { return static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(frame[4]))); };
+    const auto wanted = [&] { return static_cast<uint32_t>(static_cast<int32_t>(static_cast<int16_t>(keptValue))); };
     uint32_t header = record.header();
     const int32_t belowTable = load<int32_t>(header + kHeaderRootLocation) - DriveHeader(header).fat_blocks();
     int32_t found = call::vmu_slot_entry_setup(drive, wanted(),
                                        belowTable - DriveHeader(header).directory_blocks(), belowTable - 1);
     if (found > 0) return found;
     header = record.header();
-    store<uint32_t>(frame[0], load<uint32_t>(header + kHeaderUserBlocks));
-    const int32_t first = load<int32_t>(frame[0]);
+    const uint32_t headerUserBlocks = load<uint32_t>(header + kHeaderUserBlocks);
+    const int32_t first = static_cast<int32_t>(headerUserBlocks);
     found = call::vmu_slot_entry_setup(drive, wanted(), first,
                                first + load<int32_t>(header + kHeaderSpareBlocks) - 1);
     return found > 0 ? found : -1;

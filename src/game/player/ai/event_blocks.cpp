@@ -79,14 +79,13 @@ void event_block_default(uint32_t ai) { set_block(ai, kPresetIdle); }
 // ai_event_block_mode1: event mode 1 - the first and second named players of the event's side get their presets, everybody
 // else the record's initial block.
 void event_block_mode1(uint32_t ai, uint32_t player, ContextPointer context) {
-    GuestFrame frame(8);  // return address and the side byte
     const uint32_t ctx = context.address;
     const uint8_t sideByte = load<uint8_t>(player + kPlayerSide);
-    store<uint8_t>(frame[0], sideByte);
+    const uint8_t keptSideByte = sideByte;
     const uint32_t team = team_of(ctx, static_cast<int8_t>(sideByte));
     const uint32_t eventSide = event_side(ctx);
     if (load<int32_t>(team + kTeamNamedFirst) == load<int8_t>(player + kPlayerSlot) &&
-        static_cast<int32_t>(load<int8_t>(frame[0])) == static_cast<int32_t>(eventSide)) {
+        static_cast<int32_t>(static_cast<int8_t>(keptSideByte)) == static_cast<int32_t>(eventSide)) {
         set_block(ai, kPresetMode1First);
     } else if (load<int32_t>(team + kTeamNamedSecond) == load<int8_t>(player + kPlayerSlot) &&
                static_cast<int32_t>(eventSide) == load<int8_t>(player + kPlayerSide)) {
@@ -122,14 +121,13 @@ void event_block_mode7(uint32_t ai, uint32_t player, ContextPointer context) {
     constexpr float kRandomRange = 8.0f;
     constexpr int32_t kSlotActive = 1;
     constexpr uint8_t kKindFirst = 4, kKindSecond = 5, kKindThird = 6;
-    GuestFrame frame(20);  // two saved registers, return address and two bytes
     const uint32_t ctx = context.address;
     const uint8_t sideByte = load<uint8_t>(player + kPlayerSide);
-    store<uint8_t>(frame[4], sideByte);
+    const uint8_t keptSideByte = sideByte;
     const uint32_t team = team_of(ctx, static_cast<int8_t>(sideByte));
-    store<uint8_t>(frame[0], load<uint8_t>(control_record(ctx) + kControlSide));
-    const uint32_t eventSide = load<uint8_t>(frame[0]);
-    if (eventSide == static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(frame[4]))) &&
+    const uint8_t controlSide = load<uint8_t>(control_record(ctx) + kControlSide);
+    const uint32_t eventSide = controlSide;
+    if (eventSide == static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(keptSideByte))) &&
         load<int32_t>(team + kTeamNamedFirst) == load<int8_t>(player + kPlayerSlot)) {
         const float direction = load<float>(control_record(ctx) + kControlDirection);
         set_block(ai, kPresetMode7First);

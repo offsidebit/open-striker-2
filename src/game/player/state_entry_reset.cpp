@@ -69,7 +69,6 @@ void reset_on_state_entry(uint32_t record, uint32_t player, uint32_t entry) {
     constexpr uint32_t kFlagTiming = 0x100, kClearFlag400 = 0xFFFFFBFF, kClearFlag800 = 0xFFFFF7FF;
 
     // Six saved registers, the return address and one word (the timing table address).
-    GuestFrame frame(32);
     const uint32_t ai = Player(player).team();
     const uint8_t entry_kind = static_cast<uint8_t>(entry);
     if (entry_kind == kEntryFresh) {
@@ -80,7 +79,6 @@ void reset_on_state_entry(uint32_t record, uint32_t player, uint32_t entry) {
     }
 
     if (load<uint8_t>(record + kRecordBlock) == 1) {
-        store<uint32_t>(frame[0], kTimingTable);
         if (load<float>(player + kPlayerTiming) != state_frame_count(player))
             call::player_set_value_4a4_clear_flag_100(player, state_frame_count(player));
         const uint32_t descriptor = load<uint32_t>(record + kRecordDescriptor);

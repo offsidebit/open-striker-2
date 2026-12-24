@@ -23,7 +23,6 @@ void option_marker_and_fade(ContextPointer context) {
     constexpr int32_t kStart = 100, kCut = 32, kHold = 33, kFadeFrames = 100, kCloseFrames = 30;
     constexpr int32_t kFadeWordValue = 30000, kFadeWordAt = 40;
 
-    GuestFrame frame(16);   // r13, pr and two local words
     const auto state = [&]() { return load<uint32_t>(context.address + kCtxState); };
     const auto count = [&]() { return load<int32_t>(state() + kStateCount); };
     const auto side_flag = [&](uint32_t side) {
@@ -40,8 +39,6 @@ void option_marker_and_fade(ContextPointer context) {
         }
         if (!cut) {
             const uint32_t options = load<uint32_t>(context.address + kCtxOptions);
-            store<uint32_t>(frame[0], options);
-            store<uint32_t>(frame[4], options + kSideBlocks);
             cut = load<int8_t>(options + kSideBlocks + kSideFlag) == 0 &&
                   load<int8_t>(options + kSideBlocks + kSideBlockBytes + kSideFlag) == 0 &&
                   static_cast<uint32_t>(call::input_button_4_free(2)) != 0;

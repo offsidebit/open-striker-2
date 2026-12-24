@@ -41,10 +41,8 @@ void finish_descriptor(uint32_t descriptor) {
 // the patch table (the pointer at `table`), either pointer may be null. Returns 0 at the end of the stream, -1 on a
 // bad opcode. The original keeps seven registers, pr and two locals on the stack (40 bytes).
 int32_t gfx_run_texture_commands(uint32_t record, uint32_t slots, uint32_t table) {
-    GuestFrame frame(40);
     const uint32_t slotEntries = slots != 0 ? load<uint32_t>(slots) : 0;
     const uint32_t tableEntries = table != 0 ? load<uint32_t>(table) : 0;
-    store<uint32_t>(frame[4], tableEntries);
     uint32_t descriptor = 0;
     int32_t pendingSlot = kNoSlot;
     uint32_t command = load<uint32_t>(record + 12);
@@ -85,7 +83,6 @@ int32_t gfx_run_texture_commands(uint32_t record, uint32_t slots, uint32_t table
             case 9: {
                 const uint32_t entry = sign_extended(load<int16_t>(command)) * kEntryBytes + slotEntries;
                 command += 2;
-                store<uint32_t>(frame[0], entry);
                 if (descriptor == 0) {
                     pendingSlot = load<int32_t>(entry);
                 } else {

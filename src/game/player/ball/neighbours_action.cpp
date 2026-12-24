@@ -32,17 +32,14 @@ void request_neighbours_action(int8_t side, ContextPointer context) {
     gfx::vector_unit::require_single_moves("ball_request_neighbours_action");
     uint32_t ai = 0;
     {
-        GuestFrame frame(16);   // pr, the side byte at frame[0], the world and ball records at frame[4] / frame[8]
-        store<int8_t>(frame[0], side);
+        const int8_t keptSide = side;
         const uint32_t world = load<uint32_t>(context.address + kContextWorld);
-        store<uint32_t>(frame[4], world);
         const uint32_t ball = load<uint32_t>(world + kWorldBall);
-        store<uint32_t>(frame[8], ball);
-        call::player_collect_team_neighbours(kNeighbourKind, static_cast<int32_t>(load<int8_t>(frame[0])),
+        call::player_collect_team_neighbours(kNeighbourKind, static_cast<int32_t>(keptSide),
                                              kNeighbourFlag,
                   load<float>(ball + kBallX), load<float>(ball + kBallZ));
 
-        const uint32_t team = load<uint32_t>(context.address + kContextTeams + 4 * load<uint8_t>(frame[0]));
+        const uint32_t team = load<uint32_t>(context.address + kContextTeams + 4 * static_cast<uint8_t>(keptSide));
         const uint32_t slot = load<uint32_t>(team + kTeamFocusPlayer);
         store<uint32_t>(kLastFocusPlayer, slot);
         const uint32_t player = load<uint32_t>(context.address + kContextPlayers + 4 * slot);

@@ -36,9 +36,8 @@ int32_t half_toward_zero(int32_t value) { return (value + (value < 0 ? 1 : 0)) >
 // third sprites' entries) further right. The callee-saved fr12..fr15 it uses are restored.
 void draw_bordered_unit_panel() {
     const SavedCalleeSavedFloats savedFloats;
-    GuestFrame frame(36);   // r11..r13, fr12..fr15, pr and the first sprite's frame number at frame[0]
     const uint32_t entry = kLayouts + kPanelEntry;
-    store<uint16_t>(frame[0], static_cast<uint16_t>(kFirstSprite));
+    const uint16_t keptFirstSprite = static_cast<uint16_t>(kFirstSprite);
     const int32_t column = 40 - half_toward_zero(static_cast<int32_t>(load<uint8_t>(entry + 4)) * 4 + 2);
     const uint32_t height = load<uint8_t>(entry + 5);
     float x = static_cast<float>(column) * kUnit;
@@ -49,7 +48,7 @@ void draw_bordered_unit_panel() {
               kPanelAlpha, kPanelDepth);
 
     x += kSpriteInset;
-    call::hud_draw_unit_sprite(static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(frame[0]))), x, kPanelY,
+    call::hud_draw_unit_sprite(static_cast<uint32_t>(static_cast<int32_t>(static_cast<int16_t>(keptFirstSprite))), x, kPanelY,
               kSpriteDepth);
     const uint32_t widths[] = {entry + 4, kLayouts + kSecondWidth, kLayouts + kThirdWidth};
     for (uint32_t i = 0; i < 3; ++i) {

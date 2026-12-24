@@ -93,8 +93,6 @@ void vertex_quad_setup(Sh4Ctx& cpu) {
     uint32_t* const r = cpu.r;
     const uint32_t callerReturn = cpu.pr;
     {
-        GuestFrame frame(4);   // sts.l pr,@-r15
-        store<uint32_t>(frame[0], callerReturn);
         r[8] = load<uint32_t>(r[0] + r[14]);
         r[6] = pack_halfwords(cpu);
         r[1] += r[14];
@@ -113,7 +111,7 @@ void vertex_quad_setup(Sh4Ctx& cpu) {
         jump_to_subroutine(kColourScale, 0x0C042B4E);
         cpu.pr = 0x0C042B52;   // bsr 0C042AA0
         vertex_quad_store(cpu);
-        cpu.pr = load<uint32_t>(frame[0]);
+        cpu.pr = callerReturn;
     }
 }
 

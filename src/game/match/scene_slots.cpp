@@ -72,8 +72,6 @@ void set_phase_12() { call::match_set_phase.tail(kPhaseCode); }
 // rounded towards zero). The record's address is left in the word below the stack pointer, as the original does.
 void free_sprite_18403() {
     {
-        GuestFrame scratch(4);
-        store<uint32_t>(scratch[0], kFreedSpriteRecord);
     }
     int32_t y = 60 - static_cast<int32_t>(load<uint8_t>(kFreedSpriteRecord + 5));
     int32_t x = 80 - static_cast<int32_t>(load<uint8_t>(kFreedSpriteRecord + 4));
@@ -98,11 +96,9 @@ uint32_t slot_sprite_code(uint32_t slot) {
 // match_slot_record_fill @0C0AB8F2(slot): fills the slot's record (at +120) from each of the four source entries
 // in turn until one of the fills returns 0; returns 1 then, 0 when none did.
 uint32_t fill_slot_records(uint32_t slot) {
-    GuestFrame frame(28);   // r13..r9, pr and the slot
-    store<uint32_t>(frame[0], slot);
     uint32_t found = 0;
     for (uint32_t index = 0;;) {
-        const uint32_t result = call::util_fill_record_wrap(load<uint32_t>(frame[0]) + kSlotRecordOffset,
+        const uint32_t result = call::util_fill_record_wrap(slot + kSlotRecordOffset,
                                                     kSlotRecordTable + (index << 2));
         ++index;
         if (result == 0) found = 1;

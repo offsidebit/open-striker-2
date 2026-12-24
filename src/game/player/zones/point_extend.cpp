@@ -17,7 +17,6 @@ namespace vs2::game::player {
 // 0..105) replaces the radius if it is larger, and the point is written again with it.
 void player_polar_point_extended(uint32_t player, uint32_t angle, uint32_t out_x, uint32_t out_z, float base_x,
                                  float base_z, float radius, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 48;  // r10..r13, fr13..fr15, pr and four local words
     constexpr uint32_t kPlayerSide = 0x0E;         // s8
     constexpr uint32_t kPlayerX = 0x470, kPlayerZ = 0x478;
     constexpr uint32_t kTeamPointX = 0x2E8, kTeamPointZ = 0x2EC;
@@ -25,9 +24,7 @@ void player_polar_point_extended(uint32_t player, uint32_t angle, uint32_t out_x
     constexpr uint32_t kCoincidentSquaredBits = 0x33D6BF94;  // 1e-7
     constexpr float kMaxLength = 105.0f;
 
-    const GuestFrame frame(kFrameBytes);
     const uint32_t team = MatchContext(context).team(load<int8_t>(player + kPlayerSide));
-    store<uint32_t>(frame[4], angle);  // kept in the frame across the calls
     call::math_polar_offset16(angle, out_x, out_z, base_x, base_z, radius);
 
     const uint32_t angle_routine = load<uint32_t>(context.address);
@@ -54,7 +51,7 @@ void player_polar_point_extended(uint32_t player, uint32_t angle, uint32_t out_x
     } else {
         length = wanted > kMaxLength ? kMaxLength : wanted;
     }
-    if (length > radius) call::math_polar_offset16(load<uint32_t>(frame[4]), out_x, out_z, base_x, base_z, length);
+    if (length > radius) call::math_polar_offset16(angle, out_x, out_z, base_x, base_z, length);
 }
 
 }  // namespace vs2::game::player

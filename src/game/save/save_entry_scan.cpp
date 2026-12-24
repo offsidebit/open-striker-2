@@ -25,12 +25,11 @@ constexpr uint32_t kResultValueOffset = 4;            // s16 of the lookup resul
 // Calls `target(slot, record)` unless the slot's flag word is nonzero, in which case it answers -1.
 uint32_t guarded_record_call(uint32_t target, uint32_t slot, uint32_t record) {
     {
-        GuestFrame frame(12);
-        store<uint32_t>(frame[0], slot);
-        store<uint32_t>(frame[4], record);
-        if (call::vmu_get_slot_flag(load<uint32_t>(frame[0])) != 0) return static_cast<uint32_t>(kErrorSlotBusy);
-        slot = load<uint32_t>(frame[0]);
-        record = load<uint32_t>(frame[4]);
+        const uint32_t keptSlot = slot;
+        const uint32_t keptRecord = record;
+        if (call::vmu_get_slot_flag(keptSlot) != 0) return static_cast<uint32_t>(kErrorSlotBusy);
+        slot = keptSlot;
+        record = keptRecord;
     }
     return tail_call_game<uint32_t>(target, slot, record);
 }

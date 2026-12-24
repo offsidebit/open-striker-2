@@ -40,12 +40,9 @@ void replay_note_init() {
 // world's +14488), by magnitude: beyond 52.728157 it marks the note taken (1), within 52.0218391 it sets the
 // committed touch to 1.
 void replay_note_check_ball_limit(ContextPointer context) {
-    GuestFrame frame(8);   // the world pointer and the ball pointer
     if (load<uint32_t>(kNoteState) != 0) return;
     const uint32_t world = load<uint32_t>(context.address + kWorldOffset);
-    store<uint32_t>(frame[4], world);
     const uint32_t ball = load<uint32_t>(world + kBallPointer);
-    store<uint32_t>(frame[0], ball);
     float limit = load<float>(ball + kBallLimitField);
     if (0.0f > limit) limit = -limit;
     if (limit > kOutsideLimit) {

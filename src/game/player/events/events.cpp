@@ -46,25 +46,20 @@ void player_queue_event9_if_needed(uint32_t team_slot, ContextPointer context) {
 
 // Pushes (code, player) with two floats on list B (the +12 and +16 entry floats) and marks the player's AI record.
 void player_event_queue_push_rev(uint32_t player, uint32_t code, float valueA, float valueB, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 24;  // r13, pr and 16 bytes of locals
     constexpr uint32_t kEntryCode = 0, kEntryPlayer = 4, kEntryWord = 8, kEntryValueA = 12, kEntryValueB = 16;
     constexpr uint32_t kAiEventCode = 120;
     const MatchContext ctx(context);
-    const GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[4], player);
-    store<uint8_t>(frame[0], static_cast<uint8_t>(code));
-    store<float>(frame[8], valueA);
-    store<float>(frame[12], valueB);
+    const uint8_t keptCode = static_cast<uint8_t>(code);
     call::player_event_queue_clamp(static_cast<uint32_t>(load<uint8_t>(kEventListB)));
-    store<uint32_t>(next_entry_b() + kEntryPlayer, load<uint32_t>(frame[4]));
-    store<uint8_t>(next_entry_b() + kEntryCode, load<uint8_t>(frame[0]));
+    store<uint32_t>(next_entry_b() + kEntryPlayer, player);
+    store<uint8_t>(next_entry_b() + kEntryCode, keptCode);
     store<uint32_t>(next_entry_b() + kEntryWord, kNone);
-    store<float>(next_entry_b() + kEntryValueA, load<float>(frame[8]));
-    store<float>(next_entry_b() + kEntryValueB, load<float>(frame[12]));
+    store<float>(next_entry_b() + kEntryValueA, valueA);
+    store<float>(next_entry_b() + kEntryValueB, valueB);
     store<uint8_t>(kEventListB, static_cast<uint8_t>(load<int8_t>(kEventListB) + 1));
     const uint32_t ai =
-        load<uint32_t>(ctx.player(static_cast<int32_t>(load<uint32_t>(frame[4]))) + Player::kTeamPointer);
-    store<uint8_t>(ai + kAiEventCode, load<uint8_t>(frame[0]));
+        load<uint32_t>(ctx.player(static_cast<int32_t>(player)) + Player::kTeamPointer);
+    store<uint8_t>(ai + kAiEventCode, keptCode);
 }
 
 // The pointer into the shared animation table of a record for the action code of a player: base key plus 60 bytes

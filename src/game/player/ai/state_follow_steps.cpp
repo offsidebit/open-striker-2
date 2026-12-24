@@ -66,7 +66,6 @@ void state_16_follow_step(uint32_t player, ContextPointer context) {
     constexpr uint32_t kPlayerMode = 205, kClockPhase = 16;
     const float kFocusHeight = 0x1.333332p+0f;   // 1.2 (0x3F999999)
     {
-        const GuestFrame frame(20);   // r13, r12, pr and 8 bytes of locals
         const int32_t phase = load<int16_t>(load<uint32_t>(context.address + kCtxClock) + kClockPhase);
         store<uint8_t>(player + kPlayerPlaced, 1);
         float x, y, z;
@@ -79,9 +78,7 @@ void state_16_follow_step(uint32_t player, ContextPointer context) {
             x = load<float>(focus + kPlayerX);
         } else {
             const uint32_t world = load<uint32_t>(context.address + kCtxWorld);
-            store<uint32_t>(frame[4], world);
             const uint32_t object = load<uint32_t>(world + kWorldBall);
-            store<uint32_t>(frame[0], object);
             const float ballX = load<float>(object + kBallX);
             x = std::fabs(ballX) > kBallXLimit ? kBallXLimit : ballX;
             z = load<float>(ball(context) + kBallHeight);

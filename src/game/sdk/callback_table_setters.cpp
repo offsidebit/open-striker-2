@@ -12,10 +12,6 @@ constexpr uint32_t kKamuiState = 0x0C18B0C8;     // pointer to the Kamui state b
 // Installs `function` (no argument) as entry `index`. The library spills the function into its frame (never read
 // back) and keeps pr above it. Returns 0.
 int32_t set_callback_entry(uint32_t index, uint32_t function) {
-    constexpr uint32_t kFrameBytes = 8;  // the spilled function, pr
-    GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[4], g_cpu.pr);
-    store<uint32_t>(frame[0], function);
     call::sys_table_entry_set_masked(load<uint32_t>(kKamuiState), index, function, 0u);
     return 0;
 }
@@ -29,12 +25,8 @@ int32_t set_callback_entry_9(uint32_t function) { return set_callback_entry(9, f
 // engine_table_entry_set_call: installs `function` with `argument` as entry 0. Both go through the frame (the
 // function is read back from it as the third argument). Returns 0.
 int32_t set_callback_entry_0(uint32_t function, uint32_t argument) {
-    constexpr uint32_t kFrameBytes = 12;  // function, argument, pr
-    GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[8], g_cpu.pr);
-    store<uint32_t>(frame[0], function);
-    store<uint32_t>(frame[4], argument);
-    call::sys_table_entry_set_masked(load<uint32_t>(kKamuiState), 0u, load<uint32_t>(frame[0]), argument);
+    const uint32_t keptFunction = function;
+    call::sys_table_entry_set_masked(load<uint32_t>(kKamuiState), 0u, keptFunction, argument);
     return 0;
 }
 

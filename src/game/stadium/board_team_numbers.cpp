@@ -40,8 +40,6 @@ void draw_two_digit_number(int32_t value, uint32_t digits, uint32_t unitsOffset)
     constexpr int32_t kLargest = 99;
     gfx::vector_unit::require_single_moves("stadium_draw_unit_by_div_mod entered with FPSCR.SZ=1");
     {
-        const GuestFrame frame(20);   // r11..r13, pr and the table word
-        store<uint32_t>(frame[0], digits);
         if (value > kLargest) value = kLargest;
         if (value >= 10) call::model_draw_index_unit(digit_model(digits, game_div(value, 10)));
         gfx::vector_unit::translate(load<float>(unitsOffset), load<float>(unitsOffset + 4),
@@ -63,8 +61,6 @@ void draw_team_number_board(uint32_t board, ContextPointer context) {
     constexpr uint32_t kDigits = 0x0C178B22, kUnitsOffset = 0x0C178B50;
     uint32_t secondSide;
     {
-        const GuestFrame frame(16);   // r12, r13, pr and the board word
-        store<uint32_t>(frame[0], board);
         if (load<uint32_t>(kBoardShown) != 1) return;
         call::stadium_board_draw_scrolled_model(board, kFirstModel, 0u, 0u);
         call::stadium_board_draw_scrolled_model(board, kSecondModel, 0u, kSecondOffset);

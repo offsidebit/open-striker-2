@@ -60,14 +60,12 @@ int32_t vmu_last_free_block(uint32_t drive, int32_t lowest) {
 // directory is scanned for as many entries as the card has blocks.
 uint32_t vmu_entry_by_first_block(uint32_t drive, uint32_t firstBlock) {
     constexpr uint32_t kLoopHead = 0x0C0357F4;
-    GuestFrame frame(24);   // r11..r14, pr and the block asked for
-    store<uint32_t>(frame[0], firstBlock);
     const DriveRecord record = drive_record(drive);
     uint32_t entry = record.directory();
     for (int32_t index = 0; index < block_count(record); ++index, entry += kEntryStride) {
         loop_back_edge(kLoopHead);   // the original enters the loop through its bound check, the back edge
         if (load<uint8_t>(entry + kEntryType) == 0) continue;
-        if (read_u16(entry, kEntryFirstBlock) == load<uint32_t>(frame[0])) return entry;
+        if (read_u16(entry, kEntryFirstBlock) == firstBlock) return entry;
     }
     return 0;
 }

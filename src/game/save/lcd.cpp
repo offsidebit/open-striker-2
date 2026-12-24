@@ -116,9 +116,6 @@ uint32_t lcd_blit_mode(uint32_t a, uint32_t b, uint32_t mode, uint32_t d) {
 // signed, as the original does) and returns 0, or -1 when the follow-up
 // slot command fails.
 int lcd_blit(uint32_t slot, uint32_t first, uint32_t second) {
-    GuestFrame frame(20);  // saved r13, r14 and pr, and two local words: first (+0), second (+4)
-    store<uint32_t>(frame[0], first);
-    store<uint32_t>(frame[4], second);
     if (static_cast<uint32_t>(call::vmu_is_lcd_device(slot)) == 0) return kBlitNotLcd;
     const uint32_t index = load<uint8_t>(kLcdIndexTable + slot);
     const uint32_t record = sign_extend_16(static_cast<uint32_t>(multiply_s16(index, kLcdRecordSize))) + kLcdRecords;
@@ -133,9 +130,7 @@ int lcd_blit(uint32_t slot, uint32_t first, uint32_t second) {
 // slots 2/8/14/20) selects a row, the second request entry's byte the column.
 uint32_t slot_combined_byte(uint32_t slot) {
     const uint32_t kind = load<uint8_t>(kSlotKindTable + slot);
-    GuestFrame frame(12);  // saved r14, pr and a local word: the first request entry
     const uint32_t first = call::maple_touch_request_entry(kind);
-    store<uint32_t>(frame[0], first);
     const uint32_t second = call::maple_touch_request_entry(slot);
     const bool is_special = slot == 2 || slot == 8 || slot == 14 || slot == 20;
     const uint32_t column = load<uint8_t>(second + kRequestFieldOffset);

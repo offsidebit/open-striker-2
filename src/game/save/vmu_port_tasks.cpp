@@ -37,13 +37,7 @@ constexpr PortTask kTasks[kPortCount] = {
 // from the spawn calls on) and 1024 in r11, r12, r13 and r14 through its calls, and the task routines save those
 // registers into the context they create, so they are lent here.
 uint32_t vmu_port_tasks_start(uint32_t ports) {
-    GuestFrame frame(20);   // r11..r14 and pr
     // The prologue's saved registers: the tasks created below copy the stack words above their own frame.
-    store<uint32_t>(frame[16], g_cpu.r[14]);
-    store<uint32_t>(frame[12], g_cpu.r[13]);
-    store<uint32_t>(frame[8], g_cpu.r[12]);
-    store<uint32_t>(frame[4], g_cpu.r[11]);
-    store<uint32_t>(frame[0], g_cpu.pr);
     const LentRegister zero(11, 0), mask(12, ports), setter(13, kMemSet), bytes(14, kStackBytes);
     for (uint32_t port = 0; port < kPortCount; ++port) store<uint32_t>(kPortWords + 4 * port, 0);
     call::mem_set_bytes(kSlotRecords, 0u, kStackBytes);

@@ -19,10 +19,6 @@ constexpr uint32_t kDefaultFov = 6144;                  // 1/65536 turns (about 
 
 void gfx_set_offset_and_fov() {
     {
-        const GuestFrame frame(12);   // saved fr15, fr14 and pr
-        store<uint32_t>(frame[8], g_cpu.fr.u[15]);
-        store<uint32_t>(frame[4], g_cpu.fr.u[14]);
-        store<uint32_t>(frame[0], g_cpu.pr);
         call::gfx_reset_model_matrix();
         call::camera_set_fov(kDefaultFov);
         store<float>(kViewState + kNear, kDefaultNear);

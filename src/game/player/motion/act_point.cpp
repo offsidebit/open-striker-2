@@ -180,18 +180,15 @@ int32_t player_act_shadow_opponent(uint32_t player, ContextPointer context) {
 // the point lies within a quarter turn of both the ball's heading and the AI's heading, and plainly with mode 4
 // otherwise. The refined walks use refinement kind 2. Returns the state byte after a switch, else 7, 5 or 3.
 int32_t player_act_walk_to_ai_point_against(uint32_t player, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 40;  // six registers, fr15, fr14, the return address and one local word
-    constexpr uint32_t kLocalOther = 0;
     constexpr int32_t kStateFarKind = 7, kStatePaired = 5, kStateDefault = 3;
     constexpr uint32_t kOtherTeamIndex = 15;  // player s8
     constexpr uint32_t kTeamNamedPlayer = 776;  // team word: a player number
     constexpr uint32_t kPhaseUnbounded = 8;
     constexpr uint32_t kRefineKind = 2;
-    const GuestFrame frame(kFrameBytes);
     const MatchContext ctx(context);
     const uint32_t ai = load<uint32_t>(player + kAiRecord);
     const uint32_t otherTeam = ctx.team(load<int8_t>(player + kOtherTeamIndex));
-    store<uint32_t>(frame[kLocalOther], ctx.player(static_cast<int32_t>(load<uint32_t>(otherTeam + kTeamNamedPlayer))));
+    const uint32_t otherKept = ctx.player(static_cast<int32_t>(load<uint32_t>(otherTeam + kTeamNamedPlayer)));
     call::player_ai_pick_target_point(player);
 
     const float x = load<float>(ai + kPointX);
@@ -204,7 +201,7 @@ int32_t player_act_walk_to_ai_point_against(uint32_t player, ContextPointer cont
     if (!(kind > 5) && far_kinds_off()) {
         state = kStateFarKind;
     } else {
-        const uint32_t other = load<uint32_t>(frame[kLocalOther]);
+        const uint32_t other = otherKept;
         state = call::player_pair_check_lerp_and_intersection(player, other) == 1 ? kStatePaired : kStateDefault;
     }
     if (call::player_try_switch_state(ai, state) == 1) return load<int8_t>(ai + kSwitchResult);

@@ -75,24 +75,24 @@ void start_ball_action(uint32_t record, uint32_t player, uint32_t mode, ContextP
         // The original saves MACL (its own entry multiply must not leak) and restores it before either exit.
         const SavedMacl saved_macl;
         // Three saved registers, the return address, MACL and the word holding the team record.
-        GuestFrame frame(24);
+        uint32_t keptFocus = 0;
         const uint32_t entry =
             record + kRecordEntries + multiply_u16(kEntrySize, load<uint8_t>(record + kRecordEntryIndex));
         if (load<int16_t>(player + kPlayerState) != kStateGeneric) {
             const int32_t team_index = load<int8_t>(player + kPlayerTeamIndex);
-            store<uint32_t>(frame[0],
-                            load<uint32_t>(context.address + kContextTeams + 4 * static_cast<uint32_t>(team_index)));
+            keptFocus = 
+                            load<uint32_t>(context.address + kContextTeams + 4 * static_cast<uint32_t>(team_index));
             store<uint32_t>(record + kRecordCurves, kCurveTable);
             store<uint8_t>(entry + kEntryKind, kKindAction);
             call::player_angle_abs_diff(load<uint32_t>(context.address + kContextFocus));
             call::team_update_aim_point(load<uint32_t>(context.address + kContextFocus));
-            store<int8_t>(entry + kEntrySideCode, load<int8_t>(load<uint32_t>(frame[0]) + kTeamSideCode));
+            store<int8_t>(entry + kEntrySideCode, load<int8_t>(keptFocus + kTeamSideCode));
             store<float>(entry + kEntryParameter, kParameter);
             store<uint32_t>(record + kRecordHeading, load<uint32_t>(player + kPlayerHeading));
             if (load<uint8_t>(record + kRecordMode) == kModeBind) call::ai_begin_record_for_source(record, player);
 
             const uint32_t focus = load<uint32_t>(context.address + kContextFocus);
-            store<uint32_t>(frame[0], focus);
+            keptFocus = focus;
             call::ball_store_predicted_pos(record, load<uint32_t>(record + kRecordHeading),
                             load<float>(entry + kEntryParameter), load<float>(focus + kFocusX),
                             load<float>(focus + kFocusZ));
@@ -148,21 +148,19 @@ void start_ball_action_turned(uint32_t record, uint32_t player, uint32_t mode, C
     {
         // The original saves MACL around its entry multiply and restores it before either exit.
         const SavedMacl saved_macl;
-        // Three saved registers, the return address, MACL and two local words: the team and the object record.
-        GuestFrame frame(28);
         const uint32_t entry =
             record + kRecordEntries + multiply_u16(kEntrySize, load<uint8_t>(record + kRecordEntryIndex));
         if (load<int16_t>(player + kPlayerState) != kStateGeneric) {
             const int32_t team_index = load<int8_t>(player + kPlayerTeamIndex);
-            store<uint32_t>(frame[0],
-                            load<uint32_t>(context.address + kContextTeams + 4 * static_cast<uint32_t>(team_index)));
+            const uint32_t contextTeams = 
+                            load<uint32_t>(context.address + kContextTeams + 4 * static_cast<uint32_t>(team_index));
             const int32_t object_id = load<int16_t>(player + kPlayerState);  // the s16 at +68 is an object id
-            store<uint32_t>(frame[4], load<uint32_t>(load<uint32_t>(context.address + kContextObjects) +
-                                                     4 * static_cast<uint32_t>(object_id)));
+            const uint32_t contextObjects = load<uint32_t>(load<uint32_t>(context.address + kContextObjects) +
+                                                     4 * static_cast<uint32_t>(object_id));
             store<uint32_t>(record + kRecordCurves, kCurveTableB);
             call::player_action_range_check(load<uint32_t>(context.address + kContextFocus));
             store<uint8_t>(entry + kEntryKind, 0);
-            store<int8_t>(entry + kEntrySideCode, load<int8_t>(load<uint32_t>(frame[0]) + kTeamSideCode));
+            store<int8_t>(entry + kEntrySideCode, load<int8_t>(contextTeams + kTeamSideCode));
             store<float>(entry + kEntryParameter, kParameter);
 
             const uint32_t focus = load<uint32_t>(context.address + kContextFocus);
@@ -170,7 +168,7 @@ void start_ball_action_turned(uint32_t record, uint32_t player, uint32_t mode, C
             const uint32_t turn = backward ? kTurnBackward : kTurnForward;
             store<uint32_t>(record + kRecordHeading, (load<uint32_t>(player + kPlayerHeading) + turn) & 0xFFFF);
             if (load<uint8_t>(record + kRecordMode) == kModeBind) {
-                if (load<uint8_t>(load<uint32_t>(frame[4]) + kObjectKind) != kKindKeepsTurn)
+                if (load<uint8_t>(contextObjects + kObjectKind) != kKindKeepsTurn)
                     store<uint32_t>(record + kRecordHeading, load<uint32_t>(player + kPlayerHeading));
                 call::ai_begin_record_for_source(record, player);
             }

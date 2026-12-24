@@ -30,14 +30,12 @@ constexpr int32_t kSubmitted = 7;
 // player_move_to_default_cycle @0C0DF09E: marks the default cycle (90, 30), turns the heading and moves the AI to the
 // default point of slot `slot` (table 0C2C0350).
 int32_t move_to_default_cycle(uint32_t player, uint32_t slot) {
-    // r13, fr14, fr15, pr and one local (the AI record).
-    const GuestFrame frame(20);
-    store<uint32_t>(frame[0], load<uint32_t>(player + Player::kTeamPointer));
+    const uint32_t pointer = load<uint32_t>(player + Player::kTeamPointer);
     const uint32_t point = kDefaultPoints + 20 * (slot & 0xFF);
     const float x = load<float>(point + 12), z = load<float>(point + 16);
     call::player_ai_mark_default_on_cycle(player, 90, 30);
     const uint32_t heading = call::ai_turn_heading(player, 0);
-    call::player_move_to(load<uint32_t>(frame[0]), 4, heading, 1, x, z);
+    call::player_move_to(pointer, 4, heading, 1, x, z);
     return kSubmitted;
 }
 

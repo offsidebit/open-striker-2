@@ -63,7 +63,6 @@ void place_team_stats_slot(ContextPointer context) {
     constexpr int16_t kMode9 = 9;
     uint32_t x, y;
     {
-        GuestFrame frame(12);   // saved r13, pr and a local
         uint32_t mode = 0;
         if (load<int16_t>(match_state(context) + 18) == kMode9) {
             call::gfx_set_slot_position(2u, 0u, 0u);
@@ -73,9 +72,9 @@ void place_team_stats_slot(ContextPointer context) {
         call::hud_draw_team_stats_panel(static_cast<uint32_t>(load<uint8_t>(kStatsBytes)),
                                         static_cast<uint32_t>(load<uint8_t>(kStatsBytes + 1)),
                                         static_cast<uint32_t>(load<uint8_t>(kStatsBytes + 2)), mode & 0xFF, 62u, 10u);
-        store<uint32_t>(frame[0], kPanelLayout);
+        const uint32_t keptPanelLayout = kPanelLayout;
         y = static_cast<uint32_t>(centred_on(60, load<uint8_t>(kPanelLayout + 5)));
-        x = static_cast<uint32_t>(centred_on(80, load<uint8_t>(load<uint32_t>(frame[0]) + 4)));
+        x = static_cast<uint32_t>(centred_on(80, load<uint8_t>(keptPanelLayout + 4)));
     }
     call::sprite_layer_alloc.tail(0u, x, y, kPanelSprite);
 }

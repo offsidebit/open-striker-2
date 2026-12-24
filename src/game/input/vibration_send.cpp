@@ -66,12 +66,11 @@ int32_t vibration_send_params(uint32_t unit, uint32_t entries, uint32_t count) {
 int32_t vibration_start(uint32_t unit, uint32_t parameters) {
     int32_t present;
     {
-        GuestFrame frame(12);   // pr, then the two arguments, read back for the tail call
-        store<uint32_t>(frame[0], unit);
-        store<uint32_t>(frame[4], parameters);
+        const uint32_t keptUnit = unit;
+        const uint32_t keptParameters = parameters;
         present = call::vibration_unit_present_stub(unit);
-        unit = load<uint32_t>(frame[0]);
-        parameters = load<uint32_t>(frame[4]);
+        unit = keptUnit;
+        parameters = keptParameters;
     }
     if (present == 0) return kNotVibrationUnit;
     return call::vibration_send_params.tail(unit, parameters, 1u);

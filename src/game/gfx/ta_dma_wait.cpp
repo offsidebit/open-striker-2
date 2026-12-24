@@ -12,11 +12,8 @@ constexpr uint32_t kWaitLoopHead = 0x0C054A86;
 // ta_dma_wait_key_idle: waits (an idle loop: time passes at its back-edge) until the TA/texture DMA of `key` has
 // completed. Returns 1. The original keeps pr and the key on its stack and reloads the key for every poll.
 uint32_t ta_dma_wait_key_idle(uint32_t key) {
-    GuestFrame frame(8);
-    store<uint32_t>(frame[4], g_cpu.pr);
-    store<uint32_t>(frame[0], key);
     for (;;) {
-        if (static_cast<uint32_t>(call::ta_dma_key_idle(load<uint32_t>(frame[0]))) == 1) break;
+        if (static_cast<uint32_t>(call::ta_dma_key_idle(key)) == 1) break;
         idle_back_edge(kWaitLoopHead);
     }
     return 1;

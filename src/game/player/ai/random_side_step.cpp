@@ -24,12 +24,11 @@ constexpr uint32_t kDone = 7;                  // returned to the state dispatch
 // ai_random_side_step @0C0DF55C: with a chance of one in 60, sends the player to a point up to 2 units to the side
 // of where it stands. Always returns 7.
 uint32_t random_side_step(uint32_t player) {
-    GuestFrame frame(16);   // r13, fr15, pr and the AI record kept at frame[0]
-    store<uint32_t>(frame[0], load<uint32_t>(player + kPlayerAi));
+    const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     if (1.0f > call::rand_float_abs() * kChancesPerStep) {
         const float offset = -(call::rand_float_abs() * kStepSpread) + 2.0f;
         const int32_t heading = static_cast<int32_t>(call::ai_turn_heading(player, kTurnMode));
-        call::player_move_to(load<uint32_t>(frame[0]), kMoveMode, heading, kMoveFlag,
+        call::player_move_to(ai, kMoveMode, heading, kMoveFlag,
                   load<float>(player + kPlayerX) + offset, load<float>(player + kPlayerZ));
     }
     return kDone;

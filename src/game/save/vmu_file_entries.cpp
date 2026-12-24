@@ -192,14 +192,13 @@ int32_t vmu_get_file_info(uint32_t drive, uint32_t name, uint32_t info) {
 // vmu_get_file_info_by_name_unless_busy: -1 while the slot's flag word is set, else vmu_get_file_info (a tail call).
 int32_t vmu_get_file_info_unless_busy(uint32_t drive, uint32_t name, uint32_t info) {
     {
-        GuestFrame frame(16);  // pr and the three arguments
-        store<uint32_t>(frame[0], drive);
-        store<uint32_t>(frame[4], name);
-        store<uint32_t>(frame[8], info);
-        if (static_cast<int32_t>(call::vmu_get_slot_flag(load<uint32_t>(frame[0]))) != 0) return -1;
-        drive = load<uint32_t>(frame[0]);
-        name = load<uint32_t>(frame[4]);
-        info = load<uint32_t>(frame[8]);
+        const uint32_t keptDrive = drive;
+        const uint32_t keptName = name;
+        const uint32_t keptInfo = info;
+        if (static_cast<int32_t>(call::vmu_get_slot_flag(keptDrive)) != 0) return -1;
+        drive = keptDrive;
+        name = keptName;
+        info = keptInfo;
     }
     return call::vmu_slot_validate_and_read.tail(drive, name, info);
 }

@@ -37,17 +37,14 @@ int32_t glyph(uint32_t text, bool plain_font) {
 void put_number(uint32_t entry, uint32_t x, uint32_t y, uint32_t value, uint32_t style) {
     constexpr uint32_t kStyle1Digits = 0x0C140C72, kOtherDigits = 0x0C140C86;
     constexpr int32_t kBase = 10;
-    constexpr uint32_t kFrameBytes = 32;  // six saved registers, pr and the table local
-    GuestFrame frame(kFrameBytes);
     const uint32_t column = byte(x), row = byte(y), number = byte(value);
     const uint32_t table = byte(style) == 1 ? kStyle1Digits : kOtherDigits;
-    store<uint32_t>(frame[0], table);
     const auto digit_sprite = [&](uint32_t digit) { return static_cast<int32_t>(load<int16_t>(table + 2 * digit)); };
     if (static_cast<int32_t>(number) >= kBase) {
         call_game(entry, kTextLayer, column - 1, row, digit_sprite(game_div(number, kBase)));
         call_game(entry, kTextLayer, column + 1, row, digit_sprite(game_mod(number, kBase)));
     } else {
-        const uint32_t table_local = load<uint32_t>(frame[0]);
+        const uint32_t table_local = table;
         call_game(entry, kTextLayer, column, row, static_cast<int32_t>(load<int16_t>(table_local + 2 * number)));
     }
 }
@@ -77,12 +74,9 @@ void text_clear_label(uint32_t x, uint32_t y, uint32_t index) {
     constexpr uint32_t kLabelSprites = 0x0C1930D8, kLabelShadows = 0x0C193114;
     constexpr uint32_t kShadowLayer = 3, kFrameLayer = 0;
     constexpr int32_t kLabelFrame = 20360;
-    constexpr uint32_t kFrameBytes = 24;  // three saved registers, pr, the index and its table offset
-    GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[0], index);
-    store<uint32_t>(frame[4], 4 * index);
+    const uint32_t indexOffset = 4 * index;
     call::sprite_layer_free_at_position(kTextLayer, x, y, load<int32_t>(kLabelSprites + 4 * index));
-    call::sprite_layer_free_at_position(kShadowLayer, x, y, load<int32_t>(kLabelShadows + load<uint32_t>(frame[4])));
+    call::sprite_layer_free_at_position(kShadowLayer, x, y, load<int32_t>(kLabelShadows + indexOffset));
     call::sprite_layer_free_at_position(kFrameLayer, x, y, kLabelFrame);
 }
 

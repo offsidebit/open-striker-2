@@ -65,8 +65,6 @@ void leave_screen(ContextPointer context, uint32_t mode, uint32_t slot) {
 // Everything up to the tail calls, with MACL pushed on entry and popped before them.
 Leave step_screen(ContextPointer context) {
     const SavedMacl savedMacl;
-    // Saved r11..r13, pr, macl and a local.
-    GuestFrame frame(24);
     const MatchContext match(context);
     const MatchRecord record(context);
     const int8_t slot = record.current_slot();
@@ -95,7 +93,7 @@ Leave step_screen(ContextPointer context) {
         }
     }
     if (hurry && !(load<int32_t>(timer()) >= kHurryLimit)) {
-        store<uint32_t>(frame[0], match.match_state());
+        match.match_state();
         const int32_t left = load<int32_t>(timer());
         if (left > kFramesPerSecond && !(game_mod(left, kFramesPerSecond) >= kTickMark)) {
             call::snd_play_se_command_2(kHurryEffect);

@@ -361,19 +361,14 @@ void model_draw_player_unit_ctx(uint32_t player, float scale) {
     uint32_t model;
     {
         const SavedCalleeSavedFloats calleeSavedFloats;
-        GuestFrame frame(40);   // three pushed floats, a local, pr, fr12..fr15 and r13
         if ((load<uint32_t>(player + kFlags) & kDrawnThisPass) == 0) return;
         if (load<int8_t>(player + kModelSet) > kLastModelSet) return;
         vector_unit::load_matrix(player + kBoneMatrices + kBoneMatrixBytes * kSecondBone);
         const uint32_t partScale = player + kPartScalesSecond;
         const float scaleY = load<float>(partScale + 4), scaleX = load<float>(partScale), scaleZ = load<float>(partScale + 8);
-        store<float>(frame[12], scaleY);
         const float contextValue = load<float>(player + kPartContext + 4);
         vector_unit::translate(0.0f, 0.0f, scaleZ * kLift);
         const float x = scale * scaleX, z = scale * scaleZ, y = scale * scaleY;
-        store<float>(frame[8], z);
-        store<float>(frame[4], y);
-        store<float>(frame[0], x);
         g_cpu.fpul = g_cpu.xf.u[15];
         vector_unit::scale_columns(x, y, z);
         call::gfx_set_ctx_1(contextValue);

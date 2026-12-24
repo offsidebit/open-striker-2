@@ -40,7 +40,6 @@ void animate_banner_text(ContextPointer context, uint32_t row, uint32_t stage_tw
     constexpr int32_t kStageZeroFrames = 10, kSlideFrames = 16, kHoldWithCellFrames = 26, kHoldFrames = 32;
     constexpr int32_t kFirstRow = 33, kLastRow = 37;
     constexpr int32_t kSlideStep = 3, kSlideStart = 48;
-    GuestFrame frame(32);    // r8..r13, pr and one local word
     const int32_t frame_count = load<int32_t>(kFrame);
     switch (load<uint8_t>(kStage)) {
         case 0:
@@ -57,7 +56,6 @@ void animate_banner_text(ContextPointer context, uint32_t row, uint32_t stage_tw
             draw_block(load<uint32_t>(row) * kRowStride);
             break;
         case 1:
-            store<uint32_t>(frame[0], kTextBuffer);
             if (frame_count < kSlideFrames) {
                 const int32_t slide = static_cast<int32_t>(static_cast<uint32_t>(frame_count) * kSlideStep);
                 draw_block(kBlockPosition, kSlideStart - slide);

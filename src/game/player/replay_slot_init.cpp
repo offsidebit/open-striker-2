@@ -58,7 +58,7 @@ void player_init_goal_replay_slot(uint32_t player, ContextPointer context) {
     uint32_t follow_up_player = 0;
     {
         const SavedMacl saved_macl;
-        GuestFrame frame(36);  // 6 registers, pr, macl and one local word
+        uint32_t keptFlag = 0;
         const auto phase_field = [&](uint32_t field) {
             return load<int16_t>(load<uint32_t>(context.address + kContextPhase) + field);
         };
@@ -135,17 +135,17 @@ void player_init_goal_replay_slot(uint32_t player, ContextPointer context) {
         uint32_t second_flag_changed = 0;
         if (bitfield_extract_u32(record + 16, 1286) == 37) {
             const uint32_t flag = bitfield_extract_u32(record + 16, 2818) & 1;
-            store<uint32_t>(frame[0], flag);
+            keptFlag = flag;
             if (flag != load<uint32_t>(kTeamFlagA)) {
-                store<uint32_t>(kTeamFlagA, load<uint32_t>(frame[0]));
+                store<uint32_t>(kTeamFlagA, keptFlag);
                 changed = 1;
             }
         }
         if (bitfield_extract_u32(record + 16, 5382) == 37) {
             const uint32_t flag = bitfield_extract_u32(record + 16, 6914) & 1;
-            store<uint32_t>(frame[0], flag);
+            keptFlag = flag;
             if (flag != load<uint32_t>(kTeamFlagB)) {
-                store<uint32_t>(kTeamFlagB, load<uint32_t>(frame[0]));
+                store<uint32_t>(kTeamFlagB, keptFlag);
                 second_flag_changed = 1;
                 changed = 1;
             }

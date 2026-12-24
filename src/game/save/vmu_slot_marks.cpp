@@ -28,7 +28,6 @@ constexpr uint32_t kRecordStatus = 58;  // byte: slot status; as a halfword, the
 
 constexpr uint32_t kSaveFileType = 3;  // the file type for which free space makes a slot usable
 
-constexpr uint32_t kUsableFrameBytes = 36;  // r8..r13, the return address and the two arguments
 
 // The slot's bit in a mask (shad: the count is taken modulo 32).
 uint32_t slot_bit(uint32_t slot) { return 1u << (slot & 31); }
@@ -70,9 +69,7 @@ void mark_config_file_slots() {
 // `minimumBlocks`, and cleared otherwise (a failed scan clears it first). A slot whose device does not answer loses
 // its bit.
 void mark_usable_slots(uint8_t fileType, uint32_t minimumBlocks) {
-    GuestFrame frame(kUsableFrameBytes);
-    store<uint8_t>(frame[0], fileType);
-    store<uint32_t>(frame[4], minimumBlocks);
+    const uint8_t keptFileType = fileType;
     store<uint8_t>(kScanIndex, 0);
     for (;;) {
         const uint32_t record = call::vmu_get_slot_record(scan_index());
@@ -90,8 +87,8 @@ void mark_usable_slots(uint8_t fileType, uint32_t minimumBlocks) {
                     clear_bits(kUsableSlots, slot_bit(scan_index()));
                 }
                 bool usable = load<int8_t>(kListedFiles) != 0;
-                if (!usable && load<uint8_t>(frame[0]) == kSaveFileType) {
-                    usable = load<uint16_t>(record + kRecordStatus) >= load<uint32_t>(frame[4]);
+                if (!usable && keptFileType == kSaveFileType) {
+                    usable = load<uint16_t>(record + kRecordStatus) >= minimumBlocks;
                 }
                 if (usable) {
                     set_bits(kUsableSlots, slot_bit(scan_index()));

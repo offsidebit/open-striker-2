@@ -21,13 +21,11 @@ int32_t entry_card_save_step(ContextPointer context) {
     constexpr uint32_t kCardFlag = 0x0C2DA62C;      // u8
     constexpr uint32_t kCtxClock = 52, kClockMode = 8, kClockStep = 6;
     constexpr uint32_t kSyncMode = 7, kPanel = 4, kPanelAsset = 17862;
-    constexpr uint32_t kFrameBytes = 20;  // r13, r12, r11, fr15 and pr
     struct Cell {
         uint32_t x, y, frame;
     };
     constexpr Cell kCells[] = {{0, 0, 35},  {64, 0, 36},  {0, 32, 37}, {64, 32, 38},
                                {0, 48, 39}, {64, 48, 40}, {0, 56, 41}, {64, 56, 42}};
-    const GuestFrame frame(kFrameBytes);
 
     if (load<uint8_t>(kSyncPending) != 0) {
         const int32_t done = call::vmu_card_sync_step(kSyncMode);

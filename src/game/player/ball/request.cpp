@@ -18,12 +18,9 @@ namespace vs2::game::player {
 void player_request_action_with_bit(uint32_t owner, uint32_t second, uint32_t third, uint32_t fourth) {
     constexpr uint32_t kOwnerRequestBit = 508;
     constexpr uint32_t kNextBit = 0x0C2E675C, kPendingMask = 0x0C2E6770;
-    constexpr uint32_t kFrameBytes = 8;  // saved return address and one local word
-    const GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[0], owner);
     call::ball_set_action_request(owner, second, third, fourth);
     const uint32_t bit = load<uint32_t>(kNextBit);
-    store<uint16_t>(load<uint32_t>(frame[0]) + kOwnerRequestBit, static_cast<uint16_t>(bit));
+    store<uint16_t>(owner + kOwnerRequestBit, static_cast<uint16_t>(bit));
     store<uint32_t>(kPendingMask, load<uint32_t>(kPendingMask) | load<uint32_t>(kNextBit));
     store<uint32_t>(kNextBit, load<uint32_t>(kNextBit) << 1);
 }
@@ -37,13 +34,11 @@ int32_t player_request_table_action(uint32_t code, ContextPointer context) {
     constexpr uint32_t kCtxState = 8, kStateActive = 176, kPlayerTeam = 3328, kPlayerSlot = 14;
     constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144, kTeamFlags = 480;
     constexpr uint32_t kFirstCode = 11, kCodeCount = 12, kSlotCode = 14, kBitSelector = 31, kPendingCode = 30;
-    constexpr uint32_t kTeamBit = 2, kFrameBytes = 16;
+    constexpr uint32_t kTeamBit = 2;
     constexpr uint32_t kTables[kCodeCount] = {0x0C138B00, 0x0C138B30, 0x0C138B90, 0x0C138C20, 0x0C138C80, 0x0C139130,
                                               0x0C138DB0, 0x0C138E20, 0x0C138D80, 0x0C138E60, 0x0C139220, 0x0C139250};
     const float kBehind = float_from_bits(0x41200000);  // 10.0
     const MatchContext ctx(context);
-    const GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[0], code);
     const uint32_t state = load<uint32_t>(context.address + kCtxState);
     const uint32_t player = ctx.player(static_cast<int32_t>(load<uint32_t>(state + kStateActive)));
     const uint32_t team = load<uint32_t>(player + kPlayerTeam);
@@ -52,7 +47,7 @@ int32_t player_request_table_action(uint32_t code, ContextPointer context) {
     call::player_set_pending_action(0u, kPendingCode, load<float>(player + kPlayerX),
                     load<float>(player + kPlayerZ) + kBehind);
     store<uint32_t>(team + kTeamFlags, load<uint32_t>(team + kTeamFlags) | kTeamBit);
-    if (load<uint32_t>(frame[0]) == kSlotCode) {
+    if (code == kSlotCode) {
         call::player_request_table_action_step(static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerSlot))));
     }
     return 1;
@@ -72,13 +67,11 @@ void player_request_pair_restart(uint32_t first_index, uint32_t second_index, Co
                        kTableInB = 0x0C139D50;
     constexpr uint32_t kParamEdge = 0, kParamIn = 14, kParamCount = 6;
     constexpr uint32_t kFlagsFirst = 290, kFlagsSecond = 354, kAngleTurn = 16384;
-    constexpr uint32_t kFrameBytes = 40;  // six saved registers and 16 bytes of locals
     const float kMargin = float_from_bits(0x40A00000);   // 5.0
     const float kEdge = float_from_bits(0x42520000);     // 52.5
     const float kAlong = float_from_bits(0x3EE66666);    // 0.45
     const float kAcross = float_from_bits(0xBF400000);   // -0.75
     const MatchContext ctx(context);
-    const GuestFrame frame(kFrameBytes);
     uint32_t larger = ctx.player(static_cast<int32_t>(first_index));
     uint32_t smaller = ctx.player(static_cast<int32_t>(second_index));
     if (load<float>(smaller + kPlayerX) > load<float>(larger + kPlayerX)) {
@@ -103,18 +96,18 @@ void player_request_pair_restart(uint32_t first_index, uint32_t second_index, Co
     store<uint32_t>(larger_team + kTeamFlags, load<uint32_t>(larger_team + kTeamFlags) | kFlagsFirst);
     const uint32_t angle = load<uint32_t>(larger_team + kTeamAngle);
     const math::SineCosine along = math::fsca_sin_cos(angle);
-    store<float>(frame[8], along.sin);
-    store<float>(frame[12], along.cos);
-    store<float>(frame[8], load<float>(frame[8]) * kAlong);
-    store<float>(frame[12], load<float>(frame[12]) * kAlong);
+    float sin2 = along.sin;
+    float cos2 = along.cos;
+    sin2 = sin2 * kAlong;
+    cos2 = cos2 * kAlong;
     const math::SineCosine across = math::fsca_sin_cos(angle);
-    store<float>(frame[0], across.sin);
-    store<float>(frame[4], across.cos);
-    store<float>(frame[0], load<float>(frame[0]) * kAcross);
-    store<float>(frame[4], load<float>(frame[4]) * kAcross);
-    const float first_x = x + load<float>(frame[12]) + load<float>(frame[0]);
+    float sinKept = across.sin;
+    float cosKept = across.cos;
+    sinKept = sinKept * kAcross;
+    cosKept = cosKept * kAcross;
+    const float first_x = x + cos2 + sinKept;
     store<float>(smaller_team + kTeamPointX, first_x);
-    const float first_z = z - load<float>(frame[8]) + load<float>(frame[4]);
+    const float first_z = z - sin2 + cosKept;
     x += kAcross;
     z += kAlong;
     store<float>(smaller_team + kTeamPointZ, first_z);

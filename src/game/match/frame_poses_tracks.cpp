@@ -124,7 +124,8 @@ void frame_poses_tracks_and_slots(ContextPointer context) {
     constexpr float kFrontZ = 33.0f, kBackZ = 34.0f, kSideX = 5.0f;
     constexpr int32_t kPlayers = 22, kTeamSize = 11, kFrontRow = 6;
     const SavedCalleeSavedFloats savedFloats;
-    GuestFrame frame(68);   // r8..r13, fr12..fr15, pr and 24 bytes of locals
+    int32_t keptTeamSize = 0;
+    int32_t keptTeamSizeValue = 0;
     call::player_refresh_poses();
     if (load<int16_t>(ctx(context, kCtxState) + 8) == 1) {
         call::snd_channel_load_sound(489, 11, 4);
@@ -158,31 +159,31 @@ void frame_poses_tracks_and_slots(ContextPointer context) {
     // the first back-row number of the other / kicking-off side, +20 the end of the kicking-off side.
     float sideSign;
     if (load<int8_t>(ctx(context, kCtxOptions) + 10) == 0) {
-        store<int32_t>(frame[4], 0);
-        store<int32_t>(frame[8], kTeamSize);
+        keptTeamSize = 0;
+        keptTeamSizeValue = kTeamSize;
         sideSign = 1.0f;
     } else {
         sideSign = -1.0f;
-        store<int32_t>(frame[4], kTeamSize);
-        store<int32_t>(frame[8], 0);
+        keptTeamSize = kTeamSize;
+        keptTeamSizeValue = 0;
     }
     const float sideX = sideSign * kSideX;
-    store<int32_t>(frame[20], load<int32_t>(frame[4]) + kTeamSize);
-    store<int32_t>(frame[16], load<int32_t>(frame[4]) + kFrontRow);
-    store<uint32_t>(frame[0], kAnimations);
-    store<int32_t>(frame[12], load<int32_t>(frame[8]) + kFrontRow);
-    store<uint32_t>(frame[0], kAnimations);
+    const int32_t teamSize = keptTeamSize + kTeamSize;
+    const int32_t frontRowKept = keptTeamSize + kFrontRow;
+    uint32_t keptAnimations = kAnimations;
+    const int32_t frontRow = keptTeamSizeValue + kFrontRow;
+    keptAnimations = kAnimations;
 
     for (int32_t number = 0; number < kPlayers; ++number) {
         loop_back_edge(0x0C0C440A);
         const uint32_t record = player(context, static_cast<uint32_t>(number));
-        const bool kickingOff = number >= load<int32_t>(frame[4]) && number < load<int32_t>(frame[20]);
+        const bool kickingOff = number >= keptTeamSize && number < teamSize;
         uint32_t animation;
         start_line_up(context, record);
         if (kickingOff) {
             // The kicking-off side, at x = -5 (or +5 when the second side kicks off).
-            const int32_t place = number - load<int32_t>(frame[4]);
-            if (number < load<int32_t>(frame[16])) {
+            const int32_t place = number - keptTeamSize;
+            if (number < frontRowKept) {
                 if (tight_player(context, record, load<uint32_t>(kTightFlag))) {
                     store<float>(record + kPlayerX, (static_cast<float>(place) + kFrontOffset) * kTightFront - sideX);
                     if (load<float>(record + kPlayerX) > 0.0f)
@@ -192,9 +193,9 @@ void frame_poses_tracks_and_slots(ContextPointer context) {
                 }
                 store<float>(record + kPlayerZ, kFrontZ);
                 uint32_t row;
-                if (number == load<int32_t>(frame[4])) row = 2;
+                if (number == keptTeamSize) row = 2;
                 else row = load<int8_t>(record + kPlayerKind) == 2 ? 1 : 0;
-                animation = load<uint32_t>(load<uint32_t>(frame[0]) + 4 * row + 12);
+                animation = load<uint32_t>(keptAnimations + 4 * row + 12);
             } else {
                 if (tight_player(context, record, load<uint32_t>(kTightFlag))) {
                     store<float>(record + kPlayerX, (static_cast<float>(place - kFrontRow) + kBackOffset) * kTightBack - sideX);
@@ -204,13 +205,13 @@ void frame_poses_tracks_and_slots(ContextPointer context) {
                 }
                 store<float>(record + kPlayerZ, kBackZ);
                 const uint32_t row = back_row_animation(record);
-                animation = load<uint32_t>(load<uint32_t>(frame[0]) + 4 * row);
+                animation = load<uint32_t>(keptAnimations + 4 * row);
             }
         } else {
             // The other side, mirrored.
-            const int32_t place = number - load<int32_t>(frame[8]);
+            const int32_t place = number - keptTeamSizeValue;
             const uint32_t flag = load<uint32_t>(kTightFlag);
-            if (number < load<int32_t>(frame[12])) {
+            if (number < frontRow) {
                 if (tight_player(context, record, flag)) {
                     store<float>(record + kPlayerX, kTightFront * (static_cast<float>(place) + kFrontOffset) + sideX);
                     if (load<float>(record + kPlayerX) > 0.0f)
@@ -220,9 +221,9 @@ void frame_poses_tracks_and_slots(ContextPointer context) {
                 }
                 store<float>(record + kPlayerZ, kFrontZ);
                 uint32_t row;
-                if (number == load<int32_t>(frame[8])) row = 2;
+                if (number == keptTeamSizeValue) row = 2;
                 else row = load<int8_t>(record + kPlayerKind) == 2 ? 1 : 0;
-                animation = load<uint32_t>(load<uint32_t>(frame[0]) + 4 * row + 12);
+                animation = load<uint32_t>(keptAnimations + 4 * row + 12);
             } else {
                 if (tight_player(context, record, flag)) {
                     store<float>(record + kPlayerX, kTightBack * (static_cast<float>(place - kFrontRow) + kBackOffset) + sideX);
@@ -232,7 +233,7 @@ void frame_poses_tracks_and_slots(ContextPointer context) {
                 }
                 store<float>(record + kPlayerZ, kBackZ);
                 const uint32_t row = back_row_animation(record);
-                animation = load<uint32_t>(load<uint32_t>(frame[0]) + 4 * row);
+                animation = load<uint32_t>(keptAnimations + 4 * row);
             }
         }
         call::player_anim_set(record, animation, load<uint32_t>(record + kPlayerFlags), 1.0f, 1.0f);

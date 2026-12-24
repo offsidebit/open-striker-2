@@ -62,11 +62,10 @@ void shift_value(uint32_t record, float step) {
 
 // ai_start_action_entry @0C05E624.
 void ai_start_action_entry(uint32_t record, uint32_t player, ContextPointer context) {
-    GuestFrame frame(28);   // five saved registers, the return address and the AI record as a local
     const uint32_t entry = load<uint32_t>(record + kRecordEntry);
     const uint32_t objectId = load<uint16_t>(entry + kEntryObjectId);
     const uint32_t object = load<uint32_t>(load<uint32_t>(context.address + kContextObjects) + 4 * objectId);
-    store<uint32_t>(frame[0], load<uint32_t>(player + kPlayerAi));
+    const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     call::ai_reset_on_state_entry(record, player, 0);
 
     switch (load<uint8_t>(entry + kEntryTurnMode)) {
@@ -117,7 +116,7 @@ void ai_start_action_entry(uint32_t record, uint32_t player, ContextPointer cont
     store<uint8_t>(record + kRecordMirror, mirrorByte);
     store<uint8_t>(record + kRecordFlag20, (load<int8_t>(object + kObjectFlags25) & 0x20) != 0 ? 1 : 0);
     store<uint8_t>(record + kRecordActive, 1);
-    store<float>(record + kRecordFactor, call::ai_action_weight(load<uint32_t>(frame[0]), object, last_float()));
+    store<float>(record + kRecordFactor, call::ai_action_weight(ai, object, last_float()));
     if (load<uint32_t>(load<uint32_t>(record + kRecordDescriptor)) == kDescriptorDoubled &&
         load<uint32_t>(object + kObjectKind) == kObjectKindDoubled) {
         store<float>(record + kRecordFactor, load<float>(record + kRecordFactor) * (1.0f + 1.0f));

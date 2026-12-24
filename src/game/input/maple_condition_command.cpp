@@ -46,10 +46,9 @@ uint32_t maple_send_condition_locked(uint32_t port, uint32_t condition, uint32_t
 // maple_mpdrv_extra_call_checked @0C031338: maple_send_condition_locked, then the service poll when the context's
 // poll-pending word is set; returns the send's result.
 uint32_t maple_send_condition_and_poll(uint32_t port, uint32_t condition, uint32_t a, uint32_t b) {
-    GuestFrame frame(8);   // pr and the result
-    store<uint32_t>(frame[0], call::maple_frame_wait_retry(port, condition, a, b));
+    const uint32_t waitRetry = call::maple_frame_wait_retry(port, condition, a, b);
     if (MapleContext::current().poll_pending() != 0) call::maple_service_poll();
-    return load<uint32_t>(frame[0]);
+    return waitRetry;
 }
 
 }  // namespace vs2::game::input

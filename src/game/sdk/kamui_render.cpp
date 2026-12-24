@@ -20,11 +20,7 @@ int32_t km_set_fog_table(uint32_t table) {
 int32_t km_set_vsync_callback(uint32_t callback, uint32_t argument) {
     constexpr uint32_t kKamuiState = 0x0C18B0C8;        // pointer to the Kamui state block
     constexpr uint32_t kVSyncEntry = 1;
-    constexpr uint32_t kFrameBytes = 12;  // pr and the two spilled arguments
-    GuestFrame frame(kFrameBytes);
     // The library keeps both arguments in its frame across the calls; the words stay below the callees' frames.
-    store<uint32_t>(frame[0], callback);
-    store<uint32_t>(frame[4], argument);
     call::util_return_one();
     call::sys_table_entry_set_masked(load<uint32_t>(kKamuiState), kVSyncEntry, callback, argument);
     return 0;
@@ -36,9 +32,6 @@ int32_t km_set_vsync_callback(uint32_t callback, uint32_t argument) {
 int32_t km_set_background_plane(uint32_t vertices, uint32_t vertexType) {
     constexpr uint32_t kBuilders = 0x0C18ADBC;
     constexpr uint32_t kBackgroundPolygon = 0x0C23A700, kKeepHighBits = 0xFFF00000;
-    constexpr uint32_t kFrameBytes = 8;  // pr and the spilled vertex type
-    GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[0], vertexType);  // stored by the library and never read back
     const int32_t status = call_game<int32_t>(load<uint32_t>(kBuilders + 4 * vertexType), vertices);
     store<uint32_t>(kBackgroundPolygon, load<uint32_t>(kBackgroundPolygon) & kKeepHighBits);
     return status;

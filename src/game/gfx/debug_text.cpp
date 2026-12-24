@@ -111,9 +111,7 @@ uint32_t gfx_submit_glyph(uint32_t x, uint32_t y, uint32_t code, uint32_t queue)
 // back to the margin (or 0), a carriage return only back. The cursor and the list's head word are updated; returns
 // the new head word. The original keeps five registers, pr and the list offset on the stack (28 bytes).
 uint32_t gfx_print_text(uint32_t text) {
-    GuestFrame frame(28);
     const uint32_t listOffset = load<uint32_t>(kSpriteHeader + kListSelector) != 0 ? 0 : 8;
-    store<uint32_t>(frame[0], listOffset);
     const uint32_t head = load<uint32_t>(load<uint32_t>(kListHeads) + listOffset);
     const uint32_t returnToMargin = load<uint32_t>(kTextFlags) & kReturnToMargin;
     uint32_t x = load<uint32_t>(kCursorX), y = load<uint32_t>(kCursorY);
@@ -146,7 +144,7 @@ uint32_t gfx_print_text(uint32_t text) {
     }
     store<uint32_t>(kCursorX, x);
     store<uint32_t>(kCursorY, y);
-    const uint32_t headWord = load<uint32_t>(frame[0]) + load<uint32_t>(kListHeads);
+    const uint32_t headWord = listOffset + load<uint32_t>(kListHeads);
     const uint32_t updated = (load<uint32_t>(headWord) & kAreaBits) | (queue & kAddressBits);
     store<uint32_t>(headWord, updated);
     return updated;

@@ -71,13 +71,11 @@ void step_towards(uint32_t step, uint32_t count, float x, float z) {
 
 // effect_table_frame_step @0C091AEC
 void effect_table_frame_step(ContextPointer context) {
-    GuestFrame frame(36);   // five registers, two floats, pr and the match record kept at frame[0]
     if (state_halfword(context, kStateScene) == kSceneNoEffects) return;
     if (state_halfword(context, kStateSubScene) == kSubSceneNoEffects) return;
     if ((load<uint8_t>(kEffectMode) & 3) == 0) return;
 
     const uint32_t match = load<uint32_t>(context.address + kContextMatch);
-    store<uint32_t>(frame[0], match);
     const uint32_t options = load<uint32_t>(match + kMatchOptionsB) | load<uint32_t>(match + kMatchOptionsA);
     if ((options & kPointOption) != kPointOption) {
         for (uint32_t entry = kEffectTable + 4 * (kFollowCount - 1); entry >= kEffectTable; entry -= 4) {

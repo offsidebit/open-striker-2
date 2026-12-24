@@ -38,7 +38,6 @@ constexpr uint32_t kCrcLength = 62;
 // matches and whose number is below the table block is copied into the work buffer at its own position.
 // Returns 0, -1 when a read fails, or -6 when the slot's flag halfword is set.
 int32_t scan_block_table(uint32_t slot_address) {
-    GuestFrame frame(36);  // seven saved registers, the return address and one local
     const SlotState slot(slot_address);
     const uint32_t buffer = slot.work_buffer();
     const uint32_t device = slot.device_base();
@@ -49,13 +48,12 @@ int32_t scan_block_table(uint32_t slot_address) {
     uint32_t table_offset = (static_cast<uint32_t>(slot.table_block()) + 1) << kBlockShift;
     const uint32_t table_bytes = slot.table_blocks() << kBlockShift;
     const uint32_t table = table_offset + buffer;
-    store<uint32_t>(frame[0], table);
     if (static_cast<int32_t>(call::bios_call_index1(device + table_offset, table, table_bytes)) ==
         kErrorBios) {
         return kErrorBios;
     }
     int32_t count =
-        static_cast<int32_t>(static_cast<uint32_t>(call::util_count_leading_zero_bits(load<uint32_t>(frame[0]), slot.table_blocks())));
+        static_cast<int32_t>(static_cast<uint32_t>(call::util_count_leading_zero_bits(table, slot.table_blocks())));
     store<int32_t>(slot.scan_result_address(), count);
 
     uint32_t block_device = device + kBlockBytes;

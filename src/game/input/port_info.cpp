@@ -22,9 +22,7 @@ constexpr uint32_t kFlagShift = 7;
 // the high and low nibbles of b2, and bit 7 of b3. Returns 0, or -1 when there is no such device.
 int32_t read_port_info(uint32_t out_address, uint32_t request) {
     const DeviceInfoHalves out(out_address);
-    GuestFrame frame(12);  // saved register, return address and the spilled request
-    store<uint32_t>(frame[0], request);
-    const uint32_t info_address = call::kdDevGetFD(load<uint32_t>(frame[0]), kInfoKind);
+    const uint32_t info_address = call::kdDevGetFD(request, kInfoKind);
     if (info_address == 0) return kNoDevice;
     const DeviceInfoBytes info(info_address);
     out.set_first(info.byte(0) + 1);

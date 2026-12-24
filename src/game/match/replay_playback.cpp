@@ -169,9 +169,6 @@ uint32_t replay_start_goal_playback(ContextPointer context, uint32_t restore, ui
     const MatchContext match(context);
 
     const SavedMacl savedMacl;
-    // Saved r8..r13, pr, macl and a word holding `restore`.
-    GuestFrame frame(36);
-    store<uint32_t>(frame[0], restore);
     store<uint8_t>(kCaptureMode, kPlaybackStarting);
     store<uint8_t>(kRecordIndex, static_cast<uint8_t>(index));
     const uint32_t record = kGoalRecord + multiply_u16(kGoalRecordSize, load<uint8_t>(kRecordIndex));
@@ -258,7 +255,7 @@ uint32_t replay_start_goal_playback(ContextPointer context, uint32_t restore, ui
     call::replay_read_player_frame(load<uint32_t>(kReadPosition), load<uint32_t>(kFraction));
     call::replay_read_kind3_record(load<uint32_t>(kReadPosition), load<uint32_t>(kFraction));
     call::replay_read_kind4_record(load<uint32_t>(kReadPosition));
-    if (load<uint32_t>(frame[0]) != 0) {
+    if (restore != 0) {
         call::replay_restore_ball(1u);
         call::match_replay_apply_players(1u, load<uint32_t>(kReadPosition));
         call::replay_restore_positions();
