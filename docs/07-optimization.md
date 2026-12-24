@@ -170,3 +170,14 @@ stays dynamic, mirrored in a local).
   nobody looks at. `tools/bench.sh oracle` uses it: 18m48s -> 1m45s.
 * `--scale 1 --msaa 1` — the frame hash is resolution-independent, so
   iteration runs use the cheapest raster settings.
+
+### Mesh notices, the palette and the store queues' target (2026-12-25)
+
+- `native_meshes_written` looked at every mesh in the 256 KB before the bytes written, the largest size allowed; it now
+  goes back as far as the largest mesh there has been (16 KB): 4.5 steps a call instead of 15.
+- The game sends its 1,024 palette words again and again. They are compared and copied in one go, and the renderer
+  hears of it only when a colour changed. The other video registers are written without the generic device path.
+- QACR0/1, where the store queues lead, is a plain variable to `W32`: the drawers set it at every change of list.
+
+Together: main thread -2.7% and -2.8% (seeds 77 and 303, 6 paired rounds each), process -2.0% in both. Gates, 235,917
+pictures of five sessions and the complete check are unchanged.

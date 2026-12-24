@@ -58,7 +58,8 @@ private:
 // direction is within a quarter turn of both the ball's and the AI's heading - and returns 6.
 //
 // The direction is a slip of the original: it is taken from a float variable that is never set, so it uses
-// whatever value its caller left in fr15 (minus the player's z, then minus the player's x as well). The rewrite
+// whatever value its caller left in fr15 (minus the player's z, then minus the player's x as well): 1.0, the colour
+// match/frame.cpp sets before it runs the match, in all of the 10,466 calls of five long sessions. The rewrite
 // reads that register on entry and leaves the same intermediate values in it while the callees run.
 int32_t state6_or_chase_ball(uint32_t player, ContextPointer context) {
     const RestoreFr15 savedFr15;   // also the uninitialised variable's value

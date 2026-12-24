@@ -102,8 +102,8 @@ video interrupts, timers, DMA completion, the sound chip's sample clock.
   Until then every access to hardware took 64 cycles and every loop looked for due interrupts at its end
   (`loop_back_edge`, 374 places). Without the access cost loading takes fewer frames (20 to 90 in a session of 40,000),
   so sessions are compared by picture, with the scripted input tied to pictures (`VS2_INPUT_PER_PICTURE=1`). Of 235,000
-  pictures in five sessions about 20 differ, all in fades, plus 122 in a row in one session where a stadium board shows
-  another texture (cause not confirmed; the clock is the suspect). A tournament draw is seeded by the clock's seconds, so
+  pictures in five sessions about 20 differ, all in fades, plus 122 in a row in one session: the stadium's big board
+  shows the console's time of day, and the minute (08:24 to 08:25) turns 122 pictures earlier. A tournament draw is seeded by the clock's seconds, so
   it changes with the loading time. Sounds: 1,621 against 1,622 started in one session and 1,531 against 1,532 in
   another, 87 to 92% of them in the same picture and the rest one picture away.
 * **The original code** (`src/cpu/original.cpp`, only under the checker) still waits in loops that look at the hardware a

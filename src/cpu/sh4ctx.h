@@ -92,6 +92,7 @@ extern void (*g_discDataArrived)(uint32_t address, uint32_t bytes);
 // SH-4 store queues (0xE0000000-0xE3FFFFFF): two 32-byte write buffers, sent
 // to their destination (normally the TA FIFO) by `pref`.
 extern uint32_t g_sq[2][8];
+extern uint32_t g_qacr[2];   // QACR0 and QACR1 (0xFF000038, 0xFF00003C): where each one is sent
 void mem_sq_flush(uint32_t a);
 inline void mem_pref(uint32_t a) {
     if ((a & 0xFC000000u) == 0xE0000000u) mem_sq_flush(a);
@@ -132,6 +133,8 @@ inline void W32(uint32_t a, uint32_t v) {
         std::memcpy(g_ram + (a & 0xFFFFFF), &v, 4);
     else if ((a & 0xFC000000u) == 0xE0000000u)
         g_sq[(a >> 5) & 1][(a >> 2) & 7] = v;   // store queue
+    else if ((a & ~4u) == 0xFF000038u)
+        g_qacr[(a >> 2) & 1] = v;
     else
         mem_wr32_slow(a, v);
 }

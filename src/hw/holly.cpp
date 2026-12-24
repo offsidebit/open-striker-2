@@ -305,12 +305,20 @@ uint32_t pvr_read(uint32_t a) {
     return PVR(a);
 }
 
+void pvr_write_palette(const uint8_t* words) {
+    uint32_t* const palette = &PVR(reg::kPvrPaletteRam);
+    constexpr size_t kBytes = reg::kPvrEnd - reg::kPvrPaletteRam;
+    if (std::memcmp(palette, words, kBytes) == 0) return;
+    std::memcpy(palette, words, kBytes);
+    ++g_paletteEpoch;
+}
+
 void pvr_write(uint32_t a, uint32_t v) {
     a &= ~3u;
     if (a == reg::kPvrId || a == reg::kPvrRevision || a == reg::kPvrSpgStatus) return;
-    PVR(a) = v;
-    if (a == reg::kPvrPaletteControl || (a >= reg::kPvrPaletteRam && a < reg::kPvrEnd))
+    if ((a == reg::kPvrPaletteControl || (a >= reg::kPvrPaletteRam && a < reg::kPvrEnd)) && PVR(a) != v)
         ++g_paletteEpoch;   // palette format / entries
+    PVR(a) = v;
     switch (a) {
         case reg::kPvrStartRender:                                    // STARTRENDER
             pvr_start_render();

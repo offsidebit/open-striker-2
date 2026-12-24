@@ -1,6 +1,7 @@
 // Low-level PVR access and the texture slot / VRAM address helpers built on it.
 #include "abi.h"
 #include "guest.h"
+#include "dc.h"
 #include "scene_state.h"
 
 namespace vs2::game::gfx {
@@ -45,7 +46,10 @@ void cache_writeback_line(uint32_t) {}
 
 // Writes a 32-bit PVR register (offset from the register base). Returns 1.
 int32_t pvr_write_reg(uint32_t offset, uint32_t value) {
-    bus::store<uint32_t>(kPvrRegisterBase + offset, value);
+    if (g_rewritesRunDirectly)
+        pvr_write((kPvrRegisterBase + offset) & 0x1FFFFFFF, value);
+    else
+        bus::store<uint32_t>(kPvrRegisterBase + offset, value);
     render::scene_note_register_write(offset, value);
     return 1;
 }

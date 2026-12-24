@@ -3,6 +3,7 @@
 #include "abi.h"
 #include "gfx/functions.h"
 #include "guest.h"
+#include "dc.h"
 
 namespace vs2::game::sdk {
 namespace {
@@ -44,6 +45,10 @@ int32_t km_set_palette_mode(uint32_t format) {
 
 // kmSetPaletteData: writes the 1024 palette words at `palette` to the PVR's palette RAM. Returns 0.
 int32_t km_set_palette_data(uint32_t palette) {
+    if (g_rewritesRunDirectly && is_ram(palette)) {
+        pvr_write_palette(g_ram + (palette & (kRamSize - 1)));
+        return 0;
+    }
     for (uint32_t entry = 0;;) {
         call::pvr_write_reg(kPaletteRam + 4 * entry, load<uint32_t>(palette + 4 * entry));
         if (++entry >= kPaletteEntries) break;

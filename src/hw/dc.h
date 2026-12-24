@@ -44,7 +44,7 @@ void sh4_raise_exception(Sh4Ctx* c, uint32_t vector_offset, uint32_t intevt, uin
 // memory map bookkeeping (mem.cpp) ------------------------------------------------
 extern uint64_t g_hwAccesses;        // accesses that left main RAM
 extern uint64_t g_hwOpaqueAccesses;  // ... whose effect the rewrite checker cannot replay
-extern uint64_t g_paletteEpoch;      // bumped on any palette write
+extern uint64_t g_paletteEpoch;      // bumped when the palette changes
 
 // timing ---------------------------------------------------------------------
 void hw_advance(uint64_t cycles);  // run timers / scanline events up to cpu.cycles
@@ -57,6 +57,7 @@ uint32_t holly_read(uint32_t a, int size);
 void holly_write(uint32_t a, uint32_t v, int size);
 uint32_t pvr_read(uint32_t a);
 void pvr_write(uint32_t a, uint32_t v);
+void pvr_write_palette(const uint8_t* words);   // all of the palette RAM at once
 void ta_write_block(const uint8_t* p32);          // 32-byte TA FIFO block
 uint32_t aica_read(uint32_t a, int size);
 double aica_rtc_base();   // Unix seconds of the RTC at cycle 0 (see aica.cpp)

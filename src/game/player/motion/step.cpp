@@ -98,7 +98,8 @@ void player_step_counter_at_boundary(uint32_t player, int8_t& counter, ContextPo
 // instead.
 void player_step_cover_correction(uint32_t ai, float& outX, float& outZ, ContextPointer context) {
     // The line point starts as what the caller left in the two callee-saved float registers: one path below (the
-    // nearest opponent's position not hitting the probe) keeps it.
+    // nearest opponent's position not hitting the probe) keeps it. In five long sessions that was (0, 0), or what
+    // player/team/support_chain.cpp had set: (1e-7, 2) or (1e-7, 0).
     float lineX = g_cpu.fr.f[14];
     float lineZ = g_cpu.fr.f[13];
 

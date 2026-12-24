@@ -195,6 +195,7 @@ struct Entry {
     bool unannounced = false;      // it once changed without notice: compared every time since
 };
 std::map<uint32_t, Entry> g_entries;   // by address in RAM
+uint32_t g_largestBody = 0;            // of all the entries there have been: how far back a search must begin
 uint32_t g_load = 1;
 NativeMesh* g_previous = nullptr;      // the mesh asked for last
 
@@ -212,6 +213,7 @@ NativeMesh* refresh(uint32_t at, const uint8_t* body, uint32_t size, bool always
             g_memory.release(entry.mesh);
         }
         entry.source.assign(body, body + size);
+        g_largestBody = std::max(g_largestBody, size);
         entry.mesh = make_mesh(entry.source);
         if (!entry.mesh) return nullptr;
         entry.mesh->address = at;
@@ -265,7 +267,8 @@ namespace {
 template <typename F>
 void for_entries_at(uint32_t address, uint32_t bytes, F f) {
     const uint32_t begin = address & kRamMask, end = begin + bytes;
-    auto it = g_entries.lower_bound(begin < kMaxBody + kBodyOffset ? 0 : begin - kMaxBody - kBodyOffset);
+    const uint32_t reach = g_largestBody + kBodyOffset;
+    auto it = g_entries.lower_bound(begin < reach ? 0 : begin - reach);
     while (it != g_entries.end() && it->first < end) {
         const auto entry = it++;
         if (entry->first + kBodyOffset + entry->second.source.size() > begin) f(entry);
