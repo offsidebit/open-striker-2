@@ -3,11 +3,20 @@
 #pragma once
 #include <cstdint>
 
+#include "math/vector.h"
 #include "abi.h"
 #include "gfx/sprite_info.h"
 
 // anim_pose.cpp
 namespace vs2::game::gfx {
+// An end of a line on its way to the screen: x and y, the depth in z (its reciprocal once emitted) and w.
+struct LinePoint {
+    float x, y, z, w;
+};
+// The four corners of a piece of a line, in strip order.
+struct LineQuad {
+    math::Vec3 corner[4];
+};
 void anim_evaluate_pose(uint32_t model, uint32_t time, uint32_t out, int32_t mode);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
@@ -70,6 +79,12 @@ inline constexpr GameFunction<0x0C10CA8C, game::gfx::put_string_block> text_put_
 // bitmap_expand.cpp
 namespace vs2::game::gfx {
 void bitmap_expand_rows(uint32_t offset, uint32_t destination);
+// The same into a 48 x 32 picture held in C++, a byte per pixel.
+struct VmuPicture {
+    static constexpr uint32_t kRowBytes = 48, kBytes = 48 * 32;
+    uint8_t pixel[kBytes];
+};
+void expand_bitmap(uint32_t offset, VmuPicture& picture);
 void bitmap_mirror_rows(uint32_t image);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
@@ -208,13 +223,13 @@ void gfx_mtx_copy16(uint32_t destination, uint32_t source);
 void gfx_draw_lines_default();
 void gfx_mtx_translate_neg(uint32_t vector);
 void gfx_compose_view_matrices();
-int32_t gfx_clip_line_near(uint32_t a, uint32_t b);
-void ta_write_strip_vertex(uint32_t destination, uint32_t source, uint32_t valueAddress);
-void ta_emit_line_seg_whole(uint32_t destination, uint32_t p, uint32_t q, uint32_t valueAddress, float a, float b);
-void ta_emit_line_seg_last_piece(uint32_t destination, uint32_t p, uint32_t q, uint32_t valueAddress, float a, float b);
-void ta_emit_line_seg_middle_piece(uint32_t destination, uint32_t p, uint32_t q, uint32_t valueAddress, float a,
+int32_t gfx_clip_line_near(LinePoint& a, LinePoint& b);
+void ta_write_strip_vertex(uint32_t destination, LineQuad& corners, uint32_t& value);
+void ta_emit_line_seg_whole(uint32_t destination, math::Vec3& p, math::Vec3& q, uint32_t& value, float a, float b);
+void ta_emit_line_seg_last_piece(uint32_t destination, math::Vec3& p, math::Vec3& q, uint32_t& value, float a, float b);
+void ta_emit_line_seg_middle_piece(uint32_t destination, math::Vec3& p, math::Vec3& q, uint32_t& value, float a,
                                    float b);
-void ta_emit_line_seg_first_piece(uint32_t destination, uint32_t p, uint32_t q, uint32_t valueAddress, float a,
+void ta_emit_line_seg_first_piece(uint32_t destination, math::Vec3& p, math::Vec3& q, uint32_t& value, float a,
                                   float b);
 void effect_fade_slot(uint32_t owner, int32_t index);
 void effect_draw_model(uint32_t effect);
@@ -381,8 +396,12 @@ void gfx_enable_flag_1();
 void gfx_set_pair(uint32_t first, uint32_t second);
 void gfx_set_multi_record_mode_word(uint32_t value);
 void gfx_set_entry_flag(uint32_t entry, uint32_t value);
-void gfx_set_color_luma(uint32_t source);
-void gfx_store_vec4(uint32_t entry, uint32_t source);
+// The word before the colour channels is the luma once gfx_set_color_luma has stored it.
+struct ColourVector {
+    float luma, red, green, blue;
+};
+void gfx_set_color_luma(ColourVector& colour);
+void gfx_store_vec4(uint32_t entry, ColourVector& vector);
 void gfx_set_slot_mask(int32_t entry, uint32_t value);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
@@ -472,7 +491,7 @@ inline constexpr GameFunction<0x0C028420, game::gfx::gfx_light_table_transform_e
 namespace vs2::game::gfx {
 uint32_t pack_color_argb(float alpha, float red, float green, float blue);
 uint32_t gfx_begin_lines(uint32_t flags);
-int32_t gfx_clip_line(uint32_t start, uint32_t end);
+int32_t gfx_clip_line(LinePoint& start, LinePoint& end);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C02D100, game::gfx::pack_color_argb> gfx_pack_color_argb{};
@@ -482,7 +501,7 @@ inline constexpr GameFunction<0x0C02D990, game::gfx::gfx_clip_line> gfx_clip_lin
 
 // line_emit.cpp
 namespace vs2::game::gfx {
-uint32_t emit_line(uint32_t queue, uint32_t start, uint32_t end, uint32_t value);
+uint32_t emit_line(uint32_t queue, LinePoint& start, LinePoint& end, uint32_t& value);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C02DE10, game::gfx::emit_line> gfx_emit_line{};
@@ -509,7 +528,7 @@ inline constexpr GameFunction<0x0C02D3A0, game::gfx::gfx_draw_line_list_default>
 // line_single_draw.cpp
 namespace vs2::game::gfx {
 uint32_t gfx_draw_line(uint32_t start, uint32_t end, uint32_t colour);
-void gfx_emit_wide_line_four_vertices(uint32_t destination, uint32_t point, uint32_t value, float half);
+void gfx_emit_wide_line_four_vertices(uint32_t destination, LinePoint& point, uint32_t value, float half);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C02D360, game::gfx::gfx_draw_line> gfx_draw_line{};
@@ -518,7 +537,7 @@ inline constexpr GameFunction<0x0C02DD90, game::gfx::gfx_emit_wide_line_four_ver
 
 // matrix.cpp
 namespace vs2::game::gfx {
-void transform_point(uint32_t v, uint32_t out);
+void transform_point(uint32_t v, LinePoint& out);
 void transform_direction(uint32_t v, uint32_t out);
 void multiply_matrix(uint32_t matrix);
 int32_t pop_matrix(int32_t count);
@@ -1208,6 +1227,8 @@ inline constexpr GameFunction<0x0C058B60, game::gfx::ta_dma_copy_block> ta_dma_c
 namespace vs2::game::gfx {
 void ta_select_list_block(uint32_t slot);
 int32_t ta_write_fifo_word(uint32_t offset, uint32_t source, uint32_t bytes);
+// The same for words held in C++: writes `count` words to video memory at `offset`.
+void write_video_words(uint32_t offset, const uint32_t* words, uint32_t count);
 void ta_write_dummy_object(uint32_t offset);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
@@ -1391,7 +1412,11 @@ int32_t tex_bank_release_slot_block(uint32_t descriptor);
 int32_t tex_bank_list_rebuild(uint32_t bank, int32_t size, uint32_t owner);
 int32_t tex_bank_list_remove_release(uint32_t bank, uint32_t address, int32_t size, uint32_t owner, uint32_t flag2,
                                      uint32_t flag4);
-int32_t tex_bank_size_divide(uint32_t layout, uint32_t descriptor);
+// How a texture group of one size is laid out: its code in the group flags, the bytes and the number of slots.
+struct BankLayout {
+    uint32_t code, slotBytes, word8, word12, slots;
+};
+int32_t tex_bank_size_divide(BankLayout& layout, uint32_t descriptor);
 uint32_t tex_bank_reset_entry();
 void tex_banks_reset_range(uint32_t group);
 void tex_bank_head_store(uint32_t list, uint32_t group);
@@ -1562,7 +1587,11 @@ inline constexpr GameFunction<0x0C0CC0E4, game::gfx::strip_compute_normals> goal
 
 // video_timing.cpp
 namespace vs2::game::gfx {
-void pvr_set_video_timing();
+// The timing description of a video mode: 63 words, named by VideoTiming in video_timing.cpp.
+struct VideoTimingWords {
+    uint32_t word[63] = {};
+};
+void pvr_set_video_timing(VideoTimingWords timing);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C05A120, game::gfx::pvr_set_video_timing> pvr_set_video_timing{};
@@ -1600,7 +1629,7 @@ void gfx_screen_matrix(uint32_t out);
 void gfx_set_ctx_1(float value);
 void gfx_build_lut();
 void gfx_set_active_ctx(float value);
-void gfx_set_viewport_rect(uint32_t source);
+void gfx_set_viewport_rect(math::Vec3& size);
 void gfx_set_clip_planes(float first, float second);
 void gfx_set_draw_source_mode_bits(uint32_t mode);
 void gfx_set_draw_emit_sign(int32_t mode);
@@ -1608,10 +1637,10 @@ void gfx_set_scale_inv(float first, float second);
 void gfx_tex_free_index(int32_t index);
 void gfx_set_line_segment_length(float value);
 void gfx_set_line_width(float value);
-void gfx_clip_intersect_near(uint32_t from, uint32_t to, uint32_t out);
-int32_t gfx_line_outcode(uint32_t point);
-void gfx_clip_point_to_x_slope(uint32_t from, uint32_t to, uint32_t out, float slope);
-void gfx_clip_point_to_y_slope(uint32_t from, uint32_t to, uint32_t out, float slope);
+void gfx_clip_intersect_near(LinePoint& from, LinePoint& to, LinePoint& out);
+int32_t gfx_line_outcode(LinePoint& point);
+void gfx_clip_point_to_x_slope(LinePoint& from, LinePoint& to, LinePoint& out, float slope);
+void gfx_clip_point_to_y_slope(LinePoint& from, LinePoint& to, LinePoint& out, float slope);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C02AF00, game::gfx::gfx_screen_matrix> gfx_screen_matrix{};

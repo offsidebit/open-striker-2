@@ -33,7 +33,6 @@ void wait_for_vblank() {
 // 0C23A6C8 (in 128-byte units, the word 0C23A6C4 and 0), marks 0C23A904 and waits for another V-blank.
 // Returns 0.
 int32_t gfx_init_frame_display_params(uint32_t dither, uint32_t antiAlias) {
-    constexpr uint32_t kDefaults = 0x0C12B21C;            // six words copied into the frame (never read back)
     constexpr uint32_t kDisplayMode = 0x0C23A67C, kPixelFormat = 0x0C23A680;
     constexpr uint32_t kDitherOn = 0x0C23A684, kAntiAliasOn = 0x0C23A688;
     constexpr uint32_t kConfigFbCtrl = 0x0C23A924, kConfigE8 = 0x0C23A960;
@@ -41,20 +40,9 @@ int32_t gfx_init_frame_display_params(uint32_t dither, uint32_t antiAlias) {
     constexpr uint32_t kFbCtrlRegister = 0x44, kRegisterE8 = 0xE8;
     constexpr uint32_t kModeFixed640x480 = 1, kProgressive = 0x01, kInterlacedBits = 0x2C;
     constexpr uint32_t kWideScreen = 0x10, kFullFrames = 0x20;
-    constexpr uint32_t kFrameBytes = 48;   // r12..r14, pr and 32 bytes of locals
-    constexpr uint32_t kDefaultWords = 6;
-    GuestFrame frame(kFrameBytes);
-    // The locals sit below the saved registers: @(0,r15) the dither argument, @(4,r15) the anti-alias argument,
-    // @(8,r15) the copy of the six default words.
-    const uint32_t locals = frame[0];
-    store<uint32_t>(locals, dither);
-    store<uint32_t>(locals + 4, antiAlias);
-    for (uint32_t i = 0; i < kDefaultWords; ++i) {
-        store<uint32_t>(locals + 8 + 4 * i, load<uint32_t>(kDefaults + 4 * i));
-    }
     call::ta_reset_state();
-    const uint32_t antiAliasOn = load<uint32_t>(locals + 4) != 0 ? 1 : 0;
-    const uint32_t ditherOn = load<uint32_t>(locals) != 0 ? 1 : 0;
+    const uint32_t antiAliasOn = antiAlias != 0 ? 1 : 0;
+    const uint32_t ditherOn = dither != 0 ? 1 : 0;
     store<uint32_t>(kDitherOn, ditherOn);
     store<uint32_t>(kAntiAliasOn, antiAliasOn);
 

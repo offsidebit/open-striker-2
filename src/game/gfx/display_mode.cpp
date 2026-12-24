@@ -22,25 +22,13 @@ constexpr uint32_t kClearA = 0x0C23A698, kClearB = 0x0C23A694;
 constexpr uint32_t kBit0 = 0x1, kSelectMask = 0x2C, kSelectFixed = 0x20, kFixedBase = 0x20, kTimingPair = 0x42;
 constexpr uint32_t kGroupMask = 0xFFFFFFEC;      // the flags without bits 0, 1 and 4
 
-// Constant tables the original copies into its frame first: bits per pixel by format, and two timing values per
+// Constant tables: bits per pixel by format, and two timing values per
 // display mode.
-constexpr uint32_t kBitsPerPixelTable = 0x0C12B730, kBitsPerPixelBytes = 24;
-constexpr uint32_t kTimingATable = 0x0C12B748, kTimingBTable = 0x0C12B75C, kTimingBytes = 20;
-
-// The frame: eight saved registers (32 bytes) and 196 bytes of locals - four words, the three tables and the block.
-constexpr uint32_t kFrameBytes = 228;
-constexpr uint32_t kRowBytesAt = 0, kPixelBytesAt = 4, kLineFactorAt = 8, kTileRowExtraAt = 12;
-constexpr uint32_t kTimingBAt = 16, kTimingAAt = 36, kBitsPerPixelAt = 56, kBlockAt = 80;
-constexpr uint32_t kBlockBytes = 116;
+constexpr uint32_t kBitsPerPixelTable = 0x0C12B730;
+constexpr uint32_t kTimingATable = 0x0C12B748, kTimingBTable = 0x0C12B75C;
 
 constexpr uint32_t kTileSize = 32;
 constexpr uint32_t kMaxTileRow = 15;
-
-void copy_table(uint32_t destination, uint32_t source, uint32_t bytes) {
-    for (uint32_t offset = 0; offset < bytes; offset += 4) {
-        store<uint32_t>(destination + offset, load<uint32_t>(source + offset));
-    }
-}
 
 uint32_t flags() { return load<uint32_t>(kDisplayFlags); }
 
@@ -54,22 +42,18 @@ bool uses_half_lines() { return (flags() & kBit0) != 1 && (flags() & kSelectMask
 // for 16-bit formats, the sixth, when nonzero, selects the alternative timing set-up below. Returns 0.
 int32_t pvr_build_display_params(uint32_t width, int32_t lines, uint32_t format, uint32_t scan, uint32_t formatWord,
                                  uint32_t sixthArgument) {
-    const GuestFrame frame(kFrameBytes);
-    const uint32_t block = frame[kBlockAt];
-    auto set = [block](uint32_t offset, uint32_t value) { store<uint32_t>(block + offset, value); };
-    auto get = [block](uint32_t offset) { return load<uint32_t>(block + offset); };
-    auto local = [&frame](uint32_t offset) { return load<uint32_t>(frame[offset]); };
-    auto set_local = [&frame](uint32_t offset, uint32_t value) { store<uint32_t>(frame[offset], value); };
-    auto timing = [&frame](uint32_t table) { return load<uint32_t>(frame[table] + 4 * load<uint32_t>(kModeIndex)); };
+    // Fields are named by their byte offset in the original's block.
+    DisplayParameters parameters{};
+    auto set = [&parameters](uint32_t offset, uint32_t value) { parameters.words[offset / 4] = value; };
+    auto get = [&parameters](uint32_t offset) { return parameters.words[offset / 4]; };
+    auto timing = [](uint32_t table) { return load<uint32_t>(table + 4 * load<uint32_t>(kModeIndex)); };
+    uint32_t rowBytes, tileRowExtra;
 
-    copy_table(frame[kBitsPerPixelAt], kBitsPerPixelTable, kBitsPerPixelBytes);
-    copy_table(frame[kTimingAAt], kTimingATable, kTimingBytes);
-    copy_table(frame[kTimingBAt], kTimingBTable, kTimingBytes);
-    const int32_t bitsPerPixel = load<int32_t>(frame[kBitsPerPixelAt] + 4 * format);
+    const int32_t bitsPerPixel = load<int32_t>(kBitsPerPixelTable + 4 * format);
     store<uint32_t>(kWidth, width);
     store<int32_t>(kHeight, lines);
     if (uses_half_lines()) store<uint32_t>(kHeight, load<uint32_t>(kHeight) >> 1);
-    set_local(kLineFactorAt, (sixthArgument != 0 && (flags() & kFixedBase) == 0) ? 2 : 1);
+    const uint32_t lineFactor = (sixthArgument != 0 && (flags() & kFixedBase) == 0) ? 2 : 1;
 
     set(32, 1);
     set(56, 0);
@@ -82,14 +66,14 @@ int32_t pvr_build_display_params(uint32_t width, int32_t lines, uint32_t format,
     if ((flags() & kBit0) != 0) {
         set(108, 1);
         fieldFactor = 1;
-        set_local(kTileRowExtraAt, 0);
+        tileRowExtra = 0;
     } else {
         set(108, 0);
         if (scan == 1) {
             fieldFactor = 2;
-            set_local(kTileRowExtraAt, 0);
+            tileRowExtra = 0;
         } else {
-            set_local(kTileRowExtraAt, 1);
+            tileRowExtra = 1;
             fieldFactor = 1;
         }
     }
@@ -120,20 +104,19 @@ int32_t pvr_build_display_params(uint32_t width, int32_t lines, uint32_t format,
             set(60, 3);
             set(44, 0);
             break;
-        default: break;  // +44, +48 and +60 keep whatever the frame held
+        default: break;  // +44, +48 and +60 stay 0
     }
 
     const int32_t lineBits = static_cast<int32_t>(multiply_32(static_cast<uint32_t>(bitsPerPixel), width));
     set(40, 0);
     set(36, scan);
     set(28, 0);
-    set_local(kPixelBytesAt, static_cast<uint32_t>(lineBits));
     set(68, static_cast<uint32_t>((lineBits < 0 ? lineBits + 63 : lineBits) >> 6));
-    auto line_words = [&]() { return game_div(static_cast<int32_t>(local(kPixelBytesAt)), kTileSize); };
+    auto line_words = [&]() { return game_div(lineBits, kTileSize); };
     const int32_t halfLines = (lines + (lines < 0 ? 1 : 0)) >> 1;
     set(0, static_cast<uint32_t>(line_words() - 1));
     const int32_t bytesPerPixel = (bitsPerPixel < 0 ? bitsPerPixel + 7 : bitsPerPixel) >> 3;
-    set_local(kRowBytesAt, multiply_32(width, static_cast<uint32_t>(bytesPerPixel)));
+    rowBytes = multiply_32(width, static_cast<uint32_t>(bytesPerPixel));
 
     // Line layout: half the lines (rounded towards zero) and the row's 32-bit words + 1 at +8, or all the lines and
     // 1; the field offsets are 0 and one row either way.
@@ -141,12 +124,12 @@ int32_t pvr_build_display_params(uint32_t width, int32_t lines, uint32_t format,
         if (half) {
             set(4, static_cast<uint32_t>(halfLines));
             store<uint32_t>(kOffsetFirst, 0);
-            store<uint32_t>(kOffsetSecond, local(kRowBytesAt));
+            store<uint32_t>(kOffsetSecond, rowBytes);
             set(8, static_cast<uint32_t>(line_words() + 1));
         } else {
             set(4, static_cast<uint32_t>(lines));
             store<uint32_t>(kOffsetFirst, 0);
-            store<uint32_t>(kOffsetSecond, local(kRowBytesAt));
+            store<uint32_t>(kOffsetSecond, rowBytes);
             set(8, 1);
         }
     };
@@ -161,26 +144,26 @@ int32_t pvr_build_display_params(uint32_t width, int32_t lines, uint32_t format,
     if (sixthArgument != 0) {
         store<uint32_t>(kOptionFlags, load<uint32_t>(kOptionFlags) | 1);
         set(12, 1);
-        set_local(kRowBytesAt, 2);
+        rowBytes = 2;
         set(4, get(4) - 1);
         if ((flags() & kBit0) != 0) {
             set(16, 1025);
         } else {
             const uint32_t group = flags() & kGroupMask;
             if (group == 100 || group == 104 || group == 36 || group == 40) {
-                set(16, (flags() & kTimingPair) == kTimingPair ? timing(kTimingAAt) : 1025);
+                set(16, (flags() & kTimingPair) == kTimingPair ? timing(kTimingATable) : 1025);
                 set(8, static_cast<uint32_t>(line_words() + 1));
             } else if (group == 96 || group == 64 || group == 68 || group == 32 || group == 0 || group == 4) {
                 store<uint32_t>(kOffsetFirst, 0);
                 store<uint32_t>(kOffsetSecond, 0);
-                set(16, (flags() & kTimingPair) == kTimingPair ? timing(kTimingBAt) : 2048);
+                set(16, (flags() & kTimingPair) == kTimingPair ? timing(kTimingBTable) : 2048);
                 set(8, 1);
             }
         }
     } else {
         set(12, 0);
         if (uses_half_lines()) {
-            set(16, (flags() & kTimingPair) == kTimingPair ? timing(kTimingBAt) : 2048);
+            set(16, (flags() & kTimingPair) == kTimingPair ? timing(kTimingBTable) : 2048);
             store<uint32_t>(kOffsetFirst, 0);
             store<uint32_t>(kOffsetSecond, 0);
             set(8, 1);
@@ -188,25 +171,25 @@ int32_t pvr_build_display_params(uint32_t width, int32_t lines, uint32_t format,
         } else if ((flags() & kBit0) != 0) {
             set(16, 1024);
         } else if ((flags() & kFixedBase) != 0) {
-            set(16, (flags() & kTimingPair) == kTimingPair ? timing(kTimingAAt) : 1025);
+            set(16, (flags() & kTimingPair) == kTimingPair ? timing(kTimingATable) : 1025);
             set(4, get(4) - 1);
         } else if ((flags() & kTimingPair) == kTimingPair) {
-            set(16, timing(kTimingAAt));
+            set(16, timing(kTimingATable));
             set(4, get(4) - 1);
         } else {
             set(16, 1024);
         }
-        set_local(kRowBytesAt, 1);
+        rowBytes = 1;
     }
 
     set(20, 64);
     set(24, 128);
     const int32_t tilesAcross = game_div(static_cast<int32_t>(width), kTileSize);
-    store<uint32_t>(kTilesX, multiply_32(local(kRowBytesAt), static_cast<uint32_t>(tilesAcross)));
+    store<uint32_t>(kTilesX, multiply_32(rowBytes, static_cast<uint32_t>(tilesAcross)));
     const uint32_t fieldLines = multiply_32(fieldFactor, static_cast<uint32_t>(lines));
-    const uint32_t scaledLines = multiply_32(fieldLines, local(kLineFactorAt));
+    const uint32_t scaledLines = multiply_32(fieldLines, lineFactor);
     const int32_t tileRows = game_div(static_cast<int32_t>(scaledLines), kTileSize);
-    store<uint32_t>(kTilesY, static_cast<uint32_t>(tileRows) + local(kTileRowExtraAt));
+    store<uint32_t>(kTilesY, static_cast<uint32_t>(tileRows) + tileRowExtra);
     if (load<uint32_t>(kTilesY) > kMaxTileRow) store<uint32_t>(kTilesY, kMaxTileRow);
     set(76, 9);
     set(72, 6);
@@ -216,8 +199,6 @@ int32_t pvr_build_display_params(uint32_t width, int32_t lines, uint32_t format,
     set(96, 0);
     set(92, static_cast<uint32_t>((uses_half_lines() ? halfLines : lines) - 1));
 
-    DisplayParameters parameters;
-    for (uint32_t offset = 0; offset < kBlockBytes; offset += 4) parameters.words[offset / 4] = get(offset);
     call::pvr_display_params_to_shadows(parameters);
     store<uint32_t>(kClearA, 0);
     store<uint32_t>(kClearB, 0);

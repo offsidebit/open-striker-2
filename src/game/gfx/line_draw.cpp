@@ -119,14 +119,14 @@ uint32_t gfx_begin_lines(uint32_t flags) {
 // Clips the line between the projected points `start` and `end` (x, y, w floats) against the screen, moving the
 // outside endpoint onto the crossed bound until both are inside (returns 1) or both lie beyond the same bound
 // (returns 0). The start point is clipped first.
-int32_t gfx_clip_line(uint32_t start, uint32_t end) {
+int32_t gfx_clip_line(LinePoint& start, LinePoint& end) {
     for (;;) {
         const uint32_t startCode = static_cast<uint32_t>(call::gfx_line_outcode(start));
         const uint32_t endCode = static_cast<uint32_t>(call::gfx_line_outcode(end));
         if (startCode & endCode) return 0;
         if (startCode == 0 && endCode == 0) return 1;
         const uint32_t code = startCode != 0 ? startCode : endCode;
-        const uint32_t outside = startCode == 0 ? end : start;
+        LinePoint& outside = startCode == 0 ? end : start;
         if (code & kOutLeft) {
             call::gfx_clip_point_to_x_slope(start, end, outside, load<float>(kClipLeft));
         } else if (code & kOutRight) {

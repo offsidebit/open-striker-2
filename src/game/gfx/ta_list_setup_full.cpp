@@ -18,7 +18,6 @@ constexpr uint32_t kBlockConfig = 0, kBlockSizes = 4, kBlockListFlags = 24, kBlo
 constexpr uint32_t kBlockBufferBytes = 88, kBlockReserved = 96, kBlockBufferBase = 100;
 constexpr uint32_t kStateFull = 1;
 
-constexpr uint32_t kDefaultTable = 0x0C12B4C0;       // four words copied into the frame (not used afterwards)
 constexpr uint32_t kPassFlags = 0x0C23A660, kOpaquePad = 0x40, kOpaquePadWords = 32;
 constexpr uint32_t kTaInitState = 0x0C18AD44, kTaInitialised = 0x80000000;
 constexpr uint32_t kPendingStep = 0x100, kPendingDone = 0xB00;
@@ -48,21 +47,15 @@ void set_block(uint32_t field, uint32_t value) { store<uint32_t>(kDisplayBlock +
 // gfx_ta_list_setup_full(context, opaque, opaqueModifier, translucent, translucentModifier): the four sizes in
 // words (the opaque one padded by 32 when pass flag 0x40 is set). While the tile accelerator is not initialised,
 // each call adds 0x100 to its state word and at the 11th re-runs ta_reinitialise(1) instead (its result returned,
-// else 0). Returns 0, or the error of the list layout or of the object buffer allocation. The original keeps seven
-// registers and pr over 48 bytes of locals: the sizes at +0/+4, the mask at +8, the packed options at +12,
-// the default table at +16 and the size copies at +32.
+// else 0). Returns 0, or the error of the list layout or of the object buffer allocation.
 uint32_t gfx_ta_list_setup_full(uint32_t context, uint32_t opaque, uint32_t opaqueModifier, uint32_t translucent,
                                 uint32_t translucentModifier) {
-    GuestFrame frame(80);
-    store<uint32_t>(frame[0], opaqueModifier);
-    store<uint32_t>(frame[4], translucent);
-    for (uint32_t i = 0; i < 4; ++i) store<uint32_t>(frame[16 + 4 * i], load<uint32_t>(kDefaultTable + 4 * i));
     set_block(kBlockState, kStateFull);
     if (load<uint32_t>(kPassFlags) & kOpaquePad) opaque += kOpaquePadWords;
     set_block(kBlockConfig, context);
     set_block(kBlockSizes, opaque);
-    set_block(kBlockSizes + 4, load<uint32_t>(frame[0]));
-    set_block(kBlockSizes + 8, load<uint32_t>(frame[4]));
+    set_block(kBlockSizes + 4, opaqueModifier);
+    set_block(kBlockSizes + 8, translucent);
     set_block(kBlockSizes + 12, translucentModifier);
     if (load<uint32_t>(kTaInitState) != kTaInitialised) {
         const uint32_t state = load<uint32_t>(kTaInitState) | kPendingStep;
@@ -72,42 +65,30 @@ uint32_t gfx_ta_list_setup_full(uint32_t context, uint32_t opaque, uint32_t opaq
         return static_cast<uint32_t>(call::ta_reinitialise(block(kBlockState)));
     }
 
-    store<uint32_t>(frame[8], static_cast<uint32_t>(call::ta_build_list_mask(opaque, load<uint32_t>(frame[0]),
-                                                                             load<uint32_t>(frame[4]),
-                                                                             translucentModifier, 0u)));
+    const uint32_t lists = static_cast<uint32_t>(call::ta_build_list_mask(opaque, opaqueModifier,
+                                                                             translucent,
+                                                                             translucentModifier, 0u));
     store<uint32_t>(context + 16, load<uint32_t>(kEnabledLists));
     store<uint32_t>(kAlwaysStartLists, 0u);
     for (uint32_t i = 0; i < kListTypes; ++i) {
         loop_back_edge(0x0C04FDC0);
         store<uint32_t>(kUsedWords + 4 * i, 0u);
     }
-    const uint32_t second = load<uint32_t>(frame[0]);
     const uint32_t packed =
-        call::ta_pack_list_options(opaque, second, load<uint32_t>(frame[4]), translucentModifier, 0u, 0u);
-    store<uint32_t>(frame[12], packed);
+        call::ta_pack_list_options(opaque, opaqueModifier, translucent, translucentModifier, 0u, 0u);
     call::ta_store_object_buffer_size(packed);
 
-    uint32_t total = opaque + second + load<uint32_t>(frame[4]) + translucentModifier;
-    const uint32_t copies = frame[32];
-    store<uint32_t>(copies, opaque);
-    store<uint32_t>(copies + 4, second);
-    store<uint32_t>(copies + 8, load<uint32_t>(frame[4]));
-    store<uint32_t>(copies + 12, translucentModifier);
-    const uint32_t layoutSize = (load<uint32_t>(frame[8]) << 3) + total + kLayoutExtra;
+    uint32_t total = opaque + opaqueModifier + translucent + translucentModifier;
+    const uint32_t layoutSize = (lists << 3) + total + kLayoutExtra;
+    uint32_t sizes[] = {opaque, opaqueModifier, translucent, translucentModifier};
     for (uint32_t i = 0; i < 4; ++i) {
         if (i != 0) loop_back_edge(0x0C04FE2C);
-        const uint32_t copy = copies + 4 * i;
-        if (load<uint32_t>(copy) != 0) store<uint32_t>(copy, load<uint32_t>(copy) - kListHeaderWords);
+        if (sizes[i] != 0) sizes[i] -= kListHeaderWords;
     }
-    for (uint32_t i = 0; i < 4; ++i) set_block(kBlockSizes + 4 * i, load<uint32_t>(copies + 4 * i));
-    store<uint32_t>(frame[0], load<uint32_t>(copies));
-    store<uint32_t>(frame[4], load<uint32_t>(copies + 4));
-    store<uint32_t>(frame[8], load<uint32_t>(copies + 8));
-    translucentModifier = load<uint32_t>(copies + 12);
+    for (uint32_t i = 0; i < 4; ++i) set_block(kBlockSizes + 4 * i, sizes[i]);
     const uint32_t slots = load<int32_t>(kSingleBuffer) == 1 ? 1 : 2;
     uint32_t error = static_cast<uint32_t>(
-        call::ta_layout_list_blocks(load<uint32_t>(frame[0]), load<uint32_t>(frame[4]), load<uint32_t>(frame[8]),
-                                    translucentModifier, 0u, layoutSize, slots));
+        call::ta_layout_list_blocks(sizes[0], sizes[1], sizes[2], sizes[3], 0u, layoutSize, slots));
     if (error != 0) return error;
 
     call::ta_set_frame_geometry(kGeometryFormat, block(kBlockListFlags), block(kBlockHeight));
@@ -119,7 +100,7 @@ uint32_t gfx_ta_list_setup_full(uint32_t context, uint32_t opaque, uint32_t opaq
                                                             kFrameBuffers + 4));
     if (error != 0) return error;
     store<uint32_t>(kBufferBytes, block(kBlockBufferBytes));
-    call::ta_set_list_options(StackWord{~block(kBlockListFlags) & load<uint32_t>(frame[12])});
+    call::ta_set_list_options(StackWord{~block(kBlockListFlags) & packed});
 
     for (uint32_t i = 0; i < kListTypes; ++i) store<uint32_t>(kCurrentBlock + 4 * i, load<uint32_t>(kSlotBlocks + 4 * i));
     for (uint32_t i = 0; i < kListTypes; ++i) {

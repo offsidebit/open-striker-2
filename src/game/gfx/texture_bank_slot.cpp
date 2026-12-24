@@ -30,19 +30,19 @@ constexpr uint32_t kUpperBase = 0xFF800000;   // -0x800000
 }  // namespace
 
 // tex_fb_free_mem_query: gives `descriptor` a slot in a bank of its size class (tex_bank_size_divide fills the
-// class word, slot stride, size and slot count into the frame). Without a bank with a free slot a new bank is
+// class word, slot stride, size and slot count). Without a bank with a free slot a new bank is
 // taken, cleared, linked in and the list rebuilt; when that fails (no bank, or the rebuild returns non-zero, after
 // which tex_banks_reset_range releases it) the result is 3. Otherwise the descriptor gets the slot's address
 // (+28), the slot the descriptor, the bank its used bit, and the result is 0.
 uint32_t bank_slot_alloc(uint32_t descriptor) {
-    GuestFrame frame(48);   // r14, r13, r12, r11, pr and 28 bytes of locals
-    call::tex_bank_size_divide(frame[8], descriptor);
+    BankLayout layout{};
+    call::tex_bank_size_divide(layout, descriptor);
     uint32_t bank = 0, slot = 0;
     uint32_t node = load<uint32_t>(kBankList);
     if (node != 0) {
         for (;;) {
-            if ((load<uint16_t>(node) & kBankClassMask) == load<uint32_t>(frame[8])) {
-                const uint32_t count = load<uint32_t>(frame[24]);
+            if ((load<uint16_t>(node) & kBankClassMask) == layout.code) {
+                const uint32_t count = layout.slots;
                 uint32_t i = 0;
                 if (i < count) {
                     for (;;) {
@@ -77,12 +77,13 @@ uint32_t bank_slot_alloc(uint32_t descriptor) {
         slot = 0;
         call::tex_bank_head_store(kBankList, bank);
         store<uint16_t>(bank, static_cast<uint16_t>(static_cast<uint32_t>(load<int16_t>(bank)) |
-                                                    load<uint32_t>(frame[8])));
-        const uint32_t size = load<uint32_t>(frame[20]);
+                                                    layout.code));
+        const uint32_t size = layout.word12;
         uint32_t rebuilt;
         if ((load<uint32_t>(kGfxFlags) & kGfxFlagCheckFree) != 0) {
-            call::kmiFBgetfreememEx(guest_ref<int32_t>(frame[0]), guest_ref<int32_t>(frame[4]));
-            const uint32_t short_of_memory = load<int32_t>(frame[0]) < load<int32_t>(frame[4]) ? 1 : 0;
+            int32_t largest = 0, total = 0;
+            call::kmiFBgetfreememEx(largest, total);
+            const uint32_t short_of_memory = largest < total ? 1 : 0;
             rebuilt = static_cast<uint32_t>(call::tex_bank_list_rebuild(short_of_memory, size, bank));
         } else {
             rebuilt = static_cast<uint32_t>(call::tex_bank_list_rebuild(1, size, bank));
@@ -95,7 +96,7 @@ uint32_t bank_slot_alloc(uint32_t descriptor) {
     } else {
         g_cpu.t = 0;
     }
-    const uint32_t offset = multiply_32(slot, load<uint32_t>(frame[12]) >> 2) << 2;
+    const uint32_t offset = multiply_32(slot, layout.slotBytes >> 2) << 2;
     store<uint32_t>(descriptor + kDescriptorAddress, offset + load<uint32_t>(bank + kBankBase));
     store<uint32_t>(bank + kBankSlots + 4 * slot, descriptor);
     store<uint16_t>(bank, static_cast<uint16_t>(static_cast<uint32_t>(load<int16_t>(bank)) | kBankUsed));

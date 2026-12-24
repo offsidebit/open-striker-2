@@ -2,6 +2,7 @@
 // (0C10AEE4..0C10AFB0, which pass rows 14..29). What the cell values mean is not established; 15 is the value the
 // 384-word fill helper writes as its pattern byte (0x0F0F0F0F).
 #include "abi.h"
+#include "gfx/functions.h"
 #include "engine/functions.h"
 #include "guest.h"
 
@@ -19,8 +20,6 @@ void cell_grid_apply_block_mode(uint32_t grid, uint32_t leftArgument, uint32_t t
     constexpr int32_t kRowBytes = 48;
     constexpr uint8_t kBarCell = 15;
     constexpr uint8_t kModeBar = 1, kModeMirror = 2, kModeBarToo = 3;
-    // Six saved registers and pr, the top row (+0), the last row (+4) and the 1536-byte copy (+8).
-    constexpr uint32_t kFrameBytes = 1572, kCopyOffset = 8;
 
     const int32_t left = static_cast<uint8_t>(leftArgument);
     const int32_t top = static_cast<uint8_t>(topArgument);
@@ -29,7 +28,6 @@ void cell_grid_apply_block_mode(uint32_t grid, uint32_t leftArgument, uint32_t t
         return base + static_cast<uint32_t>(kRowBytes * row + column);
     };
 
-    GuestFrame frame(kFrameBytes);
     if (mode == kModeBar || mode == kModeBarToo) {
         const int32_t middle = (left + right) / 2;
         for (int32_t row = top; row < bottom; ++row) {
@@ -40,16 +38,15 @@ void cell_grid_apply_block_mode(uint32_t grid, uint32_t leftArgument, uint32_t t
             }
         }
     } else if (mode == kModeMirror) {
-        const uint32_t copy = frame[kCopyOffset];
-        call::util_fill_words_384(copy, 0u);
+        VmuPicture copy = {};
         for (int32_t row = top; row < bottom; ++row) {
             for (int32_t column = left; column < right; ++column) {
-                store<uint8_t>(cell(copy, row, left + right - column), load<uint8_t>(cell(grid, row, column)));
+                copy.pixel[cell(0, row, left + right - column)] = load<uint8_t>(cell(grid, row, column));
             }
         }
         for (int32_t row = top; row < bottom; ++row) {
             for (int32_t column = left; column < right; ++column) {
-                store<uint8_t>(cell(grid, row, column), load<uint8_t>(cell(copy, row, column)));
+                store<uint8_t>(cell(grid, row, column), copy.pixel[cell(0, row, column)]);
             }
         }
     }

@@ -13,15 +13,13 @@ namespace vs2::game::gfx {
 void ta_setup_default_scene() {
     constexpr uint32_t kAllocMode = 0x0C23A65C;
     constexpr int32_t kShortListMode = 6;
-    constexpr uint32_t kBlockBytes = 252;
-    constexpr uint32_t kSavedBytes = 8;               // saved register and pr above the block
     constexpr uint32_t kPrimaryOffset = 12;           // block word holding 40
     constexpr uint32_t kHeightA = 0x0C23A97C, kSumB = 0x0C23A974, kBase = 0x0C23A978;
     constexpr int32_t kScreenHeight = 480, kMargin = 40;
     constexpr uint32_t kModeWord = 112;
 
-    GuestFrame locals(kBlockBytes + kSavedBytes);
-    const auto put = [&](uint32_t offset, int32_t value) { store<int32_t>(locals[offset], value); };
+    VideoTimingWords timing;
+    const auto put = [&](uint32_t offset, int32_t value) { timing.word[offset / 4] = static_cast<uint32_t>(value); };
     put(8, 857);
     put(20, 524);
     put(0, 126);
@@ -61,13 +59,9 @@ void ta_setup_default_scene() {
     put(kTailWord + 96, kMargin);           // +240
     put(kTailWord + 100, kMargin);          // +244
     store<int32_t>(kHeightA, kScreenHeight);
-    store<int32_t>(kSumB, load<int32_t>(locals[kPrimaryOffset]) + load<int32_t>(kHeightA));
-    store<int32_t>(kBase, load<int32_t>(locals[kPrimaryOffset]));
-    {
-        GuestFrame arguments(kBlockBytes);
-        copy_words_unrolled(arguments[0], locals[0], kBlockBytes);
-        call::pvr_set_video_timing();
-    }
+    store<int32_t>(kSumB, static_cast<int32_t>(timing.word[kPrimaryOffset / 4]) + load<int32_t>(kHeightA));
+    store<int32_t>(kBase, static_cast<int32_t>(timing.word[kPrimaryOffset / 4]));
+    call::pvr_set_video_timing(timing);
 }
 
 }  // namespace vs2::game::gfx

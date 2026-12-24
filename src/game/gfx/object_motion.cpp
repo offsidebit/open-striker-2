@@ -88,16 +88,11 @@ void store_heading(ContextPointer /*context*/, MotionObject object, float x, flo
     object.set_heading(static_cast<uint16_t>(angle));
 }
 
-// The velocity along the heading, as the originals compute it: fsca's sine and cosine written to two stack words
-// (`frame[0]`, `frame[4]`) and scaled there by the speed. Returns {sine part, cosine part}.
-math::SineCosine velocity_on_stack(const GuestFrame& frame, MotionObject object) {
+// The velocity along the heading: {sine part, cosine part}.
+math::SineCosine velocity_along_heading(MotionObject object) {
     const float speed = object.speed();
     const math::SineCosine direction = math::fsca_sin_cos(object.heading());
-    store<float>(frame[0], direction.sin);
-    store<float>(frame[4], direction.cos);
-    store<float>(frame[0], load<float>(frame[0]) * speed);
-    store<float>(frame[4], load<float>(frame[4]) * speed);
-    return {load<float>(frame[0]), load<float>(frame[4])};
+    return {direction.sin * speed, direction.cos * speed};
 }
 
 }  // namespace
@@ -164,9 +159,7 @@ void obj_motion_limit_side(ContextPointer context, uint32_t object_address) {
     constexpr float kLowVariantScale = 0x1.333332p-2f;   // 0.29999998 (0x3E999999)
     constexpr float kHeightCurve = 0x1.57FE5Cp-3f;     // 0.16796562 (0x3E2BFF2E)
     constexpr float kEdgeZ = 0x1.D47AE0p+1f;           // 3.6599998 (0x406A3D70)
-    constexpr uint32_t kFrameBytes = 28;   // a saved register, three saved floats, pr and the velocity words
     const MotionObject object(object_address);
-    GuestFrame frame(kFrameBytes);
 
     const float bounce = bounce_factor(object);
     float x_min, x_max;
@@ -200,7 +193,7 @@ void obj_motion_limit_side(ContextPointer context, uint32_t object_address) {
     const float band_low = edge - half_width;
     const float band_high = half_width + edge;
 
-    const math::SineCosine velocity = velocity_on_stack(frame, object);
+    const math::SineCosine velocity = velocity_along_heading(object);
     float along = velocity.sin, across = velocity.cos;
     clamp_into(object.x(), x_min, x_max, [&](float v) { object.set_x(v); });
     clamp_into(object.height(), kInset, kHighest, [&](float v) { object.set_height(v); });
@@ -239,9 +232,7 @@ void obj_motion_limit_back(ContextPointer context, uint32_t object_address) {
     constexpr float kAcrossCurve = 0x1.CAA87Ap-4f;     // 0.11197708 (0x3DE5543D)
     constexpr float kHeightCurve = 0x1.01FEC4p-2f;     // 0.25194842 (0x3E80FF62)
     constexpr float kBackX = 0x1.B6851Ep+5f;           // 54.815 (0x425B428F)
-    constexpr uint32_t kFrameBytes = 28;   // a saved register, three saved floats, pr and the velocity words
     const MotionObject object(object_address);
-    GuestFrame frame(kFrameBytes);
 
     const float bounce = bounce_factor(object);
     const float z = object.z();
@@ -262,7 +253,7 @@ void obj_motion_limit_back(ContextPointer context, uint32_t object_address) {
         band_high = (back + half_width) + kBackX;
     }
 
-    const math::SineCosine velocity = velocity_on_stack(frame, object);
+    const math::SineCosine velocity = velocity_along_heading(object);
     float along = velocity.sin, across = velocity.cos;
     // +84 becomes the scaled magnitude, negative when `negative` holds.
     const auto set_scaled_value = [&](bool negative) {

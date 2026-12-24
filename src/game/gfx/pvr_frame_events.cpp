@@ -314,31 +314,23 @@ void pvr_set_tile_regs(uint32_t width, uint32_t height, uint32_t parity) {
 // Computes the object pointer buffer size for the list block size codes packed in `codes` (two bits each at
 // 21, 17, 19, 23 and 25) and stores it at 0C20F380: (sum of their block sizes from the table 0C12B520, in
 // words, times 4, plus 24) times the tile count 0C23AAB8 x 0C23AABC - doubled or, when 0C23AAC0 is set,
-// quadrupled when 0C23A660 has bit 0x20. The table is copied to the frame first, as the original does; the
-// products go through MACL.
+// quadrupled when 0C23A660 has bit 0x20.
 void ta_store_object_buffer_size(uint32_t codes) {
-    constexpr uint32_t kBlockSizes = 0x0C12B520, kSizeCodeCount = 4;
+    constexpr uint32_t kBlockSizes = 0x0C12B520;
     constexpr uint32_t kTilesX = 0x0C23AAB8, kTilesY = 0x0C23AABC;
     constexpr uint32_t kBufferFlags = 0x0C23A660, kMultipleBuffers = 0x20, kQuadBuffers = 0x0C23AAC0;
     constexpr uint32_t kBufferSize = 0x0C20F380;
     constexpr uint32_t kTileOverhead = 24;
-    constexpr uint32_t kFrameBytes = 28;  // three code locals and the copied size table
-    GuestFrame frame(kFrameBytes);
-    const uint32_t sizes = frame[12];
-    for (uint32_t i = 0; i < kSizeCodeCount; ++i) bus::store<uint32_t>(sizes + 4 * i, bus::load<uint32_t>(kBlockSizes + 4 * i));
     const auto code = [codes](uint32_t shift) { return (codes >> shift) & 3; };
-    bus::store<uint32_t>(frame[4], code(17));
-    bus::store<uint32_t>(frame[0], code(21));
-    bus::store<uint32_t>(frame[8], code(23));
     uint32_t tiles = multiply_32(bus::load<uint32_t>(kTilesY), bus::load<uint32_t>(kTilesX));
     if (bus::load<uint32_t>(kBufferFlags) & kMultipleBuffers) {
         tiles = bus::load<uint32_t>(kQuadBuffers) != 0 ? tiles << 2 : tiles + tiles;
     }
-    const auto size_of = [sizes](uint32_t size_code) { return bus::load<uint32_t>(sizes + 4 * size_code); };
-    uint32_t words = size_of(bus::load<uint32_t>(frame[4]));
+    const auto size_of = [](uint32_t size_code) { return bus::load<uint32_t>(kBlockSizes + 4 * size_code); };
+    uint32_t words = size_of(code(17));
     words += size_of(code(19));
-    words += size_of(bus::load<uint32_t>(frame[0]));
-    words += size_of(bus::load<uint32_t>(frame[8]));
+    words += size_of(code(21));
+    words += size_of(code(23));
     words += size_of(code(25));
     bus::store<uint32_t>(kBufferSize, multiply_32(tiles, (words << 2) + kTileOverhead));
 }

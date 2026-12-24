@@ -20,7 +20,7 @@ void gfx_refresh_slots() {
         for (uint32_t word = 0; word < 4; ++word) {   // bit copies, as fmov.s does
             store<uint32_t>(kVectorShadow + kVectorBytes * i + 4 * word, slot.vector_word(word));
         }
-        call::gfx_store_vec4(i, kDefaultVector);
+        call::gfx_store_vec4(i, guest_ref<ColourVector>(kDefaultVector));
         slot.set_flag_0x00(0);
     }
     store<uint32_t>(kRefreshPending, 0);

@@ -62,8 +62,8 @@ void start_up(Sh4Ctx& cpu) {
     }
 }
 
-// Loads the game's assets and initialises every subsystem, from the 28-byte frame the loop keeps (`frame`).
-void initialise_subsystems(Sh4Ctx& cpu, const GuestFrame& frame) {
+// Loads the game's assets and initialises every subsystem.
+void initialise_subsystems(Sh4Ctx& cpu) {
     call::game_init_work_globals();
     call::game_load_assets();
     call::hud_load_assets();
@@ -87,18 +87,9 @@ void initialise_subsystems(Sh4Ctx& cpu, const GuestFrame& frame) {
     store<int32_t>(kSceneRecord + 252, -1);
     store<int16_t>(kSceneRecord + 280, 0);
 
-    // A vector {0, 1, 1, 1} at frame + 12, with pointers to its last three elements at frame + 8, + 0 and + 4.
-    const uint32_t vector = frame[12];
-    store<float>(vector, 0.0f);
-    store<uint32_t>(frame[8], vector + 4);
-    store<uint32_t>(frame[0], vector + 8);
-    store<uint32_t>(frame[4], vector + 12);
-    store<float>(vector + 12, 1.0f);
-    store<float>(vector + 8, 1.0f);
-    store<float>(vector + 4, 1.0f);
-    call::gfx_store_vec4(0u, vector);
-    call::gfx_store_vec3_and_copy(load<float>(load<uint32_t>(frame[8])), load<float>(load<uint32_t>(frame[0])),
-              load<float>(load<uint32_t>(frame[4])));
+    gfx::ColourVector white = {0.0f, 1.0f, 1.0f, 1.0f};
+    call::gfx_store_vec4(0u, white);
+    call::gfx_store_vec3_and_copy(white.red, white.green, white.blue);
     call::gfx_set_entry_flag(0u, 2u);
     call::gfx_set_slot_mask(0u, 1u);
 }
@@ -132,13 +123,7 @@ void run_frame(Sh4Ctx& cpu) {
 
 NeverReturns main_loop(Sh4Ctx& cpu) {
     start_up(cpu);
-    GuestFrame frame(28);
-    initialise_subsystems(cpu, frame);
-    // The original keeps the frame's callees in r8..r11 from here on.
-    cpu.r[10] = kSoundLogDump;
-    cpu.r[11] = kDrawSpriteLayers;
-    cpu.r[8] = kGfxFlushAndResetTimer;
-    cpu.r[9] = kSoundCommandTick;
+    initialise_subsystems(cpu);
     for (;;) {
         run_frame(cpu);
         loop_back_edge(0x0C10D0BE);

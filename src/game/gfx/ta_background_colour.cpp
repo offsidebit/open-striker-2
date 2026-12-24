@@ -18,8 +18,6 @@ constexpr uint32_t kPolygonBytes = 0x0C23A7F8;
 constexpr uint32_t kBackgroundDepth = 0x0C23A80C;  // ISP_BACKGND_D shadow: the first vertex's z
 constexpr uint32_t kX = 4, kY = 8, kZ = 12;
 constexpr uint32_t kVertexCount = 3;
-// The original's frame: r14, r13 and pr, then the header's middle word (@0) and the three vertex pointers (@4..@12).
-constexpr uint32_t kFrameBytes = 28, kHeaderMiddle = 0, kPointers = 4;
 
 constexpr float kByteScale = 255.0f;   // 0x437F0000
 
@@ -38,28 +36,23 @@ uint32_t replicated_intensity(uint32_t vertex) {
 }
 
 int32_t build_polygon(uint32_t vertices, uint32_t (*colour)(uint32_t)) {
-    GuestFrame frame(kFrameBytes);
-    const uint32_t header_middle = frame[kHeaderMiddle], vertex_pointers = frame[kPointers];
-    for (uint32_t i = 0; i < kVertexCount; ++i) {
-        store<uint32_t>(vertex_pointers + 4 * i, load<uint32_t>(vertices + 4 * i));
-    }
     const uint32_t isp_word = load<uint32_t>(kHeaderWords);
-    store<uint32_t>(header_middle, load<uint32_t>(kHeaderWords + 4));
+    const uint32_t header_middle = load<uint32_t>(kHeaderWords + 4);
     const uint32_t header_last = load<uint32_t>(kHeaderWords + 8);
 
     uint32_t word = 0;
     const auto emit = [&word](uint32_t value) { store<uint32_t>(kPolygon + 4 * word++, value); };
     emit(isp_word);
-    emit(load<uint32_t>(header_middle));
+    emit(header_middle);
     emit(header_last);
     for (uint32_t i = 0; i < kVertexCount; ++i) {
-        const uint32_t slot = vertex_pointers + 4 * i;
-        for (uint32_t field : {kX, kY, kZ}) emit(load<uint32_t>(load<uint32_t>(slot) + field));
-        emit(colour(load<uint32_t>(slot)));
+        const uint32_t vertex = load<uint32_t>(vertices + 4 * i);
+        for (uint32_t field : {kX, kY, kZ}) emit(load<uint32_t>(vertex + field));
+        emit(colour(vertex));
     }
     store<uint32_t>(kPolygonBytes, word << 2);
     call::ta_set_isp_flags(static_cast<uint32_t>(call::ta_classify_polygon_type(isp_word)), 0u, 0u);
-    store<uint32_t>(kBackgroundDepth, load<uint32_t>(load<uint32_t>(vertex_pointers) + kZ));
+    store<uint32_t>(kBackgroundDepth, load<uint32_t>(load<uint32_t>(vertices) + kZ));
     return 0;
 }
 

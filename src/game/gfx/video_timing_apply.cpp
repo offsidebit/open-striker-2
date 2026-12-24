@@ -21,8 +21,6 @@ constexpr uint32_t kStartLineTable = 0x0C12B770;    // five words
 constexpr uint32_t kVerticalOffsets = 0x0C23AB34;   // one word per cable kind
 constexpr uint32_t kVerticalCentre = 0x0C23A974, kBorderLines = 0x0C23A978, kVerticalBase = 0x0C23A97C;
 
-constexpr uint32_t kDescriptionBytes = 252;
-constexpr uint32_t kCopyWords = 0x0C02FBD0;         // mem_copy_words_unrolled: r0 bytes from r2 to r1
 
 uint32_t flags() { return load<uint32_t>(kDisplayFlags); }
 // The "double" timing: no single flag and one of 0x2C set.
@@ -34,29 +32,20 @@ uint32_t half(uint32_t value) {
     return static_cast<uint32_t>((v + (v < 0 ? 1 : 0)) >> 1);
 }
 
-// The description's word `index` at `description`.
-void set(uint32_t description, uint32_t index, uint32_t value) { store<uint32_t>(description + 4 * index, value); }
+void set(VideoTimingWords& timing, uint32_t index, uint32_t value) { timing.word[index] = value; }
 
-// The common end: the vertical centre (half the vblank end plus the base) and the border lines, then the copy of
-// the description to the stack bottom and the call.
-void program_timing(uint32_t description) {
-    store<uint32_t>(kVerticalCentre, half(load<uint32_t>(description + 12)) + load<uint32_t>(kVerticalBase));
-    store<uint32_t>(kBorderLines, load<uint32_t>(description + 12));
-    GuestFrame argument(kDescriptionBytes);
-    g_cpu.r[0] = kDescriptionBytes;
-    g_cpu.r[1] = argument[0];
-    g_cpu.r[2] = description;
-    call_game(kCopyWords);
-    call::pvr_set_video_timing();
+// The common end: the vertical centre (half the vblank end plus the base) and the border lines, and the call.
+void program_timing(const VideoTimingWords& timing) {
+    store<uint32_t>(kVerticalCentre, half(timing.word[3]) + load<uint32_t>(kVerticalBase));
+    store<uint32_t>(kBorderLines, timing.word[3]);
+    call::pvr_set_video_timing(timing);
 }
 
 }  // namespace
 
-// gfx_apply_video_timing (timing choice 2). The frame: r14 and pr over 272 bytes, the description at +20 and a
-// five-word scratch table at +0.
+// gfx_apply_video_timing (timing choice 2).
 void gfx_apply_video_timing() {
-    GuestFrame frame(280);
-    const uint32_t d = frame[20];
+    VideoTimingWords d;
     const bool twice = double_timing();
     set(d, 2, 863);
     set(d, 0, 141);
@@ -91,9 +80,8 @@ void gfx_apply_video_timing() {
     set(d, 25, 240);
     set(d, 62, 174);
     if ((flags() & kFlagVgaPair) == kFlagVgaPair) {
-        for (uint32_t i = 0; i < 5; ++i) store<uint32_t>(frame[4 * i], load<uint32_t>(kStartLineTable + 4 * i));
-        set(d, 61, load<uint32_t>(frame[0] + 4 * load<uint32_t>(kCableKind)));
-        uint32_t field1 = load<uint32_t>(d + 4 * 61);
+        set(d, 61, load<uint32_t>(kStartLineTable + 4 * load<uint32_t>(kCableKind)));
+        uint32_t field1 = d.word[61];
         if (double_timing()) field1 -= 1;
         set(d, 60, field1);
         store<uint32_t>(kVerticalBase, half(load<uint32_t>(kVerticalOffsets + 4 * load<uint32_t>(kCableKind))));
@@ -105,10 +93,9 @@ void gfx_apply_video_timing() {
     program_timing(d);
 }
 
-// gfx_apply_video_timing_tail (timing choice 0). The frame: r14 and pr over the 252-byte description.
+// gfx_apply_video_timing_tail (timing choice 0).
 void gfx_apply_video_timing_tail() {
-    GuestFrame frame(260);
-    const uint32_t d = frame[0];
+    VideoTimingWords d;
     set(d, 2, 857);
     set(d, 5, double_timing() ? 524 : 262);
     set(d, 0, 126);

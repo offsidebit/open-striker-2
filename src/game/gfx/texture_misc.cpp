@@ -15,25 +15,18 @@ constexpr uint32_t kBlockKind = 3;
 constexpr uint32_t kDataSize = 20, kFormatFlags = 24, kBlockHandle = 28;
 
 // Walks a table of 16-byte slot records (terminated by a record whose second word is -1) and ORs together the
-// result of `visit` for every slot. The original keeps the index (+0), the combined result (+4) and the slot (+8) in
-// the caller's frame; they are mirrored there.
+// result of `visit` for every slot.
 template <typename Visit>
-uint32_t visit_slot_table(const GuestFrame& frame, uint32_t table, Visit visit) {
+uint32_t visit_slot_table(uint32_t table, Visit visit) {
     constexpr uint32_t kSlotBytes = 16, kTerminatorOffset = 4;
     constexpr int32_t kTerminator = -1;
     uint32_t combined = 0;
     uint32_t slot = table;
     uint32_t index = 0;
-    bus::store<uint32_t>(frame[4], combined);
-    bus::store<uint32_t>(frame[0], index);
-    bus::store<uint32_t>(frame[8], slot);
     while (bus::load<int32_t>(slot + kTerminatorOffset) != kTerminator) {
         combined |= visit(index);
-        bus::store<uint32_t>(frame[4], combined);
         slot += kSlotBytes;
-        bus::store<uint32_t>(frame[8], slot);
         ++index;
-        bus::store<uint32_t>(frame[0], index);
     }
     return combined;
 }
@@ -42,29 +35,21 @@ uint32_t visit_slot_table(const GuestFrame& frame, uint32_t table, Visit visit) 
 
 // Binds every slot of the table to `second`; returns the OR of the per-slot results.
 uint32_t gfx_tex_bind_all(uint32_t table, uint32_t second) {
-    GuestFrame frame(24);  // pr and five local words: index, combined, slot, second, table
-    bus::store<uint32_t>(frame[16], table);
-    bus::store<uint32_t>(frame[12], second);
-    return visit_slot_table(frame, table,
+    return visit_slot_table(table,
                             [&](uint32_t index) { return static_cast<uint32_t>(call::tex_slot_acquire_ref(table, second, index, 0u)); });
 }
 
 // Releases every slot of the table; returns the OR of the per-slot results.
 uint32_t gfx_tex_release_all(uint32_t table, uint32_t second) {
-    GuestFrame frame(24);  // pr and five local words: index, combined, slot, second, table
-    bus::store<uint32_t>(frame[16], table);
-    bus::store<uint32_t>(frame[12], second);
     return visit_slot_table(
-        frame, table, [&](uint32_t index) {
+        table, [&](uint32_t index) {
             return static_cast<uint32_t>(call::gfx_tex_release_slot(table, second, index, 0u));
         });
 }
 
 // Queries every slot of the table; returns the OR of the per-slot attribute masks.
 uint32_t gfx_tex_query_all(uint32_t table) {
-    GuestFrame frame(20);  // pr and four local words: index, combined, slot, table
-    bus::store<uint32_t>(frame[12], table);
-    return visit_slot_table(frame, table,
+    return visit_slot_table(table,
                             [&](uint32_t index) { return static_cast<uint32_t>(call::tex_reload_slot_attributes(table, index, 0u)); });
 }
 

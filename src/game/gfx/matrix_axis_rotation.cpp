@@ -48,8 +48,7 @@ int32_t gfx_mtx_stack_pop_count_clamped(int32_t count) {
 }
 
 // 0C029A20: current = current * R, R the rotation by the angle with sine `s` and cosine `c` about the unit axis at
-// `axis`, built in a 64-byte frame on the game's stack (below the saved fr15, fr13 and pr) and multiplied on with
-// math_mtx_postmultiply. With t = 1 - c, columns (x, y, z, 0):
+// `axis`, multiplied on with math::multiply_current_by_values. With t = 1 - c, columns (x, y, z, 0):
 //   (c(1-xx)+xx, sz+txy, txz-sy), (txy-sz, c(1-yy)+yy, sx+tyz), (sy+txz, tyz-sx, c(1-zz)+zz), translation 0, w 1.
 // The fmac terms are c * (1 - aa) + aa; the products are formed as the original pairs them ((t x) y, (t y) z, (t x) z).
 void gfx_mtx_rotate_about_axis_sincos(uint32_t axis, float s, float c) {
@@ -61,22 +60,13 @@ void gfx_mtx_rotate_about_axis_sincos(uint32_t axis, float s, float c) {
     const float txy = tx * y, tyz = ty * z, txz = tx * z;
     const float xx = x * x, yy = y * y, zz = z * z;
 
-    const GuestFrame frame(kMatrixBytes);
-    const auto put = [&](uint32_t offset, float value) { store<float>(frame[offset], value); };
-    put(0, c * (1.0f - xx) + xx);
-    put(4, sz + txy);
-    put(8, txz - sy);
-    put(16, txy - sz);
-    put(20, c * (1.0f - yy) + yy);
-    put(24, sx + tyz);
-    put(32, sy + txz);
-    put(36, tyz - sx);
-    put(40, c * (1.0f - zz) + zz);
-    for (const uint32_t offset : {56u, 52u, 48u, 44u, 28u, 12u}) put(offset, 0.0f);
-    store<uint32_t>(frame[60], kOneBits);
-    // fr13 and fr15 are popped after the call (into the bank math_mtx_postmultiply leaves in front); this version
-    // never changes them, and the callee puts the values it found back.
-    math::multiply_current_by(frame[0]);
+    const float rotation[16] = {
+        c * (1.0f - xx) + xx, sz + txy, txz - sy, 0.0f,
+        txy - sz, c * (1.0f - yy) + yy, sx + tyz, 0.0f,
+        sy + txz, tyz - sx, c * (1.0f - zz) + zz, 0.0f,
+        0.0f, 0.0f, 0.0f, 1.0f,
+    };
+    math::multiply_current_by_values(rotation);
 }
 
 // 0C029A00: the same rotation by the binary angle `angle` (math_cos_u16, math_sin_u16), entered with the axis in r4

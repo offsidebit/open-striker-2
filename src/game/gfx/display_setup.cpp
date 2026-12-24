@@ -193,7 +193,6 @@ void gfx_init_tables() {
     constexpr int32_t kTableEntries = 257;
     constexpr uint32_t kTexture = 0x0C1AC488, kTextureSource = 0x0C18A788;
     constexpr uint32_t kTextureFormat = 8, kTextureTexels = 1024, kTextureFlags = 2306;
-    constexpr uint32_t kFrameBytes = 8;              // saved pr and the float's stack copy
     // Fields of the state block whose meaning is not established, in the original's order.
     store<uint32_t>(0x0C1AC418, 0);
     store<uint32_t>(0x0C1AC41C, 0);
@@ -207,10 +206,12 @@ void gfx_init_tables() {
     store<float>(0x0C1AC468, 1.0f);
     store<float>(kStep, kInitialStep);
 
-    GuestFrame frame(kFrameBytes);
+    // Each entry is the high half of the float i * step.
     for (int32_t i = 0; i < kTableEntries; ++i) {
-        store<float>(frame[0], static_cast<float>(i) * load<float>(kStep));
-        store<int16_t>(kTable + 2 * static_cast<uint32_t>(i), load<int16_t>(frame[2]));
+        const float value = static_cast<float>(i) * load<float>(kStep);
+        uint32_t bits;
+        std::memcpy(&bits, &value, sizeof bits);
+        store<uint16_t>(kTable + 2 * static_cast<uint32_t>(i), static_cast<uint16_t>(bits >> 16));
     }
     call::tex_alloc_by_format(kTexture, kTextureFormat, kTextureTexels, kTextureFlags);
     call::kmLoadTexture(kTexture, load<uint32_t>(kTextureSource), 0u, 0u);
@@ -223,19 +224,13 @@ void gfx_init_tables() {
 // 0C23A680 for 255, divided by 8); and their product (+96). With `custom` = 1 the height is `height` rounded up
 // to 32 and is also packed into the pending frame-buffer control word 0C23A924 (bits 16-20: height / 32, bit 22
 // set). The table is copied to the stack and indexed there, as in the original (its saved register above it).
-void ta_set_frame_geometry(ContextPointer saved, uint32_t format, uint32_t custom, uint32_t height) {
+void ta_set_frame_geometry(ContextPointer /*context*/, uint32_t format, uint32_t custom, uint32_t height) {
     constexpr uint32_t kHardwareOption = 0x0C23A678, kDisplayFlags = 0x0C23A67C, kCurrentFormat = 0x0C23A680;
     constexpr uint32_t kModeIndex = 0x0C23A68C, kModeHeights = 0x0C23AB34;   // a height per display mode
     constexpr uint32_t kPendingFbControl = 0x0C23A924, kFbControlKeep = 0xFFA0FFFF, kFbControlCustom = 1u << 22;
-    constexpr uint32_t kDepthTable = 0x0C12B24C, kDepthTableWords = 6, kCurrentFormatCode = 255;
+    constexpr uint32_t kDepthTable = 0x0C12B24C, kCurrentFormatCode = 255;
     const FrameGeometry geometry(FrameGeometry::kAddress);
     constexpr uint32_t kWideFlag = 0x10, kAlign = 31;
-    constexpr uint32_t kFrameBytes = 28;   // saved r14 and the table copy
-    GuestFrame frame(kFrameBytes);
-    for (uint32_t word = 0; word < kDepthTableWords; ++word) {
-        store<uint32_t>(frame[4 * word], load<uint32_t>(kDepthTable + 4 * word));
-    }
-    store<uint32_t>(frame[4 * kDepthTableWords], saved.address);
 
     const bool wide = load<uint32_t>(kHardwareOption) == 1 || (load<uint32_t>(kDisplayFlags) & kWideFlag) != 0;
     const uint32_t width = wide ? 640 : 320;
@@ -262,7 +257,7 @@ void ta_set_frame_geometry(ContextPointer saved, uint32_t format, uint32_t custo
     geometry.set_width(width);
     geometry.set_height(frame_height);
     const uint32_t index = format == kCurrentFormatCode ? load<uint32_t>(kCurrentFormat) : format;
-    geometry.set_depth_code(load<uint32_t>(frame[0] + (index << 2)) >> 3);
+    geometry.set_depth_code(load<uint32_t>(kDepthTable + (index << 2)) >> 3);
     const uint32_t product = multiply_32(geometry.height(), geometry.width());
     geometry.set_area(multiply_32(geometry.depth_code(), product));
 }

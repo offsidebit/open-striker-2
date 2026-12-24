@@ -15,27 +15,21 @@ int32_t ta_set_background_polygon(uint32_t vertices) {
     constexpr uint32_t kBackgroundDepth = 0x0C23A80C;
     constexpr uint32_t kVertexFields[] = {4, 8, 12, 24};   // x, y, z, colour
     constexpr uint32_t kVertexCount = 3, kVertexZ = 12;
-    constexpr uint32_t kFrameBytes = 28;          // two saved registers, pr, a header word and the vertex pointers
-    GuestFrame frame(kFrameBytes);
-    const uint32_t header_middle = frame[0], vertex_pointers = frame[4];
-    for (uint32_t i = 0; i < kVertexCount; ++i) {
-        store<uint32_t>(vertex_pointers + 4 * i, load<uint32_t>(vertices + 4 * i));
-    }
     const uint32_t isp_word = load<uint32_t>(kHeaderWords);
-    store<uint32_t>(header_middle, load<uint32_t>(kHeaderWords + 4));
+    const uint32_t header_middle = load<uint32_t>(kHeaderWords + 4);
     const uint32_t header_last = load<uint32_t>(kHeaderWords + 8);
 
     uint32_t word = 0;
     const auto emit = [&word](uint32_t value) { store<uint32_t>(kPolygon + 4 * word++, value); };
     emit(isp_word);
-    emit(load<uint32_t>(header_middle));
+    emit(header_middle);
     emit(header_last);
     for (uint32_t i = 0; i < kVertexCount; ++i) {
-        for (uint32_t field : kVertexFields) emit(load<uint32_t>(load<uint32_t>(vertex_pointers + 4 * i) + field));
+        for (uint32_t field : kVertexFields) emit(load<uint32_t>(load<uint32_t>(vertices + 4 * i) + field));
     }
     store<uint32_t>(kPolygonBytes, word * 4);
     call::ta_set_isp_flags(static_cast<uint32_t>(call::ta_classify_polygon_type(isp_word)), 0u, 0u);
-    store<uint32_t>(kBackgroundDepth, load<uint32_t>(load<uint32_t>(vertex_pointers) + kVertexZ));
+    store<uint32_t>(kBackgroundDepth, load<uint32_t>(load<uint32_t>(vertices) + kVertexZ));
     return 0;
 }
 

@@ -11,6 +11,7 @@
 #include "gfx/functions.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
+#include "math/current_matrix.h"
 #include "math/functions.h"
 
 namespace vs2::game::gfx {
@@ -91,9 +92,6 @@ void set_perspective(float aspect, float nearPlane, float farPlane, int32_t angl
     // The original works in fr12..fr15 (restored on return) and still holds its values there when it multiplies
     // the matrix; math_mtx_postmultiply carries fr12..fr15 over its bank switch, so they are set as it had them.
     const SavedCalleeSavedFloats savedFloats;
-    // Six saved registers, four saved floats and pr, then 88 bytes of locals with the matrix at +24.
-    constexpr uint32_t kFrameBytes = 44 + 88, kMatrixOffset = 24;
-    GuestFrame frame(kFrameBytes);
 
     const int32_t halfAngle = angle >> 1;
     const float cotangent = 1.0f / call::math_tan_u16(halfAngle);
@@ -147,9 +145,6 @@ void set_perspective(float aspect, float nearPlane, float farPlane, int32_t angl
         0.0f,      0.0f,   nearPlane * farPlane * 2.0f / depth,
         0.0f,             // column 3
     };
-    const uint32_t matrix = frame[kMatrixOffset];
-    for (int i = 0; i < vector_unit::kMatrixWords; ++i)
-        store<float>(matrix + 4 * static_cast<uint32_t>(i), projection[i]);
 
     const float inverseNear = 1.0f / nearPlane;
     store<float>(kClipNear, nearPlane);
@@ -164,7 +159,7 @@ void set_perspective(float aspect, float nearPlane, float farPlane, int32_t angl
     g_cpu.fr.f[13] = -nearPlane;
     g_cpu.fr.f[14] = 1.0f;
     g_cpu.fr.f[15] = 0.0f;
-    call::math_mtx_postmultiply(matrix);
+    math::multiply_current_by_values(projection);
     call::gfx_compose_view_matrices();
 }
 

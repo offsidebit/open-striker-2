@@ -26,11 +26,7 @@ float clamp_to_one(float value) { return value > 1.0f ? 1.0f : value; }   // NaN
 void gfx_apply_view_state() {
     vector_unit::require_single_moves("gfx_apply_view_state entered with FPSCR.SZ=1");
     constexpr int32_t kEntry = 0;
-    constexpr uint32_t kFrameBytes = 92;   // r11-r13, fr12-fr15, pr and 60 bytes of locals
-    constexpr uint32_t kOffsetInView = 16, kColour = 28;   // locals: vec3, then vec4
     const RenderState state(RenderState::kAddress);
-    GuestFrame frame(kFrameBytes);
-    const uint32_t viewOffset = frame[kOffsetInView], colour = frame[kColour];
 
     call::gfx_set_entry_flag(kEntry, 2);
     call::gfx_set_slot_mask(kEntry, 1);
@@ -41,9 +37,7 @@ void gfx_apply_view_state() {
     call::object_transforms_update();
     const vector_unit::Vec4 offset =
         vector_unit::transform({state.offset_x(), state.offset_y(), state.offset_z(), 0.0f});
-    store<float>(viewOffset + 8, offset.z);
-    store<float>(viewOffset + 4, offset.y);
-    store<float>(viewOffset + 0, offset.x);
+    math::Vec3 viewOffset = {offset.x, offset.y, offset.z};
     call::gfx_set_viewport_rect(viewOffset);
     call::gfx_mtx_pop(1);
 
@@ -54,17 +48,14 @@ void gfx_apply_view_state() {
     const float first = clamp_to_one(state.mask_colour_first() + blend);
     const float third = clamp_to_one(state.mask_colour_third() + blend);
     const float second = clamp_to_one(state.mask_colour_second() + blend);
-    store<float>(colour + 0, 0.0f);
-    store<float>(colour + 4, first);
-    store<float>(colour + 8, third);
-    store<float>(colour + 12, second);
+    ColourVector colour = {0.0f, first, third, second};
     call::gfx_store_vec4(kEntry, colour);
     call::gfx_store_vec3_and_copy(first, third, second);
     call::gfx_set_active_ctx(active);
 
-    store<float>(colour + 4, state.mask_colour_first() * active);
-    store<float>(colour + 8, state.mask_colour_third() * active);
-    store<float>(colour + 12, state.mask_colour_second() * active);
+    colour.red = state.mask_colour_first() * active;
+    colour.green = state.mask_colour_third() * active;
+    colour.blue = state.mask_colour_second() * active;
     call::gfx_set_color_luma(colour);
     constexpr float kClipPlane = -1.0f;
     call::gfx_set_clip_planes(kClipPlane, kClipPlane);

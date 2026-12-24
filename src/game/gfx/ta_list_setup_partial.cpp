@@ -38,15 +38,12 @@ void set_block(uint32_t field, uint32_t value) { store<uint32_t>(kDisplayBlock +
 // ta_reinitialise(2) instead, whose result is returned - before that, the caller's r12 comes back (the original
 // returns that register without setting it). Otherwise the frame slot being filled becomes current, the lists are
 // laid out from config +16 bits 0..3, the object buffer (at most what is left of the 2 MB below the reserved part)
-// is allocated, and the list options are set; returns the allocation's error, 0 when it worked. The original keeps
-// six registers, pr and 20 bytes of locals on the stack.
+// is allocated, and the list options are set; returns the allocation's error, 0 when it worked.
 uint32_t gfx_ta_list_setup_partial(uint32_t config, uint32_t bufferBytes) {
-    GuestFrame frame(48);
     set_block(kBlockState, kStatePartial);
     set_block(kBlockConfig, config);
     set_block(kBlockBufferBytes, bufferBytes);
     const uint32_t initState = load<uint32_t>(kTaInitState);
-    store<uint32_t>(frame[0], initState);
     if (initState != kTaInitialised) {
         const uint32_t state = load<uint32_t>(kTaInitState) | kPendingStep;
         store<uint32_t>(kTaInitState, state);
@@ -61,13 +58,8 @@ uint32_t gfx_ta_list_setup_partial(uint32_t config, uint32_t bufferBytes) {
     store<uint32_t>(kListEndPending, 0u);
     store<uint32_t>(kRenderStartPending, 1u);
 
-    // The four list bits of the configuration, kept in the frame (+4 .. +16).
-    const uint32_t counts = frame[4];
-    store<uint32_t>(counts, load<uint32_t>(config + kConfigFlags) & 1);
-    store<uint32_t>(counts + 4, load<uint32_t>(config + kConfigFlags) & 2);
-    store<uint32_t>(counts + 8, load<uint32_t>(config + kConfigFlags) & 4);
-    store<uint32_t>(counts + 12, load<uint32_t>(config + kConfigFlags) & 8);
-    const auto count = [counts](uint32_t i) { return load<uint32_t>(counts + 4 * i); };
+    // The four list bits of the configuration.
+    const auto count = [config](uint32_t i) { return load<uint32_t>(config + kConfigFlags) & (1u << i); };
     call::ta_build_list_mask(count(0), count(1), count(2), count(3), 0u);
     const uint32_t packed = call::ta_pack_list_options(count(0), count(1), count(2), count(3), 0u, 1u);
     call::ta_store_object_buffer_size(packed);

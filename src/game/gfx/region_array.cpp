@@ -28,10 +28,11 @@ constexpr uint32_t kTileXShift = 2, kTileYShift = 8;
 
 using Lists = uint32_t[kListCount];
 
-// Stores one region entry (control word and the five list pointers) at `entry` in the frame.
-void put_entry(uint32_t entry, uint32_t control, const Lists& lists) {
-    bus::store<uint32_t>(entry, control);
-    for (uint32_t list = 0; list < kListCount; ++list) bus::store<uint32_t>(entry + 4 + 4 * list, lists[list]);
+// Writes one region entry (control word and the five list pointers) to video memory at `offset`.
+void put_entry(uint32_t offset, uint32_t control, const Lists& lists) {
+    uint32_t words[kEntryWords] = {control};
+    for (uint32_t list = 0; list < kListCount; ++list) words[1 + list] = lists[list];
+    write_video_words(offset, words, kEntryWords);
 }
 
 }  // namespace
@@ -39,7 +40,7 @@ void put_entry(uint32_t entry, uint32_t control, const Lists& lists) {
 // Builds the region array of buffer `parity` for a `width` x `height` tile frame and copies it to video memory, at
 // `arrayIndex` array lengths past the parity's region base. `tileOrder` is the tile order
 // (0: down each column, x = index / height; 1: along each row, x = index % width; any other value keeps the
-// first tile position for every entry - x from `arrayIndex`, y whatever the frame word held, as in the original).
+// first tile position for every entry - x from `arrayIndex`, y 0).
 // The tile registers are programmed first unless 0C23A868 is set.
 //
 // Each tile's list pointers point at its block in the object list buffer, the lists laid out one after the other
@@ -66,10 +67,6 @@ void ta_build_region_array(uint32_t width, uint32_t height, uint32_t arrayIndex,
     constexpr uint32_t kPunchThroughAsTranslucent = 0x0C18B0E0;
     constexpr uint32_t kShareModifier = 0x0C23A830, kModifierFromOpaque = 0x0C23A834;
 
-    constexpr uint32_t kFrameBytes = 224;  // seven saved registers, pr and 192 bytes of locals
-    constexpr uint32_t kFirstEntry = 168, kSecondEntry = 144, kThirdEntry = 120, kFourthEntry = 96;
-    constexpr uint32_t kTileYWord = 16, kDummyObjectWord = 20;
-    GuestFrame frame(kFrameBytes);
 
     const uint32_t presortBit = bus::load<uint32_t>(kPresortMode) == 1 ? kPresort : 0;
     if (bus::load<uint32_t>(kTileRegistersHeld) == 0) call::pvr_set_tile_regs(width, height, parity);
@@ -80,11 +77,10 @@ void ta_build_region_array(uint32_t width, uint32_t height, uint32_t arrayIndex,
 
     // In four-pass mode a pre-sorted frame without opaque but with translucent objects starts each tile with the
     // dummy translucent object (built behind four entries per tile) instead of the empty opaque list.
-    bool dummyAsOpaque = false, dummyBuilt = false;
+    bool dummyAsOpaque = false;
     uint32_t dummyObject = 0;
     if ((bus::load<uint32_t>(kPassFlags) & kMultiPass) && bus::load<uint32_t>(kFourPasses) != 0) {
         const uint32_t parameters = bus::load<uint32_t>(kParameterBases + TaBuffers::kBytes * parity);
-        dummyBuilt = true;
         dummyObject = call::kmiCreateDummyTranslucentObject(buffers.region_base() + 4 * arrayBytes, parameters);
         dummyAsOpaque = bus::load<uint32_t>(kBlockSizeCodes + 4 * kOpaque) == 0 &&
                         bus::load<uint32_t>(kBlockSizeCodes + 4 * kTranslucent) != 0 && presortBit != 0;
@@ -115,10 +111,6 @@ void ta_build_region_array(uint32_t width, uint32_t height, uint32_t arrayIndex,
         } else if (tileOrder == kRowOrder) {
             tileX = game_umod(index, bus::load<uint32_t>(kTilesX));
             tileY = game_udiv(index, bus::load<uint32_t>(kTilesX));
-        } else {
-            // The original keeps the row in a frame word that only the two orders above write: here it reads
-            // whatever the word held.
-            tileY = bus::load<uint32_t>(frame[kTileYWord]);
         }
         uint32_t clipped = 0;
         if (bus::load<uint32_t>(kClipOn) == 1) {
@@ -147,34 +139,24 @@ void ta_build_region_array(uint32_t width, uint32_t height, uint32_t arrayIndex,
         }
 
         if (!(bus::load<uint32_t>(kPassFlags) & kMultiPass)) {
-            put_entry(frame[kFirstEntry], control, lists);
-            call::ta_write_fifo_word(region + kEntryBytes * index, frame[kFirstEntry], kEntryBytes);
+            put_entry(region + kEntryBytes * index, control, lists);
         } else if (bus::load<uint32_t>(kFourPasses) == 0) {
             const uint32_t entries = region + 2 * kEntryBytes * index;
             const Lists none = {kEmptyList, kEmptyList, kEmptyList, kEmptyList, kEmptyList};
-            put_entry(frame[kFirstEntry], (control & ~kLastRegion & ~kKeepDepth) | kFlushAccumulate, lists);
-            put_entry(frame[kSecondEntry], (control | kKeepDepth) & ~kFlushAccumulate, none);
-            call::ta_write_fifo_word(entries, frame[kFirstEntry], kEntryBytes);
-            call::ta_write_fifo_word(entries + kEntryBytes, frame[kSecondEntry], kEntryBytes);
+            put_entry(entries, (control & ~kLastRegion & ~kKeepDepth) | kFlushAccumulate, lists);
+            put_entry(entries + kEntryBytes, (control | kKeepDepth) & ~kFlushAccumulate, none);
         } else {
             const uint32_t entries = region + 4 * kEntryBytes * index;
-            // Like the tile row, the dummy object lives in a frame word; when the setup above did not build it (the
-            // pass flags changed since), the original reads whatever that word held.
-            if (!dummyBuilt) dummyObject = bus::load<uint32_t>(frame[kDummyObjectWord]);
             const uint32_t passControl = (control & ~kLastRegion) | kKeepDepth | kFlushAccumulate;
             const Lists first = {dummyAsOpaque ? dummyObject : lists[kOpaque], lists[kOpaqueModifier], kEmptyList,
                                  kEmptyList, lists[kPunchThrough]};
             const Lists second = {kEmptyList, kEmptyList, dummyObject, kEmptyList, kEmptyList};
             const Lists third = {kEmptyList, kEmptyList, lists[kTranslucent], lists[kTranslucentModifier], kEmptyList};
             const Lists none = {kEmptyList, kEmptyList, kEmptyList, kEmptyList, kEmptyList};
-            put_entry(frame[kFirstEntry], (control & ~kLastRegion & ~kKeepDepth) | kFlushAccumulate, first);
-            put_entry(frame[kSecondEntry], passControl & ~kPresort, second);
-            put_entry(frame[kThirdEntry], passControl, third);
-            put_entry(frame[kFourthEntry], (control | kKeepDepth) & ~kFlushAccumulate, none);
-            call::ta_write_fifo_word(entries, frame[kFirstEntry], kEntryBytes);
-            call::ta_write_fifo_word(entries + kEntryBytes, frame[kSecondEntry], kEntryBytes);
-            call::ta_write_fifo_word(entries + 2 * kEntryBytes, frame[kThirdEntry], kEntryBytes);
-            call::ta_write_fifo_word(entries + 3 * kEntryBytes, frame[kFourthEntry], kEntryBytes);
+            put_entry(entries, (control & ~kLastRegion & ~kKeepDepth) | kFlushAccumulate, first);
+            put_entry(entries + kEntryBytes, passControl & ~kPresort, second);
+            put_entry(entries + 2 * kEntryBytes, passControl, third);
+            put_entry(entries + 3 * kEntryBytes, (control | kKeepDepth) & ~kFlushAccumulate, none);
         }
     }
 }

@@ -1,5 +1,6 @@
 // Viewport, clipping and projection setup of the graphics library, and the line clipper's helpers.
 #include "abi.h"
+#include "gfx/functions.h"
 #include "gfx/records.h"
 #include "guest.h"
 #include "rc_runtime.h"
@@ -116,11 +117,8 @@ void gfx_set_active_ctx(float value) {
 }
 
 // Stores a viewport size (x, y, z read from `source`) in three overlapping layouts.
-void gfx_set_viewport_rect(uint32_t source) {
-    const Float3 size(source);
-    const float z = size.z();
-    const float x = size.x();
-    const float y = size.y();
+void gfx_set_viewport_rect(math::Vec3& size) {
+    const float x = size.x, y = size.y, z = size.z;
     const float zPlusOne = z + 1.0f;
     const Float4 rect_a(kRectA);
     rect_a.set_x(x);
@@ -183,27 +181,25 @@ void gfx_set_line_segment_length(float value) { store<float>(kLineStateA, value)
 void gfx_set_line_width(float value) { store<float>(kLineStateB, value); }
 
 // Intersects the segment `from`-`to` (points of x, y, depth) with the near plane and writes the clipped point.
-void gfx_clip_intersect_near(uint32_t from, uint32_t to, uint32_t out) {
-    const Float3 start(from), end(to), clipped(out);
+void gfx_clip_intersect_near(LinePoint& from, LinePoint& to, LinePoint& out) {
     const float near = load<float>(kNearPlane);
-    const float fromDepth = start.z();
-    const float toDepth = end.z();
+    const float fromDepth = from.z;
+    const float toDepth = to.z;
     const float t = (near - fromDepth) / (toDepth - fromDepth);
-    clipped.set_z(near);
-    const float x0 = start.x();
-    clipped.set_x(t * (end.x() - x0) + x0);
-    const float y0 = start.y();
-    clipped.set_y(t * (end.y() - y0) + y0);
+    out.z = near;
+    const float x0 = from.x;
+    out.x = t * (to.x - x0) + x0;
+    const float y0 = from.y;
+    out.y = t * (to.y - y0) + y0;
 }
 
 // Cohen-Sutherland outcode of a projected point (x, y, depth) against the screen bounds scaled by its depth:
 // 2 right, 1 left, 8 above, 4 below.
-int32_t gfx_line_outcode(uint32_t point) {
-    const Float3 projected(point);
+int32_t gfx_line_outcode(LinePoint& point) {
     const OutcodeBounds bounds(kOutcodeBounds);
-    const float x = projected.x();
-    const float y = projected.y();
-    const float depth = projected.z();
+    const float x = point.x;
+    const float y = point.y;
+    const float depth = point.z;
     const float right = depth * bounds.right();
     const float top = depth * bounds.top();
     const float left = depth * bounds.left();
@@ -226,46 +222,44 @@ int32_t gfx_line_outcode(uint32_t point) {
 // k being one of the outcode bounds. These two write the point where the segment start-end meets such a plane.
 // A segment of constant depth meets it at that depth; when the clipped coordinate is constant as well, the other
 // coordinate already in `out` (the endpoint being replaced) is kept.
-void gfx_clip_point_to_x_slope(uint32_t from, uint32_t to, uint32_t out, float slope) {
-    const Float3 start(from), end(to), clipped(out);
-    const float x0 = start.x(), y0 = start.y(), z0 = start.z();
-    const float dy = end.y() - y0;
-    const float dz = end.z() - z0;
-    const float dx = end.x() - x0;
+void gfx_clip_point_to_x_slope(LinePoint& from, LinePoint& to, LinePoint& out, float slope) {
+    const float x0 = from.x, y0 = from.y, z0 = from.z;
+    const float dy = to.y - y0;
+    const float dz = to.z - z0;
+    const float dx = to.x - x0;
     float x, y, z;
     if (dz == 0.0f) {
         z = z0;
         x = slope * z0;
-        y = dx == 0.0f ? clipped.y() : dy * (x - x0) / dx + y0;
+        y = dx == 0.0f ? out.y : dy * (x - x0) / dx + y0;
     } else {
         z = (dz * x0 - dx * z0) / (slope * dz - dx);
         x = slope * z;
         y = dy * (z - z0) / dz + y0;
     }
-    clipped.set_x(x);
-    clipped.set_y(y);
-    clipped.set_z(z);
+    out.x = x;
+    out.y = y;
+    out.z = z;
 }
 
-void gfx_clip_point_to_y_slope(uint32_t from, uint32_t to, uint32_t out, float slope) {
-    const Float3 start(from), end(to), clipped(out);
-    const float x0 = start.x(), y0 = start.y(), z0 = start.z();
-    const float dy = end.y() - y0;
-    const float dz = end.z() - z0;
-    const float dx = end.x() - x0;
+void gfx_clip_point_to_y_slope(LinePoint& from, LinePoint& to, LinePoint& out, float slope) {
+    const float x0 = from.x, y0 = from.y, z0 = from.z;
+    const float dy = to.y - y0;
+    const float dz = to.z - z0;
+    const float dx = to.x - x0;
     float x, y, z;
     if (dz == 0.0f) {
         z = z0;
         y = slope * z0;
-        x = dy == 0.0f ? clipped.x() : dx * (y - y0) / dy + x0;
+        x = dy == 0.0f ? out.x : dx * (y - y0) / dy + x0;
     } else {
         z = (dz * y0 - dy * z0) / (slope * dz - dy);
         y = slope * z;
         x = dx * (z - z0) / dz + x0;
     }
-    clipped.set_x(x);
-    clipped.set_y(y);
-    clipped.set_z(z);
+    out.x = x;
+    out.y = y;
+    out.z = z;
 }
 
 }  // namespace vs2::game::gfx

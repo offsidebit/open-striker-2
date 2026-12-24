@@ -42,18 +42,14 @@ void rotate_z(uint32_t angle) {
 }
 
 // current = current * Translate(current^-1 * position): the position, given in the space the current matrix maps
-// to, is taken back through the rigid inverse and applied as a translation. `local` is a 12-byte scratch vector
-// in the caller's frame.
-void translate_to_position(uint32_t record, uint32_t local) {
+// to, is taken back through the rigid inverse and applied as a translation.
+void translate_to_position(uint32_t record) {
     call::gfx_mtx_push(0);
     call::gfx_mtx_invert_rigid();
     const uint32_t p = record + kPosition;
     const vector_unit::Vec4 t = vector_unit::transform({load<float>(p), load<float>(p + 4), load<float>(p + 8), 1.0f});
-    store<float>(local + 8, t.z);
-    store<float>(local + 4, t.y);
-    store<float>(local + 0, t.x);
     call::gfx_mtx_pop(1);
-    call::gfx_mtx_translate(local);
+    call::gfx_mtx_translate_xyz(t.x, t.y, t.z);
 }
 
 // The part's own angles: about Z, then Y, then X.
@@ -89,8 +85,7 @@ void store_basis(uint32_t destination) {
 // pitch about X and by the part angles.
 void model_part_mtx_heading_pitch(uint32_t record) {
     vector_unit::require_single_moves("model_part_mtx_heading_pitch entered with FPSCR.SZ=1");
-    GuestFrame frame(20);   // r13, pr and the 12-byte vector
-    translate_to_position(record, frame[0]);
+    translate_to_position(record);
     rotate_y(load<uint32_t>(record + kHeadingOffset) + load<uint32_t>(record + kHeading));
     rotate_x(load<uint32_t>(record + kPitch));
     rotate_by_part_angles(record);
@@ -99,8 +94,7 @@ void model_part_mtx_heading_pitch(uint32_t record) {
 // Same without the heading offset and the pitch.
 void model_part_mtx_heading(uint32_t record) {
     vector_unit::require_single_moves("model_part_mtx_heading entered with FPSCR.SZ=1");
-    GuestFrame frame(20);   // r13, pr and the 12-byte vector
-    translate_to_position(record, frame[0]);
+    translate_to_position(record);
     rotate_y(load<uint32_t>(record + kHeading));
     rotate_by_part_angles(record);
 }
@@ -184,7 +178,6 @@ void model_place_points_look_at(uint32_t record, ContextPointer /*context*/) {
     constexpr uint32_t kPointBytes = 12;
     constexpr int kPointCount = 5;
 
-    GuestFrame frame(84);   // r8-r13, fr13, fr14, pr and 48 bytes of locals
     const auto atan2 = [&](float a, float b) { return static_cast<int16_t>(call::math_atan2_fixed(a, b)); };
     const uint32_t position = record + kPosition;
 
@@ -253,7 +246,7 @@ void model_place_points_look_at(uint32_t record, ContextPointer /*context*/) {
     // About the first point, turned by the heading: each other point is taken into that space, turned by the look
     // angles and stored back.
     call::gfx_mtx_push(0);
-    translate_to_position(record, frame[36]);
+    translate_to_position(record);
     rotate_y(load<uint32_t>(record + kHeading));
     for (int i = 1; i < kPointCount; ++i) {
         const uint32_t point = position + kPointBytes * i;
@@ -299,7 +292,6 @@ void model_draw_parts_by_flags(uint32_t record) {
     constexpr uint32_t kLowerTranslation = 2480;
     auto flags = [record] { return load<uint32_t>(record + kPartFlags); };  // re-read at every test, as the original
 
-    GuestFrame frame(32);  // r10-r13, fr15, pr and 8 bytes of locals (the aim distance at +0)
     call::model_update_transform_cache(record);
     if ((load<uint32_t>(record + kDrawFlags) & kDrawn) != kDrawn) return;
     call::gfx_mtx_push(0);
@@ -311,7 +303,8 @@ void model_draw_parts_by_flags(uint32_t record) {
         store_translation(record + kUpperTranslation);
         call::gfx_mtx_push(0);
         rotate_by_joint_angles(record + kUpperAngles);
-        call::mtx_aim_at_point(record + kAimPoint, frame[0]);
+        float aimDistance;
+        call::mtx_aim_at_point(record + kAimPoint, aimDistance);
 
         call::gfx_mtx_push(0);
         rotate_by_joint_angles(record + kJointAAngles);
@@ -379,7 +372,6 @@ constexpr uint32_t kSegmentOffsets = 3492;  // float triples in the record
 constexpr uint32_t kRestOffsets = 0x0C135210;  // float triples, same rows
 constexpr uint32_t kTripleBytes = 12;
 constexpr uint32_t kPartFlags = 32;  // record word: which parts are drawn
-constexpr uint32_t kLimbFrameBytes = 124;  // r8-r13, fr12-fr15, pr and 80 bytes of locals
 
 uint32_t bone_matrix(uint32_t record, uint32_t bone) { return record + kBoneMatrices + kBoneMatrixBytes * bone; }
 
@@ -462,8 +454,7 @@ void model_solve_leg(uint32_t record, int32_t kind) {
     const uint32_t segments = record + kSegmentOffsets + kTripleBytes * leg.segments;
     const uint32_t rest = kRestOffsets + kTripleBytes * leg.segments;
     const uint32_t upper = bone_matrix(record, leg.upperBone), lower = bone_matrix(record, leg.lowerBone);
-    GuestFrame frame(kLimbFrameBytes);
-    const uint32_t distance = frame[0];
+    float distance;
 
     call::gfx_mtx_push(0);
     vector_unit::translate(load<float>(segments), 0.0f, load<float>(segments + 8));
@@ -475,7 +466,7 @@ void model_solve_leg(uint32_t record, int32_t kind) {
     const float lowerLength = load<float>(rest + 2 * kTripleBytes);
     const float upperLength = load<float>(rest + kTripleBytes);
     load_translation(upper + kBoneTranslation);
-    solve_two_segments(load<float>(distance), upper, lower, segments + kTripleBytes, upperLength, lowerLength, false);
+    solve_two_segments(distance, upper, lower, segments + kTripleBytes, upperLength, lowerLength, false);
 
     if (known && (parts & leg.footParts) != 0) {
         vector_unit::translate(load<float>(segments + 2 * kTripleBytes), 0.0f, 0.0f);
@@ -538,8 +529,7 @@ void model_solve_arm(uint32_t record, int32_t kind) {
     const uint32_t rest = kRestOffsets + kTripleBytes * arm.segments;
     const uint32_t angles = record + arm.angles;
     const uint32_t upper = bone_matrix(record, arm.upperBone), lower = bone_matrix(record, arm.lowerBone);
-    GuestFrame frame(kLimbFrameBytes);
-    const uint32_t distance = frame[0];
+    float distance;
 
     call::gfx_mtx_push(0);
     vector_unit::translate(load<float>(segments), 0.0f, load<float>(segments + 8));
@@ -559,7 +549,7 @@ void model_solve_arm(uint32_t record, int32_t kind) {
     const float lowerLength = load<float>(rest + 3 * kTripleBytes);
     const float upperLength = load<float>(rest + 2 * kTripleBytes);
     load_translation(upper + kBoneTranslation);
-    solve_two_segments(load<float>(distance), upper, lower, segments + 2 * kTripleBytes, upperLength, lowerLength,
+    solve_two_segments(distance, upper, lower, segments + 2 * kTripleBytes, upperLength, lowerLength,
                        true);
 
     if (known && (parts & arm.handParts) != 0) {

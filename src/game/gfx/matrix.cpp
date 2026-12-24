@@ -134,13 +134,10 @@ void transform_direction(uint32_t v, uint32_t out) {
     store_float(out + 0, r.x);
 }
 
-void transform_point(uint32_t v, uint32_t out) {
+void transform_point(uint32_t v, LinePoint& out) {
     require_single_moves("gfx transform_point entered with FPSCR.SZ=1");
     const Vec4 r = transform(current(), {load_float(v), load_float(v + 4), load_float(v + 8), 1.0f});
-    store_float(out + 12, r.w);
-    store_float(out + 8, r.z);
-    store_float(out + 4, r.y);
-    store_float(out + 0, r.x);
+    out = {r.x, r.y, r.z, r.w};
 }
 
 }  // namespace vs2::game::gfx

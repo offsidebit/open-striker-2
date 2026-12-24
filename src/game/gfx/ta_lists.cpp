@@ -49,16 +49,17 @@ int32_t ta_write_fifo_word(uint32_t offset, uint32_t source, uint32_t bytes) {
     return 1;
 }
 
-// Writes the 6-word dummy object (a 0x10000000 header and five 0x80000000 words, built on the stack) to video
+void write_video_words(uint32_t offset, const uint32_t* words, uint32_t count) {
+    constexpr uint32_t kVideoMemoryUncached = 0xA5000000;
+    for (uint32_t i = 0; i < count; ++i) bus::store<uint32_t>(kVideoMemoryUncached + offset + 4 * i, words[i]);
+}
+
+// Writes the 6-word dummy object (a 0x10000000 header and five 0x80000000 words) to video
 // memory at `offset`.
 void ta_write_dummy_object(uint32_t offset) {
     constexpr uint32_t kHeader = 0x10000000, kFiller = 0x80000000;
-    constexpr uint32_t kWords = 6, kBytes = 4 * kWords;
-    constexpr uint32_t kFrameBytes = 4 + kBytes;   // saved pr and the object
-    GuestFrame frame(kFrameBytes);
-    bus::store<uint32_t>(frame[0], kHeader);
-    for (uint32_t i = 1; i < kWords; ++i) bus::store<uint32_t>(frame[4 * i], kFiller);
-    call::ta_write_fifo_word(offset, frame[0], kBytes);
+    constexpr uint32_t kObject[] = {kHeader, kFiller, kFiller, kFiller, kFiller, kFiller};
+    write_video_words(offset, kObject, 6);
 }
 
 }  // namespace vs2::game::gfx

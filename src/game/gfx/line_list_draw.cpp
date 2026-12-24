@@ -23,17 +23,11 @@ constexpr uint32_t kSecondList = 1;                   // flag bit 0: the second 
 constexpr uint32_t kPointBytes = 12;
 constexpr uint32_t kHeadFlagBits = 0xFC000000, kHeadQueueBits = 0x03FFFFFF;
 
-// The original's frame: six saved registers and pr (28 bytes) over 36 bytes of locals - the colour word at +0, the
-// transformed end point at +4 and the start point at +20 (x, y, z, w).
-constexpr uint32_t kFrameBytes = 64;
-constexpr uint32_t kColour = 0, kEnd = 4, kStart = 20;
-constexpr uint32_t kX = 0, kY = 4, kW = 8;
-
 // x, y of the point at `point` (homogeneous x, y, w) to screen coordinates, as the original's fdiv and two fmac do.
-void project(uint32_t point) {
-    const float inverseW = 1.0f / load<float>(point + kW);
-    store<float>(point + kX, inverseW * load<float>(point + kX) + load<float>(kHalfWidth));
-    store<float>(point + kY, inverseW * load<float>(point + kY) + load<float>(kHalfHeight));
+void project(LinePoint& point) {
+    const float inverseW = 1.0f / point.z;
+    point.x = inverseW * point.x + load<float>(kHalfWidth);
+    point.y = inverseW * point.y + load<float>(kHalfHeight);
 }
 
 }  // namespace
@@ -41,27 +35,18 @@ void project(uint32_t point) {
 // Draws the line list at `list` into display list `flags & 1`, and stores the emitted queue position in that list's
 // head word (its top six bits are kept). Returns 1.
 uint32_t gfx_draw_line_list(uint32_t list, uint32_t flags) {
-    const GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[60], g_cpu.r[14]);
-    store<uint32_t>(frame[56], g_cpu.r[13]);
-    store<uint32_t>(frame[52], g_cpu.r[12]);
-    store<uint32_t>(frame[48], g_cpu.r[11]);
-    store<uint32_t>(frame[44], g_cpu.r[10]);
-    store<uint32_t>(frame[40], g_cpu.r[9]);
-    store<uint32_t>(frame[36], g_cpu.pr);
-
     uint32_t queue = call::gfx_begin_lines(flags);
     call::gfx_mtx_push(kLineMatrix);
     call::gfx_mtx_post_multiply(load<uint32_t>(kViewMatrixStack + kMatrixOffset));
     if (flags & kUseCameraMatrix) call::gfx_mtx_post_multiply(load<uint32_t>(kCameraMatrixStack + kMatrixOffset));
     call::gfx_draw_lines_default();
 
-    const uint32_t start = frame[kStart], end = frame[kEnd];
+    LinePoint start, end;
     for (;;) {
         if (load<uint32_t>(list) == 0) break;
         loop_back_edge(0x0C02D580);
         const uint32_t segments = load<uint32_t>(list);
-        store<uint32_t>(frame[kColour], load<uint32_t>(list + 4));
+        uint32_t colour = load<uint32_t>(list + 4);
         list += 8;
         for (uint32_t segment = 0;;) {
             if (segment >= segments) break;
@@ -71,7 +56,7 @@ uint32_t gfx_draw_line_list(uint32_t list, uint32_t flags) {
             if (call::gfx_clip_line_near(start, end) != 0 && call::gfx_clip_line(start, end) != 0) {
                 project(start);
                 project(end);
-                queue = call::gfx_emit_line(queue, start, end, frame[kColour]);
+                queue = call::gfx_emit_line(queue, start, end, colour);
             }
             ++segment;
             list += kPointBytes;

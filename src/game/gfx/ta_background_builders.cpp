@@ -55,7 +55,6 @@ public:
         emit(header1_);
         emit(header2_);
     }
-    uint32_t header1() const { return header1_; }
 
     void emit(uint32_t word) { store<uint32_t>(kPolygon + 4 * index_++, word); }
     void emit_position(uint32_t vertex) {
@@ -80,33 +79,22 @@ private:
     uint32_t index_ = 0;
 };
 
-// The original keeps the three vertex pointers in its frame from `offset` on (reads them back from there).
 struct VertexPointers {
     uint32_t vertex[kVertexCount];
-    VertexPointers(uint32_t vertices, uint32_t frameSlot) {
-        for (uint32_t i = 0; i < kVertexCount; ++i) {
-            vertex[i] = load<uint32_t>(vertices + 4 * i);
-            store<uint32_t>(frameSlot + 4 * i, vertex[i]);
-        }
+    explicit VertexPointers(uint32_t vertices) {
+        for (uint32_t i = 0; i < kVertexCount; ++i) vertex[i] = load<uint32_t>(vertices + 4 * i);
     }
 };
-
-// Frames (saved registers and pr above the locals): 40 = five registers, pr, a scratch word and the pointers;
-// 36 = the same without the scratch word; 48 / 44 add r9 and fr15; 28 = two registers, pr, a header word and the
-// pointers. The scratch word (+0) receives the current vertex pointer before each kStoreUv call.
-constexpr uint32_t kScratch = 0;
 
 }  // namespace
 
 // Vertex type 3 (also type 11, 0C053D40, an identical copy): float u and v (+16, +20), packed base colour (+24) and
 // offset colour (+28).
 int32_t ta_set_background_polygon_type3(uint32_t vertices) {
-    const GuestFrame frame(40);
-    const VertexPointers v(vertices, frame[4]);
+    const VertexPointers v(vertices);
     BackgroundPolygon polygon;
     for (const uint32_t vertex : v.vertex) {
         polygon.emit_position(vertex);
-        store<uint32_t>(frame[kScratch], vertex);
         polygon.emit_uv(load<uint32_t>(vertex + 16), load<uint32_t>(vertex + 20));
         polygon.emit(load<uint32_t>(vertex + 24));
         polygon.emit_offset_colour(load<uint32_t>(vertex + 28));
@@ -117,8 +105,7 @@ int32_t ta_set_background_polygon_type3(uint32_t vertices) {
 // Vertex type 4: packed 16-bit u/v (+16), packed base colour (+24) and offset colour (+28). The original takes the
 // offset colour of the first vertex for all three.
 int32_t ta_set_background_polygon_type4(uint32_t vertices) {
-    const GuestFrame frame(36);
-    const VertexPointers v(vertices, frame[0]);
+    const VertexPointers v(vertices);
     BackgroundPolygon polygon;
     for (const uint32_t vertex : v.vertex) {
         polygon.emit_position(vertex);
@@ -131,12 +118,10 @@ int32_t ta_set_background_polygon_type4(uint32_t vertices) {
 
 // Vertex type 5: float u and v (+16, +20), float base colour (+32..+44) and float offset colour (+48..+60).
 int32_t ta_set_background_polygon_type5(uint32_t vertices) {
-    const GuestFrame frame(48);
-    const VertexPointers v(vertices, frame[4]);
+    const VertexPointers v(vertices);
     BackgroundPolygon polygon;
     for (const uint32_t vertex : v.vertex) {
         polygon.emit_position(vertex);
-        store<uint32_t>(frame[kScratch], vertex);
         polygon.emit_uv(load<uint32_t>(vertex + 16), load<uint32_t>(vertex + 20));
         polygon.emit(packed_float_colour(vertex + 32));
         polygon.emit_offset_colour(packed_float_colour(vertex + 48));
@@ -147,8 +132,7 @@ int32_t ta_set_background_polygon_type5(uint32_t vertices) {
 // Vertex type 6: packed 16-bit u/v (+16), float base colour (+32..+44) and float offset colour (+48..+60). The
 // original takes the u/v of the first vertex for all three.
 int32_t ta_set_background_polygon_type6(uint32_t vertices) {
-    const GuestFrame frame(44);
-    const VertexPointers v(vertices, frame[0]);
+    const VertexPointers v(vertices);
     BackgroundPolygon polygon;
     for (const uint32_t vertex : v.vertex) {
         polygon.emit_position(vertex);
@@ -162,13 +146,11 @@ int32_t ta_set_background_polygon_type6(uint32_t vertices) {
 // Vertex type 7: float u and v (+16, +20), base intensity (+24) and offset intensity (+28). After the first
 // vertex the original stores its offset intensity once more, unconditionally, as an extra word.
 int32_t ta_set_background_polygon_type7(uint32_t vertices) {
-    const GuestFrame frame(48);
-    const VertexPointers v(vertices, frame[4]);
+    const VertexPointers v(vertices);
     BackgroundPolygon polygon;
     for (uint32_t i = 0; i < kVertexCount; ++i) {
         const uint32_t vertex = v.vertex[i];
         polygon.emit_position(vertex);
-        store<uint32_t>(frame[kScratch], vertex);
         polygon.emit_uv(load<uint32_t>(vertex + 16), load<uint32_t>(vertex + 20));
         polygon.emit(packed_intensity(vertex + 24));
         polygon.emit_offset_colour(packed_intensity(vertex + 28));
@@ -180,8 +162,7 @@ int32_t ta_set_background_polygon_type7(uint32_t vertices) {
 // Vertex type 8: packed 16-bit u/v (+16), base intensity (+24) and offset intensity (+28). The original takes the
 // u/v of the first vertex for all three.
 int32_t ta_set_background_polygon_type8(uint32_t vertices) {
-    const GuestFrame frame(44);
-    const VertexPointers v(vertices, frame[0]);
+    const VertexPointers v(vertices);
     BackgroundPolygon polygon;
     for (const uint32_t vertex : v.vertex) {
         polygon.emit_position(vertex);
@@ -194,10 +175,8 @@ int32_t ta_set_background_polygon_type8(uint32_t vertices) {
 
 // Vertex type 9: untextured, packed colour (+16); always 15 words.
 int32_t ta_set_background_polygon_type9(uint32_t vertices) {
-    const GuestFrame frame(28);
-    const VertexPointers v(vertices, frame[4]);
+    const VertexPointers v(vertices);
     BackgroundPolygon polygon;
-    store<uint32_t>(frame[0], polygon.header1());   // the original keeps the second header word in its frame
     for (const uint32_t vertex : v.vertex) {
         polygon.emit_position(vertex);
         polygon.emit(load<uint32_t>(vertex + 16));
@@ -207,10 +186,8 @@ int32_t ta_set_background_polygon_type9(uint32_t vertices) {
 
 // Vertex type 10: untextured, intensity (+16); always 15 words.
 int32_t ta_set_background_polygon_type10(uint32_t vertices) {
-    const GuestFrame frame(28);
-    const VertexPointers v(vertices, frame[4]);
+    const VertexPointers v(vertices);
     BackgroundPolygon polygon;
-    store<uint32_t>(frame[0], polygon.header1());   // the original keeps the second header word in its frame
     for (const uint32_t vertex : v.vertex) {
         polygon.emit_position(vertex);
         polygon.emit(packed_intensity(vertex + 16));
@@ -221,8 +198,7 @@ int32_t ta_set_background_polygon_type10(uint32_t vertices) {
 // Vertex type 12: packed 16-bit u/v (+16), packed base colour (+24) and offset colour (+28). The original takes
 // the second vertex's u/v from the first vertex.
 int32_t ta_set_background_polygon_type12(uint32_t vertices) {
-    const GuestFrame frame(36);
-    const VertexPointers v(vertices, frame[0]);
+    const VertexPointers v(vertices);
     BackgroundPolygon polygon;
     for (uint32_t i = 0; i < kVertexCount; ++i) {
         const uint32_t vertex = v.vertex[i];

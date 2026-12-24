@@ -15,15 +15,11 @@ namespace vs2::game::gfx {
 void bitmap_draw_text(uint32_t buffer, uint32_t text, uint32_t x, uint32_t y, uint8_t second_page) {
     constexpr uint32_t kPageFirstChars = 0x0C17B61C;     // two bytes: the first character of each page
     constexpr uint32_t kFirstPageOffset = 5952, kSecondPageOffset = 6144;
-    constexpr uint32_t kPageCharBytes = 2;
-    constexpr uint32_t kFrameBytes = 1600;               // saved registers, pr, MACL and the locals below
-    constexpr uint32_t kTableAt = 28, kImageAt = 32, kRowBytes = 48, kCellPitch = 8;
+    constexpr uint32_t kRowBytes = 48, kCellPitch = 8;
     constexpr int32_t kMaxChars = 10, kGlyphsPerRow = 6, kGlyphRowPitch = 11, kGlyphRows = 9, kGlyphWidth = 8;
-    const SavedMacl saved_macl;
-    GuestFrame frame(kFrameBytes);
-    copy_bytes(frame[kTableAt], kPageFirstChars, kPageCharBytes);
-    call::bitmap_expand_rows(second_page != 0 ? kSecondPageOffset : kFirstPageOffset, frame[kImageAt]);
-    const uint32_t first_char = frame[kTableAt] + second_page;
+    VmuPicture font;
+    expand_bitmap(second_page != 0 ? kSecondPageOffset : kFirstPageOffset, font);
+    const uint32_t first_char = kPageFirstChars + second_page;
     for (int32_t i = 0; i < kMaxChars; ++i) {
         const int32_t glyph =
             static_cast<int32_t>(load<uint8_t>(text + static_cast<uint32_t>(i))) - load<int8_t>(first_char);
@@ -32,10 +28,10 @@ void bitmap_draw_text(uint32_t buffer, uint32_t text, uint32_t x, uint32_t y, ui
         const int32_t first_row = game_div(glyph, kGlyphsPerRow) * kGlyphRowPitch + 1;
         uint32_t destination_row = buffer + kCellPitch * static_cast<uint32_t>(i) + x + kRowBytes * y;
         for (int32_t row = first_row; row < first_row + kGlyphRows; ++row, destination_row += kRowBytes) {
-            const uint32_t source_row = frame[kImageAt] + kRowBytes * static_cast<uint32_t>(row);
+            const uint32_t source_row = kRowBytes * static_cast<uint32_t>(row);
             for (int32_t pixel = 0; pixel < kGlyphWidth; ++pixel) {
                 const uint32_t offset = static_cast<uint32_t>(glyph_column + pixel);
-                store<uint8_t>(destination_row + static_cast<uint32_t>(pixel), load<uint8_t>(source_row + offset));
+                store<uint8_t>(destination_row + static_cast<uint32_t>(pixel), font.pixel[source_row + offset]);
             }
         }
     }
@@ -46,18 +42,14 @@ void bitmap_draw_text(uint32_t buffer, uint32_t text, uint32_t x, uint32_t y, ui
 // range (x1 above 48 or y1 above 32).
 void bitmap_threshold_rect(uint32_t buffer, uint32_t x0, uint32_t y0, uint32_t x1, uint8_t y1) {
     constexpr uint32_t kTable = 0x0C17B61E;          // two bytes: the value for a clear and for a set low bit
-    constexpr uint32_t kTableBytes = 2;
     constexpr uint32_t kWidth = 48, kHeight = 32;
-    constexpr uint32_t kFrameBytes = 28;             // five saved registers, pr and the two-byte table
-    GuestFrame frame(kFrameBytes);
-    copy_bytes(frame[0], kTable, kTableBytes);
     // The original also tests each bound with a signed compare of a zero-extended byte, which cannot fail.
     const uint32_t first_column = x0 & 0xFF, first_row = y0 & 0xFF, end_column = x1 & 0xFF;
     if (end_column > kWidth || y1 > kHeight) return;
     for (uint32_t row = first_row; row < y1; ++row) {
         for (uint32_t column = first_column; column < end_column; ++column) {
             const uint32_t pixel = buffer + kWidth * row + column;
-            store<uint8_t>(pixel, load<uint8_t>(frame[load<uint8_t>(pixel) & 1]));
+            store<uint8_t>(pixel, load<uint8_t>(kTable + (load<uint8_t>(pixel) & 1)));
         }
     }
 }

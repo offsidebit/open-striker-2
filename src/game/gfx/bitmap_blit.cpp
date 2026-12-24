@@ -11,7 +11,6 @@ namespace {
 
 constexpr int32_t kImageWidth = 48;           // the expanded bitmap, seen as 32 rows of 48 bytes
 constexpr int32_t kScreenWidth = 48, kScreenHeight = 32;
-constexpr uint32_t kImageInFrame = 24;        // the expanded bitmap lives in the original's frame from +24
 constexpr uint8_t kSetPixel = 15;
 
 }  // namespace
@@ -23,15 +22,14 @@ constexpr uint8_t kSetPixel = 15;
 // at the first row below the screen.
 void put_string_block(uint32_t offset, uint32_t screen, uint32_t leftArgument, uint32_t topArgument,
                       uint8_t right, uint8_t bottom, int32_t screenX, int32_t screenY, int8_t litOnly) {
-    GuestFrame frame(1588);   // six registers, pr and 1560 bytes of locals (the bitmap from +24)
-    const uint32_t image = frame[kImageInFrame];
-    call::bitmap_expand_rows(offset, image);
+    VmuPicture picture;
+    expand_bitmap(offset, picture);
 
     const int32_t left = static_cast<uint8_t>(leftArgument), top = static_cast<uint8_t>(topArgument);
     const int32_t shiftX = screenX - left, shiftY = screenY - top;
     for (int32_t y = top; y < bottom; ++y) {
         const int32_t row = shiftY + y;
-        uint32_t source = image + static_cast<uint32_t>(kImageWidth * y + left);
+        uint32_t source = static_cast<uint32_t>(kImageWidth * y + left);
         uint32_t target = screen + static_cast<uint32_t>(kScreenWidth * row + shiftX + left);
         for (int32_t x = left; x < right; ++x, ++source, ++target) {
             const int32_t column = shiftX + x;
@@ -40,8 +38,8 @@ void put_string_block(uint32_t offset, uint32_t screen, uint32_t leftArgument, u
             if (row < 0) break;
             if (column < 0) continue;
             if (litOnly == 0) {
-                store<uint8_t>(target, load<uint8_t>(source));
-            } else if (load<int8_t>(source) != 0) {
+                store<uint8_t>(target, picture.pixel[source]);
+            } else if (picture.pixel[source] != 0) {
                 store<uint8_t>(target, kSetPixel);
             }
         }

@@ -100,7 +100,7 @@ void tex_banks_reset_range(uint32_t group) {
 // descriptor's +12 (8, 16, 32 or 64; bit 0 of its +24 picks the second variant): {layout code (the group flags'
 // bits 12..15), bytes per slot, two words the group code does not read here, slots per group = 2048 / bytes per
 // slot (rt_unsigned_div)}. Returns 1, or 0 for any other size (the layout is then left as it was).
-int32_t tex_bank_size_divide(uint32_t layout, uint32_t descriptor) {
+int32_t tex_bank_size_divide(BankLayout& layout, uint32_t descriptor) {
     constexpr uint32_t kGroupBytesTotal = 2048;
     struct Layout {
         uint32_t code, slotBytes, word8, word12;
@@ -127,11 +127,7 @@ int32_t tex_bank_size_divide(uint32_t layout, uint32_t descriptor) {
         return 0;
     }
     const Layout& entry = kLayouts[row][(load<uint32_t>(descriptor + 24) & 1) != 0 ? 1 : 0];
-    store<uint32_t>(layout, entry.code);
-    store<uint32_t>(layout + 4, entry.slotBytes);
-    store<uint32_t>(layout + 8, entry.word8);
-    store<uint32_t>(layout + 12, entry.word12);
-    store<uint32_t>(layout + 16, game_udiv(kGroupBytesTotal, load<uint32_t>(layout + 4)));
+    layout = {entry.code, entry.slotBytes, entry.word8, entry.word12, game_udiv(kGroupBytesTotal, entry.slotBytes)};
     return 1;
 }
 
@@ -140,25 +136,21 @@ int32_t tex_bank_size_divide(uint32_t layout, uint32_t descriptor) {
 // (block + slot * bytes per slot) is the descriptor's +28. The slot is cleared; when it was the group's last one,
 // the group's block is freed (tex_free_block), the group unlinked and its record released. Returns 0, 7 when no
 // group holds the descriptor, or tex_free_block's error.
-//
-// The layout sits in the original's 20-byte local area; for a size without a layout it keeps whatever the stack
-// held there, so the frame depth is the original's.
 int32_t tex_bank_release_slot_block(uint32_t descriptor) {
     constexpr uint32_t kSlotAddress = 28;          // descriptor word: the texture's address in memory
     constexpr uint32_t kLayoutCodeBits = 0xF000;
     constexpr int32_t kNotFound = 7;
-    GuestFrame frame(44);   // r10-r14, pr and the 20-byte layout
-    const uint32_t layout = frame[0];
+    BankLayout layout{};
     call::tex_bank_size_divide(layout, descriptor);
 
     uint32_t group = 0, slot = 0;
-    uint32_t count = load<uint32_t>(layout + 16);
+    uint32_t count = layout.slots;
     for (uint32_t node = load<uint32_t>(kGroupList); node != 0;) {
-        if ((load<uint16_t>(node) & kLayoutCodeBits) == load<uint32_t>(layout) && count != 0) {
+        if ((load<uint16_t>(node) & kLayoutCodeBits) == layout.code && count != 0) {
             uint32_t index = 0;
             do {
                 if (load<uint32_t>(node + 12 + 4 * index) != 0) {
-                    const uint32_t step = multiply_32(load<uint32_t>(layout + 4) >> 2, index);
+                    const uint32_t step = multiply_32(layout.slotBytes >> 2, index);
                     if ((step << 2) + load<uint32_t>(node + 8) == load<uint32_t>(descriptor + kSlotAddress)) {
                         slot = index;
                         group = node;
@@ -174,7 +166,7 @@ int32_t tex_bank_release_slot_block(uint32_t descriptor) {
     if (group == 0) return kNotFound;
 
     store<uint32_t>(group + 12 + 4 * slot, 0);
-    count = load<uint32_t>(layout + 16);
+    count = layout.slots;
     bool taken = false;
     for (uint32_t index = 0; index < count; ++index) {
         if (load<uint32_t>(group + 12 + 4 * index) != 0) taken = true;

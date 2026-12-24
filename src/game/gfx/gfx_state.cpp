@@ -1,7 +1,10 @@
 // Small setters of the graphics library's fixed state blocks (context block, register shadows, per-entry
 // tables). The meaning of most fields is only known from how the setters use them, so the fields are named after
 // their offsets.
+#include <cstring>
+
 #include "abi.h"
+#include "gfx/functions.h"
 #include "gfx/records.h"
 #include "guest.h"
 #include "rc_runtime.h"
@@ -122,13 +125,11 @@ void gfx_set_entry_flag(uint32_t entry, uint32_t value) {
 }
 
 // Copies four words from `source` into the entry's words +20..+32.
-void gfx_store_vec4(uint32_t entry, uint32_t source) {
+void gfx_store_vec4(uint32_t entry, ColourVector& vector) {
     const TableEntry table_entry(TableEntry::kAddress + entry * TableEntry::kBytes);
-    const Float4 words(source);
-    table_entry.set_vector_word(0, words.x_bits());
-    table_entry.set_vector_word(1, words.y_bits());
-    table_entry.set_vector_word(2, words.z_bits());
-    table_entry.set_vector_word(3, words.w_bits());
+    uint32_t words[4];
+    std::memcpy(words, &vector, sizeof words);
+    for (uint32_t i = 0; i < 4; ++i) table_entry.set_vector_word(i, words[i]);
 }
 
 // Stores the halfword `value` at the start of entry `entry` and sets (value != 0) or clears (value == 0) the
@@ -144,9 +145,9 @@ void gfx_set_slot_mask(int32_t entry, uint32_t value) {
 // Copies four floats (an unused first value, then red, green and blue) from `source` to the colour block and
 // replaces the first word of the block with the luminance of the colour. The first value of the source is
 // overwritten, and the sum is accumulated in this order: 0.59 g, then 0.3 r, then 0.11 b.
-void gfx_set_color_luma(uint32_t source) {
-    const Float4 in(source), colour(kColorBlock);
-    const float words[4] = {in.x(), in.y(), in.z(), in.w()};
+void gfx_set_color_luma(ColourVector& source) {
+    const Float4 colour(kColorBlock);
+    const float words[4] = {source.luma, source.red, source.green, source.blue};
     colour.set_x(words[0]);
     colour.set_y(words[1]);
     colour.set_z(words[2]);

@@ -10,11 +10,11 @@
 namespace vs2::game::gfx {
 namespace {
 
-// The 63-word timing description, passed by value (it starts at the caller's stack pointer). Every field is one
+// The 63-word timing description, passed by value. Every field is one
 // word; the names follow the register fields they end up in.
-class VideoTiming : public GuestRecord {
+class VideoTiming {
 public:
-    using GuestRecord::GuestRecord;
+    explicit VideoTiming(const VideoTimingWords& words) : words_(words) {}
     uint32_t hblank_end() const { return word(0); }
     uint32_t hblank_start() const { return word(1); }
     uint32_t line_length() const { return word(2); }         // SPG_LOAD hcount
@@ -49,7 +49,8 @@ public:
     uint32_t start_pixel() const { return word(62); }
 
 private:
-    uint32_t word(uint32_t index) const { return bus::load<uint32_t>(at(4 * index)); }
+    uint32_t word(uint32_t index) const { return words_.word[index]; }
+    const VideoTimingWords& words_;
 };
 
 }  // namespace
@@ -60,7 +61,7 @@ private:
 // 0C23A6B4..0C23A6BC. Unless 0C23AB48 is 1, with library flag bit 1 set it first waits for the start of a frame
 // (the SPG_STATUS scanline leaving 0, then returning to 0). It then writes the registers, the video output blanked;
 // FB_R_CTRL gets the pixel-clock divider bit 23 when 0C23A678 bit 0 is set, FB_R_SIZE 0.
-void pvr_set_video_timing() {
+void pvr_set_video_timing(VideoTimingWords words) {
     constexpr uint32_t kStartPixel = 0x0C23A6B4, kField1Start = 0x0C23A6B8, kField2Start = 0x0C23A6BC;
     constexpr uint32_t kOffsetX = 0x0C23A6AC, kOffsetY = 0x0C23A6B0;
     constexpr uint32_t kSpgControl = 0x0C23A93C, kSpgHblankInt = 0x0C23A940, kSpgVblankInt = 0x0C23A944;
@@ -78,7 +79,7 @@ void pvr_set_video_timing() {
     constexpr uint32_t kSpgHblankReg = 0xD4, kSpgLoadReg = 0xD8, kSpgVblankReg = 0xDC, kSpgWidthReg = 0xE0;
     constexpr uint32_t kVoControlReg = 0xE8, kVoStartXReg = 0xEC, kVoStartYReg = 0xF0;
     constexpr uint32_t kSpgStatusReg = reg::kPvrSpgStatus - reg::kPvrId;
-    const VideoTiming timing(g_cpu.r[15]);
+    const VideoTiming timing(words);
 
     bus::store<uint32_t>(kStartPixel, timing.start_pixel());
     bus::store<uint32_t>(kField1Start, timing.field1_start_line());

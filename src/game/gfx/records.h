@@ -255,6 +255,9 @@ public:
     void set_parameter_word(uint32_t v) const {
         bus::store<uint32_t>(at(0), v);
     }  // 0xE0000000, or 0xF0000000 on the last vertex
+    void set_x(float v) const { bus::store<float>(at(4), v); }
+    void set_y(float v) const { bus::store<float>(at(8), v); }
+    void set_z(float v) const { bus::store<float>(at(12), v); }
     void set_x_bits(uint32_t v) const { bus::store<uint32_t>(at(4), v); }
     void set_y_bits(uint32_t v) const { bus::store<uint32_t>(at(8), v); }
     void set_z_bits(uint32_t v) const { bus::store<uint32_t>(at(12), v); }

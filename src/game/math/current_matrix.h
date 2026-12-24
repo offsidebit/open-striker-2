@@ -46,7 +46,8 @@ inline void translate_current_x(float x) { gfx::vector_unit::translate(x, 0.0f, 
 void multiply_current_paired(uint32_t matrix);
 // current = current * matrix, leaving the banks switched (math_mtx_postmultiply).
 void multiply_current_by(uint32_t matrix);
+void multiply_current_by_values(const float* matrix);
 // Turns the current matrix toward a world point; stores the point's distance (mtx_aim_at_point).
-void aim_at_point(uint32_t point, uint32_t outDistance);
+void aim_at_point(uint32_t point, float& outDistance);
 
 }  // namespace vs2::game::math

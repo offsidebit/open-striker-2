@@ -41,20 +41,14 @@ int32_t ta_alloc_frame_buffer(uint32_t surface, uint32_t second, uint32_t height
     constexpr uint32_t kRingIndex = 0x0C18AB6C;   // u32: 0 or 1
     constexpr uint32_t kCustomFlag = 0x0C23A690;
     constexpr uint32_t kCurrentFormat = 0x0C23A680;
-    constexpr uint32_t kPixelCodes = 0x0C12B234, kPixelCodeWords = 6;
+    constexpr uint32_t kPixelCodes = 0x0C12B234;
     constexpr uint32_t kUseCurrentFormat = 255;
     constexpr uint32_t kTaInitialised = 0x80000000;
     constexpr uint32_t kErrorNotInitialised = 512;
-    // The original's frame: five saved registers and pr (24 bytes), the stack copy of `height` (+0), the pixel-code
-    // table copied to the stack (+4) and the clearing buffer (+28).
-    constexpr uint32_t kFrameBytes = 2612, kTableOffset = 4, kBufferOffset = 28, kChunkBytes = 2560;
+    constexpr uint32_t kChunkBytes = 2560;
 
     const FrameBufferSurface descriptor(surface);
     const FrameGeometry geometry(kDisplayBlock);
-    GuestFrame frame(kFrameBytes);
-    for (uint32_t word = 0; word < kPixelCodeWords; ++word) {
-        store<uint32_t>(frame[kTableOffset + 4 * word], load<uint32_t>(kPixelCodes + 4 * word));
-    }
 
     // The ring entry is located again (from the index word) for every field.
     const auto ringEntry = [&] { return kDisplayBlock + kRing + kRingEntryBytes * load<uint32_t>(kRingIndex); };
@@ -78,17 +72,17 @@ int32_t ta_alloc_frame_buffer(uint32_t surface, uint32_t second, uint32_t height
     if (failure != 0) return failure;
 
     descriptor.set_allocated(1);
-    descriptor.set_pixel_code(load<uint32_t>(frame[kTableOffset] + 4 * load<uint32_t>(kCurrentFormat)));
+    descriptor.set_pixel_code(load<uint32_t>(kPixelCodes + 4 * load<uint32_t>(kCurrentFormat)));
     descriptor.set_format(load<uint32_t>(kCurrentFormat));
     descriptor.set_width(geometry.width());
     descriptor.set_height(geometry.height());
     descriptor.set_custom_height(custom == 1 ? 1 : 0);
 
     if (clear == 1) {
-        for (uint32_t offset = 0; offset < kChunkBytes; offset += 4) store<uint32_t>(frame[kBufferOffset + offset], 0);
+        static constexpr uint32_t kZeros[kChunkBytes / 4] = {};
         // The size is read again after every chunk.
         for (uint32_t done = 0; done < descriptor.bytes(); done += kChunkBytes) {
-            call::ta_write_fifo_word(descriptor.video_address() + done, frame[kBufferOffset], kChunkBytes);
+            write_video_words(descriptor.video_address() + done, kZeros, kChunkBytes / 4);
         }
     }
     return 0;

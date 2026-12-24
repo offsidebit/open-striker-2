@@ -61,11 +61,15 @@ bool record_peak_and_check_overflow(uint32_t list, ListWords words) {
     return bus::load<uint32_t>(words.length) > bus::load<uint32_t>(kListCapacity + 4 * list);
 }
 
+void copy_header(uint32_t destination, const uint32_t (&header)[kParameterBytes / 4]) {
+    for (uint32_t i = 0; i < kParameterBytes / 4; ++i) bus::store<uint32_t>(destination + 4 * i, header[i]);
+}
+
 // Makes the list an empty one: the polygon header block `header` with the list's type, then the end-of-list word,
 // at the list's start; its length becomes one parameter.
-void reset_list(uint32_t list, ListWords words, uint32_t header) {
-    bus::store<uint32_t>(header, (bus::load<uint32_t>(header) & kListTypeKeep) | (list << kListTypeShift));
-    call::sq_copy_words(bus::load<uint32_t>(words.source), header, kParameterBytes);
+void reset_list(uint32_t list, ListWords words, uint32_t (&header)[kParameterBytes / 4]) {
+    header[0] = (header[0] & kListTypeKeep) | (list << kListTypeShift);
+    copy_header(bus::load<uint32_t>(words.source), header);
     call::sq_copy_words(bus::load<uint32_t>(words.source) + kParameterBytes, kEndOfList, kWordBytes);
     bus::store<uint32_t>(words.length, kParameterBytes);
 }
@@ -103,13 +107,10 @@ int32_t ta_queue_frame_lists() {
     constexpr uint32_t kQueueAddressMask = 0x03FFFFFF, kStoreQueueArea = 0xE0000000;
     constexpr uint32_t kListStateWord = 0x0C18AB78;     // cleared here (meaning not verified)
     constexpr uint32_t kSlotParity = 0x0C18AB74;
-    constexpr uint32_t kFrameBytes = 120;               // r8-r14, pr and 88 bytes of locals
-    constexpr uint32_t kHeaderBlock = 16;               // the local copy of the header template
 
-    GuestFrame frame(kFrameBytes);
-    const uint32_t header = frame[kHeaderBlock];
+    uint32_t header[kHeaderWords];
     for (uint32_t i = 0; i < kHeaderWords; ++i) {
-        bus::store<uint32_t>(header + 4 * i, bus::load<uint32_t>(kHeaderTemplate + 4 * i));
+        header[i] = bus::load<uint32_t>(kHeaderTemplate + 4 * i);
     }
     if ((bus::load<uint32_t>(kPassFlags) & kOpaqueDummy) != 0 && bus::load<uint32_t>(kBlockSizeCodes) != 0 &&
         bus::load<uint32_t>(kTranslucentBlockSize) != 0 && bus::load<uint32_t>(kPresortMode) != 0) {
@@ -166,15 +167,15 @@ int32_t ta_queue_frame_lists() {
             bus::store<uint32_t>(kQueueAreaControl0, kTaFifoArea);
             bus::store<uint32_t>(kQueueAreaControl1, kTaFifoArea);
             const uint32_t listType = (bus::load<uint32_t>(kDirectList) & kListTypeBits) << kListTypeShift;
-            bus::store<uint32_t>(header, (bus::load<uint32_t>(header) & kListTypeKeep) | listType);
+            header[0] = (header[0] & kListTypeKeep) | listType;
             const uint32_t target = bus::load<uint32_t>(write_address_word(bus::load<uint32_t>(kDirectList)));
             const uint32_t queue = (target & kQueueAddressMask) | kStoreQueueArea;
-            call::sq_copy_words(queue, header, kParameterBytes);
+            copy_header(queue, header);
             const uint32_t destination = ta_queue_destination(queue);
             if (ta_native_enabled() && ta_fifo_destination(destination)) {
                 // The header as values (the queue keeps its words, as after the original's flush).
-                const TaHeader native{bus::load<uint32_t>(header), bus::load<uint32_t>(header + 4), bus::load<uint32_t>(header + 8),
-                                      bus::load<uint32_t>(header + 12), false, {}};
+                const TaHeader native{header[0], header[1], header[2],
+                                      header[3], false, {}};
                 ta_native_header_direct(native);
             } else {
                 mem_pref(queue);

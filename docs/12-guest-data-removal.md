@@ -132,11 +132,16 @@ frames are left.
 Then the action words of the players became `ActionWord` and the pair that picks them `ActionChoice`
 (player/action_word.h), passed by reference through the whole action pipeline: 264 frames are left.
 
-Where they are: gfx 71, player 47, save 46, engine 22, match 20, competition 13, libc 12, hud 12, input 11, sdk 6,
+Then the drawing library: lines, list set-up, palettes, backgrounds, video modes, texture banks, the small screen's
+pictures and the texture attributes of models work on C++ structures and arrays, 60 frames less: 203 are left. The 11
+of gfx that remain are the four model drawers, which still mirror the registers, and routines whose buffer the
+hardware side reads by address.
+
+Where they are: player 47, save 46, engine 21, match 20, competition 13, libc 12, hud 12, gfx 11, input 11, sdk 6,
 sound 2, stadium 1, camera 1. The order for the next stages:
 
 1. (Done) The action words of the players.
-2. gfx: vectors and matrices handed to the math routines, and parameter blocks of the drawing calls.
+2. (Done, but for the model drawers) gfx: vectors and matrices handed to the math routines, and parameter blocks of the drawing calls.
 3. save and input: message and file blocks of the memory card. They go with a native memory card, not one by one.
 4. engine, libc and sdk: they disappear with the routines they serve.
 

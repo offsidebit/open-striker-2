@@ -25,31 +25,6 @@ constexpr uint32_t kSlotRecordBytes = 60, kSlotRecordBlock = 40, kSlotRecordLoad
 constexpr uint32_t kBlocksLocked = 0x0C18A60C;        // nonzero: texture blocks are not released
 constexpr uint32_t kBlockReleaseEnabled = 0x0C1BEFC0;
 
-// r8..r14 as the caller had them, put back when the rewrite returns (the original pops them).
-class CalleeSavedRegisters {
-public:
-    CalleeSavedRegisters() {
-        for (int i = 0; i < 7; ++i) saved_[i] = g_cpu.r[8 + i];
-    }
-    ~CalleeSavedRegisters() {
-        for (int i = 0; i < 7; ++i) g_cpu.r[8 + i] = saved_[i];
-    }
-    CalleeSavedRegisters(const CalleeSavedRegisters&) = delete;
-    CalleeSavedRegisters& operator=(const CalleeSavedRegisters&) = delete;
-
-private:
-    uint32_t saved_[7];
-};
-
-// Pushes r14..r8 and pr as the originals' prologues do (from the top of a frame of `bytes`), and MACL after them
-// when `withMacl`.
-void store_saved_registers(const GuestFrame& frame, uint32_t bytes, bool withMacl) {
-    uint32_t offset = bytes;
-    for (int reg = 14; reg >= 8; --reg) store<uint32_t>(frame[offset -= 4], g_cpu.r[reg]);
-    store<uint32_t>(frame[offset -= 4], g_cpu.pr);
-    if (withMacl) store<uint32_t>(frame[offset -= 4], g_cpu.macl);
-}
-
 bool model_has_parts(uint32_t model) {
     return static_cast<int32_t>(load<uint32_t>(model)) >= 0 && load<uint32_t>(model + kPartsOffset) != 0;
 }
@@ -61,21 +36,16 @@ bool model_has_parts(uint32_t model) {
 // `useRemap` set, a part's texture reference indexes the 16-byte remap records (+12: the reference to use).
 // Returns 1 when some referenced slot was empty (its part then gets the defaults), else 0.
 uint32_t apply_part_texture_attributes(uint32_t model, uint32_t remap, uint32_t useRemap) {
-    constexpr uint32_t kFrameBytes = 44;  // r14..r8, pr, then useRemap, remap != 0, kept attribute bits
-    const CalleeSavedRegisters calleeSaved;
-    GuestFrame frame(kFrameBytes);
-    store_saved_registers(frame, kFrameBytes, false);
-    store<uint32_t>(frame[0], useRemap);
     if (!model_has_parts(model)) return 0;
     uint32_t missing = 0;
-    store<uint32_t>(frame[4], remap != 0 ? 1u : 0u);
+    const bool remapped = useRemap != 0 && remap != 0;
     uint32_t next = model + kPartsOffset;
     for (;;) {
         const uint32_t part = next;
         int32_t slot = static_cast<int32_t>(load<uint32_t>(part + kPartTexture));
         next += kPartBytes;
         if (slot >= 0) {
-            if (load<uint32_t>(frame[0]) != 0 && load<uint32_t>(frame[4]) != 0)
+            if (remapped)
                 slot = static_cast<int32_t>(load<uint32_t>(static_cast<uint32_t>(slot) * 16 + remap + 12));
             const uint32_t base = load<uint32_t>(kTextureIndexBase);
             const uint32_t table = load<uint32_t>(kTextureSlotTable);
@@ -88,19 +58,11 @@ uint32_t apply_part_texture_attributes(uint32_t model, uint32_t remap, uint32_t 
             }
         }
         const uint32_t kept = load<uint32_t>(part + kPartAttributes) & kKeptAttributeBits;
-        store<uint32_t>(frame[8], kept);
-        g_cpu.r[8] = remap;
-        g_cpu.r[9] = 1;
-        g_cpu.r[10] = kKeptAttributeBits;
-        g_cpu.r[11] = 0xFFFFFFFFu;
-        g_cpu.r[12] = missing;
-        g_cpu.r[13] = next;
-        g_cpu.r[14] = part;
         if (slot >= 0)
             call::tex_get_slot_attr(part, static_cast<uint32_t>(slot));
         else
             call::tex_apply_default_attr(part);
-        store<uint32_t>(part + kPartAttributes, load<uint32_t>(part + kPartAttributes) | load<uint32_t>(frame[8]));
+        store<uint32_t>(part + kPartAttributes, load<uint32_t>(part + kPartAttributes) | kept);
         next += load<uint32_t>(part + kPartNextOffset);
         if (load<uint32_t>(next) == 0) break;
         loop_back_edge(0x0C03B5A2);
@@ -115,49 +77,33 @@ uint32_t apply_part_texture_attributes(uint32_t model, uint32_t remap, uint32_t 
 // release is locked, parts of texture kind 5 or 6 release their table entry's blocks. Returns 1 when a slot block
 // was freed, else 0.
 uint32_t release_part_textures(uint32_t model, uint32_t remap, uint32_t useRemap) {
-    constexpr uint32_t kFrameBytes = 56;  // r14..r8, pr, macl, then slot, remap, useRemap, remap != 0, result
-    const SavedMacl savedMacl;
-    const CalleeSavedRegisters calleeSaved;
-    GuestFrame frame(kFrameBytes);
-    store_saved_registers(frame, kFrameBytes, true);
-    store<uint32_t>(frame[4], remap);
-    store<uint32_t>(frame[8], useRemap);
-    store<uint32_t>(frame[16], 0);
     if (!model_has_parts(model)) return 0;
-    store<uint32_t>(frame[12], load<uint32_t>(frame[4]) != 0 ? 1u : 0u);
+    const bool remapped = useRemap != 0 && remap != 0;
+    uint32_t freed = 0;
     uint32_t next = model + kPartsOffset;
-    // The original's register use across its calls: r8 = -1, r9 = slot record offset, r10 = cursor, r11 = entry
-    // offset, r12 = part, r13/r14 the slot record and slot table pointers.
-    g_cpu.r[8] = 0xFFFFFFFFu;
-    g_cpu.r[13] = kTextureSlotRecords;
-    g_cpu.r[14] = kTextureSlotTable;
     for (;;) {
         const uint32_t part = next;
-        g_cpu.r[12] = part;
         uint32_t reference = load<uint32_t>(part + kPartTexture);
         next += kPartBytes;
-        g_cpu.r[10] = next;
         if (static_cast<int32_t>(reference) >= 0) {
-            if (load<uint32_t>(frame[8]) != 0 && load<uint32_t>(frame[12]) != 0)
-                reference = load<uint32_t>(reference * 16 + load<uint32_t>(frame[4]) + 12);
+            if (remapped)
+                reference = load<uint32_t>(reference * 16 + remap + 12);
             const uint32_t table = load<uint32_t>(kTextureSlotTable);
             const uint32_t entryOffset = (reference + load<uint32_t>(kTextureIndexBase)) * 8;
-            g_cpu.r[11] = entryOffset;
             if (load<uint32_t>(table + entryOffset) > 0) {
                 const uint32_t count = load<uint32_t>(load<uint32_t>(kTextureSlotTable) + entryOffset) - 1;
                 store<uint32_t>(load<uint32_t>(kTextureSlotTable) + entryOffset, count);
                 if (load<uint32_t>(load<uint32_t>(kTextureSlotTable) + entryOffset) == 0) {
-                    store<uint32_t>(frame[0], load<uint32_t>(load<uint32_t>(kTextureSlotTable) + entryOffset + 4));
-                    const uint32_t recordOffset = multiply_32(kSlotRecordBytes, load<uint32_t>(frame[0]));
-                    g_cpu.r[9] = recordOffset;
+                    const uint32_t slot = load<uint32_t>(load<uint32_t>(kTextureSlotTable) + entryOffset + 4);
+                    const uint32_t recordOffset = multiply_32(kSlotRecordBytes, slot);
                     if (load<uint32_t>(load<uint32_t>(kTextureSlotRecords) + recordOffset + kSlotRecordBlock) == 0) {
                         if (call::tex_free_slot(load<uint32_t>(kTextureSlotRecords) + recordOffset) != 0)
-                            store<uint32_t>(frame[16], 1);
+                            freed = 1;
                     }
                     store<uint32_t>(load<uint32_t>(kTextureSlotRecords) + recordOffset + kSlotRecordLoaded, 0);
                     store<uint32_t>(load<uint32_t>(kTextureSlotRecords) + recordOffset + kSlotRecordIndex,
                                     0xFFFFFFFFu);
-                    call::tex_free_index(load<uint32_t>(frame[0]));
+                    call::tex_free_index(slot);
                     store<uint32_t>(load<uint32_t>(kTextureSlotTable) + entryOffset + 4, 0xFFFFFFFFu);
                 }
             }
@@ -168,11 +114,10 @@ uint32_t release_part_textures(uint32_t model, uint32_t remap, uint32_t useRemap
                 call::tex_free_entry_blocks(load<uint32_t>(part + kPartBlockEntry));
         }
         next += load<uint32_t>(part + kPartNextOffset);
-        g_cpu.r[10] = next;
         if (load<uint32_t>(next) == 0) break;
         loop_back_edge(0x0C03B6B4);
     }
-    return load<uint32_t>(frame[16]);
+    return freed;
 }
 
 }  // namespace vs2::game::gfx

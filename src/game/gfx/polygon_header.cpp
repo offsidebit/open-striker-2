@@ -92,12 +92,6 @@ constexpr int32_t kTexturedShading = 1;  // shading >> 1
 constexpr uint32_t kPalette4Bit = 0x28000000, kPalette8Bit = 0x30000000;
 constexpr uint32_t kFormatBits = 0x38000000;
 
-// The packer's frame: 36 bytes of locals below seven saved registers and pr. The filter lookup indexes the copy of
-// kFilterCodes at +20 with the unchecked context field, so an index outside 0..3 reads the neighbouring frame
-// words; the frame is laid out as the original's so that such a read finds the same words.
-constexpr uint32_t kFrameBytes = 68;
-constexpr uint32_t kFilterCopy = 20, kSavedPr = 36, kSavedR8 = 40;
-constexpr uint32_t kSlotSrcKeep = 0, kSlotUvChange = 4, kSlotTextureControl = 8, kSlotOffsetChange = 12;
 
 // TSP bits 29..31 (and for modes 0 and 1 also bits 26..28) for each source alpha mode; 7 and 9 change nothing.
 uint32_t pack_src_alpha(uint32_t mode, uint32_t tsp) {
@@ -151,12 +145,6 @@ int32_t pack_polygon_header(uint32_t address) {
     uint32_t textureControl = context.texture_control();
     uint32_t parameterControl = context.parameter_control();
 
-    GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[kSavedPr], g_cpu.pr);
-    for (uint32_t r = 8; r <= 14; ++r) store<uint32_t>(frame[kSavedR8 + 4 * (r - 8)], g_cpu.r[r]);
-    for (uint32_t i = 0; i < 4; ++i) store<uint32_t>(frame[kFilterCopy + 4 * i], load<uint32_t>(kFilterCodes + 4 * i));
-    store<uint32_t>(frame[kSlotTextureControl], textureControl);
-
     // ISP/TSP instruction word.
     const uint32_t changes = context.changes();
     if (changes & kDepthCompareChange) isp = (isp & 0x1FFFFFFF) | (context.depth_compare() << 29);
@@ -165,11 +153,9 @@ int32_t pack_polygon_header(uint32_t address) {
     const uint32_t shadingChange = changes & kShadingChange;
     if (shadingChange) isp = (isp & 0xFDFFFFFF) | ((context.shading() >> 1) << 25);
     const uint32_t offsetChange = changes & kOffsetChange;
-    store<uint32_t>(frame[kSlotOffsetChange], offsetChange);
     if (offsetChange) isp = (isp & 0xFEFFFFFF) | (context.offset_colour() << 24);
     if (shadingChange) isp = (isp & 0xFF7FFFFF) | ((context.shading() & 1) << 23);
     const uint32_t uvChange = changes & kUv16Change;
-    store<uint32_t>(frame[kSlotUvChange], uvChange);
     if (uvChange) isp = (isp & 0xFFBFFFFF) | (context.uv_16bit() << 22);
     if (changes & kCacheBypassChange) isp = set_bit_if(isp, 0x00100000, context.cache_bypass());
 
@@ -179,7 +165,6 @@ int32_t pack_polygon_header(uint32_t address) {
         if (mode < 12) tsp = pack_src_alpha(mode, tsp);
     }
     if (changes & kDstAlphaChange) {
-        store<uint32_t>(frame[kSlotSrcKeep], tsp & kTypeMask);
         const uint32_t mode = context.dst_alpha_mode();
         if (mode < 12) tsp = pack_dst_alpha(mode, tsp);
     }
@@ -192,7 +177,7 @@ int32_t pack_polygon_header(uint32_t address) {
     if (changes & kClampChange) tsp = (tsp & 0xFFFE7FFF) | (context.clamp_uv() << 15);
     if (changes & kFlipChange) tsp = (tsp & 0xFFF9FFFF) | (context.flip_uv() << 17);
     if (changes & kFilterChange) {
-        const uint32_t code = load<uint32_t>(frame[kFilterCopy] + 4 * context.filter_mode());
+        const uint32_t code = load<uint32_t>(kFilterCodes + 4 * context.filter_mode());
         tsp = (tsp & 0xFFFF9FFF) | (code << 13);
     }
     if (changes & kSuperSampleChange) tsp = set_bit_if(tsp, 0x00001000, context.super_sample());

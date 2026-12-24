@@ -40,30 +40,34 @@ void multiply_current_paired(uint32_t matrix) {
     for (int i = 0; i < 12; ++i) front[i] = lhs[i];
 }
 
-// current = current * matrix: each column of the 16 floats at `matrix` is transformed by the current matrix in the
+// current = current * matrix: each column of the 16 floats of `matrix` is transformed by the current matrix in the
 // front bank, then one bank switch makes the product current. The switch is not undone, so FPSCR.FR stays toggled
 // and the front bank holds the old matrix; the caller's fr12 survives through FPUL and fr13..fr15 through the stack.
-void multiply_current_by(uint32_t matrix) {
+void multiply_current_by_values(const float* rhs) {
     require_single_moves("math multiply_current_by entered with FPSCR.SZ=1");
     float* front = front_bank();
     uint32_t savedFr12To15[4];
     for (int i = 0; i < 4; ++i) savedFr12To15[i] = g_cpu.fr.u[12 + i];
     g_cpu.fpul = savedFr12To15[0];
 
-    float rhs[16];
-    load_matrix(rhs, matrix);
     const float* m = current_matrix();
     for (int c = 0; c < 4; ++c) store_column(front, c, transform(m, column(rhs, c)));
     set_fpscr(&g_cpu, g_cpu.fpscr ^ FPSCR_FR);    // frchg: the product becomes XMTRX
     for (int i = 0; i < 4; ++i) g_cpu.fr.u[12 + i] = savedFr12To15[i];
 }
 
-// Turns the current matrix toward `point` (world coordinates) and stores the point's distance at `outDistance`.
+void multiply_current_by(uint32_t matrix) {
+    float rhs[16];
+    load_matrix(rhs, matrix);
+    multiply_current_by_values(rhs);
+}
+
+// Turns the current matrix toward `point` (world coordinates) and stores the point's distance in `outDistance`.
 // The point is brought into the matrix's own frame with the inverse rigid transform; with h its distance from the
 // local z axis and d its full distance (both 0 below 1e-7 squared), the matrix is first turned about z so that x
 // points at the point's projection (new x and y columns from (x/h, y/h) and (-y/h, x/h)), then in the plane of the
 // new x column and the z column so that x points at the point itself: x' = (h x + z z) / d, z' = (-z x + h z) / d.
-void aim_at_point(uint32_t point, uint32_t outDistance) {
+void aim_at_point(uint32_t point, float& outDistance) {
     require_single_moves("math aim_at_point entered with FPSCR.SZ=1");
     constexpr float kMinSquaredLength = 0x1.AD7F28p-24f;    // 1e-7 (bits 0x33D6BF94)
 
@@ -75,11 +79,10 @@ void aim_at_point(uint32_t point, uint32_t outDistance) {
 
     const float squaredHorizontal = local.x * local.x + local.y * local.y;
     const float squaredDistance = local.z * local.z + squaredHorizontal;
-    store_float(outDistance, squaredDistance);
     // Both tests are "too small", so a NaN goes to the square root.
     const float horizontal = kMinSquaredLength > squaredHorizontal ? 0.0f : std::sqrt(squaredHorizontal);
     const float distance = kMinSquaredLength > squaredDistance ? 0.0f : std::sqrt(squaredDistance);
-    store_float(outDistance, distance);
+    outDistance = distance;
 
     float* m = current_matrix();
     const float cosYaw = local.x / horizontal;

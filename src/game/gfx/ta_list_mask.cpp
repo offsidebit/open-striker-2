@@ -21,7 +21,6 @@ constexpr uint32_t kFourPasses = 0x0C23AAC0;
 constexpr uint32_t kCodeShifts[kListTypes] = {17, 19, 21, 23, 25};
 constexpr uint32_t kCodeMask = 3;
 constexpr uint32_t kDirectionBit = 0x10000;
-constexpr uint32_t kSizeTableCopy = 0x0C12B4F0;   // four words the original copies to its frame and never reads
 
 }  // namespace
 
@@ -30,19 +29,17 @@ constexpr uint32_t kSizeTableCopy = 0x0C12B4F0;   // four words the original cop
 // many there are.
 int32_t build_list_mask(uint32_t opaque, uint32_t opaqueModifier, uint32_t translucent, uint32_t translucentModifier,
                         uint32_t punchThrough) {
-    GuestFrame frame(40);   // r10..r14 and a table of five words
-    const uint32_t extra = frame[0];
-    for (uint32_t list = 0; list < kListTypes; ++list) store<uint32_t>(extra + 4 * list, 0);
+    uint32_t extra[kListTypes] = {};
     if (load<uint32_t>(kSingleBuffer) == 1) {
         // Each candidate is tested against a fresh read of the mode word.
         for (uint32_t list = 0; list < kListTypes; ++list) {
-            if (load<uint32_t>(kDirectList) == kFirstDirectList + list) store<uint32_t>(extra + 4 * list, 1);
+            if (load<uint32_t>(kDirectList) == kFirstDirectList + list) extra[list] = 1;
         }
     }
-    const uint32_t counts[kListTypes] = {opaque + load<uint32_t>(extra), opaqueModifier + load<uint32_t>(extra + 4),
-                                         translucent + load<uint32_t>(extra + 8),
-                                         translucentModifier + load<uint32_t>(extra + 12),
-                                         punchThrough + load<uint32_t>(extra + 16)};
+    const uint32_t counts[kListTypes] = {opaque + extra[0], opaqueModifier + extra[1],
+                                         translucent + extra[2],
+                                         translucentModifier + extra[3],
+                                         punchThrough + extra[4]};
     store<uint32_t>(kEnabledLists, 0);
     int32_t used = 0;
     for (uint32_t list = 0; list < kListTypes; ++list) {
@@ -61,8 +58,6 @@ int32_t build_list_mask(uint32_t opaque, uint32_t opaqueModifier, uint32_t trans
 // passes) is set when the opaque modifier, translucent and punch-through lists all have a code.
 uint32_t pack_list_options(uint32_t opaque, uint32_t opaqueModifier, uint32_t translucent, uint32_t translucentModifier,
                            uint32_t punchThrough, uint32_t sizeMode) {
-    GuestFrame frame(40);   // r9..r14 and the four-word table copy
-    for (uint32_t i = 0; i < 4; ++i) store<uint32_t>(frame[4 * i], load<uint32_t>(kSizeTableCopy + 4 * i));
     const uint32_t current = load<uint32_t>(kListOptions) & 0xFF;
     constexpr uint32_t kOpaque = 0, kOpaqueModifier = 1, kTranslucent = 2, kTranslucentModifier = 3, kPunch = 4;
     constexpr uint32_t kEightWords = 1, kSixteenWords = 2, kThirtyTwoWords = 3;

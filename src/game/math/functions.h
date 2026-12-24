@@ -56,7 +56,7 @@ inline constexpr GameFunction<0x0C09300E, game::math::math_int_to_bcd> math_bcd_
 namespace vs2::game::math {
 void multiply_current_by(uint32_t matrix);
 void multiply_current_paired(uint32_t matrix);
-void aim_at_point(uint32_t point, uint32_t outDistance);
+void aim_at_point(uint32_t point, float& outDistance);
 }  // namespace vs2::game::math
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0293C0, game::math::multiply_current_by> math_mtx_postmultiply{};

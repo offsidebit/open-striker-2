@@ -59,15 +59,12 @@ constexpr uint32_t kLargeTextureLimit = 0x400000, kSmallTextureLimit = 0x200000;
 
 constexpr int32_t kErrorTextureMemory = 3;
 
-// The original's frame: r8..r14, fr15, pr and 104 bytes of locals.
-constexpr uint32_t kOptions = 0;             // the packed list options
-constexpr uint32_t kSlotCount = 4;           // frame slots: 2, or 1 in single-buffer mode
-constexpr uint32_t kLargestList = 8;         // index of the largest list size
-constexpr uint32_t kCustom = 12, kClear = 16, kTargetValue = 32;   // 0/1 copies of configuration bits 1, 0, !5
-constexpr uint32_t kFlagCopies = 36;         // direct mode: five masked flag words
-constexpr uint32_t kBankFirst = 56, kBankSecond = 60;
-constexpr uint32_t kSizes = 64;              // five list sizes in bytes
-constexpr uint32_t kShares = 84;             // five percentages
+// What the steps of the set-up share: the packed list options, the frame slots (2, or 1 in single-buffer mode) and
+// the list sizes in bytes.
+struct ListSetup {
+    uint32_t options = 0, slots = 2;
+    uint32_t sizes[kListTypes] = {};
+};
 
 uint32_t flag_bit(uint32_t config, uint32_t bit) { return (load<uint32_t>(config + kConfigFlags) & bit) != 0 ? 1 : 0; }
 
@@ -85,48 +82,41 @@ uint32_t share_of(uint32_t bytes, float share) {
 // Splits `bytes` of vertex buffer between the five list types: the percentages (scaled down to a total of 100 when
 // they exceed it), each share a multiple of 8, the opaque list padded when asked, the excess over the buffer taken
 // from the largest list (then aligned to 32), and 16 bytes of each used list kept for its header.
-void split_vertex_buffer(uint32_t config, uint32_t frame, uint32_t bytes) {
+void split_vertex_buffer(uint32_t config, uint32_t (&sizes)[kListTypes], uint32_t bytes) {
     constexpr float kHundred = 100.0f;
-    const uint32_t sizes = frame + kSizes, shares = frame + kShares;
-    for (uint32_t list = 0; list < kListTypes; ++list) store<uint32_t>(sizes + 4 * list, 0);
+    float shares[kListTypes];
     float sum = 0.0f;
     for (uint32_t list = 0; list < kListTypes; ++list) sum = sum + load<float>(config + kConfigListShares + 4 * list);
-    // The original keeps the sum in fr15, which its later callees see.
-    g_cpu.fr.f[15] = sum;
     for (uint32_t list = 0; list < kListTypes; ++list) {
         const float share = load<float>(config + kConfigListShares + 4 * list);
-        store<float>(shares + 4 * list, sum > kHundred ? (share * kHundred) / sum : share);
+        shares[list] = sum > kHundred ? (share * kHundred) / sum : share;
     }
     for (uint32_t list = 0; list < kListTypes; ++list) {
-        store<uint32_t>(sizes + 4 * list, share_of(bytes, load<float>(shares + 4 * list)) & ~(kListSizeAlignment - 1));
+        sizes[list] = share_of(bytes, shares[list]) & ~(kListSizeAlignment - 1);
     }
-    if ((load<uint32_t>(kPassFlags) & kOpaquePad) && load<uint32_t>(sizes) < kOpaqueMinimum) {
-        store<uint32_t>(sizes, load<uint32_t>(sizes) + kOpaqueMinimum);
+    if ((load<uint32_t>(kPassFlags) & kOpaquePad) && sizes[0] < kOpaqueMinimum) {
+        sizes[0] += kOpaqueMinimum;
     }
-    // The index of the largest size stays in its frame word; it is left as it was when no size is positive.
     int32_t largest = -1;
-    uint32_t total = 0;
+    uint32_t total = 0, largestList = 0;
     for (uint32_t list = 0; list < kListTypes; ++list) {
-        const uint32_t size = load<uint32_t>(sizes + 4 * list);
+        const uint32_t size = sizes[list];
         total += size;
         if (static_cast<int32_t>(size) > largest) {
-            store<uint32_t>(frame + kLargestList, list);
+            largestList = list;
             largest = static_cast<int32_t>(size);
         }
     }
     if (total > bytes) {
-        const uint32_t trimmed = sizes + 4 * load<uint32_t>(frame + kLargestList);
-        store<uint32_t>(trimmed, load<uint32_t>(trimmed) - (total - bytes));
-        store<uint32_t>(trimmed, load<uint32_t>(trimmed) & ~(kVertexListAlignment - 1));
+        sizes[largestList] = (sizes[largestList] - (total - bytes)) & ~(kVertexListAlignment - 1);
     }
-    for (uint32_t list = 0; list < kListTypes; ++list) {
-        const uint32_t size = sizes + 4 * list;
-        if (load<uint32_t>(size) != 0) store<uint32_t>(size, load<uint32_t>(size) - kListHeaderBytes);
+    for (uint32_t& size : sizes) {
+        if (size != 0) size -= kListHeaderBytes;
     }
 }
 
 // Double-buffered set-up: latency model, vertex buffer split, list mask, codes and blocks for each frame slot.
-void set_up_buffered_lists(uint32_t config, uint32_t frame) {
+void set_up_buffered_lists(uint32_t config, ListSetup& setup) {
     store<uint32_t>(kAlwaysStartLists, 0);
     if (load<uint32_t>(config + kConfigFlags) & kFlagSingleBuffer) {
         store<uint32_t>(kSingleBuffer, 1);
@@ -144,10 +134,9 @@ void set_up_buffered_lists(uint32_t config, uint32_t frame) {
                         (load<uint32_t>(kListMemory) + kVertexListAlignment - 1) & ~(kVertexListAlignment - 1));
     }
     if (load<uint32_t>(kSingleBuffer) == 0) bytes >>= 1;   // two frame slots share the buffer
-    split_vertex_buffer(config, frame, bytes);
+    split_vertex_buffer(config, setup.sizes, bytes);
 
-    const uint32_t sizes = frame + kSizes;
-    const auto size = [sizes](uint32_t list) { return load<uint32_t>(sizes + 4 * list); };
+    const auto size = [&setup](uint32_t list) { return setup.sizes[list]; };
     const uint32_t listRecord = load<uint32_t>(config + kConfigListRecord);
     store<uint32_t>(kDisplayBlock, listRecord);
     for (uint32_t list = 0; list < kListTypes; ++list) {
@@ -158,10 +147,10 @@ void set_up_buffered_lists(uint32_t config, uint32_t frame) {
     store<uint32_t>(load<uint32_t>(config + kConfigListRecord) + kRecordEnabledLists, load<uint32_t>(kEnabledLists));
     for (uint32_t list = 0; list < kListTypes; ++list) store<uint32_t>(kUsedWords + 4 * list, 0);
     const uint32_t options = call::ta_pack_list_options(size(0), size(1), size(2), size(3), size(4), 0u);
-    store<uint32_t>(frame + kOptions, options);
+    setup.options = options;
     call::ta_store_object_buffer_size(options);
-    if (load<uint32_t>(kSingleBuffer) == 1) store<uint32_t>(frame + kSlotCount, 1);
-    call::ta_layout_list_blocks(size(0), size(1), size(2), size(3), size(4), 0u, load<uint32_t>(frame + kSlotCount));
+    if (load<uint32_t>(kSingleBuffer) == 1) setup.slots = 1;
+    call::ta_layout_list_blocks(size(0), size(1), size(2), size(3), size(4), 0u, setup.slots);
 
     for (uint32_t word = 0; word < kListTypes; ++word) {
         store<uint32_t>(kCurrentBlock + 4 * word, load<uint32_t>(kSlotBlocks + 4 * word));
@@ -173,10 +162,10 @@ void set_up_buffered_lists(uint32_t config, uint32_t frame) {
     store<uint32_t>(kSlotBlocksPointer, kSlotBlocks);
     store<uint32_t>(kCurrentBlockPointer, kCurrentBlock);
     constexpr uint32_t kSlotBlockBytes = 20;
-    for (uint32_t slot = 0; slot < load<uint32_t>(frame + kSlotCount); ++slot) {
+    for (uint32_t slot = 0; slot < setup.slots; ++slot) {
         store<uint32_t>(kSlotBlockTable + 4 * slot, kSlotBlocks + kSlotBlockBytes * slot);
     }
-    call::kmiCopyDummyGlobalData(load<uint32_t>(frame + kSlotCount));
+    call::kmiCopyDummyGlobalData(setup.slots);
     for (uint32_t word = 0; word < kListTypes; ++word) {
         const uint32_t entry = load<uint32_t>(kCurrentBlockPointer) + 4 * word;
         store<uint32_t>(entry, load<uint32_t>(entry) + 4 * load<uint32_t>(kUsedWords + 4 * word));
@@ -184,7 +173,7 @@ void set_up_buffered_lists(uint32_t config, uint32_t frame) {
 }
 
 // Direct mode: one slot, filled straight away; the list mask and codes come from the list record's flag bits.
-void set_up_direct_lists(uint32_t config, uint32_t frame) {
+void set_up_direct_lists(uint32_t config, ListSetup& setup) {
     store<uint32_t>(kWordAA8C, 1);
     store<uint32_t>(kAlwaysStartLists, 1);
     store<uint32_t>(kCurrentSlot, load<uint32_t>(kFillingSlot));
@@ -192,17 +181,16 @@ void set_up_direct_lists(uint32_t config, uint32_t frame) {
     store<uint32_t>(kListEndPending, 0);
     store<uint32_t>(kRenderStartPending, 1);
 
-    const uint32_t flags = frame + kFlagCopies;
-    store<uint32_t>(frame + kSlotCount, flags);   // the original reuses the slot-count word as a pointer here
+    uint32_t flags[kListTypes];
     constexpr uint32_t kRecordListFlags = 16;
     for (uint32_t list = 0; list < kListTypes; ++list) {
         const uint32_t record = load<uint32_t>(config + kConfigListRecord);
-        store<uint32_t>(flags + 4 * list, load<uint32_t>(record + kRecordListFlags) & (1u << list));
+        flags[list] = load<uint32_t>(record + kRecordListFlags) & (1u << list);
     }
-    const auto flag = [flags](uint32_t list) { return load<uint32_t>(flags + 4 * list); };
+    const auto flag = [&flags](uint32_t list) { return flags[list]; };
     call::ta_build_list_mask(flag(0), flag(1), flag(2), flag(3), flag(4));
     const uint32_t options = call::ta_pack_list_options(flag(0), flag(1), flag(2), flag(3), flag(4), 1u);
-    store<uint32_t>(frame + kOptions, options);
+    setup.options = options;
     call::ta_store_object_buffer_size(options);
 }
 
@@ -212,27 +200,20 @@ void set_up_direct_lists(uint32_t config, uint32_t frame) {
 // Returns 3 when the texture memory left is below the display block's minimum, tex_alloc_bank_pair's error, or
 // ta_reinitialise's result.
 int32_t ta_init_device(uint32_t config) {
-    const SavedCalleeSavedFloats savedFloats;   // the original saves fr15, which it uses for the share sum
-    GuestFrame frame(140);
-    // The original keeps `config` in r14 for its whole body (the geometry routine and others save it on their
-    // stacks) and r12 = 0, which ta_reinitialise reads.
-    const LentRegister configRegister(14, config);
-    g_cpu.fr.f[15] = 0.0f;
-    store<uint32_t>(frame[kSlotCount], 2);
+    ListSetup setup;
     call::gfx_init_hardware_config();
     call::ta_reset_state();
-    const LentRegister zeroRegister(12, 0);
     store<uint32_t>(kDisplayBlock + kInitState, 0);
-    store<uint32_t>(frame[kClear], flag_bit(config, kFlagClearFrames));
-    store<uint32_t>(frame[kTargetValue], flag_bit(config, kFlagBit5) ^ 1);
-    store<uint32_t>(frame[kCustom], flag_bit(config, kFlagCustomHeight));
+    const uint32_t clear = flag_bit(config, kFlagClearFrames);
+    const uint32_t targetValue = flag_bit(config, kFlagBit5) ^ 1;
+    const uint32_t custom = flag_bit(config, kFlagCustomHeight);
     store<uint32_t>(kWordAA8C, flag_bit(config, kFlagBit20) ^ 1);
-    call::ta_set_frame_geometry(kGeometryFormat, load<uint32_t>(frame[kCustom]),
+    call::ta_set_frame_geometry(kGeometryFormat, custom,
               load<uint32_t>(config + kConfigHeight));
     if (load<uint32_t>(config + kConfigFlags) & kFlagDirect)
-        set_up_direct_lists(config, frame[0]);
+        set_up_direct_lists(config, setup);
     else
-        set_up_buffered_lists(config, frame[0]);
+        set_up_buffered_lists(config, setup);
 
     // Texture memory: what is left after the reserved area (rounded up to 8) and the display's extra words.
     const uint32_t display = kDisplayBlock;
@@ -249,10 +230,12 @@ int32_t ta_init_device(uint32_t config) {
     if (load<uint32_t>(display + kTextureBytes) > limit) store<uint32_t>(display + kTextureBytes, limit);
     const uint32_t textureBytes = load<uint32_t>(display + kTextureBytes);
     if (textureBytes < load<uint32_t>(display + kTextureMinimum)) return kErrorTextureMemory;
-    const uint32_t error = static_cast<uint32_t>(call::tex_alloc_bank_pair(textureBytes, frame[kBankFirst], frame[kBankSecond]));
+    // The allocator records the address of the first word as the block's owner, so the pair stays in game memory.
+    const GuestFrame banks(140);
+    const uint32_t error = static_cast<uint32_t>(call::tex_alloc_bank_pair(textureBytes, banks[56], banks[60]));
     if (error != 0) return static_cast<int32_t>(error);
     store<uint32_t>(kBufferBytes, load<uint32_t>(display + kTextureBytes));
-    call::ta_set_list_options(StackWord{~load<uint32_t>(frame[kCustom]) & load<uint32_t>(frame[kOptions])});
+    call::ta_set_list_options(StackWord{~custom & setup.options});
     if (load<uint32_t>(config + kConfigFlags) & kFlagDirect) store<uint32_t>(kListEndPending, 1);
 
     const auto listRecord = [config] { return load<uint32_t>(config + kConfigListRecord); };
@@ -260,8 +243,8 @@ int32_t ta_init_device(uint32_t config) {
     store<uint32_t>(listRecord() + 4, kListRecordWord4);
     store<uint32_t>(listRecord() + 8, kListCursors);
     store<uint32_t>(listRecord() + 12, kSlotBlockTable);
-    store<uint32_t>(display + kCustomHeight, load<uint32_t>(frame[kCustom]));
-    store<uint32_t>(kHoldBase, load<uint32_t>(frame[kCustom]));
+    store<uint32_t>(display + kCustomHeight, custom);
+    store<uint32_t>(kHoldBase, custom);
     // The two frame buffer requests (surface, second, height, clear) and the render target arguments.
     const auto surface = [config](uint32_t index) {
         return load<uint32_t>(load<uint32_t>(config + kConfigSurfaces) + 4 * index);
@@ -269,14 +252,14 @@ int32_t ta_init_device(uint32_t config) {
     store<uint32_t>(display + kFrameRequests, surface(0));
     store<uint32_t>(display + kFrameRequests + 4, load<uint32_t>(config + kConfigSecond));
     store<uint32_t>(display + kFrameRequests + 8, load<uint32_t>(config + kConfigHeight));
-    store<uint32_t>(display + kFrameRequests + 12, load<uint32_t>(frame[kClear]));
+    store<uint32_t>(display + kFrameRequests + 12, clear);
     store<uint32_t>(display + kFrameRequests + 16, surface(1));
     store<uint32_t>(display + kFrameRequests + 20, load<uint32_t>(config + kConfigSecond));
     store<uint32_t>(display + kFrameRequests + 24, load<uint32_t>(config + kConfigHeight));
-    store<uint32_t>(display + kFrameRequests + 28, load<uint32_t>(frame[kClear]));
+    store<uint32_t>(display + kFrameRequests + 28, clear);
     store<uint32_t>(display + kFrameRequests + 32, surface(0));
     store<uint32_t>(display + kFrameRequests + 36, surface(1));
-    store<uint32_t>(display + kTargetWord, load<uint32_t>(frame[kTargetValue]));
+    store<uint32_t>(display + kTargetWord, targetValue);
     store<uint32_t>(kTaInitState, kTaInitialised);
     return call::ta_reinitialise(load<uint32_t>(display + kInitState));
 }

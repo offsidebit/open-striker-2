@@ -17,43 +17,31 @@ constexpr uint32_t kListHeads = 0x0C20F398;           // pointer to the display-
 constexpr uint32_t kHeadFlagBits = 0xFC000000, kHeadQueueBits = 0x03FFFFFF;
 constexpr uint32_t kUseCameraMatrix = 2, kSecondList = 1;
 
-// The frame of gfx_draw_line_ex: r14 and pr (8 bytes) over 48 bytes of locals - start and end arguments at +0 and
-// +4, the queue at +8, the transformed end at +12 and start at +28 (x, y, z, w), the colour at +44.
-constexpr uint32_t kFrameBytes = 56;
-constexpr uint32_t kStartArgument = 0, kEndArgument = 4, kQueue = 8, kEnd = 12, kStart = 28, kColour = 44;
-constexpr uint32_t kX = 0, kY = 4, kW = 8;
-
 // x, y of the homogeneous point at `point` to screen coordinates (an fdiv and two fmac).
-void project(uint32_t point) {
-    const float inverseW = 1.0f / load<float>(point + kW);
-    store<float>(point + kX, inverseW * load<float>(point + kX) + load<float>(kHalfWidth));
-    store<float>(point + kY, inverseW * load<float>(point + kY) + load<float>(kHalfHeight));
+void project(LinePoint& point) {
+    const float inverseW = 1.0f / point.z;
+    point.x = inverseW * point.x + load<float>(kHalfWidth);
+    point.y = inverseW * point.y + load<float>(kHalfHeight);
 }
 
 // gfx_draw_line_ex (0C02D430): draws the line from `start` to `end` into display list `flags & 1` (flag bit 1:
 // also post-multiply the camera matrix) and stores the emitted queue position in the list's head word. Returns 1,
 // or 0 when the line is clipped away (the head word is then left alone).
 uint32_t draw_line_ex(uint32_t start, uint32_t end, uint32_t colour, uint32_t flags) {
-    const GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[52], g_cpu.r[14]);
-    store<uint32_t>(frame[48], g_cpu.pr);
-    store<uint32_t>(frame[kColour], colour);
-    store<uint32_t>(frame[kStartArgument], start);
-    store<uint32_t>(frame[kEndArgument], end);
-    store<uint32_t>(frame[kQueue], call::gfx_begin_lines(flags));
+    uint32_t queue = call::gfx_begin_lines(flags);
     call::gfx_mtx_push(kLineMatrix);
     call::gfx_mtx_post_multiply(load<uint32_t>(kViewMatrixStack + kMatrixOffset));
     if (flags & kUseCameraMatrix) call::gfx_mtx_post_multiply(load<uint32_t>(kCameraMatrixStack + kMatrixOffset));
     call::gfx_draw_lines_default();
-    call::gfx_mtx_transform_point(load<uint32_t>(frame[kStartArgument]), frame[kStart]);
-    call::gfx_mtx_transform_point(load<uint32_t>(frame[kEndArgument]), frame[kEnd]);
+    LinePoint from, to;
+    call::gfx_mtx_transform_point(start, from);
+    call::gfx_mtx_transform_point(end, to);
     call::gfx_mtx_pop(1u);
-    if (call::gfx_clip_line_near(frame[kStart], frame[kEnd]) == 0) return 0;
-    if (call::gfx_clip_line(frame[kStart], frame[kEnd]) == 0) return 0;
-    project(frame[kStart]);
-    project(frame[kEnd]);
-    const uint32_t queue =
-        call::gfx_emit_line(load<uint32_t>(frame[kQueue]), frame[kStart], frame[kEnd], frame[kColour]);
+    if (call::gfx_clip_line_near(from, to) == 0) return 0;
+    if (call::gfx_clip_line(from, to) == 0) return 0;
+    project(from);
+    project(to);
+    queue = call::gfx_emit_line(queue, from, to, colour);
     const uint32_t heads = load<uint32_t>(kListHeads);
     const uint32_t head = (flags & kSecondList) ? heads + 8 : heads;
     store<uint32_t>(head, (load<uint32_t>(head) & kHeadFlagBits) | (queue & kHeadQueueBits));
@@ -67,24 +55,13 @@ uint32_t gfx_draw_line(uint32_t start, uint32_t end, uint32_t colour) { return d
 
 // gfx_emit_wide_line_four_vertices: the four corners of the square of half side `half` around `point` (z kept),
 // in strip order (-,-), (+,-), (-,+), (+,+), written as a TA strip by ta_write_strip_vertex(destination, corners,
-// value). The corners are in the original's frame (r14, pr, 52 bytes: `value` at +0, the corners at +4).
-void gfx_emit_wide_line_four_vertices(uint32_t destination, uint32_t point, uint32_t value, float half) {
-    const GuestFrame frame(60);
-    store<uint32_t>(frame[56], g_cpu.r[14]);
-    store<uint32_t>(frame[52], g_cpu.pr);
-    store<uint32_t>(frame[0], value);
-    const uint32_t corners = frame[4];
-    const auto corner = [&](uint32_t index, bool plusX, bool plusY) {
-        const uint32_t c = corners + 12 * index;
-        store<float>(c, plusX ? load<float>(point) + half : load<float>(point) - half);
-        store<float>(c + 4, plusY ? load<float>(point + 4) + half : load<float>(point + 4) - half);
-        store<float>(c + 8, load<float>(point + 8));
+// value).
+void gfx_emit_wide_line_four_vertices(uint32_t destination, LinePoint& point, uint32_t value, float half) {
+    const auto corner = [&](bool plusX, bool plusY) -> math::Vec3 {
+        return {plusX ? point.x + half : point.x - half, plusY ? point.y + half : point.y - half, point.z};
     };
-    corner(0, false, false);
-    corner(1, true, false);
-    corner(2, false, true);
-    corner(3, true, true);
-    call::ta_write_strip_vertex(destination, corners, load<uint32_t>(frame[0]));
+    LineQuad corners = {{corner(false, false), corner(true, false), corner(false, true), corner(true, true)}};
+    call::ta_write_strip_vertex(destination, corners, value);
 }
 
 }  // namespace vs2::game::gfx

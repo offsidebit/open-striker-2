@@ -12,6 +12,8 @@
 #pragma once
 #include <cstdint>
 
+#include "gfx/functions.h"
+
 namespace vs2::game::gfx {
 
 // The matrix stack: depth and capacity, and 64-byte entries from `base`;
@@ -41,6 +43,6 @@ void translate_matrix_by(uint32_t vec3);
 // out(xyz) = current * (v, 0): a direction (no translation).
 void transform_direction(uint32_t v, uint32_t out);
 // out(xyzw) = current * (v, 1): a point.
-void transform_point(uint32_t v, uint32_t out);
+void transform_point(uint32_t v, LinePoint& out);
 
 }  // namespace vs2::game::gfx

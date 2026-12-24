@@ -48,22 +48,22 @@ int32_t magnitude(int32_t value) { return value < 0 ? static_cast<int32_t>(0u - 
 // Emits the line from `start` to `end` (point records) into the store queue at `queue`, each vertex with the word
 // at `value`. Returns the queue address after the last piece. The points' depth values are replaced by their
 // reciprocals (except for a zero-length line, emitted as a single point quad at the end with the smaller depth).
-uint32_t emit_line(uint32_t queue, uint32_t start, uint32_t end, uint32_t value) {
+uint32_t emit_line(uint32_t queue, LinePoint& start, LinePoint& end, uint32_t& value) {
     vector_unit::require_single_moves("gfx_emit_line entered with FPSCR.SZ=1");
     constexpr float kHalf = 0.5f;
     // gfx_begin_lines puts the screen centre at width/2 and ignores the viewport origin x0 (0 on the Dreamcast); its
     // clip bounds are right, only the final position is off by x0.
     if (display_is_wide()) {
         const float x0 = load<float>(kViewportOffsetX);
-        for (const uint32_t point : {start, end}) store<float>(point + kX, load<float>(point + kX) + x0);
+        start.x += x0, end.x += x0;
     }
 
-    const float dx = load<float>(start + kX) - load<float>(end + kX);
-    const float dy = load<float>(start + kY) - load<float>(end + kY);
+    const float dx = start.x - end.x;
+    const float dy = start.y - end.y;
     const float lengthSquared = dx * dx + dy * dy;
     const float halfWidth = load<float>(kLineWidth) * kHalf;
     if (lengthSquared == 0.0f) {
-        const uint32_t point = load<float>(start + kZ) > load<float>(end + kZ) ? end : start;
+        LinePoint& point = start.z > end.z ? end : start;
         call::gfx_emit_wide_line_four_vertices(queue, point, value, halfWidth);
         return queue + kPieceBytes;
     }
@@ -76,11 +76,12 @@ uint32_t emit_line(uint32_t queue, uint32_t start, uint32_t end, uint32_t value)
     const int32_t piecesX = magnitude(static_cast<int32_t>(op_ftrc(perSegment * dx)));
     const int32_t piecesY = magnitude(static_cast<int32_t>(op_ftrc(perSegment * dy)));
     const int32_t pieces = piecesX >= piecesY ? piecesY : piecesX;
-    store<float>(start + kZ, 1.0f / load<float>(start + kZ));
-    store<float>(end + kZ, 1.0f / load<float>(end + kZ));
+    start.z = 1.0f / start.z;
+    end.z = 1.0f / end.z;
 
     if (!(pieces > 1)) {
-        call::ta_emit_line_seg_whole(queue, start, end, value, offsetX, offsetY);
+        math::Vec3 from = {start.x, start.y, start.z}, to = {end.x, end.y, end.z};
+        call::ta_emit_line_seg_whole(queue, from, to, value, offsetX, offsetY);
         return queue + kPieceBytes;
     }
 
@@ -88,12 +89,14 @@ uint32_t emit_line(uint32_t queue, uint32_t start, uint32_t end, uint32_t value)
     const float inversePieces = 1.0f / static_cast<float>(pieces);
     store<float>(kStep + kX, inversePieces * dx);
     store<float>(kStep + kY, inversePieces * dy);
-    store<float>(kStep + kZ, (load<float>(start + kZ) - load<float>(end + kZ)) * inversePieces);
+    store<float>(kStep + kZ, (start.z - end.z) * inversePieces);
+    store<float>(kPieceStart + kX, end.x);
+    store<float>(kPieceStart + kY, end.y);
+    store<float>(kPieceStart + kZ, end.z);
     for (const uint32_t axis : {kX, kY, kZ}) {
-        store<float>(kPieceStart + axis, load<float>(end + axis));
         store<float>(kPieceEnd + axis, load<float>(kPieceStart + axis) + load<float>(kStep + axis));
     }
-    call::ta_emit_line_seg_first_piece(queue, kPieceEnd, kPieceStart, value, offsetX, offsetY);
+    call::ta_emit_line_seg_first_piece(queue, guest_ref<math::Vec3>(kPieceEnd), guest_ref<math::Vec3>(kPieceStart), value, offsetX, offsetY);
     queue += kPieceBytes;
 
     const int32_t lastPiece = pieces - 1;
@@ -101,7 +104,7 @@ uint32_t emit_line(uint32_t queue, uint32_t start, uint32_t end, uint32_t value)
     if (!(piece >= lastPiece)) {
         for (;;) {
             advance_piece();
-            call::ta_emit_line_seg_middle_piece(queue, kPieceEnd, kPieceStart, value, offsetX, offsetY);
+            call::ta_emit_line_seg_middle_piece(queue, guest_ref<math::Vec3>(kPieceEnd), guest_ref<math::Vec3>(kPieceStart), value, offsetX, offsetY);
             ++piece;
             queue += kPieceBytes;
             if (piece >= lastPiece) break;
@@ -109,7 +112,7 @@ uint32_t emit_line(uint32_t queue, uint32_t start, uint32_t end, uint32_t value)
         }
     }
     advance_piece();
-    call::ta_emit_line_seg_last_piece(queue, kPieceEnd, kPieceStart, value, offsetX, offsetY);
+    call::ta_emit_line_seg_last_piece(queue, guest_ref<math::Vec3>(kPieceEnd), guest_ref<math::Vec3>(kPieceStart), value, offsetX, offsetY);
     return queue + kPieceBytes;
 }
 

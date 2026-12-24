@@ -144,23 +144,19 @@ int32_t ta_check_idle(uint32_t slot) {
 }
 
 // Writes a strip of four 32-byte TA vertices at `destination`; each takes three coordinate words from `source`
-// (consecutive across the four) and the same word pair (value at `valueAddress`, zero) twice. The first three
+// (consecutive across the four) and the same word pair (value at `value`, zero) twice. The first three
 // vertices are flagged 0xE0000000, the last 0xF0000000 (end of strip). The empty hook is told where each ends.
-void ta_write_strip_vertex(uint32_t destination, uint32_t source, uint32_t valueAddress) {
+void ta_write_strip_vertex(uint32_t destination, LineQuad& corners, uint32_t& value) {
     constexpr uint32_t kHook = 0x0C0375AA;
     constexpr uint32_t kStripFlag = 0xE0000000, kEndFlag = 0xF0000000;
     constexpr uint32_t kVertexCount = 4;
-    const uint32_t value = bus::load<uint32_t>(valueAddress);
     const uint32_t landing = ta_queue_destination(destination);
     if (ta_native_enabled() && (ta_fifo_destination(landing) || ta_ram_destination(landing))) {
         // The vertices as values; the hook's only effect, the interrupt safe point of the call, is kept.
         for (uint32_t vertex = 0; vertex < kVertexCount; ++vertex) {
-            const Float3 coordinates(source);
+            const math::Vec3& corner = corners.corner[vertex];
             TaVertex out{};
-            const uint32_t bits[3] = {coordinates.x_bits(), coordinates.y_bits(), coordinates.z_bits()};
-            std::memcpy(&out.x, &bits[0], 4);
-            std::memcpy(&out.y, &bits[1], 4);
-            std::memcpy(&out.invW, &bits[2], 4);
+            out.x = corner.x, out.y = corner.y, out.invW = corner.z;
             out.u = value;
             out.v = 0;
             out.word6 = value;
@@ -170,19 +166,17 @@ void ta_write_strip_vertex(uint32_t destination, uint32_t source, uint32_t value
                 ta_native_vertex_direct(out);
             else
                 ta_native_run_vertex(landing + vertex * StripVertex::kBytes, out);
-            source += 12;
             RC_CHECK(&g_cpu, kHook);
         }
         return;
     }
     for (uint32_t vertex = 0; vertex < kVertexCount; ++vertex) {
         const StripVertex out(destination);
-        const Float3 coordinates(source);
+        const math::Vec3& corner = corners.corner[vertex];
         out.set_parameter_word(vertex == 3 ? kEndFlag : kStripFlag);
-        out.set_x_bits(coordinates.x_bits());
-        out.set_y_bits(coordinates.y_bits());
-        out.set_z_bits(coordinates.z_bits());
-        source += 12;
+        out.set_x(corner.x);
+        out.set_y(corner.y);
+        out.set_z(corner.z);
         out.set_word_0x10(value);
         out.set_word_0x14(0);
         out.set_word_0x18(value);
@@ -197,62 +191,60 @@ namespace {
 // Emits a thin quad around the segment p-q as a four-vertex TA strip. The quad corners are the end points moved by
 // the half-extents (a along y, b along x, in the original's operand order); `extendedP` / `extendedQ` select the
 // variant of each end whose corners are also shifted along the other axis.
-void emit_line_quad(uint32_t destination, uint32_t p, uint32_t q, uint32_t valueAddress, float a, float b,
+void emit_line_quad(uint32_t destination, math::Vec3& p, math::Vec3& q, uint32_t& value, float a, float b,
                     bool extendedP, bool extendedQ) {
-    constexpr uint32_t kCornerBytes = 12, kFrameBytes = 52, kCornerBase = 4;
-    GuestFrame frame(kFrameBytes);
-    auto corner = [&](uint32_t n) { return Float3(frame[kCornerBase + n * kCornerBytes]); };
-    const Float3 start(p), end(q);
-    const float px = start.x(), py = start.y(), pz = start.z();
-    const float qx = end.x(), qy = end.y(), qz = end.z();
+    LineQuad quad;
+    const auto corner = [&](uint32_t n) -> math::Vec3& { return quad.corner[n]; };
+    const float px = p.x, py = p.y, pz = p.z;
+    const float qx = q.x, qy = q.y, qz = q.z;
     if (extendedP) {
-        corner(0).set_x(px + b + a);
-        corner(0).set_y(py - a + b);
-        corner(1).set_x(px - b + a);
-        corner(1).set_y(py + a + b);
+        corner(0).x = px + b + a;
+        corner(0).y = py - a + b;
+        corner(1).x = px - b + a;
+        corner(1).y = py + a + b;
     } else {
-        corner(0).set_x(px + b);
-        corner(0).set_y(py - a);
-        corner(1).set_x(px - b);
-        corner(1).set_y(py + a);
+        corner(0).x = px + b;
+        corner(0).y = py - a;
+        corner(1).x = px - b;
+        corner(1).y = py + a;
     }
-    corner(0).set_z(pz);
-    corner(1).set_z(pz);
+    corner(0).z = pz;
+    corner(1).z = pz;
     if (extendedQ) {
-        corner(2).set_x(qx + b - a);
-        corner(2).set_y(qy - a - b);
-        corner(3).set_x(qx - b - a);
-        corner(3).set_y(qy + a - b);
+        corner(2).x = qx + b - a;
+        corner(2).y = qy - a - b;
+        corner(3).x = qx - b - a;
+        corner(3).y = qy + a - b;
     } else {
-        corner(2).set_x(qx + b);
-        corner(2).set_y(qy - a);
-        corner(3).set_x(qx - b);
-        corner(3).set_y(qy + a);
+        corner(2).x = qx + b;
+        corner(2).y = qy - a;
+        corner(3).x = qx - b;
+        corner(3).y = qy + a;
     }
-    corner(2).set_z(qz);
-    corner(3).set_z(qz);
-    ta_write_strip_vertex(destination, frame[kCornerBase], valueAddress);
+    corner(2).z = qz;
+    corner(3).z = qz;
+    ta_write_strip_vertex(destination, quad, value);
 }
 
 }  // namespace
 
-void ta_emit_line_seg_whole(uint32_t destination, uint32_t p, uint32_t q, uint32_t valueAddress, float a, float b) {
-    emit_line_quad(destination, p, q, valueAddress, a, b, true, true);
+void ta_emit_line_seg_whole(uint32_t destination, math::Vec3& p, math::Vec3& q, uint32_t& value, float a, float b) {
+    emit_line_quad(destination, p, q, value, a, b, true, true);
 }
 
-void ta_emit_line_seg_last_piece(uint32_t destination, uint32_t p, uint32_t q, uint32_t valueAddress, float a,
+void ta_emit_line_seg_last_piece(uint32_t destination, math::Vec3& p, math::Vec3& q, uint32_t& value, float a,
                                  float b) {
-    emit_line_quad(destination, p, q, valueAddress, a, b, true, false);
+    emit_line_quad(destination, p, q, value, a, b, true, false);
 }
 
-void ta_emit_line_seg_middle_piece(uint32_t destination, uint32_t p, uint32_t q, uint32_t valueAddress, float a,
+void ta_emit_line_seg_middle_piece(uint32_t destination, math::Vec3& p, math::Vec3& q, uint32_t& value, float a,
                                    float b) {
-    emit_line_quad(destination, p, q, valueAddress, a, b, false, false);
+    emit_line_quad(destination, p, q, value, a, b, false, false);
 }
 
-void ta_emit_line_seg_first_piece(uint32_t destination, uint32_t p, uint32_t q, uint32_t valueAddress, float a,
+void ta_emit_line_seg_first_piece(uint32_t destination, math::Vec3& p, math::Vec3& q, uint32_t& value, float a,
                                   float b) {
-    emit_line_quad(destination, p, q, valueAddress, a, b, false, true);
+    emit_line_quad(destination, p, q, value, a, b, false, true);
 }
 
 // Advances one 40-byte effect slot (table pointer at +12 of the owner). Its position (+0..+8) moves by the velocity
@@ -326,13 +318,13 @@ void gfx_set_slot_position(uint32_t index, int32_t x, int32_t y) {
 
 // Clips the segment (a, b) against the near plane at the shared near distance (z at +8 of each point), moving the
 // end point that lies behind it onto the plane. Returns 0 when both points are behind it, else 1.
-int32_t gfx_clip_line_near(uint32_t a, uint32_t b) {
+int32_t gfx_clip_line_near(LinePoint& a, LinePoint& b) {
     constexpr uint32_t kNearPlane = 0x0C20E19C;
     const float near = bus::load<float>(kNearPlane);
-    if (near > Float3(a).z()) {
-        if (near > Float3(b).z()) return 0;
+    if (near > a.z) {
+        if (near > b.z) return 0;
         call::gfx_clip_intersect_near(a, b, a);
-    } else if (near > Float3(b).z()) {
+    } else if (near > b.z) {
         call::gfx_clip_intersect_near(a, b, b);
     }
     return 1;
