@@ -57,8 +57,8 @@ void write_rank(uint32_t rank, uint32_t score, uint32_t net, uint8_t team, uint8
 
 // match_slot_table_fill @0C0AB0B0: clears the entry state of `table`, copies the saved ranks into it and inserts the
 // new entry of `slot` (its slot record's +16 score and +17 penalty, the match record's team byte +11): from rank 8
-// up, ranks the timing check does not keep are moved one down; the first one kept gets the entry after it, and
-// rank 0 gets it when none was. The flags are 0C2E6750's +8 byte, with 240 added when both its words are 0.
+// up, the ranks the entry beats (match_slot_timing_check) are moved one down; the first one it does not beat gets the
+// entry after it, and rank 0 gets it when it beats them all. The flags are 0C2E6750's +8 byte, with 240 added when both its words are 0.
 void slot_table_fill(uint32_t table, uint8_t slot, ContextPointer context) {
     constexpr uint32_t kNewFlags = 0x0C2E6750;
     for (uint32_t at = table + kEntered;;) {
@@ -87,7 +87,7 @@ void slot_table_fill(uint32_t table, uint8_t slot, ContextPointer context) {
     for (int32_t rank = 8;;) {
         const uint32_t below = table + kRankSize * static_cast<uint32_t>(rank + 1);
         if (static_cast<uint32_t>(call::match_slot_timing_check(sign_extended(slot),
-                                                                static_cast<uint32_t>(rank))) != 0) {
+                                                                static_cast<uint32_t>(rank))) == 0) {
             write_rank(below, score, net, team, slot_code(), static_cast<uint8_t>(flags));
             store<uint8_t>(table + kNewRank, static_cast<uint8_t>(rank + 1));
             break;

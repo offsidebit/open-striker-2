@@ -15,6 +15,7 @@
 #include "bindings.h"
 #include "dc.h"
 #include "frontend.h"
+#include "cheats.h"
 #include "joysticks.h"
 
 namespace vs2 {
@@ -147,6 +148,14 @@ void input_update() {
     }
     uint32_t pressed = scripted(script);
     pressed |= card_autopilot_buttons();
+    game::rewrite_check_frame(g_frames);
+    // VS2_CHEAT_WIN=1 (testing): four goals every 30 seconds and a fast match clock, so that automated sessions win
+    // their matches and reach the final, the ending and the credits
+    static const bool win = getenv("VS2_CHEAT_WIN") != nullptr;
+    if (win && g_frames % 300 == 0) {
+        if (g_frames % 1800 == 0) game::g_cheatGoalsPending = 4;
+        game::g_cheatClockPending = 1200;
+    }
     // automated exploration (testing): deterministic pseudo-random button presses
     static const long rseed = getenv("VS2_RANDOM_INPUT") ? atol(getenv("VS2_RANDOM_INPUT")) : 0;
     if (rseed && g_frames > 1500) {

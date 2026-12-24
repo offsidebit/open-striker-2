@@ -15,4 +15,7 @@ inline std::atomic<int> g_cheatGoalsPending{0};
 // Frames to take off the match clock (the time left). F10 takes 10 seconds (600 frames).
 inline std::atomic<int> g_cheatClockPending{0};
 
+// Called every frame: starts the comparison with the originals at VS2_CHECK_FROM (rewrite_check.cpp).
+void rewrite_check_frame(uint64_t frame);
+
 }  // namespace vs2::game

@@ -5,6 +5,8 @@
 # it runs the original of each function from the program image. A quick check while working: tools/check.sh <cdi> 77:12001
 #   VS2_BIN=<binary>       (default build/vs2)
 #   VS2_CHECK_FIRST=<n>    how many calls of each function are compared before sampling (default 64)
+#   VS2_CHECK_FROM=<n>     compare nothing before frame n; with VS2_CHEAT_WIN=1 that reaches the ending in a minute
+#   VS2_CHECK_BYTES=1      list the bytes that differ (original/rewrite)
 #   VS2_CHECK_OUT=<dir>    where the logs go (default work/out/check)
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"

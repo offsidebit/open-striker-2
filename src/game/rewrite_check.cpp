@@ -38,6 +38,8 @@
 #include <utility>
 #include <vector>
 #include "abi.h"
+#include "cheats.h"
+#include "last_float.h"
 
 namespace vs2 {
 extern uint64_t g_hwAccesses, g_hwOpaqueAccesses;
@@ -92,8 +94,19 @@ void note_address(const char* file, int line, uint32_t address) {
 }
 #endif
 
-bool g_rewritesRunDirectly = g_mode == CheckMode::Off && !g_disabled.all && g_disabled.names.empty() &&
-                             std::getenv("VS2_BALL_JUMP") == nullptr;
+// VS2_CHECK_FROM=<frame>: nothing is compared before that frame, so a session gets there at full speed.
+static const uint64_t g_checkFrom = [] {
+    const char* v = std::getenv("VS2_CHECK_FROM");
+    return v ? std::strtoull(v, nullptr, 10) : 0;
+}();
+bool g_rewritesRunDirectly = (g_mode == CheckMode::Off || g_checkFrom > 0) && !g_disabled.all &&
+                             g_disabled.names.empty() && std::getenv("VS2_BALL_JUMP") == nullptr;
+
+void rewrite_check_frame(uint64_t frame) {
+    if (g_mode == CheckMode::Off || !g_rewritesRunDirectly || frame < g_checkFrom) return;
+    g_cpu.fr.f[4] = g_lastFloat;   // where last_float() looks from now on
+    g_rewritesRunDirectly = false;
+}
 
 // VS2_BALL_JUMP (a development aid): play_frame points g_ballWatch at the ball's sample array; every rewrite that
 // changes it is noted, and play_frame prints the notes of the frame in which the ball jumps.
@@ -520,6 +533,15 @@ static void run_rewrite_checked(Sh4Ctx* c, uint32_t address, RcFunc rewrite, con
                  " [RAM differs in %zu bytes, %08zx..%08zx]\n", name,
                  (unsigned long long)stats.calls, before.cpu.r[4], before.cpu.r[5], before.cpu.r[6], before.cpu.r[7],
                  before.cpu.r[15], diff.c_str(), differing, 0x0C000000 + firstAt, 0x0C000000 + lastAt);
+    if (std::getenv("VS2_CHECK_BYTES")) {   // each differing byte above the stack pointer or outside the stack
+        size_t listed = 0;
+        for (size_t i = 0; i < expected.ram.size() && listed < 200; ++i) {
+            const uint32_t at = 0x0C000000 + static_cast<uint32_t>(i);
+            if (expected.ram[i] == g_ram[i] || (at < before.cpu.r[15] && at > before.cpu.r[15] - 0x1000)) continue;
+            std::fprintf(stderr, "  %08x:%02x/%02x%s", at, expected.ram[i], g_ram[i], ++listed % 8 == 0 ? "\n" : "");
+        }
+        std::fprintf(stderr, "\n");
+    }
     if (g_mode == CheckMode::Abort) std::exit(3);
 }
 

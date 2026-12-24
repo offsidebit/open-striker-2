@@ -34,7 +34,7 @@ void draw_set_0() {
 
 void draw_set_5() {
     alloc(kPanelLayer, 9, 20, 19121);
-    alloc(kPanelLayer, static_cast<int32_t>(width_of(19121) + 9), 20, 19122);
+    alloc(kPanelLayer, static_cast<int32_t>(width_of(2737) + 9), 20, 19122);
     alloc(kPanelLayer, 9, 26, 19063);
 }
 

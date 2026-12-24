@@ -160,7 +160,8 @@ void draw_side_scores(ContextPointer context) {
     uint32_t first, second;
     {
         const match::MatchRecord record(context);
-        if (const int goals = g_cheatGoalsPending.exchange(0); goals > 0) {   // F9: the player scores
+        // F9: the player scores. Not while the checker compares this function with the original, which knows no cheats.
+        if (const int goals = g_rewritesRunDirectly ? g_cheatGoalsPending.exchange(0) : 0; goals > 0) {
             const uint32_t counter = record.slot_at(0) + match::SlotRecord::kCounter;
             store<uint8_t>(counter, static_cast<uint8_t>(std::min<uint32_t>(99, load<uint8_t>(counter) + goals)));
         }

@@ -117,7 +117,8 @@ uint32_t player_record(ContextPointer context, uint32_t index) {
 //     out of play starts its event.
 // It ends with the HUD's display state step.
 void play_phase_frame_step(ContextPointer context) {
-    if (const int frames = g_cheatClockPending.exchange(0); frames > 0) {   // F10: take time off the match clock
+    // F10: take time off the match clock (not while the checker compares this function with the original).
+    if (const int frames = g_rewritesRunDirectly ? g_cheatClockPending.exchange(0) : 0; frames > 0) {
         constexpr uint32_t kRemaining = 48;   // s32 in the match state: frames left, counts down from 7200
         const uint32_t clock = load<uint32_t>(context.address + 0x34) + kRemaining;
         store<int32_t>(clock, std::max<int32_t>(1, load<int32_t>(clock) - frames));

@@ -169,6 +169,7 @@ Environment variables of `build/vs2` :
 | `VS2_SHOTS=f1,f2,...`, `VS2_SHOTDIR=dir` | PNG screenshots of the rendered frame |
 | `VS2_WAV=file` | raw audio capture (s16 stereo 44.1 kHz) |
 | `VS2_PRESS="frame:bit,..."`, `VS2_PRESS_P2` (same, plugs in and drives port B), `VS2_RANDOM_INPUT=seed`, `VS2_RANDOM_POOL=...` | scripted input |
+| `VS2_CHEAT_WIN=1` | four goals every 30 seconds and a fast match clock: automated sessions win, up to the ending and the credits (random input with `VS2_RANDOM_POOL=2,2,2,2,6,7`) |
 | `VS2_BENCH=from:to,...` | CPU ms per frame over frame windows |
 | `VS2_GPU_TIME=1` | adds the GPU time per frame (a timer query) to the `VS2_BENCH` lines |
 | `VS2_SHADER_DEPTH=1` | depth written by the fragment shader as a logarithm, as on drivers without OpenGL 4.5, instead of by the rasteriser |
