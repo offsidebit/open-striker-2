@@ -46,8 +46,8 @@ constexpr int32_t kFailed = -1;
 // handle in its second argument register: the original leaves it there from
 // the null test, and the refresh passes it on to the port-slot opener, which
 // stores and reads it back.
-bool refresh_config(uint32_t out) {
-    store<int32_t>(out, 0);
+bool refresh_config(int32_t& out) {
+    out = 0;
     const uint32_t handle = load<uint32_t>(kOptionHandle);
     if (handle == 0) return false;
     return call::sys_cfg_sync_flash_block5(0u, handle) != kFailed;
@@ -56,42 +56,40 @@ bool refresh_config(uint32_t out) {
 }  // namespace
 
 // option_read_flag_7e: the boot ROM's configuration byte at 8C00007E, which
-// holds 0 or 1, copied to *out. Any other value, a null pointer, a missing
+// holds 0 or 1, copied to `out`. Any other value, a missing
 // handle or a failed refresh give -1.
-int32_t read_config_flag(uint32_t out) {
+int32_t read_config_flag(int32_t& out) {
     constexpr uint32_t kFlag = 0x8C00007E;    // s8
-    if (out == 0) return kFailed;
     if (!refresh_config(out)) return kFailed;
     const int8_t flag = load<int8_t>(kFlag);
     if (flag == 0) {
-        store<int32_t>(out, 0);
+        out = 0;
         return 0;
     }
     if (flag != 1) return kFailed;
-    store<int32_t>(out, 1);
+    out = 1;
     return 0;
 }
 
-// option_read_language: the language byte at 8C00007D copied to *out. When it
+// option_read_language: the language byte at 8C00007D copied to `out`. When it
 // is unset (-1) the Katana default is asked for instead; that answer is a
 // character code ('0' + language) - converted by the original with a tiny leaf
 // (0C023DCE, code - '0') - and -1 there selects language 1.
-int32_t read_language(uint32_t out) {
+int32_t read_language(int32_t& out) {
     constexpr uint32_t kLanguage = 0x8C00007D;              // s8
     constexpr int8_t kUnset = -1;
     constexpr int32_t kNoDefault = -1;
     constexpr int32_t kFallbackLanguage = 1;
     constexpr int32_t kDigitZero = 48;                      // '0'
-    if (out == 0) return kFailed;
     if (!refresh_config(out)) return kFailed;
     const int8_t language = load<int8_t>(kLanguage);
     if (language != kUnset) {
-        store<int32_t>(out, language);
+        out = language;
         return 0;
     }
     int32_t answer;
     call::syCfgGetDefaultLanguage(answer);
-    store<int32_t>(out, answer == kNoDefault ? kFallbackLanguage : answer - kDigitZero);
+    out = answer == kNoDefault ? kFallbackLanguage : answer - kDigitZero;
     return 0;
 }
 

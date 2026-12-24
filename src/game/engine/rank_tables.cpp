@@ -11,33 +11,28 @@
 namespace vs2::game::engine {
 
 // compare_orderings @0C10A16C: two byte tables of 37 entries (at +582 and +2108 of the options block) each list
-// the values 0..36 in some order. The function inverts both (table[value] = position) into two scratch tables on
-// the stack, then fills the 37-word table at `result` with the comparison of the positions of each value: 0 when the
+// the values 0..36 in some order. The function inverts both (table[value] = position) into two scratch tables,
+// then fills the 37-word table at `result` with the comparison of the positions of each value: 0 when the
 // value sits later in the first ordering than in the second, 1 when equal, 2 when earlier. Words +152 (integer)
 // and +156 (float) of the result record are cleared as well.
-//
-// The scratch tables are written through the guest stack at the original depth: a byte outside 0..36 in the
-// source tables writes past them, exactly as the original did, and unwritten entries read whatever the stack holds.
+// (A value outside 0..36 has no position; one that an ordering lacks counts as being at position 0.)
 void compare_orderings(uint32_t result) {
     constexpr uint32_t kOptionsBlock = 0x0C2DB4B4;
     constexpr uint32_t kFirstOrdering = kOptionsBlock + 582;
     constexpr uint32_t kSecondOrdering = kOptionsBlock + 2108;
     constexpr int32_t kEntryCount = 37;
-    constexpr uint32_t kFrameBytes = 20 + 296;       // five saved registers and the two scratch tables
-    constexpr uint32_t kSecondInverse = 0;           // inverse of the second ordering
-    constexpr uint32_t kFirstInverse = 148;          // inverse of the first ordering
     constexpr uint32_t kClearedInteger = 152, kClearedFloat = 156;
-    GuestFrame frame(kFrameBytes);
+    int32_t firstInverse[kEntryCount] = {}, secondInverse[kEntryCount] = {};
 
     for (int32_t position = 0; position < kEntryCount; ++position) {
         const uint32_t first = load<uint8_t>(kFirstOrdering + position);
-        store<int32_t>(frame[kFirstInverse] + 4 * first, position);
+        if (first < kEntryCount) firstInverse[first] = position;
         const uint32_t second = load<uint8_t>(kSecondOrdering + position);
-        store<int32_t>(frame[kSecondInverse] + 4 * second, position);
+        if (second < kEntryCount) secondInverse[second] = position;
     }
     for (int32_t value = 0; value < kEntryCount; ++value) {
-        const int32_t second_position = load<int32_t>(frame[kSecondInverse] + 4 * value);
-        const int32_t first_position = load<int32_t>(frame[kFirstInverse] + 4 * value);
+        const int32_t second_position = secondInverse[value];
+        const int32_t first_position = firstInverse[value];
         int32_t order;
         if (first_position < second_position) {
             order = 2;

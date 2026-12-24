@@ -97,7 +97,6 @@ void match_end_release_sides(ContextPointer context) {
     constexpr uint32_t kContextMatchRecord = 12, kRecordCurrentSlot = 10;
     constexpr int16_t kFinalMode = 15;
 
-    GuestFrame frame(20);  // r12, r13, pr, the swap flag at 0 and the second cell at 4
     if (load<int8_t>(kPendingRequest) != 0) {
         if (static_cast<uint32_t>(call::vmu_card_sync_step(6u)) != 0) store<uint8_t>(kPendingRequest, 0);
         return;
@@ -108,12 +107,11 @@ void match_end_release_sides(ContextPointer context) {
     const uint32_t knockout = knockout_record();
     if (load<int8_t>(knockout + kKnockoutByte72) != kOpenCell &&
         load<int8_t>(session_record() + kSessionRound) == kFinalRound) {
-        // Only the cell's team is set; its mark (the byte before) is whatever the stack holds, as in the original.
-        store<uint8_t>(frame[5], load<int8_t>(knockout + kKnockoutByte73) == 0 ? 1 : 0);
+        TeamCell opponent{0, static_cast<int8_t>(load<int8_t>(knockout + kKnockoutByte73) == 0 ? 1 : 0)};
+        int8_t swapFlag;
         store<uint8_t>(load<uint32_t>(context.address + kContextMatchRecord) + kRecordCurrentSlot, 0);
         store<uint8_t>(knockout_record() + kKnockoutByte72, 0);
-        call::match_set_up_sides(guest_ref<TeamCell>(knockout_record() + kKnockoutByte72), guest_ref<TeamCell>(frame[4]),
-                                  frame[0], 0u);
+        call::match_set_up_sides(guest_ref<TeamCell>(knockout_record() + kKnockoutByte72), opponent, swapFlag, 0u);
         store<uint32_t>(kUndoRequest, 0);
         call::util_store_byte_if_changed(state_record(context), 2u);
         call::player_read_state_bytes(state_record(context));

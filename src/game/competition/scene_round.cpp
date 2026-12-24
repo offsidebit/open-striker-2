@@ -82,9 +82,10 @@ uint32_t ranked_team_pair(uint32_t place) {
 bool is_unattended(uint32_t pair) { return load<int8_t>(pair) == kUnattended; }
 
 // The end screen's assets by the date: the Christmas group 62 (knockout record +7 set) from 24 December, else 55.
-void load_end_screen_group(uint32_t frame) {
-    call::engine_get_clock_year_month_day(guest_ref<uint32_t>(frame + 8), guest_ref<uint32_t>(frame), guest_ref<uint32_t>(frame + 4));
-    if (load<int32_t>(frame) == 12 && load<int32_t>(frame + 4) >= 24) {
+void load_end_screen_group() {
+    uint32_t year, month, day;
+    call::engine_get_clock_year_month_day(year, month, day);
+    if (month == 12 && static_cast<int32_t>(day) >= 24) {
         call::asset_slot_update(kChristmasGroup);
         store<uint8_t>(knockout_record() + kKnockoutChristmas, 1);
     } else {
@@ -110,14 +111,15 @@ void end_marker_panel(ContextPointer context, uint32_t firstSprite) {
 }
 
 // The bonus match's setup, from the knockout record's winner pair: the opponent is team 1 when the winner is team 0,
-// else team 0 (the second cell's mark byte is whatever the stack held). Clears the match record's +10 and the
+// else team 0. Clears the match record's +10 and the
 // winner's mark, sets the sides up, clears the scene switch, stores the board line, reads the player state bytes,
 // selects slot 2, sets the match mode and a 45-frame wait.
-void set_up_bonus_match(ContextPointer context, uint32_t frame, uint32_t boardLine, int16_t mode) {
-    store<uint8_t>(frame + 5, load<int8_t>(knockout_record() + kWinnerTeam) == 0 ? 1 : 0);
+void set_up_bonus_match(ContextPointer context, uint32_t boardLine, int16_t mode) {
+    TeamCell opponent{0, static_cast<int8_t>(load<int8_t>(knockout_record() + kWinnerTeam) == 0 ? 1 : 0)};
+    int8_t swapFlag;
     store<uint8_t>(load<uint32_t>(context.address + kContextMatchRecord) + kMatchRecordByte10, 0);
     store<uint8_t>(knockout_record() + kWinnerMark, 0);
-    call::match_set_up_sides(guest_ref<TeamCell>(knockout_record() + kWinnerMark), guest_ref<TeamCell>(frame + 4), frame, 0u);
+    call::match_set_up_sides(guest_ref<TeamCell>(knockout_record() + kWinnerMark), opponent, swapFlag, 0u);
     store<uint32_t>(kSceneSwitch, 0);
     call::util_store_byte_if_changed(state_record(context), boardLine);
     call::player_read_state_bytes(state_record(context));
@@ -161,7 +163,6 @@ void end_counter_bump(ContextPointer context) { advance_substate(context, 1); }
 // the end screen's assets by the date, binds asset block 28695, clears the knockout record's +8, sets bit 8 again
 // unless the winner is unattended and moves on.
 void cup_end_clock_play(ContextPointer context) {
-    const GuestFrame frame(24);   // r13, r12, pr and three words for the date
     call::screen_fade_reset();
     if (load<int8_t>(knockout_record() + kWinnerMark) == kUnattended) {
         call::snd_channel_load_sound(496u, kChannelB, 4u);
@@ -173,7 +174,7 @@ void cup_end_clock_play(ContextPointer context) {
         call::snd_play_track(34u);
         raise_settings_flags(256);
     }
-    load_end_screen_group(frame[0]);
+    load_end_screen_group();
     call::hud_bind_asset_block_28695(0u, kAssetBlock);
     store<uint16_t>(knockout_record() + kKnockoutWord8, 0);
     if (load<int8_t>(knockout_record() + kWinnerMark) != kUnattended) raise_settings_flags(256);
@@ -188,7 +189,6 @@ void cup_end_marker_panel(ContextPointer context) { end_marker_panel(context, 19
 // either goes back to the title (the winner is unattended) or sets up the winner's bonus match (board line 2, match
 // mode 14); both end with crowd cue 127.
 void cup_end_next(ContextPointer context) {
-    const GuestFrame frame(20);   // r13, r12, pr and 8 bytes: the second cell and the swap flag
     if (load<int8_t>(kPendingRequest) != 0) {
         if (static_cast<uint32_t>(call::vmu_card_sync_step(4u)) != 0) store<uint8_t>(kPendingRequest, 0);
         return;
@@ -198,7 +198,7 @@ void cup_end_next(ContextPointer context) {
     if (load<int8_t>(knockout_record() + kWinnerMark) == kUnattended)
         leave_to_title();
     else
-        set_up_bonus_match(context, frame[0], kBonusBoardLine, kModeCupBonus);
+        set_up_bonus_match(context, kBonusBoardLine, kModeCupBonus);
     call::snd_cue_cmd_12(127u);
 }
 
@@ -226,7 +226,6 @@ void session_end_fade(ContextPointer context) {
 // assets by the date, binds asset block 28695, clears the knockout record's +8, copies the {mark, team} pairs of the
 // top three teams into it (the winner twice) and moves on.
 void session_end_table(ContextPointer context) {
-    const GuestFrame frame(24);   // r13, r12, pr and three words for the date
     if (call::hud_match_setup_screen(session_record()) == 0) return;
     if (is_unattended(ranked_team_pair(0)) && is_unattended(ranked_team_pair(1)) &&
         is_unattended(ranked_team_pair(2))) {
@@ -239,7 +238,7 @@ void session_end_table(ContextPointer context) {
     call::snd_play_track(47u);
     call::asset_group_release_all(kSessionAssets);
     call::sprite_layer_clear_flags_all();
-    load_end_screen_group(frame[0]);
+    load_end_screen_group();
     call::hud_bind_asset_block_28695(0u, kAssetBlock);
     store<uint16_t>(knockout_record() + kKnockoutWord8, 0);
     const auto copy = [](uint32_t place, uint32_t mark, uint32_t team) {
@@ -262,7 +261,6 @@ void session_end_marker_panel(ContextPointer context) { end_marker_panel(context
 // 10, clears the sprite layers and either sets up the winner's bonus match (board line 10, match mode 13: a session
 // of 8 teams or more whose winner somebody plays) or goes back to the title.
 void session_end_next(ContextPointer context) {
-    const GuestFrame frame(20);   // r13, r12, pr and 8 bytes: the second cell and the swap flag
     if (load<int8_t>(kPendingRequest) != 0) {
         if (static_cast<uint32_t>(call::vmu_card_sync_step(5u)) != 0) store<uint8_t>(kPendingRequest, 0);
         return;
@@ -273,7 +271,7 @@ void session_end_next(ContextPointer context) {
     call::sprite_layer_clear_flags_all_thunk();
     if (load<int8_t>(knockout_record() + kWinnerMark) != kUnattended &&
         load<int8_t>(session_record() + kSessionTeams) >= 8)
-        set_up_bonus_match(context, frame[0], kSessionBonusBoardLine, kModeSessionBonus);
+        set_up_bonus_match(context, kSessionBonusBoardLine, kModeSessionBonus);
     else
         leave_to_title();
 }

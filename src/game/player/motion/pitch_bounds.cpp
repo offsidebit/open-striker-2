@@ -30,9 +30,6 @@ constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144, kPlayerPrevX = 1148, kPlaye
 // +84: by the self byte +88 above 3, 0 within 910 of it else 2 or 1 by the gap's sign; otherwise 1 unless the match
 // state's word +184 is above 240, then 0 beyond 3640 else 2 or 1 by the sign.
 void shot_side_by_angle(uint32_t self, uint32_t other, ContextPointer context) {
-    // r13, pr and 24 bytes of locals: the world record, `other`, the vector (dx, dz, -1) and a spare word.
-    const GuestFrame frame(32);
-    store<uint32_t>(frame[4], other);
     if (load<int8_t>(context_word(context, kCtxWorld) + kWorldLaneFlag) != 0) return;
     float z;
     if (-kGoalHalfWidth > load<float>(self + 36))
@@ -43,21 +40,12 @@ void shot_side_by_angle(uint32_t self, uint32_t other, ContextPointer context) {
         z = load<float>(self + 36);
     const uint32_t world = context_word(context, kCtxWorld);
     const float x = load<float>(self + 32);
-    store<uint32_t>(frame[0], world);
     const uint32_t ball = load<uint32_t>(world + kWorldObject);
     const float dz = z - load<float>(ball + 16);
     const float dx = x - load<float>(ball + 8);
-    store<float>(frame[8], dx);
-    store<float>(frame[12], dz);
-    store<float>(frame[16], -1.0f);
-    uint32_t angle;
-    if (0.0f > load<float>(frame[16])) {
-        constexpr float kNegativeZero = -0.0f;
-        angle = static_cast<uint16_t>(static_cast<int16_t>(call::math_atan2_fixed(load<float>(frame[8]) + kNegativeZero, load<float>(frame[12]) + kNegativeZero)));
-    } else {
-        angle = load<uint32_t>(frame[20]);
-    }
-    const int16_t gap = static_cast<int16_t>(angle - load<uint32_t>(load<uint32_t>(frame[4]) + 44));
+    constexpr float kNegativeZero = -0.0f;
+    const uint32_t angle = static_cast<uint16_t>(call::math_atan2_fixed(dx + kNegativeZero, dz + kNegativeZero));
+    const int16_t gap = static_cast<int16_t>(angle - load<uint32_t>(other + 44));
     const uint32_t magnitude = static_cast<uint32_t>(gap >= 0 ? gap : -gap) & 0xFFFF;
     uint32_t side;
     if (load<uint8_t>(self + 88) > 3) {

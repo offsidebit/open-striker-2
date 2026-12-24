@@ -83,21 +83,21 @@ void sync_state_flag_0xc5(uint32_t player, uint32_t match) {
 // Reads the x of two players into out parameters, with fixed-up values for some player kinds: the first output is 0.05
 // for one special id, and is damped by 0.3 for the "lead" ids when the other player is of kind 23; the second output
 // is damped by 0.7 for the "trail" ids when the first player is of kind 14.
-void pair_positions(uint32_t first, uint32_t second, uint32_t outFirst, uint32_t outSecond) {
-    store<float>(outFirst, load<float>(first + kVectorX));
-    store<float>(outSecond, load<float>(second + kVectorX));
+void pair_positions(uint32_t first, uint32_t second, float& outFirst, float& outSecond) {
+    outFirst = load<float>(first + kVectorX);
+    outSecond = load<float>(second + kVectorX);
     const int32_t firstId = load<int32_t>(first);
     if (firstId == kSpecialIdAlone) {
-        store<float>(outFirst, kAloneValue);
+        outFirst = kAloneValue;
     } else if (is_one_of(firstId, kLeadIds)) {
         if (load<uint8_t>(second + kTypeCode) == kLeadPartnerType) {
-            store<float>(outFirst, load<float>(outFirst) * kLeadDamping);
+            outFirst = outFirst * kLeadDamping;
         }
     }
     const int32_t secondId = load<int32_t>(second);
     if (is_one_of(secondId, kTrailIds)) {
         if (load<uint8_t>(first + kTypeCode) == kTrailPartnerType) {
-            store<float>(outSecond, load<float>(outSecond) * kTrailDamping);
+            outSecond = outSecond * kTrailDamping;
         }
     }
 }

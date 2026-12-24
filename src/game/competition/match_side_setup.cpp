@@ -92,7 +92,7 @@ void draw_random_word(uint32_t address) {
 
 }  // namespace
 
-// match_set_up_sides @0C0855FA(firstCell, secondCell, swapFlag, mode): clears the byte at `swapFlag`, seeds the
+// match_set_up_sides @0C0855FA(firstCell, secondCell, swapFlag, mode): clears `swapFlag`, seeds the
 // random generator from the clock record and decides the exchange of the cells:
 //  * both cells marked ('p'): no exchange;
 //  * neither marked: the match record's byte +8 becomes 1 and the cells are exchanged when the first mark is greater;
@@ -101,12 +101,12 @@ void draw_random_word(uint32_t address) {
 // The flag byte (1 for an exchange) is read back to exchange them. Then the record's flag byte (+35) is set to 255,
 // the switch word and both per-side words cleared, each side set up (followed by match_slot_transition_apply with
 // the flag byte for side 0 and 0 for side 1, and the side's unmarked byte), and the random words drawn.
-void match_set_up_sides(TeamCell& first, TeamCell& second, uint32_t swapFlag, uint32_t mode,
+void match_set_up_sides(TeamCell& first, TeamCell& second, int8_t& swapFlag, uint32_t mode,
                         ContextPointer context) {
     const uint32_t matchRecord = context.address + kContextMatchRecord;
     const int8_t modeByte = static_cast<int8_t>(mode);
     TeamCell firstCell = first, secondCell = second;
-    store<uint8_t>(swapFlag, 0);
+    swapFlag = 0;
     call::rand_seed(load<uint32_t>(load<uint32_t>(context.address + kContextClock) + kClockSeed));
 
     if (!(marked(firstCell) && marked(secondCell))) {
@@ -124,10 +124,10 @@ void match_set_up_sides(TeamCell& first, TeamCell& second, uint32_t swapFlag, ui
             }
             exchange = marked(testSecond ? secondCell : firstCell);
         }
-        if (exchange) store<uint8_t>(swapFlag, 1);
+        if (exchange) swapFlag = 1;
     }
     const uint32_t record = load<uint32_t>(matchRecord);  // read before the exchange, as the original does
-    if (load<int8_t>(swapFlag) != 0) std::swap(firstCell, secondCell);
+    if (swapFlag != 0) std::swap(firstCell, secondCell);
 
     store<uint8_t>(record + kRecordFlag, 255);
     store<uint32_t>(kSwitchWord, 0);
@@ -135,7 +135,7 @@ void match_set_up_sides(TeamCell& first, TeamCell& second, uint32_t swapFlag, ui
     store<uint32_t>(load<uint32_t>(matchRecord) + kRecordSecondWord, 0);
 
     set_up_side(matchRecord, 0, firstCell, secondCell, kRecordFirstWord);
-    call::match_slot_transition_apply(0u, signed_byte(swapFlag));
+    call::match_slot_transition_apply(0u, static_cast<uint32_t>(static_cast<int32_t>(swapFlag)));
     store<uint8_t>(load<uint32_t>(matchRecord) + kRecordFirstUnmarked, marked(firstCell) ? 0 : 1);
 
     set_up_side(matchRecord, 1, secondCell, firstCell, kRecordSecondWord);

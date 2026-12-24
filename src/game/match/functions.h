@@ -667,8 +667,8 @@ inline constexpr GameFunction<0x0C10FA20, game::match::option_row_change> menu_o
 // options.cpp
 namespace vs2::game::match {
 int32_t set_option_handle(uint32_t handle);
-int32_t read_config_flag(uint32_t out);
-int32_t read_language(uint32_t out);
+int32_t read_config_flag(int32_t& out);
+int32_t read_language(int32_t& out);
 void pack_option_flags();
 }  // namespace vs2::game::match
 namespace vs2::game::call {

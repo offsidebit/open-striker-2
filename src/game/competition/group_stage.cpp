@@ -284,7 +284,8 @@ void prepare_group_match(uint32_t record, ContextPointer context) {
     store<uint8_t>(load<uint32_t>(context.address + kContextOptions) + kOptionsByte11, 0);
     const uint32_t cells = record + kCells;
     call::match_set_up_sides(guest_ref<TeamCell>(cells + static_cast<uint32_t>(kCellSize * firstCell)),
-                             guest_ref<TeamCell>(cells + static_cast<uint32_t>(kCellSize * secondCell)), record + kSidesSwapped,
+                             guest_ref<TeamCell>(cells + static_cast<uint32_t>(kCellSize * secondCell)),
+                             guest_ref<int8_t>(record + kSidesSwapped),
                     static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(record + kMatchMode))));
     call::player_clear_listed_flags();
 

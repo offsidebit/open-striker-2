@@ -160,7 +160,7 @@ inline constexpr GameFunction<0x0C085E68, game::competition::match_intro_screen_
 
 // match_side_setup.cpp
 namespace vs2::game::competition {
-void match_set_up_sides(TeamCell& firstCell, TeamCell& secondCell, uint32_t swapFlag, uint32_t mode,
+void match_set_up_sides(TeamCell& firstCell, TeamCell& secondCell, int8_t& swapFlag, uint32_t mode,
                         ContextPointer context);
 }  // namespace vs2::game::competition
 namespace vs2::game::call {

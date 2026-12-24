@@ -126,7 +126,7 @@ namespace vs2::game::math {
 uint32_t point_in_view_band(uint32_t heading, ContextPointer context, float targetX, float targetZ, float viewerX,
                             float viewerZ, float near, float far, float side);
 uint32_t segments_cross(float ax, float az, float bx, float bz, float cx, float cz, float dx, float dz);
-uint32_t point_in_front_band(uint32_t target, uint32_t viewer, uint32_t heading, ContextPointer context, float near,
+uint32_t point_in_front_band(PointXZ& target, PointXZ& viewer, uint32_t heading, ContextPointer context, float near,
                              float far, float side);
 }  // namespace vs2::game::math
 namespace vs2::game::call {

@@ -9,7 +9,7 @@
 
 namespace vs2::game::player {
 
-// Writes the serve point of `player` to `*x`, `*z` and returns 1, or returns 0 without a point. With the own team's
+// Writes the serve point of `player` to `x`, `z` and returns 1, or returns 0 without a point. With the own team's
 // mode (+60 beyond the line team +72 x 26.25, else +61) at 2 for the holder's x (the player of state +80) or the
 // world value +14692: the point 1 unit from the other team's player +820 in the AI record's direction +132. With
 // mode 3 for the line +76 x 26.25: the point at x = team +76 x 51.875 and z = the team's float +64 + 4 * (byte +58
@@ -18,7 +18,7 @@ namespace vs2::game::player {
 // team and the own team's mode for the holder's x is 3: 1 unit from the one of the other team's players +824,
 // +828, +832 that the AI value +252 ranks (the first when both others are above it, else the second when the third
 // is above it, else the third).
-int32_t polar_candidate_scan(uint32_t player, uint32_t x, uint32_t z, ContextPointer context) {
+int32_t polar_candidate_scan(uint32_t player, float& x, float& z, ContextPointer context) {
     constexpr uint32_t kCtxWorld = 4, kCtxState = 8, kCtxTeams = 76, kCtxPlayers = 196;
     constexpr uint32_t kStateHolder = 80, kWorldValueA = 14692, kWorldValueB = 14696, kWorldBall = 14488;
     constexpr uint32_t kBallX = 8, kPlayerTeam = 14, kPlayerOtherTeam = 15, kPlayerX = 1136, kPlayerZ = 1144;
@@ -52,8 +52,8 @@ int32_t polar_candidate_scan(uint32_t player, uint32_t x, uint32_t z, ContextPoi
                   load<float>(target + kPlayerZ), 1.0f);
     };
     const auto finish = [&] {
-        store<float>(x, xKept);
-        store<float>(z, zKept);
+        x = xKept;
+        z = zKept;
         return 1;
     };
 

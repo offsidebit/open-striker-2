@@ -49,16 +49,15 @@ constexpr uint32_t kNodeScale = 32, kNodeChild = 44, kNodeSibling = 48;
 
 uint32_t store_queue_form(uint32_t pointer) { return (pointer & kOffsetMask) | kStoreQueueBase; }
 
-// The entries' common part: saves the registers in the original's frame layout, swaps the list pointers into the
+// The entries' common part: saves the registers, swaps the list pointers into the
 // state block, walks the tree from `root`, then runs the epilogue (0C045AF4).
 void draw_tree(uint32_t root) {
     vector_unit::require_single_moves("model tree drawing entered with FPSCR.SZ=1");
     Sh4Ctx& cpu = g_cpu;
-    GuestFrame frame(52);   // fr15..fr12, r14..r8, pr, gbr (pushed in that order)
-    for (uint32_t i = 0; i < 4; ++i) bus::store<uint32_t>(frame[48 - 4 * i], cpu.fr.u[15 - i]);
-    for (uint32_t i = 0; i < 7; ++i) bus::store<uint32_t>(frame[32 - 4 * i], cpu.r[14 - i]);
-    bus::store<uint32_t>(frame[4], cpu.pr);
-    bus::store<uint32_t>(frame[0], cpu.gbr);
+    uint32_t savedFloats[4], savedRegisters[7];   // fr12..fr15, r8..r14
+    for (uint32_t i = 0; i < 4; ++i) savedFloats[i] = cpu.fr.u[12 + i];
+    for (uint32_t i = 0; i < 7; ++i) savedRegisters[i] = cpu.r[8 + i];
+    const uint32_t savedPr = cpu.pr, savedGbr = cpu.gbr;
 
     const uint32_t lists = bus::load<uint32_t>(kListAddresses);
     const uint32_t list0 = store_queue_form(bus::load<uint32_t>(lists + kList0));
@@ -88,14 +87,14 @@ void draw_tree(uint32_t root) {
     const uint32_t word0 = bus::load<uint32_t>(lists_now + kList0);
     const uint32_t word2 = bus::load<uint32_t>(lists_now + kList2);
     const uint32_t word4 = bus::load<uint32_t>(lists_now + kList4);
-    cpu.gbr = bus::load<uint32_t>(frame[0]);
+    cpu.gbr = savedGbr;
     bus::store<uint32_t>(lists_now + kList0, (word0 & kKeep) | (state0 & kOffsetMask));
     bus::store<uint32_t>(lists_now + kList2, (word2 & kKeep) | (state2 & kOffsetMask));
     bus::store<uint32_t>(lists_now + kList4, (word4 & kKeep) | (state4 & kOffsetMask));
     bus::store<float>(kModelScale, 1.0f);
-    cpu.pr = bus::load<uint32_t>(frame[4]);
-    for (uint32_t i = 0; i < 7; ++i) cpu.r[8 + i] = bus::load<uint32_t>(frame[8 + 4 * i]);
-    for (uint32_t i = 0; i < 4; ++i) cpu.fr.u[12 + i] = bus::load<uint32_t>(frame[36 + 4 * i]);
+    cpu.pr = savedPr;
+    for (uint32_t i = 0; i < 7; ++i) cpu.r[8 + i] = savedRegisters[i];
+    for (uint32_t i = 0; i < 4; ++i) cpu.fr.u[12 + i] = savedFloats[i];
 }
 
 void push(Sh4Ctx& cpu, uint32_t value) {

@@ -13,6 +13,7 @@
 #include "gfx/functions.h"
 #include "gfx/native_mesh.h"
 #include "guest.h"
+#include "math/vector.h"
 #include "libc/runtime.h"
 #include "match/functions.h"
 #include "match_record.h"
@@ -161,14 +162,13 @@ void build_net_edges(ContextPointer context, uint32_t net, float offset_x, float
     constexpr uint32_t kSteps = 33, kLeadSteps = 3;
     constexpr uint32_t kRowSize = 24, kSecondTable = 33 * kRowSize;
 
-    // Locals of the original frame (above its 44 bytes of saved registers).
-    constexpr uint32_t kFirstPoint = 0, kSecondPoint = 12;  // three floats each, gfx_triangle_normal_offsets's outputs
-    constexpr uint32_t kView = 24;  // three floats
-    constexpr uint32_t kLagOffset = 36;  // u32: byte offset of the lagging point
-    constexpr uint32_t kLagZ = 40;  // float
-    constexpr uint32_t kSavedWorld = 44;  // u32
-    constexpr uint32_t kTable = 48;  // 2 x 33 rows of 24 bytes
-    GuestFrame frame(1676);  // r8..r13, fr12..fr15, pr and 1632 bytes of locals
+    const GuestFrame frame(2 * kSecondTable);   // the two tables, for the functions that finish them
+    const uint32_t table = frame[0];
+    const auto put_point = [](uint32_t at, const math::Vec3& point) {
+        store<float>(at, point.x);
+        store<float>(at + 4, point.y);
+        store<float>(at + 8, point.z);
+    };
 
     if (load<uint32_t>(kNetsActive) == 0) return;
 
@@ -183,52 +183,42 @@ void build_net_edges(ContextPointer context, uint32_t net, float offset_x, float
     store<float>(chain + 4, -offset_y);
     store<float>(chain + 8, -offset_z);
 
-    store<float>(frame[kLagZ], 0.0f);
     const uint32_t world = load<uint32_t>(context.address + 4);
     const uint32_t camera = load<uint32_t>(context.address + kCamera);
-    store<uint32_t>(frame[kSavedWorld], world);
     const uint32_t ball = load<uint32_t>(world + kWorldCurrentBall);
-    store<float>(frame[kView], load<float>(camera) - load<float>(ball + 8));
-    store<float>(frame[kView + 4], load<float>(camera + 4) - load<float>(ball + 12));
-    store<float>(frame[kView + 8], load<float>(camera + 8) - load<float>(ball + 16));
+    const float view_x = load<float>(camera) - load<float>(ball + 8);
+    const float view_y = load<float>(camera + 4) - load<float>(ball + 12);
+    const float view_z = load<float>(camera + 8) - load<float>(ball + 16);
 
-    float lag_x = 0.0f, lag_y = 0.0f;
+    float lag_x = 0.0f, lag_y = 0.0f, lag_z = 0.0f;
     for (uint32_t step = 0; step < kSteps; ++step) {
-        const float view_x = load<float>(frame[kView]);
-        const float view_y = load<float>(frame[kView + 4]);
-        const float view_z = load<float>(frame[kView + 8]);
+        math::Vec3 first, second;
         if (step < kLeadSteps) {
             const float head_x = load<float>(chain), head_y = load<float>(chain + 4), head_z = load<float>(chain + 8);
-            call::gfx_triangle_normal_offsets(frame[kFirstPoint], frame[kFirstPoint + 4], frame[kFirstPoint + 8],
-                                              frame[kSecondPoint], 0.0f, 0.0f, 0.0f, view_x, view_y, view_z, -head_x,
-                                              -head_y, -head_z, extra, frame[kSecondPoint + 4],
-                                              frame[kSecondPoint + 8]);
+            call::gfx_triangle_normal_offsets(first.x, first.y, first.z,
+                                              second.x, 0.0f, 0.0f, 0.0f, view_x, view_y, view_z, -head_x,
+                                              -head_y, -head_z, extra, second.y, second.z);
         } else {
             const uint32_t lag_offset = kPointSize * (step - kLeadSteps);
-            store<uint32_t>(frame[kLagOffset], lag_offset);
             const uint32_t point = chain + lag_offset;
-            call::gfx_triangle_normal_offsets(frame[kFirstPoint], frame[kFirstPoint + 4], frame[kFirstPoint + 8],
-                                              frame[kSecondPoint], load<float>(point), load<float>(point + 4),
+            call::gfx_triangle_normal_offsets(first.x, first.y, first.z,
+                                              second.x, load<float>(point), load<float>(point + 4),
                                               load<float>(point + 8), view_x, view_y, view_z, lag_x, lag_y,
-                                              load<float>(frame[kLagZ]), extra, frame[kSecondPoint + 4],
-                                              frame[kSecondPoint + 8]);
+                                              lag_z, extra, second.y, second.z);
         }
         if (step >= kLeadSteps) {
             // The point just used becomes the lagging one of the next step.
-            const uint32_t point = chain + load<uint32_t>(frame[kLagOffset]);
+            const uint32_t point = chain + kPointSize * (step - kLeadSteps);
             lag_y = load<float>(point + 4);
-            store<uint32_t>(frame[kLagZ], load<uint32_t>(point + 8));
+            lag_z = load<float>(point + 8);
             lag_x = load<float>(point);
         }
-        // Both results are copied as raw words (fmov.s keeps every bit).
-        const uint32_t row = frame[kTable] + kRowSize * step;
-        for (uint32_t i = 0; i < 12; i += 4) store<uint32_t>(row + i, load<uint32_t>(frame[kFirstPoint] + i));
-        for (uint32_t i = 0; i < 12; i += 4) {
-            store<uint32_t>(row + kSecondTable + i, load<uint32_t>(frame[kSecondPoint] + i));
-        }
+        const uint32_t row = table + kRowSize * step;
+        put_point(row, first);
+        put_point(row + kSecondTable, second);
     }
-    call::goal_net_compute_normals(frame[kTable]);
-    call::engine_load_vertex_sets(frame[kTable]);
+    call::goal_net_compute_normals(table);
+    call::engine_load_vertex_sets(table);
 }
 
 // goal_net_check_entry: during the replay of a goal, drives the net effect of the current effect record (the

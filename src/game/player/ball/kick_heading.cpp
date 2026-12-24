@@ -27,11 +27,7 @@ constexpr uint32_t kSampleX = 8, kSampleZ = 16;
 // The kicking point is the player's position, moved half a unit along the facing (+0x2C, plus a half turn) while the
 // owner record's action byte +0x2FE is 1 or 26.
 // The heading is computed twice, through the angle routine the context's first word points to, as the original does.
-// The original keeps the offset as a 3-vector (dx, dz, -1) and only calls the routine when its third component is
-// negative - always; the other path would take an uninitialised frame word, mirrored here.
 int32_t ball_travel_aligned(uint32_t player, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 56;       // return address and 52 bytes of locals
-    constexpr uint32_t kUnsetFrameWord = 40;   // frame word never written by the original
     constexpr uint32_t kStateSide = 0xCC, kTouchFrames = 0xA0;
     constexpr uint32_t kPlayerSide = 0x0C, kPlayerFacing = 0x2C, kPlayerX = 0x470, kPlayerZ = 0x478;
     constexpr uint32_t kOwnerAction = 0x2FE;
@@ -40,9 +36,7 @@ int32_t ball_travel_aligned(uint32_t player, ContextPointer context) {
     constexpr uint32_t kHalfTurn = 0x8000, kAngleMask = 0xFFFF;
     constexpr int32_t kQuarterTurn = 16383;
     const float kFootReach = 0.5f;
-    const float kThirdComponent = -1.0f;
 
-    const GuestFrame frame(kFrameBytes);
     const uint32_t side = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerSide)));
     if (load<uint32_t>(load<uint32_t>(context.address + kCtxState) + kStateSide) != side) return 0;
     const uint32_t touch = load<uint32_t>(context.address + kCtxTouch);
@@ -65,10 +59,7 @@ int32_t ball_travel_aligned(uint32_t player, ContextPointer context) {
     const float dx = load<float>(ball + kSampleX) - x;
     // (The original adds -0.0 to both before the call, which leaves them unchanged.)
     const auto heading_to_ball = [&]() -> uint32_t {
-        if (0.0f > kThirdComponent) {
-            return static_cast<uint16_t>(call::math_atan2_fixed(dx, dz));
-        }
-        return load<uint32_t>(frame[kUnsetFrameWord]);
+        return static_cast<uint16_t>(call::math_atan2_fixed(dx, dz));
     };
     const auto ball_heading = [&]() -> uint32_t {
         const uint32_t now = load<uint32_t>(load<uint32_t>(context.address + kCtxWorld) + kWorldBallNow);

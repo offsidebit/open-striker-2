@@ -27,11 +27,6 @@ constexpr uint32_t kMaskWithField = 512, kSlotWithField = 21;
 constexpr uint32_t kMaskWithoutField = 8192, kSlotWithoutField = 20;
 constexpr int32_t kQuarterTurn = 16383;
 
-// r8..r13, pr and 80 bytes of locals. The direction helper the original inlines falls back on a frame word it never
-// writes (the word after each 3-vector).
-constexpr uint32_t kFrameBytes = 108;
-constexpr uint32_t kStaleAfterOtherVector = 20, kStaleAfterPlayerVector = 36;
-
 struct Point {
     float x, z;
 };
@@ -61,24 +56,17 @@ Point probed_displacement(uint32_t who, uint32_t probe, ContextPointer context) 
 // ai_pair_probed_headings_close @0C06511A: 1 when the probed movement of `other` and that of `player` point within a
 // quarter turn of each other, else 0. (The original also copies the ball's position into an unused frame block.)
 int32_t pair_probed_headings_close(uint32_t player, uint32_t other, ContextPointer context) {
-    GuestFrame frame(kFrameBytes);
     const uint32_t probe = load<uint32_t>(context.address + kCtxProbe);
     const Point own = probed_displacement(player, probe, context);
     const Point theirs = probed_displacement(other, probe, context);
 
-    // The inlined direction helper of the original works on the 3-vectors (x, z, -1); it asks the context's angle
-    // routine (word +0) only when the third component is negative, which it always is.
-    const float third = -1.0f;
-    const auto heading = [&](const Point& v, uint32_t staleWord) -> uint32_t {
-        if (0.0f > third) {
-            return static_cast<uint16_t>(call::math_atan2_fixed(v.x + -0.0f, v.z + -0.0f));
-        }
-        return load<uint32_t>(frame[staleWord]);
+    const auto heading = [](const Point& v) -> uint32_t {
+        return static_cast<uint16_t>(call::math_atan2_fixed(v.x + -0.0f, v.z + -0.0f));
     };
     // The other's heading is computed first.
     const auto difference = [&] {
-        const uint32_t theirHeading = heading(theirs, kStaleAfterOtherVector);
-        return static_cast<int16_t>(theirHeading - heading(own, kStaleAfterPlayerVector));
+        const uint32_t theirHeading = heading(theirs);
+        return static_cast<int16_t>(theirHeading - heading(own));
     };
     // The inlined absolute value evaluates the difference twice.
     const int32_t magnitude = difference() >= 0 ? difference() : -difference();

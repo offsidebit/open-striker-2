@@ -43,10 +43,6 @@ constexpr float kLabelDepth = 0x1.02ddfcp-9f;      // 0.001975 (0x3B016EFE)
 constexpr float kOutcomeDepth = 0x1.023638p-9f;    // 0.00197 (0x3B011B1C)
 constexpr int32_t kStripColumn = 8, kNumberColumn = 3;
 
-// Locals of the original frame: the positions it fills are read back from there (a position that no team has keeps
-// what the stack held).
-constexpr uint32_t kTeamByPosition = 100, kCodeByPosition = 104;
-constexpr uint32_t kFrameBytes = 156;              // r8..r13, fr12..fr15, pr, MACL and 108 bytes of locals
 
 // A unit position to its grid cell, as the original rounds it: truncated, then divided by 8 towards zero.
 int32_t to_cell(float units) { return static_cast<int32_t>(op_ftrc(units)) / 8; }
@@ -75,7 +71,6 @@ void draw_team_icon(int32_t column, int32_t row, int32_t team) {
 void draw_group_table(uint32_t record, int32_t cellBase, int32_t column, int32_t row) {
     const SavedCalleeSavedFloats savedFloats;   // the original saves and restores fr12..fr15 and MACL
     const SavedMacl savedMacl;
-    const GuestFrame frame(kFrameBytes);
     const float left = static_cast<float>(column) * kUnit;
     const float top = static_cast<float>(row) * kUnit;
 
@@ -84,16 +79,15 @@ void draw_group_table(uint32_t record, int32_t cellBase, int32_t column, int32_t
     const int32_t codes[kTeams] = {load<int8_t>(cells + 1), load<int8_t>(cells + 3), load<int8_t>(cells + 5),
                                    load<int8_t>(cells + 7)};
     uint32_t schedules[kTeams];
+    int8_t teamByPosition[kTeams] = {};
     for (int32_t team = 0; team < kTeams; ++team) {
         schedules[team] = kSchedules + u(multiply_s16(kScheduleBytes, u(codes[team])));
-        const uint32_t position = u(load<int8_t>(schedules[team] + kGroupPosition));
-        store<int8_t>(frame[kCodeByPosition] + position, static_cast<int8_t>(codes[team]));
     }
     for (int32_t team = 0; team < kTeams; ++team) {
         const uint32_t position = u(load<int8_t>(schedules[team] + kGroupPosition));
-        store<int8_t>(frame[kTeamByPosition] + position, static_cast<int8_t>(team));
+        if (position < kTeams) teamByPosition[position] = static_cast<int8_t>(team);
     }
-    const auto team_at = [&](int32_t position) { return load<int8_t>(frame[kTeamByPosition] + u(position)); };
+    const auto team_at = [&](int32_t position) -> int32_t { return teamByPosition[position]; };
 
     // The header.
     const float headerY = top + kHeaderY;

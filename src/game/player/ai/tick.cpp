@@ -125,7 +125,6 @@ void ai_update_request(uint32_t request, uint32_t player, ContextPointer context
 void ai_serve_request(uint32_t request, uint32_t player, ContextPointer context) {
     constexpr uint32_t kBallSlot = 0x7E;           // s8 in the ball record: player number, -2 for none
     constexpr uint32_t kBallPasses = 0xA0;         // word in the ball record
-    constexpr uint32_t kBallSlotBase = 0x58;       // address of this field (ball record +0x58) is kept in a local
     constexpr int32_t kNoPlayer = -2;
     constexpr uint8_t kTrackFlag = 0x80;
     constexpr uint32_t kStateCode = 0x00, kStatePhase = 0x04, kStateHold = 0x98;  // words in the match state
@@ -139,37 +138,33 @@ void ai_serve_request(uint32_t request, uint32_t player, ContextPointer context)
     constexpr uint32_t kAiPointX = 0x240, kAiPointZ = 0x244;  // the point picked by player_ai_pick_target_point
     constexpr uint32_t kAiPointKind = 0x24C;        // s8: kind of the picked point
     constexpr uint32_t kAiKind = 0xA8;              // byte: copy of the kind
-    constexpr uint32_t kAiPointRef = 0xAC;          // word: address of the point (the local pair below)
+    constexpr uint32_t kAiPointRef = 0xAC;          // word: the original leaves the address of its local (x, z) here
     constexpr int32_t kKindSetTarget = 6;           // kinds from 6 up set the target directly
     constexpr int32_t kKindRequest2 = 8;
     constexpr uint32_t kHeadingLimit = 0x4FFF;
     constexpr int32_t kPassesSameSide = 2, kPassesOtherSide = 4;
     constexpr uint32_t kModeSet = 0, kModeMove = 4;
     constexpr uint32_t kTrackFlagArg = 0, kMoveFlagArg = 1;
-    constexpr uint32_t kSavedBytes = 28;            // six saved registers and the return address
-    constexpr uint32_t kLocalBytes = 16;            // x, z, the slot player's side, the ball field address
-    constexpr uint32_t kLocalX = 0, kLocalZ = 4, kLocalSide = 8, kLocalBallField = 12;
+    constexpr uint32_t kOriginalFrame = 44;         // bytes of stack the original takes
 
     const PlayerRecord self(player);
     const MatchContext ctx(context);
-    const GuestFrame frame(kSavedBytes + kLocalBytes);
+    float x = 0.0f, z = 0.0f;
     const uint32_t ballRecord = load<uint32_t>(context.address + layout::kCtxBallRecord);
     const uint32_t ai = self.ai();
     const TeamRecord team(ctx.team(self.side()));
-    store<uint32_t>(frame[kLocalBallField], ballRecord + kBallSlotBase);
     const int8_t ballSlot = load<int8_t>(ballRecord + kBallSlot);
     const int32_t passes = ballSlot == kNoPlayer ? 0 : static_cast<int32_t>(load<uint32_t>(ballRecord + kBallPasses));
     const int32_t ballSide = ballSlot == kNoPlayer ? kNoPlayer : load<int8_t>(ctx.player(ballSlot) + 0x0E);
-    store<int32_t>(frame[kLocalSide], ballSide);
 
     if ((self.flags_0x53() & kTrackFlag) != 0) {
         const uint32_t state = ctx.state();
         if (load<uint32_t>(state + kStateCode) == 0 &&
             static_cast<int32_t>(load<uint32_t>(state + kStatePhase)) != kPhaseExcluded &&
             team.slot_0x308() != static_cast<uint32_t>(self.team_slot()) && load<uint32_t>(state + kStateHold) == 0 &&
-            static_cast<int8_t>(static_cast<uint32_t>(call::ai_polar_candidate_scan(player, frame[kLocalX], frame[kLocalZ]))) != 0) {
+            static_cast<int8_t>(static_cast<uint32_t>(call::ai_polar_candidate_scan(player, x, z))) != 0) {
             call::player_move_to(ai, kModeMove, load<uint32_t>(ai + kAiValue), kTrackFlagArg,
-                            load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]));
+                            x, z);
             store<uint8_t>(request, kRequestHandled);
         }
     }
@@ -192,10 +187,10 @@ void ai_serve_request(uint32_t request, uint32_t player, ContextPointer context)
         return;
     }
     if (load<uint8_t>(ai + kAiForced) == 1) {
-        store<float>(frame[kLocalX], load<float>(ai + kAiForcedX));
-        store<float>(frame[kLocalZ], load<float>(ai + kAiForcedZ));
-        call::player_set_target_pos(ai, kModeSet, load<uint32_t>(ai + kAiValue), load<float>(frame[kLocalX]),
-                        load<float>(frame[kLocalZ]));
+        x = load<float>(ai + kAiForcedX);
+        z = load<float>(ai + kAiForcedZ);
+        call::player_set_target_pos(ai, kModeSet, load<uint32_t>(ai + kAiValue), x,
+                        z);
         return;
     }
 
@@ -216,10 +211,10 @@ void ai_serve_request(uint32_t request, uint32_t player, ContextPointer context)
                                   static_cast<uint32_t>(load<int16_t>(ai + kAiHeading)) - ownHeading));
         }
         if (static_cast<int32_t>(difference & 0xFFFF) > static_cast<int32_t>(kHeadingLimit)) {
-            const bool sameSide = load<int32_t>(frame[kLocalSide]) == self.side();
+            const bool sameSide = ballSide == self.side();
             if (sameSide && !(passes > kPassesSameSide)) {
                 pickPoint = false;
-            } else if (!(load<int32_t>(frame[kLocalSide]) == self.side()) && !(passes > kPassesOtherSide)) {
+            } else if (!(ballSide == self.side()) && !(passes > kPassesOtherSide)) {
                 pickPoint = false;
             }
         }
@@ -230,26 +225,26 @@ void ai_serve_request(uint32_t request, uint32_t player, ContextPointer context)
     }
 
     call::player_ai_pick_target_point(player);
-    store<float>(frame[kLocalX], load<float>(ai + kAiPointX));
-    store<float>(frame[kLocalZ], load<float>(ai + kAiPointZ));
+    x = load<float>(ai + kAiPointX);
+    z = load<float>(ai + kAiPointZ);
     const int8_t kind = load<int8_t>(ai + kAiPointKind);
     store<int8_t>(ai + kAiKind, kind);
     const int32_t kindValue = static_cast<uint8_t>(kind);
-    store<uint32_t>(ai + kAiPointRef, frame[kLocalX]);
+    store<uint32_t>(ai + kAiPointRef, (g_cpu.r[15] - kOriginalFrame) & ~3u);
     if (kindValue >= kKindSetTarget && static_cast<int32_t>(load<uint32_t>(ctx.state() + kStateTarget)) != kNoPlayer) {
-        call::player_set_target_pos(ai, kModeSet, self.word_0x2c() & 0xFFFF, load<float>(frame[kLocalX]),
-                        load<float>(frame[kLocalZ]));
+        call::player_set_target_pos(ai, kModeSet, self.word_0x2c() & 0xFFFF, x,
+                        z);
         return;
     }
     if (load<uint8_t>(request) == 1) {
-        call::player_set_target_pos(ai, kModeSet, load<uint32_t>(ai + kAiValue), load<float>(frame[kLocalX]),
-                        load<float>(frame[kLocalZ]));
+        call::player_set_target_pos(ai, kModeSet, load<uint32_t>(ai + kAiValue), x,
+                        z);
         return;
     }
     // Kind 8 moves in mode 4 unless the request is 2; every other kind moves in mode 0.
     const uint32_t mode = kindValue == kKindRequest2 && load<uint8_t>(request) != 2 ? kModeMove : kModeSet;
-    call::player_move_to(ai, mode, load<uint32_t>(ai + kAiValue), kMoveFlagArg, load<float>(frame[kLocalX]),
-                    load<float>(frame[kLocalZ]));
+    call::player_move_to(ai, mode, load<uint32_t>(ai + kAiValue), kMoveFlagArg, x,
+                    z);
 }
 
 // Request 8, second variant (0C0DAEE4): sets or moves the AI record towards a point. While the match flag (context

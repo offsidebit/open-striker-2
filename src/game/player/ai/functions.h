@@ -1301,7 +1301,7 @@ inline constexpr GameFunction<0x0C0E3622, game::player::ai_turn_heading> ai_turn
 
 // serve_candidate.cpp
 namespace vs2::game::player {
-int32_t polar_candidate_scan(uint32_t player, uint32_t x, uint32_t z, ContextPointer context);
+int32_t polar_candidate_scan(uint32_t player, float& x, float& z, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0BC828, game::player::polar_candidate_scan> ai_polar_candidate_scan{};
@@ -1414,7 +1414,7 @@ inline constexpr GameFunction<0x0C08F01A, game::player::tick_ai_slots> ai_tick_s
 // state.cpp
 namespace vs2::game::player {
 void sync_state_flag_0xc5(uint32_t player, uint32_t match);
-void pair_positions(uint32_t first, uint32_t second, uint32_t outFirst, uint32_t outSecond);
+void pair_positions(uint32_t first, uint32_t second, float& outFirst, float& outSecond);
 int32_t pair_metric(uint32_t player, uint32_t pairIndex, float& out);
 void lookup_triple(uint32_t player, uint32_t other);
 bool motion_flag(uint32_t player);

@@ -397,7 +397,7 @@ uint32_t table_screen(uint32_t record, ContextPointer context) {
         call::match_init_slot_record(1u);
         store<uint8_t>(load<uint32_t>(ctx + kPadObject) + 11, 0);
         call::match_set_up_sides(guest_ref<competition::TeamCell>(record + kMarks + 2 * static_cast<uint32_t>(first_team)),
-                  guest_ref<competition::TeamCell>(record + kMarks + 2 * static_cast<uint32_t>(second)), record + kSwap,
+                  guest_ref<competition::TeamCell>(record + kMarks + 2 * static_cast<uint32_t>(second)), guest_ref<int8_t>(record + kSwap),
                   static_cast<uint32_t>(byte_at(record + kFlag14)));
         call::player_clear_listed_flags();
         uint32_t first_bytes = record + kPlayerBytes + static_cast<uint32_t>(first_team * static_cast<int32_t>(kPlayerRow));

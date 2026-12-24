@@ -78,8 +78,9 @@ void read_slot_pairs_alt(uint32_t record, TeamCell& first, TeamCell& second) {
 // competition_start_slot_pairs @0C086032(entry): the side recorded in the context's +12 record (signed byte +10) gets the pair
 // (0, entry byte +1) and the other side the pair (112, the entry's byte at +2 + signed byte +0), both written to a
 // local array of two pairs. Then both side slot records are initialised, the entry's first byte is stored at +11 of
-// the +12 record, the listed flags are cleared and match_set_up_sides gets the two pairs (and, as a third argument, the
-// local word before them) with the side index.
+// the +12 record, the listed flags are cleared and match_set_up_sides gets the two pairs with the side index.
+// The side is 0 or 1 when the game calls it (the opening of the one-player cup); for any other value the original
+// would write outside its two pairs.
 void start_slot_pairs(uint32_t entry, ContextPointer context) {
     constexpr uint32_t kContextSlotsRecord = 12;  // context word: record with the side (+10) and mode (+11)
     constexpr uint32_t kRecordSide = 10, kRecordMode = 11;
@@ -87,7 +88,7 @@ void start_slot_pairs(uint32_t entry, ContextPointer context) {
     constexpr int8_t kOtherPairCode = 112;
     constexpr uint32_t kSideCount = 2;
 
-    const GuestFrame swapFlag(4);
+    int8_t swapFlag;
     TeamCell cells[kSideCount];
     const int32_t side = load<int8_t>(load<uint32_t>(context.address + kContextSlotsRecord) + kRecordSide);
     cells[side & 1] = {0, load<int8_t>(entry + kEntryByte)};
@@ -97,7 +98,7 @@ void start_slot_pairs(uint32_t entry, ContextPointer context) {
     const uint32_t record = load<uint32_t>(context.address + kContextSlotsRecord);
     store<uint8_t>(record + kRecordMode, static_cast<uint8_t>(load<int8_t>(entry + kEntryMode)));
     call::player_clear_listed_flags();
-    call::match_set_up_sides(cells[0], cells[1], swapFlag[0], static_cast<uint32_t>(side));
+    call::match_set_up_sides(cells[0], cells[1], swapFlag, static_cast<uint32_t>(side));
 }
 
 // competition_start_round_match @0C087E2C(record): starts a match of a knockout round. The round's two pairs
@@ -129,7 +130,7 @@ void start_round_match(uint32_t record, ContextPointer context) {
         if (firstPair.team == load<int8_t>(team)) firstTeam = static_cast<int32_t>(cell);
         if (secondPair.team == load<int8_t>(team)) secondTeam = static_cast<int32_t>(cell);
     }
-    call::match_set_up_sides(firstPair, secondPair, record + kRecordSwap,
+    call::match_set_up_sides(firstPair, secondPair, guest_ref<int8_t>(record + kRecordSwap),
                     static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(record + kRecordMode))));
     call::player_clear_listed_flags();
     if (firstTeam == kNotFound || secondTeam == kNotFound) return;

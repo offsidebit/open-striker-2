@@ -192,3 +192,19 @@ code, with and without `VS2_CHECK_REWRITES=1` (under the checker the drawing rou
 queues): `g_ram` wraps, so a mistake is otherwise silent.
 
 What is left on `bus::` is the list of what still talks to the console's devices.
+
+## Stack frames in game memory (2026-12-25)
+
+26 more files keep their locals in ordinary variables; their callees take references instead of addresses. 41 files still
+have a `GuestFrame`: mostly blocks of bytes for the card, the flash memory and the SDK's start-up, and structures several
+functions fill in (the AI's action and target records, the replay camera).
+
+- `ai_serve_request` stores the address of a local in the AI record (+0xAC). A build storing a wrong address there gives
+  the same 235,917 pictures, so nothing in those sessions reads through it; the value is kept, it is part of the record.
+- The sprite layer's four position look-ups were already emptied in the shipped game: their rewrites do nothing now.
+- `competition_start_slot_pairs` differs from its original when no side is chosen (-1): the original writes outside its
+  two pairs. The game calls it with side 0 or 1, for which both agree.
+
+Checked: both gates, five long sessions (235,917 pictures) and three with won matches (133,722) identical to the build
+before; no mismatch in the complete check (five seeds). The end scenes of the cups wait for the sound or the disc, so
+the checker cannot replay them: they are covered by reading and by the sessions only.

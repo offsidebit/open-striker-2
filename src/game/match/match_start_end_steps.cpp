@@ -68,7 +68,7 @@ void init_slot_and_clear_flags(uint32_t block, ContextPointer context) {
     }
     const int32_t mode = load<int8_t>(options_record(context) + kOptionsMode);
     call::match_set_up_sides.tail(guest_ref<competition::TeamCell>(block + kFirstCell), guest_ref<competition::TeamCell>(block + kSecondCell),
-                                   block + kSwapFlag, mode);
+                                   guest_ref<int8_t>(block + kSwapFlag), mode);
 }
 
 // match_kickoff_pad_check: copies the first word of pad ports 0 and 1 to 0C25B73C / 0C25B740, translates the GD

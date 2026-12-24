@@ -74,10 +74,10 @@ uint32_t point_in_view_band(uint32_t heading, ContextPointer /*context*/, float 
 // sin(relative) * distance does not exceed `side`. The inlined vector helper's "is it planar" tests compare the
 // constant -1 it has just stored; the branches they never take would read a frame word nothing writes, and are left
 // out. The original keeps `side` and `heading` in its frame.
-uint32_t point_in_front_band(uint32_t target, uint32_t viewer, uint32_t heading, ContextPointer /*context*/, float near,
+uint32_t point_in_front_band(PointXZ& target, PointXZ& viewer, uint32_t heading, ContextPointer /*context*/, float near,
                              float far, float side) {
-    const float dx = load<float>(target) - load<float>(viewer);
-    const float dz = load<float>(target + 4) - load<float>(viewer + 4);
+    const float dx = target.x - viewer.x;
+    const float dz = target.z - viewer.z;
     const float distance = kMinSquaredLength > dx * dx + dz * dz ? 0.0f : std::sqrt(dx * dx + dz * dz);
     if (!(distance > near)) return 0;
     if (distance > far) return 0;

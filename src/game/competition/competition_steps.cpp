@@ -156,7 +156,7 @@ void start_competition_match(uint32_t record, ContextPointer context) {
     store<uint8_t>(load<uint32_t>(context.address + match::controller_fields::kMatchRecord) + kRecordByte11, 0);
     call::player_clear_listed_flags();
     call::match_set_up_sides.tail(guest_ref<TeamCell>(record + kFirstWord), guest_ref<TeamCell>(record + kSecondWord),
-                                   record + kCells, slot);
+                                   guest_ref<int8_t>(record + kCells), slot);
 }
 
 // competition_store_bracket_entry: enters a result into the bracket of `record`: the low byte of its word +4 goes to

@@ -85,15 +85,8 @@ void request_turned(uint32_t /*team*/, uint32_t /*player*/, uint32_t record) {
 // player_request_struct_copy_b_step @0C0B6662: one of five requests, by the phase record's counter; the action is
 // pending on the middle line, 4 units ahead of the player.
 void request_rotation(uint32_t /*team*/, uint32_t player, uint32_t record, ContextPointer context) {
-    const GuestFrame frame(32);  // pr, the two arguments and the copied table
-    store<uint32_t>(frame[0], player);
-    store<uint32_t>(frame[4], record);
-    for (uint32_t offset = 0; offset < 20; offset += 4) {
-        store<uint32_t>(frame[8 + offset], load<uint32_t>(kRequestRotation + offset));
-    }
-    // A negative counter would read the arguments below the copy, as the original does.
     const int32_t pick = game_mod(load<int32_t>(load<uint32_t>(context.address + kContextPhase) + kPhaseCounter), 5);
-    call::player_request_action_with_bit(record, load<uint32_t>(frame[8] + 4 * static_cast<uint32_t>(pick)), 31u, 6u);
+    call::player_request_action_with_bit(record, load<uint32_t>(kRequestRotation + 4 * static_cast<uint32_t>(pick)), 31u, 6u);
     call::player_set_pending_action(0u, 60u, 0.0f, load<float>(player + kPlayerZ) + 4.0f);
 }
 

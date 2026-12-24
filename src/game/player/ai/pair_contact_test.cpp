@@ -44,44 +44,27 @@ constexpr uint32_t kCandidateHeading = 20;       // word: binary angle of the di
 
 constexpr int32_t kTurnLimit = 16383;            // just under a quarter turn
 constexpr float kNegativeZero = -0.0f;           // 0x80000000, added to both coordinates of the first heading
-constexpr float kRelativeW = -1.0f;              // third word of the relative points (fldi1 / fneg)
 
 constexpr int32_t kWithinReach = 1, kOutOfReach = 3, kOutOfReachTurned = 4;
 
-// Frame: r13..r9, pr and 64 bytes of locals.
-constexpr uint32_t kFrameBytes = 88;
-constexpr uint32_t kLocalOwnReach = 0;           // float from player_pair_positions (own side)
-constexpr uint32_t kLocalOptionReach = 4;        // float from player_pair_positions (option side)
-constexpr uint32_t kLocalFromPoint = 8;          // word: copy of the plan's first point address
-constexpr uint32_t kLocalToPoint = 12;           // word: copy of the plan's second point address
-constexpr uint32_t kLocalDelta = 16;             // three floats: second relative point minus the first
-constexpr uint32_t kLocalUnwritten = 28;         // word this function never writes
-constexpr uint32_t kLocalToRelative = 32;        // three floats: second point relative to the player
-constexpr uint32_t kLocalFromRelative = 48;      // three floats: first point relative to the player
-
-// Heading from the plan's first point to its second (both copied to the frame first, as the original does).
-uint32_t point_heading(ContextPointer /*context*/, uint32_t plan, const GuestFrame& frame) {
+// Heading from the plan's first point to its second.
+uint32_t point_heading(uint32_t plan) {
     const uint32_t to = load<uint32_t>(plan + kPlanTo);
-    store<uint32_t>(frame[kLocalToPoint], to);
     const uint32_t from = load<uint32_t>(plan + kPlanFrom);
-    store<uint32_t>(frame[kLocalFromPoint], from);
     const float dz = load<float>(to + kPointZ) - load<float>(from + kPointZ);
     const float dx = load<float>(to + kPointX) - load<float>(from + kPointX);
     return static_cast<uint16_t>(call::math_atan2_fixed(dx, dz));
 }
 
-// The candidate's direction: the unit vector of `heading` scaled by the length at `lengthAddress`, then the length
-// (read again) and the heading. The original keeps the length in the first float argument register, where it stays
+// The candidate's direction: the unit vector of `heading` scaled by `length`, then the length and the
+// heading. The original keeps the length in the first float argument register, where it stays
 // for its callers.
-void store_direction(uint32_t candidate, uint32_t heading, uint32_t lengthAddress) {
-    const float length = load<float>(lengthAddress);
+void store_direction(uint32_t candidate, uint32_t heading, float length) {
     set_last_float(length);
     const math::SineCosine unit = math::fsca_sin_cos(heading);
-    store<float>(candidate + kCandidateDirX, unit.sin);
-    store<float>(candidate + kCandidateDirZ, unit.cos);
-    store<float>(candidate + kCandidateDirX, load<float>(candidate + kCandidateDirX) * length);
-    store<float>(candidate + kCandidateDirZ, load<float>(candidate + kCandidateDirZ) * length);
-    store<float>(candidate + kCandidateLength, load<float>(lengthAddress));
+    store<float>(candidate + kCandidateDirX, unit.sin * length);
+    store<float>(candidate + kCandidateDirZ, unit.cos * length);
+    store<float>(candidate + kCandidateLength, length);
     store<uint32_t>(candidate + kCandidateHeading, heading);
 }
 
@@ -93,59 +76,39 @@ void store_direction(uint32_t candidate, uint32_t heading, uint32_t lengthAddres
 // exceed its reach (player_pair_positions) times the side's scale for that case. Within reach: returns 1 with the
 // step count and the direction scaled to the player's share (zeroed when the share is 0). Out of reach: returns 3
 // (no turn) or 4 (turn) with the direction scaled to the player's reach and no steps.
-int32_t pair_contact_test(uint32_t player, uint32_t plan, uint32_t candidate, ContextPointer context) {
-    GuestFrame frame(kFrameBytes);
+int32_t pair_contact_test(uint32_t player, uint32_t plan, uint32_t candidate, ContextPointer /*context*/) {
     call::ai_pair_scales(player, plan);
 
-    // Both points relative to the player, as (x, z, -1) triples, and their difference.
+    // Both points relative to the player, and their difference.
     const uint32_t from = load<uint32_t>(plan + kPlanFrom);
     const float fromZ = load<float>(from + kPointZ) - load<float>(player + kPlayerZ);
     const float fromX = load<float>(from + kPointX) - load<float>(player + kPlayerX);
-    store<float>(frame[kLocalFromRelative], fromX);
-    store<float>(frame[kLocalFromRelative + 4], fromZ);
-    store<float>(frame[kLocalFromRelative + 8], kRelativeW);
     const uint32_t to = load<uint32_t>(plan + kPlanTo);
     const float toZ = load<float>(to + kPointZ) - load<float>(player + kPlayerZ);
     const float toX = load<float>(to + kPointX) - load<float>(player + kPlayerX);
-    store<float>(frame[kLocalToRelative], toX);
-    store<float>(frame[kLocalToRelative + 4], toZ);
-    store<float>(frame[kLocalToRelative + 8], kRelativeW);
-    store<float>(frame[kLocalDelta], load<float>(frame[kLocalToRelative]) - load<float>(frame[kLocalFromRelative]));
-    store<float>(frame[kLocalDelta + 4],
-                 load<float>(frame[kLocalToRelative + 4]) - load<float>(frame[kLocalFromRelative + 4]));
-    store<float>(frame[kLocalDelta + 8], kRelativeW);
-    // The original builds -1 from a 1.0 in the first float argument register; that 1.0 is what remains there if
-    // the heading below is not computed.
+    const float deltaX = toX - fromX, deltaZ = toZ - fromZ;
     set_last_float(1.0f);
-
-    // The third word of the difference is always -1, so the heading is always computed; the original still tests
-    // it, and otherwise takes a frame word it never wrote.
-    uint32_t heading;
-    if (0.0f > load<float>(frame[kLocalDelta + 8])) {
-        heading = static_cast<uint16_t>(call::math_atan2_fixed(load<float>(frame[kLocalDelta]) + kNegativeZero,
-                                                      load<float>(frame[kLocalDelta + 4]) + kNegativeZero));
-    } else {
-        heading = load<uint32_t>(frame[kLocalUnwritten]);
-    }
+    const uint32_t heading = static_cast<uint16_t>(call::math_atan2_fixed(deltaX + kNegativeZero, deltaZ + kNegativeZero));
     const int16_t turn = static_cast<int16_t>(heading - static_cast<uint32_t>(load<int16_t>(plan + kPlanHeading)));
     const uint32_t turnSize = static_cast<uint16_t>(turn >= 0 ? turn : -turn);
     store<uint8_t>(candidate + kCandidateTurned, static_cast<int32_t>(turnSize) >= kTurnLimit ? 1 : 0);
 
-    call::player_pair_positions(load<uint32_t>(plan + kPlanOwnSide), load<uint32_t>(plan + kPlanOptionSide),
-              frame[kLocalOwnReach], frame[kLocalOptionReach]);
+    float ownReach, optionReach;
+    call::player_pair_positions(load<uint32_t>(plan + kPlanOwnSide), load<uint32_t>(plan + kPlanOptionSide), ownReach,
+                                optionReach);
 
     // Within reach when neither side's share exceeds its reach times its scale (the turned scales for a turn).
     const int8_t turned = load<int8_t>(candidate + kCandidateTurned);
-    const auto side_fits = [&](uint32_t share, uint32_t reach, uint32_t scale) {
-        return !(load<float>(plan + share) > load<float>(frame[reach]) * load<float>(plan + scale));
+    const auto side_fits = [&](uint32_t share, float reach, uint32_t scale) {
+        return !(load<float>(plan + share) > reach * load<float>(plan + scale));
     };
     bool withinReach = false;
     if (turned == 0) {
-        withinReach = side_fits(kPlanOwnShare, kLocalOwnReach, kPlanOwnScale) &&
-                      side_fits(kPlanOptionShare, kLocalOptionReach, kPlanOptionScale);
+        withinReach = side_fits(kPlanOwnShare, ownReach, kPlanOwnScale) &&
+                      side_fits(kPlanOptionShare, optionReach, kPlanOptionScale);
     } else if (turned == 1) {
-        withinReach = side_fits(kPlanOwnShare, kLocalOwnReach, kPlanOwnTurnedScale) &&
-                      side_fits(kPlanOptionShare, kLocalOptionReach, kPlanOptionTurnedScale);
+        withinReach = side_fits(kPlanOwnShare, ownReach, kPlanOwnTurnedScale) &&
+                      side_fits(kPlanOptionShare, optionReach, kPlanOptionTurnedScale);
     }
 
     if (withinReach) {
@@ -155,13 +118,13 @@ int32_t pair_contact_test(uint32_t player, uint32_t plan, uint32_t candidate, Co
             store<float>(candidate + kCandidateDirX, 0.0f);
             store<uint32_t>(candidate + kCandidateHeading, 0);
         } else {
-            store_direction(candidate, point_heading(context, plan, frame), plan + kPlanOwnShare);
+            store_direction(candidate, point_heading(plan), load<float>(plan + kPlanOwnShare));
         }
         store<uint32_t>(candidate + kCandidateSteps, load<uint32_t>(plan + kPlanSteps));
         return kWithinReach;
     }
 
-    store_direction(candidate, point_heading(context, plan, frame), frame[kLocalOwnReach]);
+    store_direction(candidate, point_heading(plan), ownReach);
     store<uint32_t>(candidate + kCandidateSteps, 0);
     return load<int8_t>(candidate + kCandidateTurned) == 0 ? kOutOfReach : kOutOfReachTurned;
 }

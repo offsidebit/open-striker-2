@@ -66,11 +66,7 @@ void clear_channel(uint32_t channel, uint32_t entryOffset) {
 }  // namespace
 
 uint32_t init_g2_dma_tables() {
-    constexpr uint32_t kFrameBytes = 36;  // r14..r8, pr, then the channel being set up
     const CalleeSavedRegisters calleeSaved;
-    GuestFrame frame(kFrameBytes);
-    for (int reg = 14, offset = 32; reg >= 8; --reg, offset -= 4) bus::store<uint32_t>(frame[offset], g_cpu.r[reg]);
-    bus::store<uint32_t>(frame[4], g_cpu.pr);
 
     const uint32_t block = kStateArea & kAlignMask;
     g_cpu.r[14] = kStatePointer;
@@ -107,10 +103,9 @@ uint32_t init_g2_dma_tables() {
     g_cpu.r[12] = kIrqEnableSource;
     for (uint32_t i = 0; i < kChannels; ++i) {
         const uint32_t channel = state() + kChannelOffsets[i];
-        bus::store<uint32_t>(frame[0], channel);
         const uint32_t handle = channel + kChannelHandle;
         const uint32_t result = call::irq_enable_source(kDmaEndEvents[i], kDmaEndHandler,
-                                                    kInterruptPriority, bus::load<uint32_t>(frame[0]));
+                                                    kInterruptPriority, channel);
         bus::store<uint32_t>(handle, result);
     }
     bus::store<uint32_t>(kBusyFlag, 0);

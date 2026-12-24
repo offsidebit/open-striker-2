@@ -76,12 +76,6 @@ constexpr float kOffsetLimit = 1.5f;
 constexpr int32_t kHeadingWindow = 10922;  // 1/6 turn
 constexpr int32_t kQuarterTurn = 16383;
 
-// Frame of the original: r11..r13, fr14, fr15 and pr (24 bytes) plus 20 bytes of locals.
-constexpr uint32_t kFrameBytes = 44;
-constexpr uint32_t kLocalTargetPoint = 4;  // x, z of the point handed to the offset routine
-constexpr uint32_t kLocalOwnPoint = 12;  // x, z of the player
-constexpr uint32_t kLocalStaleWord = 16;  // never written on the direction path (see below)
-
 bool is_special_id(uint32_t id) {
     return id == kSpecialIdA || id == kSpecialIdB || id == kSpecialIdC || id == kSpecialIdD;
 }
@@ -97,7 +91,6 @@ uint16_t angle_magnitude(int32_t difference) {
 // out. Several codes share checks and run on into the next group's checks as the original's switch does:
 // 64/66/67 (open field) -> 68/69 (central band) -> 124 (direction to the target) -> 65 (descriptor ids).
 int32_t action_code_position_gate(uint32_t ai, uint32_t player, uint32_t fallbackTarget, ContextPointer context) {
-    GuestFrame frame(kFrameBytes);
     const uint32_t team = load<uint32_t>(player + Player::kTeamPointer);
     const auto world = [&] { return context_word(context, kCtxWorld); };
     const auto action_code = [&] { return load<uint8_t>(ai + kAiActionCode); };
@@ -141,16 +134,8 @@ int32_t action_code_position_gate(uint32_t ai, uint32_t player, uint32_t fallbac
                 linked == kNoPlayer ? fallbackTarget : load<uint32_t>(context.address + kCtxPlayers + 4 * linked);
             const float dx = load<float>(target + kPlayerX) - load<float>(player + kPlayerX);
             const float dz = load<float>(target + kPlayerZ) - load<float>(player + kPlayerZ);
-            // The original builds a 3-vector (dx, dz, -1) and runs an inlined direction helper on it that takes the
-            // angle routine's answer only when the third component is negative; otherwise it would use a frame word
-            // it never wrote. The component is always -1, so that branch is dead, but it is kept as written.
-            const float third = -1.0f;
             const auto heading = [&]() -> uint32_t {
-                if (0.0f > third) {
-                    // The original adds -0.0 to both components on the way in (no change to the values).
-                    return static_cast<uint16_t>(call::math_atan2_fixed(dx + -0.0f, dz + -0.0f));
-                }
-                return load<uint32_t>(frame[kLocalStaleWord]);
+                return static_cast<uint16_t>(call::math_atan2_fixed(dx + -0.0f, dz + -0.0f));
             };
             const auto facing = [&] { return load<uint32_t>(player + kPlayerFacing); };
 
@@ -162,13 +147,8 @@ int32_t action_code_position_gate(uint32_t ai, uint32_t player, uint32_t fallbac
                                                      : -static_cast<int16_t>(heading() - facing());
                 if (static_cast<uint16_t>(magnitude) <= kQuarterTurn) {
                     // Facing the target: it must be more than 2 m away.
-                    float distanceSquared;
-                    if (0.0f > third) {
-                        const float dzSquared = dz * dz;
-                        distanceSquared = dx * dx + dzSquared;
-                    } else {
-                        distanceSquared = third * third;
-                    }
+                    const float dzSquared = dz * dz;
+                    const float distanceSquared = dx * dx + dzSquared;
                     if (!(distanceSquared > kMinDistanceSquared)) return 0;
                 }
             }
@@ -192,12 +172,10 @@ int32_t action_code_position_gate(uint32_t ai, uint32_t player, uint32_t fallbac
             const uint32_t groupRecord = load<uint32_t>(context.address + kCtxGroups + 4 * group);
             const uint32_t partnerIndex = load<uint32_t>(groupRecord + kGroupPlayerIndex);
             const uint32_t partner = load<uint32_t>(context.address + kCtxPlayers + 4 * partnerIndex);
-            store<float>(frame[kLocalOwnPoint], load<float>(player + kPlayerX));
-            store<float>(frame[kLocalOwnPoint + 4], load<float>(player + kPlayerZ));
-            store<float>(frame[kLocalTargetPoint], load<float>(partner + kPlayerX));
-            store<float>(frame[kLocalTargetPoint + 4], load<float>(partner + kPlayerZ));
+            PointXZ own{load<float>(player + kPlayerX), load<float>(player + kPlayerZ)};
+            PointXZ target{load<float>(partner + kPlayerX), load<float>(partner + kPlayerZ)};
             const int32_t result =
-                static_cast<int32_t>(call::math_point_in_front_band(frame[kLocalTargetPoint], frame[kLocalOwnPoint],
+                static_cast<int32_t>(call::math_point_in_front_band(target, own,
                                    load<uint32_t>(team + kTeamHeading), kOffsetScale, kOffsetLimit, kOffsetLimit));
             return result == 1 ? 0 : 1;
         }

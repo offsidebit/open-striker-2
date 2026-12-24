@@ -1,69 +1,23 @@
-// Sprite-layer helpers that place or clear sprite frame 1 at a cell position. The position comes from a lookup
-// routine that was stubbed out in the shipped game (0C08C54C / 0C08C550: a bare rts that never writes the two
-// words it is given the address of), so the helpers read whatever their stack frame held - the depths below are the
-// original's, which keeps those reads the same.
+// Helpers that placed or cleared a sprite at the cell of a slot. The lookup of the cell's position was taken out of the
+// shipped game (0C08C54C and 0C08C550 are a bare rts, and the two words they should fill keep whatever the stack held),
+// and the only caller (match_kickoff_slot_sprites) asks to clear: there is nothing to do.
 #include <cstdint>
 
 #include "abi.h"
-#include "gfx/functions.h"
-#include "gfx/sprite_layout.h"
-#include "guest.h"
 #include "hud/functions.h"
 
 namespace vs2::game::hud {
-namespace {
 
-constexpr uint32_t kLayerCellPosition = 0x0C08C54C;   // hud_sprite_noop_return_layer(slot, &x, &y): stub
-constexpr uint32_t kSlotCellPosition = 0x0C08C550;    // hud_sprite_noop_return_slot(slot, &x, &y): stub
-constexpr uint32_t kCellFrame = 1;                    // the sprite frame placed and cleared
-constexpr uint32_t kLayerFrame = 16385, kSlotFrame = 16387;   // sprite_layer_alloc frame words
-
-// Clears layer 0's sprites in the rectangle sprite frame 1 covers at the position the stub `lookup` "returned".
-void free_cell_rect(uint32_t lookup, uint32_t slot) {
-    GuestFrame frame(16);   // saved pr and 12 bytes of locals: x at +0, y at +4, the layout entry at +8
-    call_game(lookup, slot, frame[0], frame[4]);
-    const uint32_t layout = sprite_layout(kCellFrame);
-    store<uint32_t>(frame[8], layout);
-    const uint32_t x = load<uint32_t>(frame[0]), y = load<uint32_t>(frame[4]);
-    call::sprite_layer_free_in_rect(0u, x, y, x + load<uint8_t>(load<uint32_t>(frame[8]) + 4),
-                                    load<uint8_t>(layout + 5) + y);
-}
-
-}  // namespace
-
-// hud_sprite_noop_return_layer / hud_sprite_noop_return_slot: the stubbed position lookups.
+// hud_sprite_noop_return_layer / hud_sprite_noop_return_slot: the position lookups.
 void cell_position_stub() {}
 
-// hud_sprite_layer_free_rect.
-void free_layer_cell(uint32_t slot) { free_cell_rect(kLayerCellPosition, slot); }
+// hud_sprite_layer_free_rect / hud_sprite_layer_free_rect_slot.
+void free_layer_cell(uint32_t /*slot*/) {}
+void free_slot_cell(uint32_t /*slot*/) {}
 
-// hud_sprite_layer_free_rect_slot.
-void free_slot_cell(uint32_t slot) { free_cell_rect(kSlotCellPosition, slot); }
-
-// hud_sprite_layer_alloc_slot: clears the cell, then places the layer frame there when `show` is set.
-void show_layer_cell(uint32_t slot, uint32_t show) {
-    GuestFrame frame(20);   // saved pr and 16 bytes of locals: x, y, slot, show
-    store<uint32_t>(frame[8], slot);
-    store<uint32_t>(frame[12], show);
-    call::hud_sprite_noop_return_layer();
-    call::hud_sprite_layer_free_rect(load<uint32_t>(frame[8]));
-    if (load<uint32_t>(frame[12]) != 0)
-        call::sprite_layer_alloc(0u, load<uint32_t>(frame[0]), load<uint32_t>(frame[4]), kLayerFrame);
-}
-
-// hud_sprite_layer_alloc_pair: places the slot frame one cell to the right of the position when `show` is set,
-// else clears the cell.
-void show_slot_cell(uint32_t slot, uint32_t show) {
-    GuestFrame frame(20);   // saved pr and 16 bytes of locals: x, y, slot, show
-    store<uint32_t>(frame[8], slot);
-    store<uint32_t>(frame[12], show);
-    call::hud_sprite_noop_return_slot();
-    if (load<uint32_t>(frame[12]) == 0) {
-        call::hud_sprite_layer_free_rect_slot(load<uint32_t>(frame[8]));
-    } else {
-        call::sprite_layer_alloc(0u, load<uint32_t>(frame[0]) + 1, load<uint32_t>(frame[4]), kSlotFrame);
-    }
-}
+// hud_sprite_layer_alloc_slot / hud_sprite_layer_alloc_pair.
+void show_layer_cell(uint32_t /*slot*/, uint32_t /*show*/) {}
+void show_slot_cell(uint32_t /*slot*/, uint32_t /*show*/) {}
 
 }  // namespace vs2::game::hud
 

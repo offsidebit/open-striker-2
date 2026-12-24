@@ -1569,9 +1569,9 @@ inline constexpr GameFunction<0x0C05270C, game::gfx::ta_init_default_state> ta_i
 
 // triangle_normal_offset.cpp
 namespace vs2::game::gfx {
-void triangle_normal_offsets(uint32_t plusX, uint32_t plusY, uint32_t plusZ, uint32_t minusX, float x0, float y0,
+void triangle_normal_offsets(float& plusX, float& plusY, float& plusZ, float& minusX, float x0, float y0,
                              float z0, float x1, float y1, float z1, float x2, float y2, float z2, float distance,
-                             uint32_t minusY, uint32_t minusZ);
+                             float& minusY, float& minusZ);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0CC000, game::gfx::triangle_normal_offsets> gfx_triangle_normal_offsets{};

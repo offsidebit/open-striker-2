@@ -9,12 +9,12 @@
 namespace vs2::game::gfx {
 
 // gfx_triangle_normal_offsets: triangle (p0, p1, p2) - p0 = (x0, y0, z0), p1 = (x1, y1, z1), p2 = (x2, y2, z2).
-// The normal is (p1 - p0) x (p2 - p0); p0 plus the normal scaled to `distance` is written to (*plusX, *plusY, *plusZ),
-// p0 minus it to (*minusX, *minusY, *minusZ). A normal whose squared length is below 0.001 gives p0 for both points;
+// The normal is (p1 - p0) x (p2 - p0); p0 plus the normal scaled to `distance` is written to (plusX, plusY, plusZ),
+// p0 minus it to (minusX, minusY, minusZ). A normal whose squared length is below 0.001 gives p0 for both points;
 // below 1e-7 the reciprocal length would be taken as 0 (unreachable after the first test, kept as in the original).
-void triangle_normal_offsets(uint32_t plusX, uint32_t plusY, uint32_t plusZ, uint32_t minusX, float x0, float y0,
+void triangle_normal_offsets(float& plusX, float& plusY, float& plusZ, float& minusX, float x0, float y0,
                              float z0, float x1, float y1, float z1, float x2, float y2, float z2, float distance,
-                             uint32_t minusY, uint32_t minusZ) {
+                             float& minusY, float& minusZ) {
     constexpr float kDegenerate = 0x1.0624dcp-10f;   // 0.001 as the game stores it (0x3A83126E)
     constexpr float kTiny = 0x1.ad7f28p-24f;         // 1e-7 as the game stores it (0x33D6BF94)
 
@@ -25,23 +25,23 @@ void triangle_normal_offsets(uint32_t plusX, uint32_t plusY, uint32_t plusZ, uin
     const float nz = e1x * e2y - e2x * e1y;
     const float lengthSquared = nz * nz + (nx * nx + ny * ny);
     if (kDegenerate > lengthSquared) {
-        store<float>(minusX, x0);
-        store<float>(plusX, x0);
-        store<float>(minusZ, z0);
-        store<float>(plusZ, z0);
-        store<float>(minusY, y0);
-        store<float>(plusY, y0);
+        minusX = x0;
+        plusX = x0;
+        minusZ = z0;
+        plusZ = z0;
+        minusY = y0;
+        plusY = y0;
         return;
     }
     const float inverseLength = kTiny > lengthSquared ? 0.0f : 1.0f / std::sqrt(lengthSquared);
     const float scale = distance * inverseLength;
     const float ox = nx * scale, oy = ny * scale, oz = nz * scale;
-    store<float>(plusX, ox + x0);
-    store<float>(plusY, oy + y0);
-    store<float>(plusZ, oz + z0);
-    store<float>(minusX, x0 - ox);
-    store<float>(minusY, y0 - oy);
-    store<float>(minusZ, z0 - oz);
+    plusX = ox + x0;
+    plusY = oy + y0;
+    plusZ = oz + z0;
+    minusX = x0 - ox;
+    minusY = y0 - oy;
+    minusZ = z0 - oz;
 }
 
 }  // namespace vs2::game::gfx

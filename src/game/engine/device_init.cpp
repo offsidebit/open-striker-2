@@ -93,7 +93,6 @@ void apply_masks(uint32_t port, bool default_layout) {
 // assignments, chooses the first save byte from the stored language, then releases the language group entry
 // and loads the language pack, then runs the closing step.
 void init_devices() {
-    GuestFrame frame(28);  // five saved registers, the return address and the local word
     const uint32_t first_state = call::pad_port_get(0u);
     call::pad_port_get(1u);
     apply_masks(0, load<uint32_t>(first_state) == kDefaultState);
@@ -120,8 +119,9 @@ void init_devices() {
     for (const uint32_t offset : {45u, 46u, 47u}) config.set_stick_default(offset, kStickDefault);
     for (const uint32_t offset : {4u, 8u, 12u}) store<uint32_t>(kSaveSettings + offset, 0);
 
-    static_cast<uint32_t>(call::option_read_language(frame[0]));
-    store_language_byte(load<uint32_t>(frame[0]));
+    int32_t language = 0;
+    call::option_read_language(language);
+    store_language_byte(static_cast<uint32_t>(language));
 
     store<uint8_t>(kFlagA, 0);
     store<uint8_t>(kFlagB, 0);

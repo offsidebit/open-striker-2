@@ -67,17 +67,11 @@ void game_main_init(uint32_t, uint32_t, uint32_t errorArgument) {
     Sh4Ctx& cpu = g_cpu;
     uint32_t saved[6];
     for (int i = 0; i < 6; ++i) saved[i] = cpu.r[8 + i];
-    GuestFrame frame(36);  // r13..r8, pr, then two locals
-    for (int reg = 13; reg >= 8; --reg) store<uint32_t>(frame[8 + 4 * (reg - 7)], cpu.r[reg]);
-    store<uint32_t>(frame[8], cpu.pr);
-    const uint32_t local0 = frame[0], local4 = frame[4];
-    store<uint32_t>(local0, errorArgument);
-
     set_interrupt_mask(14);
     call::sys_hardware_init();
     const uint32_t heapStart = load<uint32_t>(kHeapStart);
     call::sdk_heap_init(heapStart, load<uint32_t>(kHeapEnd) - heapStart);
-    const uint32_t mode = call::gd_map_error_code(load<uint32_t>(local0));
+    const uint32_t mode = call::gd_map_error_code(errorArgument);
     call::gfx_init_mode(mode, 128u, 1u);
     set_interrupt_mask(14);
     call::engine_boot_init_stage();
@@ -117,7 +111,6 @@ void game_main_init(uint32_t, uint32_t, uint32_t errorArgument) {
     cpu.r[8] = kFsMaxFiles;
     cpu.r[9] = 0;
     cpu.r[11] = kGfxFlushFrame;
-    store<uint32_t>(local0, kDriveBuffer & kAlign32);
     cpu.r[12] = kDriveAttempts;
     for (;;) {
         if (static_cast<int32_t>(cpu.r[9]) >= static_cast<int32_t>(cpu.r[12])) {
@@ -127,7 +120,7 @@ void game_main_init(uint32_t, uint32_t, uint32_t errorArgument) {
         call::gfx_flush_frame();
         set_interrupt_mask(15);
         cpu.r[13] = call::gd_fs_init_thunk(kFsInitArgument, kFsWorkArea & kAlign32, kFsMaxFiles,
-                                        load<uint32_t>(local0));
+                                        kDriveBuffer & kAlign32);
         set_interrupt_mask(0);
         if (cpu.r[13] == 0) break;
         cpu.r[9] += 1;
@@ -151,8 +144,8 @@ void game_main_init(uint32_t, uint32_t, uint32_t errorArgument) {
     call::asset_load_table(kAssetNameTable, kAssetCount, load<uint32_t>(kAssetLoadArgument));
     call::sound_system_init(kSoundChannels + 64, kSoundDriver, kSoundBuffer, kSoundChannels);
     if (static_cast<uint32_t>(call::option_set_handle(kOptionHandle)) != 0) fatal(0x0C10D82A, kAfterOptionSetHandle, 1);
-    const uint32_t readFailed = static_cast<uint32_t>(call::option_read_flag_7e(local4));
-    if (readFailed == 0 && load<uint32_t>(local4) == 1) {
+    int32_t flag = 0;
+    if (call::option_read_flag_7e(flag) == 0 && flag == 1) {
         call::snd_send_voice_set(1u);
         store<uint8_t>(kVoiceOff, 0);
     } else {
