@@ -32,7 +32,8 @@ static uint32_t SCIEB, SCIPD, MCIEB, MCIPD;
 // ARM7 (reference traces), N = the native sound driver, S = the SH-4), register offset, size, value. The reference a native sound driver is compared with.
 static FILE* g_aicaTrace = nullptr;
 static uint64_t g_traceSample = 0;
-static void voices_sync();   // play the voices up to the sample that is due
+static void voices_sync();        // play the voices up to the sample that is due
+static void voice_sync(int ch);   // ... one voice
 static void dsp_sync();      // mix the samples that wait for the effects processor
 static bool g_traceFromDriver = false;   // the write comes from the native sound driver
 static bool g_armReleased = false;   // the SH-4 has released the sound CPU from reset
@@ -71,6 +72,7 @@ struct Voice {
     int32_t adq = 0x7F, adp = 0; // ADPCM scale / predictor
     int32_t loopq = 0x7F, loopp = 0;
     bool loopSaved = false;
+    int played = 0;              // of the samples that wait (g_waiting), the ones this voice is in
     int eg = 0x3FF;              // attenuation 0 (loud) .. 0x3FF (silent)
     int egState = 3;             // 0 attack, 1 decay1, 2 decay2, 3 release
     double egFrac = 0;
@@ -87,6 +89,15 @@ struct Voice {
 static Voice g_v[64];
 static uint32_t g_regGen[64];      // bumped on every write to a channel's registers
 static uint64_t g_activeMask = 0;  // bit ch set while g_v[ch].active
+
+// Samples that are due but not in the output yet (see "The effects processor and the final mix").
+struct WaitingSamples {
+    int count = 0;
+    int32_t l[dsp::kBlock], r[dsp::kBlock];
+    int32_t sends[dsp::kBlock][16];
+    float master[dsp::kBlock];
+};
+static WaitingSamples g_waiting;
 
 static const int kAdpcmScale[8] = {0x0E6, 0x0E6, 0x0E6, 0x0E6, 0x133, 0x199, 0x200, 0x266};
 static const double kAR[64] = {1e9,    1e9,    8100.0, 6900.0, 6000.0, 4800.0, 4000.0, 3400.0, 3000.0, 2400.0, 2000.0,
@@ -124,6 +135,7 @@ static int eff_rate(int ch, int rate) {
 static void key_on(int ch) {
     Voice& v = g_v[ch];
     v.active = true;
+    v.played = g_waiting.count;   // it starts with the next sample
     g_activeMask |= 1ull << ch;
     v.posfp = 0;
     v.cur = 0;
@@ -141,7 +153,9 @@ static void key_on(int ch) {
     }
 }
 static void key_off(int ch) {
-    if (g_v[ch].active) g_v[ch].egState = 3;
+    if (!g_v[ch].active || g_v[ch].egState == 3) return;
+    voice_sync(ch);
+    g_v[ch].egState = 3;
 }
 
 uint64_t g_keyOns = 0, g_kyonex = 0;
@@ -150,6 +164,7 @@ static void kyonex() {
     for (int ch = 0; ch < 64; ++ch) {
         const uint32_t r0 = chreg(ch, 0);
         if (r0 & 0x4000) {
+            voice_sync(ch);   // it may have ended by now
             if (!g_v[ch].active || g_v[ch].egState == 3) {
                 key_on(ch);
                 ++g_keyOns;
@@ -350,21 +365,12 @@ static void push_sample(int32_t l, int32_t r) {
 // The effects processor and the final mix.
 //
 // The sound driver runs at every sample, the voices behind it: the samples that are due without their voices wait until
-// something would notice - a voice register written, a voice's state read, sound RAM written by the game (voices_sync;
+// something would notice - its registers written, its state read, sound RAM written by the game (voice_sync;
 // the driver's own writes go to its records, never to samples) - or there is a block of them, and then each voice plays
 // them in one go. What is left - the effects processor over the voices' sends, its outputs' levels and pans, the master
 // volume, the output - needs only that sample's sends and the registers and sound RAM the effects processor reads. So
 // samples wait here until there is a block of them (aica_dsp.cpp is much faster at a block than at single samples), and
 // every write to something it reads (dsp_sync, aica_aram_access) first mixes the ones that wait.
-struct WaitingSamples {
-    int count = 0;    // samples due
-    int voiced = 0;   // of them, the ones that have their voices
-    int32_t l[dsp::kBlock], r[dsp::kBlock];
-    int32_t sends[dsp::kBlock][16];
-    float master[dsp::kBlock];
-};
-static WaitingSamples g_waiting;
-
 // The effect outputs with a nonzero level, with their left/right gains; rebuilt when 0x2000..0x20FF is written.
 struct EffOut { int effect; float gL, gR; };
 static EffOut g_effOut[16];
@@ -383,13 +389,15 @@ static void eff_decode() {
     g_effDirty = false;
 }
 
-static void voices_sync() {
+static void voice_sync(int ch) {
     WaitingSamples& w = g_waiting;
-    const int from = w.voiced, count = w.count - from;
-    if (count == 0) return;
-    w.voiced = w.count;
-    for (uint64_t m = g_activeMask; m; m &= m - 1)
-        voice_run(__builtin_ctzll(m), count, w.l + from, w.r + from, w.sends + from);
+    const int from = g_v[ch].played, count = w.count - from;
+    if (!g_v[ch].active || count == 0) return;
+    g_v[ch].played = w.count;
+    voice_run(ch, count, w.l + from, w.r + from, w.sends + from);
+}
+static void voices_sync() {
+    for (uint64_t m = g_activeMask; m; m &= m - 1) voice_sync(__builtin_ctzll(m));
 }
 
 static void dsp_sync() {
@@ -409,7 +417,8 @@ static void dsp_sync() {
     }
     for (int at = 0; at < w.count; ++at)
         push_sample((int32_t)(w.l[at] * w.master[at] * 0.5f), (int32_t)(w.r[at] * w.master[at] * 0.5f));
-    w.count = w.voiced = 0;
+    w.count = 0;
+    for (uint64_t m = g_activeMask; m; m &= m - 1) g_v[__builtin_ctzll(m)].played = 0;
 }
 
 // The part of sound RAM the DSP reads and writes: from RBP (the ring buffer register's pointer), as far as the
@@ -534,15 +543,15 @@ uint32_t aica_reg_read(uint32_t off, int size) {
     uint32_t v;
     switch (off & ~3u) {
         case 0x2810: {
-            voices_sync();
             const int s = (reg16(0x280C) >> 8) & 0x3F;
+            voice_sync(s);
             Voice& vc = g_v[s];
             v = (vc.lpFlag ? 0x8000 : 0) | ((uint32_t)(vc.active ? vc.egState : 3) << 13) | (uint32_t)(vc.eg & 0x1FFF);
             vc.lpFlag = false;
             break;
         }
         case 0x2814:
-            voices_sync();
+            voice_sync((reg16(0x280C) >> 8) & 0x3F);
             v = (uint32_t)(g_v[(reg16(0x280C) >> 8) & 0x3F].posfp >> 18) & 0xFFFF;
             break;
         case 0x289C: v = SCIEB; break;
@@ -571,9 +580,11 @@ void aica_reg_write(uint32_t off, uint32_t v, int size) {
     else
         nv = (uint16_t)v;
     if (ro < 0x2000) {                 // voice registers
-        voices_sync();
+        const bool first = (ro & 0x7F) == 0;   // with the bit that keys the voices on and off
+        if (nv == old && !first) return;
+        voice_sync(ro >> 7);
         ++g_regGen[ro >> 7];
-        if ((ro & 0x7F) == 0) {
+        if (first) {
             set16(ro, nv & 0x7FFF);
             if (nv & 0x8000) kyonex();
         } else
