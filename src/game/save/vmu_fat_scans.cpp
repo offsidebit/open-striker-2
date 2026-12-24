@@ -14,7 +14,7 @@
 namespace vs2::game::save {
 namespace {
 
-// The drive record of `drive`, through the library's 16-bit multiplication (left in MACL).
+// The drive record of `drive`, through the library's 16-bit multiplication.
 DriveRecord drive_record(uint32_t drive) {
     const int16_t offset = static_cast<int16_t>(multiply_s16(drive, kDriveRecordBytes));
     return DriveRecord(kDriveRecords + static_cast<uint32_t>(static_cast<int32_t>(offset)));

@@ -90,7 +90,6 @@ bool step_and_place(ContextPointer context, uint32_t slot) {
     constexpr uint8_t kWaiting = 0, kFlying = 1, kHolderWait = 3, kHeld = 4;
     constexpr int16_t kPhaseNoFollow = 2;
 
-    const SavedMacl savedMacl;    // the original saves and restores MACL around its multiply
     const uint32_t player = holder(context);
 
     if (load<int32_t>(kTurnRate) > 0) {

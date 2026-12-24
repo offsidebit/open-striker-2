@@ -188,7 +188,6 @@ void draw_opponent_row(int32_t row, int32_t teamCode, int32_t goalsFor, int32_t 
 
 // hud_session_team_record (0C082F28): the screen (see the top of the file). Returns 0.
 uint32_t session_team_record(uint32_t record, ContextPointer context) {
-    SavedMacl macl;
     // r8..r13, fr12..fr15, pr, MACL and 28 bytes of locals.
     const uint32_t ctx = context.address;
 

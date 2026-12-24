@@ -387,7 +387,6 @@ void ai_event_reset_state(uint32_t ai, ContextPointer context) {
 // mode 37). Each field indexes a row of the value table; value k is column k of its row. When the player's row is
 // non-zero, three of the fields are first lowered by one if the side's options say so and kept within their range.
 void ai_apply_level_table(uint32_t ai, ContextPointer context) {
-    const SavedMacl savedMacl;  // the original saves and restores MACL around its multiplications
     const uint32_t player = load<uint32_t>(ai + kAiPlayer);
     const uint32_t team = MatchContext(context).team(load<int8_t>(ai + kAiSide));
     const uint32_t records =

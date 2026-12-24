@@ -208,3 +208,11 @@ functions fill in (the AI's action and target records, the replay camera).
 Checked: both gates, five long sessions (235,917 pictures) and three with won matches (133,722) identical to the build
 before; no mismatch in the complete check (five seeds). The end scenes of the cups wait for the sound or the disc, so
 the checker cannot replay them: they are covered by reading and by the sessions only.
+
+## The multiply register (2026-12-25)
+
+The rewrites no longer keep MACL, the SH-4's product register, as their originals left it: 199 `SavedMacl` objects are
+gone, the multiply helpers only multiply, and the checker does not compare the register. No rewrite outside the model
+drawers read it. In `src/game/gfx/model_*` it still carries the address of the normals from the strip emitters to their
+leaves. It showed as a mismatch of `maple_get_device_entry` in the attract sequence since `c4f506f`, without effect.
+Checked: both gates and 235,917 pictures of five sessions identical, no mismatch in the complete check.

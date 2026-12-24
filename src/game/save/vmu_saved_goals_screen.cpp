@@ -309,7 +309,6 @@ int32_t replay_phase(ContextPointer context) {
 // One frame of the screen. Returns the curtain's result in the card, list and replay phases (2 from the replay
 // when that is 0), otherwise 2 when a replay has handed back and 0.
 int32_t vmu_saved_goals_screen_step(ContextPointer context) {
-    const SavedMacl savedMacl;
     GuestFrame frame(kFrameBytes);
     int32_t result = 0;
     store<uint32_t>(kFrameCounter, load<uint32_t>(kFrameCounter) + 1);

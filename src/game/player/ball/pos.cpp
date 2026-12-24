@@ -21,7 +21,6 @@ uint32_t entry_of(uint32_t ball) { return ball + kBallEntrySize * load<uint8_t>(
 // Stores the point (baseA, baseB) moved by `radius` at the 16-bit `angle` into the first two floats of the ball's
 // entry.
 void ball_store_predicted_pos(uint32_t ball, uint32_t angle, float radius, float baseA, float baseB) {
-    const SavedMacl savedMacl;
     const uint32_t entry = entry_of(ball);
     float a = 0.0f, b = 0.0f;
     call::math_polar_offset16(angle, a, b, baseA,
@@ -34,7 +33,6 @@ void ball_store_predicted_pos(uint32_t ball, uint32_t angle, float radius, float
 void polar_point_around_world_ref(uint32_t ball, uint32_t angle, float radius, ContextPointer context) {
     constexpr uint32_t kWorldRecord = 14488;
     constexpr uint32_t kRecordX = 8, kRecordZ = 16;
-    const SavedMacl savedMacl;
     const MatchContext ctx(context);
     const uint32_t entry = entry_of(ball);
     const uint32_t world = ctx.world();
@@ -54,7 +52,6 @@ int32_t ball_owner_is_known(uint32_t ball) {
     constexpr float kReachLimit = 8.0f;
     constexpr uint32_t kRecordBase = 0x0C135AE4;
     constexpr uint32_t kOffsets[] = {0, 96, 192, 288, 576, 672};
-    const SavedMacl savedMacl;
     if (kReachLimit > load<float>(entry_of(ball) + kEntryReach)) return 0;
     const uint32_t owner = load<uint32_t>(ball + kBallOwner);
     for (const uint32_t offset : kOffsets) {
@@ -73,7 +70,6 @@ int32_t is_valid_ball_target(uint32_t ball, uint32_t player, ContextPointer cont
     constexpr uint32_t kExcludedIds[] = {907, 908, 191, 233};
     constexpr uint32_t kKindSelected = 8;
     constexpr uint32_t kAngleLimit = 4095;
-    const SavedMacl savedMacl;
     const MatchContext ctx(context);
     const uint32_t id = static_cast<uint16_t>(load<int16_t>(player + kPlayerId));
     for (const uint32_t excluded : kExcludedIds) {
@@ -101,7 +97,6 @@ uint32_t frame_check_target(uint32_t ball, ContextPointer context) {
     constexpr uint32_t kTargetId = 629;
     constexpr uint32_t kRowStride = 44;
     const float kReachLimit = 150.0f;
-    const SavedMacl savedMacl;
     const MatchContext ctx(context);
     const int32_t mode = load<int16_t>(load<uint32_t>(context.address + kCtxModeRecord) + kModeValue);
     const uint32_t flag = load<uint32_t>(kFlagWord);

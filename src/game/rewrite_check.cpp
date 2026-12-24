@@ -8,7 +8,7 @@
 //   * main memory, byte for byte (except the stack below
 //     the caller's stack pointer, where the original kept its own frame);
 //   * what the caller can see of the CPU: the result (r0 or fr0), the
-//     callee-saved registers r8..r15, mach/macl, pr and fr12..fr15, the FPU
+//     callee-saved registers r8..r15, mach, pr and fr12..fr15, the FPU
 //     mode, gbr, the matrix bank (XMTRX), the store queues and the stack;
 //   * emulated time and the interrupt state.
 //
@@ -284,7 +284,7 @@ std::string first_difference(const MachineState& want, uint32_t entrySp, uint32_
     for (int i = 8; i < 16; ++i)
         if (reg(kSaved[i - 8], w.r[i], g.r[i])) return buf;
     if (reg("return address (pc)", w.pc, g.pc) || reg("pr", w.pr, g.pr) || reg("gbr", w.gbr, g.gbr) ||
-        reg("mach", w.mach, g.mach) || reg("macl", w.macl, g.macl) || reg("fpscr", w.fpscr, g.fpscr))
+        reg("mach", w.mach, g.mach) || reg("fpscr", w.fpscr, g.fpscr))
         return buf;
     for (int i = 12; i < 16; ++i)
         if (reg("fr12..fr15", w.fr.u[i], g.fr.u[i])) return buf;

@@ -502,13 +502,12 @@ void Screen::written() {
 // whose buttons count is the last goal's scoring side, flipped while the teams play on switched ends (2 when the
 // field holds 3). From phase 1 on the screen is dimmed (sprite 17856 over it at half opacity). Answers 1 on the frame
 // the screen closes, after releasing the save screen's assets (when a file was to be saved) and resetting the match
-// variables. MACL is saved and restored around the products.
+// variables.
 int32_t save_goal_replay_step(ContextPointer context) {
     constexpr uint32_t kDim = 17856;
     constexpr float kDimX = -1.0f, kDimY = 0.0f, kDimWidth = 82.0f, kDimHeight = 62.0f, kDimAlpha = 0.5f;
     constexpr float kDimDepth = 0x1.e66666p-1f;  // 0.95 (0x3F733333)
     constexpr uint32_t kLastSide = 2;
-    const SavedMacl savedMacl;
     GuestFrame frame(228);  // pr, MACL and 220 bytes of locals (a block buffer at +4, the header's at +152)
 
     const uint32_t switchedEnds = static_cast<uint32_t>(

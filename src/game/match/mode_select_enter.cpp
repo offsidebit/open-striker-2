@@ -42,7 +42,6 @@ void mode_select_enter(ContextPointer context) {
     constexpr int32_t kSoundsAt = 2, kCursorAfter = 16;
     const auto state = [context] { return MatchContext(context).match_state(); };
 
-    SavedMacl savedMacl;     // the original saves MACL around its squaring
     call::screen_fade_reset();
     store<int32_t>(state() + kStepTimer, load<int32_t>(state() + kStepTimer) + 1);
 

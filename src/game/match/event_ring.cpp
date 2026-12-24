@@ -308,7 +308,6 @@ void push_queue_b(const EventRing& ring, uint32_t sequence) {
 // The heading comes from math_read_angle_signed, which calls the current
 // object's first method with the velocity.
 void record_sample(uint32_t ringAddress) {
-    const SavedMacl savedMacl;
     constexpr float kMinSquaredSpeed = 0x1.AD7F28p-24f;   // ~1e-7 (0x33D6BF94)
     constexpr float kFixedOne = 65536.0f;
     constexpr float kFramesPerSecond = 60.0f;
@@ -444,7 +443,6 @@ void ring_frame(uint32_t ringAddress) {
     constexpr uint32_t kAHead = 0x392C, kALast = 0x3928, kBHead = 0x3954, kBLast = 0x3950;
     constexpr int32_t kEmptyHead = 7;
     const EventRing ring(ringAddress);
-    const SavedMacl savedMacl;
 
     store<uint32_t>(ringAddress + kFrames, load<uint32_t>(ringAddress + kFrames) + 1);
     store<uint8_t>(ringAddress + kFrameByte, 0);
@@ -992,7 +990,6 @@ void mark_drops(ContextPointer context, uint32_t ringAddress) {
     constexpr uint32_t kRecords = 0x3B24, kRecordSize = 16, kRecordSequence = 12;
     constexpr uint32_t kGroups = 3, kPerGroup = 7;
     const EventRing ring(ringAddress);
-    const SavedMacl savedMacl;
     float heightKept = 0.0f;
 
     const int32_t last = call::match_queue_a_peek(ringAddress, 0u);

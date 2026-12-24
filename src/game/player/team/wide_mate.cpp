@@ -43,8 +43,6 @@ int32_t player_wide_mate_option(uint32_t ai, uint32_t player, ContextPointer con
     const float kPlayerMaxWidth = 27.0f, kMateMinWidth = 26.0f;
     constexpr uint32_t kMaxTurn = 24575;  // about 135 degrees in 16-bit angle units
 
-    // The original saves MACL around its own multiply (whose product its callees see) and its calls.
-    const SavedMacl savedMacl;
     const MatchContext ctx(context);
     const uint32_t entry = ai + multiply_u16(kEntrySize, load<uint8_t>(ai + kEntryIndex));
     const uint32_t action = load<uint32_t>(ai + kAction);

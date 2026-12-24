@@ -133,7 +133,7 @@ uint32_t side_options(ContextPointer context, uint32_t player) {
     return load<uint32_t>(context.address + kCtxOptions) + kOptionsSides + kOptionsSideSize * side_of(player);
 }
 
-// A word of the side's pad mask row (the original multiplies with mul.l, leaving the product in MACL).
+// A word of the side's pad mask row.
 uint32_t pad_mask(ContextPointer context, uint32_t player, uint32_t offset) {
     const uint32_t list = load<uint32_t>(context.address + kCtxSideLists + 4 * side_of(player));
     return load<uint32_t>(kPadMasks + offset + multiply_32(kPadMaskRow, load<uint32_t>(list)));
@@ -311,7 +311,6 @@ void step_aimed(uint32_t record, uint32_t player, uint32_t ai, uint32_t team, ui
 }  // namespace
 
 void slot8_step(uint32_t record, ContextPointer context) {
-    const SavedMacl savedMacl;  // the original saves MACL around its multiplications
     const uint32_t player = load<uint32_t>(record + kRecordPlayer);
     const uint32_t ai = load<uint32_t>(record + kRecordAi);
     const uint32_t team = team_of(context, player);  // read once; later reads of the team table re-read it

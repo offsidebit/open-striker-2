@@ -222,7 +222,6 @@ void draw_setting_panel_frame(ContextPointer context) {
     {
         // Saved r10..r13, fr12..fr15, pr, MACL and 8 bytes of locals; MACL is
         // popped before the tail call.
-        const SavedMacl savedMacl;
         const uint32_t counter = load<uint8_t>(kCounter);
         const float counterSquared = static_cast<float>(static_cast<int32_t>(multiply_32(counter, counter)));
         float alpha = counterSquared / kFadeDivisor * kMaxAlpha;

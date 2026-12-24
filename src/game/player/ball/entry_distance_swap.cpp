@@ -48,7 +48,6 @@ uint32_t action_row(uint32_t offset) { return kActionTable + offset; }
 
 // ball_entry_distance_action_swap @0C0B1578
 void entry_distance_action_swap(uint32_t record, ContextPointer context) {
-    const SavedMacl savedMacl;
     const uint32_t action = load<uint32_t>(record + kAction);
     const uint32_t entry = record + multiply_u16(kEntrySize, load<uint8_t>(record + kEntryIndex));
     if (action == action_row(kActionIdle)) return;

@@ -270,7 +270,6 @@ void team_choose_marked_pair(uint32_t team, ContextPointer context) {
     constexpr uint32_t kStateSide = 52, kStateBudget = 56;                      // words of the match state
     constexpr int8_t kGiveUp = 4;
 
-    const SavedMacl savedMacl;  // the original saves MACL around its call and its mul.l chain
     const MatchContext ctx(context);
     const auto give_up = [team] { store<int8_t>(team + kMarkSlot, kGiveUp); };
 

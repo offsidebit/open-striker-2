@@ -43,7 +43,6 @@ void ai_update_pose(uint32_t ai, uint32_t modeArgument, ContextPointer context) 
     constexpr uint32_t kAnchorBias = 0xFFFF8000u;  // -32768
     constexpr uint32_t kFlagBit = 10;
 
-    const SavedMacl savedMacl;
     const int32_t mode = static_cast<int8_t>(modeArgument);
     const uint8_t keptMode = static_cast<uint8_t>(mode);
     const MatchContext ctx(context);

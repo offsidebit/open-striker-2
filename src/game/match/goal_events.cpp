@@ -233,8 +233,6 @@ int32_t goal_classify_event(ContextPointer context, uint32_t record, int32_t ind
 // player or a kind-3 event classified with bit 1 - or 0 when the attack spans
 // the whole record.
 int32_t goal_attack_start(ContextPointer context, uint32_t record) {
-    // The original saves MACL: its own multiply and its callees' leave it as found.
-    SavedMacl savedMacl;
     for (int32_t index = last_event_bound(record); index >= 0; --index) {
         const uint32_t event = event_at(record, index);
         call::replay_read_player_frame(static_cast<int32_t>(event_frame(event)), 0);
@@ -280,7 +278,6 @@ int32_t goal_other_team_after_scorer(uint32_t record) {
 // record, passes goal_event_kind_check, is of kind 3 or 7, or is followed by
 // a kind-20 event.
 int32_t goal_event_scores(ContextPointer context, uint32_t record, int32_t index) {
-    SavedMacl savedMacl;
     const uint32_t event = event_at(record, index);
     const uint32_t next = event + kEventSize;
     const int32_t player = load<int8_t>(event + kEventSide);

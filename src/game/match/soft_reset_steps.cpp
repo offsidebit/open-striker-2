@@ -29,7 +29,6 @@ void soft_reset_fade_step(ContextPointer context) {
     constexpr float kFadeSteps = 16.0f, kQuadOrigin = -1.0f, kQuadWidth = 81.0f, kQuadHeight = 61.0f;
     constexpr float kQuadDepth = 0x1.003ee8p-9f;        // 0.001955 as the game stores it (0x3B001F74)
     constexpr int32_t kFadeFrames = 16;
-    SavedMacl savedMacl;     // the original saves MACL around its squaring
     {
         const uint32_t record = MatchContext(context).match_state();
         const uint32_t timer = load<uint32_t>(record + kStepTimer);

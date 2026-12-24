@@ -61,9 +61,6 @@ void copy_moves(const Move* moves, uint32_t count, uint32_t source_base, uint32_
 // Fills the slot's eleven animation records (word `slot * 11 + style` of the table at context +196) for the clip
 // styles whose row exists; a style whose clip byte is -1 is skipped.
 void player_load_slot_anim_sets(uint32_t slot, ContextPointer context) {
-    SavedMacl saved;   // the original pushes MACL on entry and pops it on exit
-    multiply_32(slot, kStyles);
-
     for (uint32_t style = 0; style < kStyles; ++style) {
         const uint32_t clip_table = role_clip_table(slot);
 

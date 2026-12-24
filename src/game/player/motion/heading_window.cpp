@@ -89,7 +89,6 @@ void team_set_heading_window(uint32_t record, ContextPointer context) {
     constexpr float kPostDirectionX = 0x1.733332p+1f;  // 2.9 (0x40399999)
     constexpr int8_t kBandCircle = 2, kBandLine = 3;
 
-    const SavedMacl savedMacl;  // the original saves MACL around its multiplications and calls
     const uint32_t team = load<uint32_t>(record + kRecordTeam);
     const auto band_code = [team, record](float limit) {
         return load<float>(record + kRecordX) > limit ? load<int8_t>(team + kTeamBandBeyond)

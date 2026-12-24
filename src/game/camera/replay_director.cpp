@@ -1630,7 +1630,6 @@ void present_and_time(Shot& s) {
 // camera_replay_shot_step @0C0D3480: one frame of the replay camera, for the camera record `camera` (context
 // +28) in state 11.
 void replay_shot_step(uint32_t camera, ContextPointer context) {
-    const SavedMacl savedMacl;
     GuestFrame frame(172);   // r8, fr12, pr, macl and 156 bytes of locals
     const GoalRecord goal(kGoalRecords + multiply_u16(load<uint8_t>(kRecordIndex), kGoalRecordSize));
     const int32_t defendingSide = (static_cast<int32_t>(goal.scoring_side()) + 1) & 1;

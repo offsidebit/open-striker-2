@@ -170,7 +170,6 @@ void draw_winner_paths(uint32_t record, uint32_t frameBase, int32_t round, int32
 // bracket_screen_draw @0C086DBC(record): draws the knockout bracket at the record's shown position - see the top of
 // this file. The leftovers of its last sprite call stay in the scratch registers: bracket_screen_step reads them.
 void draw_bracket_screen(uint32_t record, ContextPointer context) {
-    const SavedMacl savedMacl;
     const SavedCalleeSavedFloats savedFloats;
     const GuestFrame frame(kFrameBytes);
     const uint32_t frameBase = frame[0];

@@ -44,7 +44,7 @@ constexpr uint32_t kSmallVq = 0x1000, kSmallVqMipmapped = 0x1100;
 
 // Sum of the texel counts of the mip levels below the top one (`width` x `height` halved together until the
 // smaller side reaches one), with the last level's count replaced by `square_last` when both sides end equal -
-// the mip loop of the three size routines, each with its own square-tail constant. Products go through MACL.
+// the mip loop of the three size routines, each with its own square-tail constant.
 uint32_t mip_chain_texels(uint32_t width, uint32_t height, uint32_t square_last) {
     width >>= 1;
     height >>= 1;

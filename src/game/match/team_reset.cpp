@@ -30,7 +30,6 @@ constexpr uint32_t kTeamIndex = 0;             // s8: the team's side, also its 
 // of the two goal lines (+744, +752: the signs at +76 and +72 times 52.5,
 // half the pitch length), a few unset markers, the team's event state
 // (player_handle_team_event_latch with event 0) - and continues with team_reset_counters.
-// MACL is pushed on entry and popped before the jump.
 void init_team_side(uint32_t team, uint32_t side, ContextPointer context) {
     constexpr uint32_t kOtherSide = 1;                // u8
     constexpr uint32_t kActive = 120;                 // s32, as team_reset_counters sets it
@@ -45,7 +44,6 @@ void init_team_side(uint32_t team, uint32_t side, ContextPointer context) {
     constexpr uint8_t kSlotFixed = 1;
 
     {
-        const SavedMacl savedMacl;
         store<uint8_t>(team + kTeamIndex, static_cast<uint8_t>(side));
         store<uint8_t>(team + kOtherSide, static_cast<uint8_t>((load<int8_t>(team + kTeamIndex) + 1) & 1));
         const int8_t index = load<int8_t>(team + kTeamIndex);

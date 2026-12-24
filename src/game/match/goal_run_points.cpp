@@ -59,7 +59,6 @@ private:
 }  // namespace
 
 int32_t goal_score_run_points(uint32_t goal, int32_t from, int32_t to, float reach) {
-    SavedMacl savedMacl;
     ReachRegister reachRegister(reach);
 
     const uint32_t side = bitfield_extract_s16(goal + kScoringSideField, kScoringSideBits);

@@ -32,7 +32,6 @@ void player_load_speed_tables(uint32_t player, uint32_t whichArgument, uint32_t 
     constexpr int8_t kFillB = 0, kFillA = 1, kFillAll = 2;
     constexpr int8_t kRowTeamScaled = 23, kRowOfTeamScaled = 8;
 
-    const SavedMacl savedMacl;  // the original keeps its multiplications' and its callee's MACL from its caller
     const int8_t which = static_cast<int8_t>(whichArgument);
     const int8_t row = static_cast<int8_t>(rowArgument);
 

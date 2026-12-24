@@ -65,7 +65,6 @@ constexpr uint32_t kTurnedAway = 1456;  // heading added when the member faces a
 
 // ball_check_entry_lane (see the file comment).
 void check_entry_lane(uint32_t record, uint32_t player, ContextPointer context) {
-    const SavedMacl savedMacl;
     const uint32_t entry = record + kEntrySize * load<uint8_t>(record + kEntryIndex);
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     const int32_t side = load<int8_t>(player + kPlayerSide);

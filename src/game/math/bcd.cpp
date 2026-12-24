@@ -5,8 +5,7 @@
 
 namespace vs2::game::math {
 
-// The value of the packed decimal `bcd` (one decimal digit per nibble, lowest first). The original saves and
-// restores MACL around its digit multiplications, so the caller's MACL is kept.
+// The value of the packed decimal `bcd` (one decimal digit per nibble, lowest first).
 int32_t math_bcd_to_int(int32_t bcd) {
     constexpr int32_t kNibbleBase = 16;
     constexpr uint32_t kDecimalBase = 10, kDigitMask = 0xF;
@@ -21,12 +20,10 @@ int32_t math_bcd_to_int(int32_t bcd) {
 
 // The packed decimal of `value` (one decimal digit per nibble, lowest first): the inverse of math_bcd_to_int. The
 // digits come from math_mod_int / math_div_int by 10 until the quotient is 0 (so 0 gives 0, and a negative value
-// gives the remainders' two's-complement digits, as in the original). MACL is saved and restored around the digit
-// multiplications, as the original does.
+// gives the remainders' two's-complement digits, as in the original).
 int32_t math_int_to_bcd(int32_t value) {
     constexpr int32_t kDecimalBase = 10;
     constexpr uint32_t kNibbleBits = 4;
-    const SavedMacl savedMacl;
     uint32_t bcd = 0, weight = 1;   // 32-bit wrapping arithmetic, as the original's
     do {
         bcd += multiply_32(static_cast<uint32_t>(game_mod(value, kDecimalBase)), weight);

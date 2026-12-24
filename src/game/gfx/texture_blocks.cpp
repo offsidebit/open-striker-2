@@ -77,7 +77,7 @@ void mark_allocated(Block block, uint32_t bank_index) {
 
 // Resets the texture registers of slot `index` (60-byte records at *0C1BE578): a slot with a handle gets the
 // defaults of the template slot 0C1ABFE4, one without is recomputed from its size and format
-// (tex_slot_compute_regs). MACL is saved and restored around the slot address multiplication.
+// (tex_slot_compute_regs).
 void tex_slot_clear(int32_t index) {
     constexpr uint32_t kSlotTable = 0x0C1BE578, kSlotBytes = 60, kSlotHandle = 40;
     constexpr uint32_t kTemplateSlot = 0x0C1ABFE4, kRegisterA = 48, kRegisterB = 52;

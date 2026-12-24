@@ -181,7 +181,6 @@ void late_lead_check(ContextPointer context) {
     constexpr int32_t kShareWeight = 120, kLeadWeight = 600, kLeadCap = 3;
     constexpr int32_t kEventCode = 19, kEventFrames = 30, kSideWordStep = 5;
 
-    game::SavedMacl macl;  // pushed on entry, popped on exit
     const MatchContext match(context);
     const int8_t current = MatchRecord(context).current_slot();
     const int8_t other = static_cast<int8_t>(1 - current);
@@ -249,7 +248,6 @@ void update_side_balances(ContextPointer context) {
     constexpr int8_t kNoGoal = -2;
     constexpr uint32_t kSides = 2;
 
-    game::SavedMacl macl;  // pushed on entry, popped on exit
     const MatchContext match(context);
     const auto record = [&]() { return load<uint32_t>(context.address + 12); };
     const auto clock = [&]() { return load<int32_t>(match.match_state() + kClock); };

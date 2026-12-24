@@ -150,7 +150,6 @@ void play_confirm() {
 // The table (0C081F2A): draws the screen, handles the pad and, once the closing count reaches 20, acts on the
 // choice. Returns 1 when the screen is done (a match was set up, or an unknown choice), else 0.
 uint32_t table_screen(uint32_t record, ContextPointer context) {
-    SavedMacl macl;
     const uint32_t ctx = context.address;
 
     uint32_t pad = static_cast<uint32_t>(byte_at(load<uint32_t>(ctx + kPadObject) + 10));

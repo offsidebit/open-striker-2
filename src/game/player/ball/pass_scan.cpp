@@ -73,8 +73,6 @@ void ball_pass_scan(uint32_t ai, uint32_t player, ContextPointer context) {
     constexpr int32_t kNoBest = 32767;
     constexpr float kNoBestValue = 100.0f;
 
-    // The original saves MACL around its own multiply (whose product its callees see) and its calls.
-    const SavedMacl savedMacl;
     const MatchContext ctx(context);
     const uint32_t entry = ai + multiply_u16(kEntrySize, load<uint8_t>(ai + kEntryIndex));
     const uint32_t team = ctx.team(load<int8_t>(player + kTeamIndex));
@@ -220,7 +218,6 @@ void ball_pass_scan_evaluate_mate(uint32_t ai, uint32_t player, uint32_t mate, f
     constexpr uint32_t kMinusHalf = 0xFFFF8001;  // -32767
 
     const SavedCalleeSavedFloats savedFloats;
-    const SavedMacl savedMacl;
     PointXZ lead;   // the weighted lead's direction
     const MatchContext ctx(context);
     const auto clearLead = [&] { lead = {}; };

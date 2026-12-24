@@ -5,7 +5,7 @@
 // moves, keeps its intermediate values in fr12..fr15 (saved and restored before its tail jump) and hands only the
 // model id (r4) to model_draw_index_unit and the scale (fr4) to gfx_set_ctx_1. The drawer's apparent float inputs
 // (gfx_mtx_push and the camera-basis transpose) are XMTRX elements read inside bank swaps, so nothing else has to
-// be written into the front bank. MACL is saved and restored around its multiplications, as here.
+// be written into the front bank.
 #include <cmath>
 
 #include "abi.h"
@@ -64,7 +64,6 @@ uint32_t smooth_spin(uint32_t spin) {
 
 // Everything before the tail jump to the drawer; false when no marker is drawn.
 bool place_marker(uint32_t player, uint32_t index, float offsetX, float offsetZ, float growth) {
-    SavedMacl savedMacl;
     if ((load<uint32_t>(player + kPlayerFlags) & kPlayerDrawable) == 0) return false;
     if (load<int8_t>(player + kPlayerMarkerLevel) > kMaxMarkerLevel) return false;
 
@@ -98,7 +97,7 @@ void draw_role_marker(uint32_t player, uint32_t model, uint32_t index, float off
                       float growth) {
     math::require_single_moves("player_draw_role_marker entered with FPSCR.SZ=1");
     if (!place_marker(player, index, offsetX, offsetZ, growth)) return;
-    // The original pops its frame (MACL included) and jumps to the drawer with the model id it stored as a halfword.
+    // The original pops its frame and jumps to the drawer with the model id it stored as a halfword.
     call::model_draw_index_unit.tail(static_cast<uint32_t>(model & 0xFFFF));
 }
 

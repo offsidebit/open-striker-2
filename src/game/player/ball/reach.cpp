@@ -56,7 +56,6 @@ int32_t may_go_for_ball(uint32_t player, ContextPointer context) {
     const float kBallLimit = 0x1.638E36p+1f;  // 2.7777774 (0x4031C71B)
     const float kReachNear = 1.5f, kReachClose = 2.0f, kReachMid = 5.0f, kReachFar = 10.0f;
 
-    const SavedMacl savedMacl;
     const uint32_t owner = load<uint32_t>(player + Player::kTeamPointer);
     const int32_t objectIndex = load<int16_t>(player + kPlayerObject);
     const uint32_t objects = load<uint32_t>(context.address + kCtxObjects);

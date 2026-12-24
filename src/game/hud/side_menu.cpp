@@ -69,7 +69,6 @@ void draw_team_cell_row(ContextPointer context, uint32_t record, int32_t cellBas
     constexpr int32_t kFrameTop = 18827, kFrameMiddle = 18826, kFrameRight = 18828, kFrameBottom = 18777;
     constexpr float kFrameMiddleWidth = 14.0f, kFrameRightOffset = 120.0f;
 
-    const SavedMacl savedMacl;  // the original saves MACL on entry and restores it on exit
     const auto cursor = [record](uint32_t field) { return static_cast<int32_t>(load<int8_t>(record + field)); };
 
     // The row's four cells: icon kind (first byte) and second kind byte.
@@ -393,7 +392,6 @@ void rank_three_stat_columns(uint32_t record) {
     constexpr int32_t kAllMatchdays = 3;
     constexpr int32_t kWin = 3, kDraw = 1;
 
-    const SavedMacl savedMacl;  // the original saves MACL on entry and restores it on exit
     const auto s8 = [](uint32_t address) { return static_cast<int32_t>(load<int8_t>(address)); };
     const auto u8 = [](uint32_t address) { return static_cast<uint32_t>(load<uint8_t>(address)); };
     const auto bump_byte = [](uint32_t address) {

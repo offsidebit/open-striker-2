@@ -56,7 +56,6 @@ void player_lookup_pose_indices(uint32_t player, ContextPointer context) {
         call::player_copy_pose_animation.tail(player);
         return;
     }
-    const SavedMacl savedMacl;
     for (uint32_t entry = kPoseKinds; load<int16_t>(entry) != -1; entry += kKindEntrySize) {
         if (load<int16_t>(entry) != id) continue;
         const uint32_t first_kind = load<uint8_t>(entry + 6);

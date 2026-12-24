@@ -114,7 +114,6 @@ void ai_heading_step(uint32_t ai, uint32_t player, ContextPointer context) {
     constexpr int32_t kControlMinimum = 12;
     constexpr uint32_t kControlValue = 100;
 
-    SavedMacl saved_macl;
     uint32_t keptBefore = 0;
 
     const uint32_t code = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(player + kPlayerCode)));

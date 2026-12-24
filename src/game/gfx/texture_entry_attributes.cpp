@@ -20,10 +20,9 @@ constexpr uint32_t kEventCallbacks = 0x0C23A88C;   // {function, argument} per e
 }  // namespace
 
 // tex_merge_slot_attr_into_descriptor: the slot of texture entry `entry` gives the descriptor its attribute words:
-// +8 = (+8 without its low 6 bits) | slot +48, +12 = slot +52. MACL is saved and restored around the slot address
-// multiplication; T keeps bit 29 of `entry` (the original's shll).
+// +8 = (+8 without its low 6 bits) | slot +48, +12 = slot +52.
+// T keeps bit 29 of `entry` (the original's shll).
 void merge_slot_attributes(uint32_t descriptor, uint32_t entry) {
-    const SavedMacl savedMacl;
     g_cpu.t = (entry << 2) >> 31;
     const uint32_t slot = load<uint32_t>(load<uint32_t>(kTextureEntries) + 8 * entry + 4);
     const uint32_t wordA = load<uint32_t>(descriptor + kDescriptorWordA) & kKeptBitsA;

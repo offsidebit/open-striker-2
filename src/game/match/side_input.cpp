@@ -44,7 +44,6 @@ int16_t state_field(ContextPointer context, uint32_t offset) { return load<int16
 // pad's mapped buttons is down, sets it and plays the two confirmation
 // sounds. Returns 1 when any side pressed, else 0.
 int32_t check_side_buttons(ContextPointer context) {
-    SavedMacl savedMacl;    // the original pushes MACL around its multiplications and calls
     int32_t anyPressed = 0;
     for (uint32_t side = 0; side < kSideCount; ++side) {
         const uint32_t flag = kSidePressed + 4 * side;
@@ -72,7 +71,6 @@ void check_kickoff_press(ContextPointer context) {
     uint32_t other = 0;
     int32_t side = 0;
     {
-        SavedMacl savedMacl;    // MACL is pushed on entry and popped before the tail calls
         const int16_t entryStep = state_field(context, kStateStep);
         if (MatchRecord(context).mode() == 1) return;
         if (state_field(context, kStateBusy) != 0) return;

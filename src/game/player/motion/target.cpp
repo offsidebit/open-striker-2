@@ -65,7 +65,6 @@ int32_t replay_action_target(uint32_t player, ContextPointer context) {
     constexpr uint8_t kActive = 1;
     constexpr int32_t kNearFrames = 16, kFarFrames = 32, kBackFrames = 16, kBackFloor = 16, kBackMargin = 4;
 
-    const SavedMacl savedMacl;  // the original keeps its own and its callees' MACL from its caller
     if (load<int8_t>(kCaptureMode) != kPlaybackMode) return kKeep;
 
     const MatchContext ctx(context);

@@ -57,7 +57,6 @@ constexpr uint8_t kPoseActions[19] = {33, 34, 35, 36, 37, 38, 39, 48, 40, 42, 43
 void player_init_goal_replay_slot(uint32_t player, ContextPointer context) {
     uint32_t follow_up_player = 0;
     {
-        const SavedMacl saved_macl;
         uint32_t keptFlag = 0;
         const auto phase_field = [&](uint32_t field) {
             return load<int16_t>(load<uint32_t>(context.address + kContextPhase) + field);
@@ -114,7 +113,6 @@ void player_init_goal_replay_slot(uint32_t player, ContextPointer context) {
                 }
             }
             if (phase_sub() == 8) {
-                (void)goal_record();  // the original computes the record address here too (MACL only)
                 const uint32_t selector = load<uint32_t>(kReplayPoseSelector);
                 if (selector < 20) {
                     if (selector == 0) {

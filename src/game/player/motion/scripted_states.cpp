@@ -226,7 +226,7 @@ void timed_shots_state(uint32_t self, ContextPointer context) {
     const math::SineCosine a = math::fsca_sin_cos(load<uint16_t>(kShotAngleA));
     const math::SineCosine b = math::fsca_sin_cos(load<uint16_t>(kShotAngleB));
     const int32_t team = load<int8_t>(load<uint32_t>(context.address + kCtxOptions) + kOptionsTeam);
-    const int32_t first = static_cast<int16_t>(team) * 11;  // muls.w (MACL is saved and restored around the body)
+    const int32_t first = static_cast<int16_t>(team) * 11;  // muls.w
     const float nearCos = a.cos * kNear;
 
     float x, y = kHeight, z;

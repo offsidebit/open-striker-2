@@ -72,7 +72,7 @@ uint32_t ai_of_player(ContextPointer context, int32_t index) {
     return load<uint32_t>(load<uint32_t>(context.address + kCtxPlayers + 4 * index) + kPlayerAi);
 }
 
-// The entry the record's index selects (the multiply leaves its product in MACL, as the original's mulu.w).
+// The entry the record's index selects.
 uint32_t current_entry(uint32_t record) {
     return record + kRecordEntries + multiply_u16(kEntrySize, load<uint8_t>(record + kRecordEntryIndex));
 }
@@ -136,7 +136,6 @@ void start_action_generic(uint32_t record, uint32_t player, uint32_t mode, Conte
     if (mode == kModeSingle) {
         uint32_t entry, aimed;
         {
-            const SavedMacl savedMacl;
             const int8_t side = load<int8_t>(player + kPlayerSide);
             const uint32_t ai = load<uint32_t>(player + kPlayerAi);
             store<uint8_t>(record + kRecordEntryIndex, side != 0 ? 1 : 0);
@@ -150,7 +149,6 @@ void start_action_generic(uint32_t record, uint32_t player, uint32_t mode, Conte
         return;
     }
 
-    const SavedMacl savedMacl;
     const uint32_t team = load<uint32_t>(context.address + kCtxTeams + 4 * load<int8_t>(player + kPlayerSide));
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     store<uint8_t>(record + kRecordEntryIndex, kEntryGeneral);

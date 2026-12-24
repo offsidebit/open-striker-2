@@ -79,7 +79,6 @@ void draw_match_info(ContextPointer context) {
     constexpr float kIconShiftX = 2.0f, kIconShiftY = 4.0f;
     constexpr uint32_t kSides = 2;
 
-    SavedMacl savedMacl;
     call::hud_draw_team_panels();
     const match::MatchRecord record(context);
     const int32_t firstState = record.slot(0).state();

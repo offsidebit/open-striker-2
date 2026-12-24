@@ -150,7 +150,6 @@ void start_state_clip(uint32_t player, ContextPointer context) {
     constexpr Copy kAlways[] = {{3340, 8}, {3346, 14}};
     constexpr Copy kStyled[] = {{3376, 38}, {3414, 70}, {3452, 102}, {3382, 44}, {3420, 76}, {3458, 108}};
 
-    const SavedMacl savedMacl;
     const int32_t side = load<int8_t>(player + kPlayerSide);
     const uint32_t team = load<uint32_t>(context.address + kCtxTeams + 4 * static_cast<uint32_t>(side));
     if ((load<int8_t>(player + kPlayerFlags) & 4) != 0) return;

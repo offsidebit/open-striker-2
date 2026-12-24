@@ -27,10 +27,8 @@ uint32_t pair_address(uint32_t record) {
 
 // hud_copy_record_bytes_pair (match_time_up_countdown): records the score `goalsA`:`goalsB` of the pair's first
 // team A against B (swapped with the sides) in both cells and the result codes: a draw 3/3; otherwise win 1 / loss
-// 2 for the higher score, or 6 / 7 when the match context's state byte (*(context + 12) + 9) is 2. MACL is saved
-// and restored. T is left as the original's last comparison.
+// 2 for the higher score, or 6 / 7 when the match context's state byte (*(context + 12) + 9) is 2.  T is left as the original's last comparison.
 void record_head_to_head_score(uint32_t record, uint32_t goalsA, uint32_t goalsB, ContextPointer context) {
-    const SavedMacl savedMacl;
     const uint32_t pair = pair_address(record);
     const uint32_t b = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(pair + 1)));
     const uint32_t a = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(pair)));
@@ -67,9 +65,8 @@ void record_head_to_head_score(uint32_t record, uint32_t goalsA, uint32_t goalsB
 
 // hud_copy_record_halfwords_pair (pk_shootout_report_result): sets the result codes of the pair's cells for
 // `outcome` (low byte): 0 a draw (3 in both), 1 the first team won (4, the other 5), anything else the other way
-// round. MACL is saved and restored; T is the original's last test (set for 0 and 1).
+// round. T is the original's last test (set for 0 and 1).
 void record_head_to_head_outcome(uint32_t record, uint32_t outcome) {
-    const SavedMacl savedMacl;
     const uint32_t pair = pair_address(record);
     uint32_t b = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(pair + 1)));
     uint32_t a = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(pair)));

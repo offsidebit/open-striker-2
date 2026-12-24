@@ -101,7 +101,6 @@ bool is_header_object(uint32_t id) { return id == 278 || id == 280; }
 int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer context) {
     const uint32_t ctx = context.address;
     SavedCalleeSavedFloats savedFloats;
-    SavedMacl savedMacl;
     uint8_t kind = 0;            // stage handed to the animation key dispatch
     uint8_t selector = 0;        // option table selector
     uint32_t optionCursor = 0;   // current 12-byte option entry

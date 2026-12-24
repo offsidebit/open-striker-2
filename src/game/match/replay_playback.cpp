@@ -165,7 +165,6 @@ uint32_t replay_start_goal_playback(ContextPointer context, uint32_t restore, ui
     constexpr int32_t kFullRate = 256;
     const MatchContext match(context);
 
-    const SavedMacl savedMacl;
     store<uint8_t>(kCaptureMode, kPlaybackStarting);
     store<uint8_t>(kRecordIndex, static_cast<uint8_t>(index));
     const uint32_t record = kGoalRecord + multiply_u16(kGoalRecordSize, load<uint8_t>(kRecordIndex));
@@ -317,7 +316,6 @@ int32_t play_next_goal_record(int32_t first, ContextPointer context) {
     constexpr uint32_t kStateSwitched = 84;             // match state: u32 1 while the teams play on switched ends
     constexpr int32_t kFirstReplayRecord = 7;
     constexpr uint32_t kRestore = 1, kWindowLast = 3, kWindowOther = 2;
-    const SavedMacl savedMacl;
     const auto state = [&] { return MatchContext(context).match_state(); };
     const int32_t count = load<uint8_t>(kGoalRecordCount);
     int32_t index = first;
@@ -348,7 +346,7 @@ int32_t play_next_goal_record(int32_t first, ContextPointer context) {
 // 7 and up (the scoring side is the bit field at +10 of each 120-byte goal record; the record count is the byte at
 // 0C29E159) into 0C29E15C, then walks the replay index 0C29E15B down from the last record to 7: without a match
 // mode it stops at the side's last goal; with one it counts the side's goals once more on the way down. Then the
-// replays start from record 7 (0C0D0706, a tail call). MACL is saved and restored around the products.
+// replays start from record 7 (0C0D0706, a tail call).
 void prepare_goal_replays(ContextPointer context) {
     constexpr uint32_t kGoalRecords = 0x0C29E1A0, kGoalRecordSize = 120;
     constexpr uint32_t kScoringSideField = 10, kScoringSideBits = 1026;
@@ -368,7 +366,6 @@ void prepare_goal_replays(ContextPointer context) {
     const auto noted_side = [] { return static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(kNotedSide))); };
     const auto count_goal = [] { store<int8_t>(kSideGoals, static_cast<int8_t>(load<int8_t>(kSideGoals) + 1)); };
     {
-        const SavedMacl savedMacl;
         store<uint8_t>(kSideGoals, 0);
         uint32_t record = kGoalRecords + kGoalRecordSize * kFirstReplayRecord;
         for (int32_t index = kFirstReplayRecord; index < static_cast<int32_t>(load<uint8_t>(kRecordCount));

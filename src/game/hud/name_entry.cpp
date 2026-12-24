@@ -236,8 +236,7 @@ void code_flags(uint32_t table, uint32_t enabled, uint32_t bits, uint32_t side, 
 // flag bit 3 is set when the side's button-sequence counter is past 11 (or, in state 3, still below 12). Then the
 // two code flags are passed between the sides (bits 256 enabled by word +16, 64 by word +8),
 // bit 6 of the flags raises 0C2855CC, the three
-// sound patterns are queued and 0C107A9A plays the confirmation sound (a tail jump). MACL is saved up to that jump,
-// as in the original.
+// sound patterns are queued and 0C107A9A plays the confirmation sound (a tail jump).
 void entry_update(uint32_t table, uint32_t side, ContextPointer context) {
     constexpr uint32_t kHoldSound = 310;
     constexpr float kFlagRange = 2.0f;
@@ -247,7 +246,6 @@ void entry_update(uint32_t table, uint32_t side, ContextPointer context) {
     constexpr uint32_t kFlagBit3 = 0x8, kFlagBit6 = 0x40;
     const auto slot = [&] { return load<uint32_t>(context.address + 0x0C) + 0x24 + 0x24 * side; };
     {
-        SavedMacl macl;  // pushed on entry, popped before the tail jump
         const uint32_t otherSide = 1 - side;
         const int32_t current = load<int8_t>(table + kTableCharacters + side);
         const uint32_t shown = current == kCodeB ? load<uint8_t>(load<uint32_t>(context.address + 0x0C) + kMatchByte34)
@@ -297,10 +295,9 @@ void entry_update(uint32_t table, uint32_t side, ContextPointer context) {
 // code sequences (two more when that word is zero), its entry update when it holds confirm (otherwise its stack flag is
 // cleared), the button sequence, and draws its character, name tag and label. The enabled extra cells get
 // their marks, the title shows when both sides take part, and when both flags are still set the match state's word +28
-// is cleared. MACL is saved across the function, as in the original.
+// is cleared.
 void name_entry_frame(uint32_t table, ContextPointer context) {
     constexpr int32_t kHudWidth = 80;
-    SavedMacl macl;  // pushed on entry, popped on exit
     bool confirmed[2];
     const auto slot = [&](uint32_t side) { return load<uint32_t>(context.address + 0x0C) + 0x24 + 0x24 * side; };
     const auto character = [&](uint32_t side) { return table + kTableCharacters + side; };
@@ -413,9 +410,8 @@ void name_entry_auto_side(uint32_t table, ContextPointer context) {
 // vertically onto or within the gap column picks 37 or 38 by the enable words; otherwise the row wraps over 0..3 and
 // the column over -1..7, and landing on the gap column yields 37 (row 1 with word +0 set) or 38 (row 0 with word +8 or
 // +16 set), or else skips it. The row and column live in stack bytes (written by text_char_grid_cell), next to the
-// limits the original keeps there; MACL is saved across the function, as in the original.
+// limits the original keeps there;
 int32_t grid_cursor_step(uint32_t table, uint32_t side, uint32_t sound, ContextPointer context) {
-    SavedMacl macl;  // pushed on entry, popped on exit
     const int8_t wrapRowHigh = 0;
     const int8_t wrapRowLow = kLastRow;
     const int8_t wrapColumnHigh = 0;

@@ -48,7 +48,6 @@ int32_t origin_y() { return static_cast<int32_t>(call::gd_status_second_word_get
 // team byte (flipped when the state's first key ranks below its second).
 void draw_side_marker(ContextPointer context, uint32_t level, uint32_t sideArgument, uint32_t layerArgument) {
     constexpr uint32_t kTeamTable = 0x4C, kTeamByte = 0x11D, kTeamFrames = 0x148;
-    const SavedMacl savedMacl;
     const uint32_t side = sideArgument & 0xFF;
     const int8_t keptLayerArgument = static_cast<int8_t>(layerArgument);
     const uint32_t slotOffset = 36 * side;

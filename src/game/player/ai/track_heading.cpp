@@ -26,7 +26,6 @@ constexpr int32_t kMaxStep = 8191;
 
 // ai_step_heading_to_track
 uint32_t step_heading_to_track(uint32_t player, ContextPointer context) {
-    const SavedMacl savedMacl;
     float pointX = 0.0f, pointZ = 0.0f;
     for (int32_t entry = kFirstEntry; entry < kEntryLimit; ++entry) {
         call::match_track_pos(load<uint32_t>(context.address + kContextWorld), entry, pointX, pointZ);

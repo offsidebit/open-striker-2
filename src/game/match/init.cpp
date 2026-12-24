@@ -26,7 +26,6 @@ void init_match(ContextPointer context) {
     constexpr int32_t kStartPhase = 4;
     constexpr int32_t kUnsetSide = -2, kFirstCountdown = -10;
 
-    game::SavedMacl macl;    // pushed on entry, popped on exit
     const auto state = [&]() { return load<uint32_t>(context.address + kMatchState); };
 
     store<uint8_t>(0x0C2D82B2, 0);

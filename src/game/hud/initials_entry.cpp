@@ -187,7 +187,6 @@ void slot_copy_dispatch(uint32_t table, uint8_t slot, ContextPointer context) {
 void slot_marker_draw(uint32_t table, uint8_t slot, ContextPointer context) {
     constexpr uint32_t kMoveEffect = 287;
     {
-        SavedMacl macl;
         const uint32_t cell = character_cell(context, slot);
         int32_t rowStep = 0, columnStep = 0;
         if ((input_mask(context) & load<uint32_t>(cell + 32)) != 0) rowStep -= 1;
@@ -228,7 +227,6 @@ void slot_sprite_rebuild(uint32_t table, uint8_t visible) {
     constexpr uint32_t kCursorLayout = 20550, kMarkerLayout = 20790, kMarkerStep = 20794;
     uint32_t markerX, markerIndex;
     {
-        SavedMacl macl;
         const uint32_t width = layout_byte(kCursorLayout + 4), height = layout_byte(kCursorLayout + 5);
         const uint32_t x = multiply_32(load<uint32_t>(table + kColumn), width - 1) + 14;
         const uint32_t y = multiply_32(load<uint32_t>(table + kRow), height + 1) + 39;
@@ -253,7 +251,6 @@ void slot_sprite_rebuild(uint32_t table, uint8_t visible) {
 // back takes the last character away, end marks the entry complete (+132 = 4). Returns whether a button was pressed.
 uint32_t slot_sprite_update(uint32_t table, uint8_t slot, ContextPointer context) {
     constexpr int32_t kLetterA = 65, kPeriod = 46, kExclamation = 33;
-    SavedMacl macl;
     const uint32_t cell = character_cell(context, slot);
     const uint32_t mask = input_mask(context);
     if ((load<uint32_t>(cell + 8) & mask) == 0 && (load<uint32_t>(cell + 12) & mask) == 0 &&

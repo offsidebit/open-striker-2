@@ -47,7 +47,7 @@ int32_t mark(uint32_t record, int32_t team) {
     return load<int8_t>(record + kMarks + 2 * static_cast<uint32_t>(team));
 }
 
-// The number of pairings of a round robin of the session record's teams: n (n - 1) / 2, the product through MACL
+// The number of pairings of a round robin of the session record's teams: n (n - 1) / 2
 // and halved rounding towards zero as the originals do.
 int32_t pairing_count() {
     const int32_t teams = team_count(session_record());
@@ -95,10 +95,8 @@ int32_t pairing_win_balance(uint32_t record) {
 
 // hud_group_simulate_step @0C0834CE: while the session's pairing index (of the session record - the original tests
 // that one, not its argument) is below the number of pairings and both teams of the argument's current pairing are
-// marked 'p', simulates the pairing into both head-to-head cells and moves the argument's index on. MACL is saved
-// and restored.
+// marked 'p', simulates the pairing into both head-to-head cells and moves the argument's index on.
 void simulate_unattended_pairings(uint32_t record) {
-    const SavedMacl savedMacl;
     for (bool first = true;; first = false) {
         const int32_t played = load<int16_t>(session_record() + kPairIndex);
         if (played >= pairing_count()) return;
@@ -106,7 +104,7 @@ void simulate_unattended_pairings(uint32_t record) {
         if (mark(record, load<int8_t>(pair)) != kUnattended || mark(record, load<int8_t>(pair + 1)) != kUnattended)
             return;
         const int32_t a = load<int8_t>(pair), b = load<int8_t>(pair + 1);
-        const uint32_t rowB = cell_row(record, b), rowA = cell_row(record, a);   // MACL ends with row A
+        const uint32_t rowB = cell_row(record, b), rowA = cell_row(record, a);
         const uint32_t teamA = static_cast<uint32_t>(load<int8_t>(record + kMarks + 2 * static_cast<uint32_t>(a) + 1));
         const uint32_t teamB = static_cast<uint32_t>(load<int8_t>(record + kMarks + 2 * static_cast<uint32_t>(b) + 1));
         call::group_simulate_match(teamA, teamB, guest_ref<MatchResult>(rowA + kCellBytes * static_cast<uint32_t>(b)),
@@ -118,12 +116,11 @@ void simulate_unattended_pairings(uint32_t record) {
 // hud_rank_entries_descending @0C083DA0: ranks the session table. Per team: points (3 a win, 2 a shoot-out win, 1 a
 // draw or a penalty win), goals for, goal difference and the mark byte; each column is ranked (rank_words_descending,
 // 0 the best), the ranks combine into one score (points first, then goal difference, goals for, mark) which is ranked
-// again, and the teams in rank order go to the ranking bytes at +6182. MACL is saved and restored.
+// again, and the teams in rank order go to the ranking bytes at +6182.
 void rank_session_table(uint32_t record) {
     constexpr int32_t kMostTeams = 39;
     constexpr int32_t kPointsWeight = 59319, kDifferenceWeight = 1521, kGoalsWeight = 39;   // 39^3, 39^2, 39
     using Column = int32_t[kMostTeams];
-    const SavedMacl savedMacl;
     const int32_t teams = team_count(record);
     Column points = {}, goals = {}, difference = {}, marks = {};
     for (int32_t team = 0; team < teams; ++team) {
@@ -200,12 +197,11 @@ void session_slots_wait(ContextPointer context) {
 // State 8, sub-state 1 (scene_match_intro_release_tail @0C0996EE): resets the screen's layers, loads the session
 // music (sound 484 on channel 11, track 32) and asset group 44, plays out the unattended pairings and ranks the
 // table, clears the record's bytes +0, +13, +4 and +5; then match_select_slot(14) once every pairing is played,
-// else the next sub-state; last match_reset_vars(0) (a tail call). MACL is saved and restored.
+// else the next sub-state; last match_reset_vars(0) (a tail call).
 void session_round_begin(ContextPointer context) {
     constexpr uint32_t kSessionSound = 484, kSessionChannel = 11, kSoundFlags = 4, kSessionTrack = 32;
     constexpr uint32_t kSessionAssets = 44, kSessionOverSlot = 14;
     {
-        const SavedMacl savedMacl;
         call::sprite_layer_clear_flags_all_thunk();
         call::util_init_six_slots();
         call::snd_channel_load_sound(kSessionSound, kSessionChannel, kSoundFlags);

@@ -58,7 +58,6 @@ constexpr uint32_t kStraightAim = 4187, kSmallTurn = 1456, kMiddleTurn = 12196;
 // whose half is 0.
 void ai_build_action_candidates(uint32_t out, uint32_t player, ActionChoice& choice, ContextPointer context) {
     const SavedCalleeSavedFloats savedFloats;
-    const SavedMacl savedMacl;
     const MatchContext ctx(context);
     const auto angleTo = [&](float dx, float dz) {
         const int32_t angle = call::math_atan2_fixed(dx, dz);

@@ -53,7 +53,6 @@ uint32_t read_file_payload(uint32_t slot, uint32_t destination) {
 // result), 2 clears the whole record, any other command stores `argument` and issues the guarded call.
 // The record's flag word is always cleared at the end. Returns 0.
 uint32_t slot_command(uint32_t slot, uint32_t command, uint32_t argument) {
-    const SavedMacl savedMacl;  // the original saves MACL and leaves the record offset in it for its callees
     const uint32_t record = kSlotRecords + multiply_32(slot, kSlotRecordBytes);
     if (command == kCommandStart) {
         if (argument == 0) {

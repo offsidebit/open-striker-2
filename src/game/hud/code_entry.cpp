@@ -47,7 +47,6 @@ void code_entry_sequence0(ContextPointer context, uint32_t entry, uint32_t side)
     constexpr uint32_t kUnlockCounter = 0x0C2DB4B4 + 2276;
     constexpr uint32_t kCursor = 0x14, kSlotUnlocked = 0x14;
     constexpr uint32_t kSound = 152;
-    const SavedMacl savedMacl;
     if (!side_entering(context, side)) return;
     if (feed_token(0, entry + kCursor + side, entry, side) != kSequenceComplete) return;
     if (load<uint32_t>(kUnlockCounter) >= 1) {
@@ -65,7 +64,6 @@ void code_entry_sequence0(ContextPointer context, uint32_t entry, uint32_t side)
 // hud_code_entry_sequence1: sequence 1 (cursor +0x16); completion sets word +0x04.
 void code_entry_sequence1(ContextPointer context, uint32_t entry, uint32_t side) {
     constexpr uint32_t kCursor = 0x16, kDone = 0x04;
-    const SavedMacl savedMacl;
     if (!side_entering(context, side)) return;
     if (feed_token(1, entry + kCursor + side, entry, side) == kSequenceComplete) store<uint32_t>(entry + kDone, 1);
 }
@@ -75,7 +73,6 @@ void code_entry_sequence1(ContextPointer context, uint32_t entry, uint32_t side)
 void code_entry_sequence3(ContextPointer context, uint32_t entry, uint32_t side) {
     constexpr uint32_t kCursor = 0x1C, kDone = 0x10;
     constexpr uint32_t kSound = 273;
-    const SavedMacl savedMacl;
     if (call::hud_entry_needs_display(entry, side) != 0) return;
     if (!side_entering(context, side)) return;
     if (feed_token(3, entry + kCursor + side, entry, side) != kSequenceComplete) return;

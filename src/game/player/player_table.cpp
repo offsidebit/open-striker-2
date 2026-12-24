@@ -46,7 +46,7 @@ void reset_all_players() {
 }
 
 // player_init_table @0C0926A4: points every table entry at its record, numbers the record, resets it, and then
-// clears the secondary table. (The original's multiply saves and restores MACL, so nothing of it is visible.)
+// clears the secondary table.
 void init_player_table() {
     for (int32_t index = 0; index < kRecordCount; ++index) {
         const uint32_t entry = kPointerTable + 4 * static_cast<uint32_t>(index);

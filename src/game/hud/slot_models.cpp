@@ -5,7 +5,7 @@
 // Register state: the original keeps 1.1 / 1.0 / a size in the callee-saved fr13..fr15 (saved and restored), and
 // its callees read none of them - model_draw_index_unit's apparent float inputs are XMTRX, read after a bank swap
 // (gfx_mtx_push), and gfx_set_ctx_1 reads only fr4. So the drawers get their inputs through XMTRX, which is built
-// here as the original builds it. The original also saves MACL around its work; SavedMacl keeps that.
+// here as the original builds it.
 #include "abi.h"
 #include "gfx/functions.h"
 #include "guest.h"
@@ -97,7 +97,6 @@ void draw_slot_models_scaled(ContextPointer context) {
     constexpr int8_t kModeVariant = 11, kModeFixed = 9, kModeSpecial = 37;
     constexpr uint32_t kModelPlain = 28882, kModelVariant = 28883, kModelSpecial = 28886;
     math::require_single_moves("hud_draw_slot_models_scaled entered with FPSCR.SZ=1");
-    SavedMacl savedMacl;
 
     const int8_t excluded = load<int8_t>(load<uint32_t>(context.address + kCtxOptions) + kOptionsExcludedSlot);
     for (uint32_t slot = 0; slot < kSlots; ++slot) {

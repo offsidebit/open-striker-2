@@ -112,7 +112,6 @@ void update_visibility(ContextPointer context, uint32_t player) {
     constexpr float kLaneScaleA = 0x1.208F5Cp+5f;  // 36.07 (0x421047AE)
     constexpr float kLaneScaleB = 14.0f;
 
-    const SavedMacl savedMacl;  // the original saves and restores MACL around its multiplies
     const VisiblePlayer p(player);
     const int32_t side = p.side();
     const uint32_t team = context_record(context, kCtxTeams + 4 * side);

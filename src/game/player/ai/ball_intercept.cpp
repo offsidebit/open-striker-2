@@ -212,7 +212,6 @@ void reset_and_reenter(uint32_t record, uint32_t player, uint32_t action, Contex
 }  // namespace
 
 void intercept_step(uint32_t record, ContextPointer context) {
-    SavedMacl savedMacl;   // the original pushes MACL around its multiplications
     const MatchContext ctx(context);
     const uint32_t player = load<uint32_t>(record + kRecordPlayer);
     const uint32_t ai = load<uint32_t>(record + kRecordAi);

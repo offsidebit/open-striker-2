@@ -37,10 +37,7 @@ constexpr int kClearedWordCount = 4;
 
 }  // namespace
 
-// The original saves and restores MACL around its unsigned multiplications, so the caller's
-// MACL is kept (SavedMacl).
 void replay_init_buffers() {
-    SavedMacl macl;
     const uint32_t first = load<uint32_t>(kWorkBufferPointer) + kFirstDestination;
     const uint32_t second = load<uint32_t>(kWorkBufferPointer) + kSecondDestination;
     call::replay_block_regroup(kFirstSource);

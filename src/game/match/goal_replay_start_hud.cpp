@@ -27,7 +27,6 @@ void goal_replay_start_hud(ContextPointer context) {
     constexpr uint32_t kSetFlags = 336;
     constexpr int32_t kTeamSize = 11, kPlayers = 22, kCelebration = 549;
 
-    const SavedMacl savedMacl;
     const SavedCalleeSavedFloats savedFloats;
     const auto mode = [&]() { return load<int16_t>(load<uint32_t>(context.address + kCtxState) + 4); };
     call::match_set_state_bytes(0, 0, 0, 0);

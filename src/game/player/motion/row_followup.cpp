@@ -248,8 +248,6 @@ void turn_by_profile(ContextPointer context, uint32_t record, uint32_t player, u
 // the heading; every path ends by rescaling the record and placing the two row points (record +200/+204 at the
 // record's radius, entry +0/+4 at the entry's +8 copied from the record's +184) around the player.
 void row_followup_update(uint32_t record, uint32_t player, ContextPointer context) {
-    // The original saves MACL around its entry multiply.
-    const SavedMacl savedMacl;
     const uint32_t entry =
         record + kRecordEntries + multiply_u16(kEntrySize, load<uint8_t>(record + kRecordEntryIndex));
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);

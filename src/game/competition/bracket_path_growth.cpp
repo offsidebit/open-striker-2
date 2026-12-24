@@ -44,7 +44,6 @@ uint32_t u(int32_t value) { return static_cast<uint32_t>(value); }
 // the one growing at its share of its time slot, and the later ones not at all. The round has 3 pieces in round 0,
 // 3 (eight teams) or 2 in round 1, 2 (four teams) or 1 in round 2, else 1.
 void draw_winner_path(int32_t round, int32_t cell, int32_t frame, uint32_t layout) {
-    const SavedMacl savedMacl;  // the original saves and restores MACL ...
     const SavedCalleeSavedFloats savedFloats;  // ... and fr12..fr15
     const int32_t elapsed = frame - kStartFrame;
     if (elapsed < 0) return;

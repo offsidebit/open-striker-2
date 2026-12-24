@@ -45,7 +45,6 @@ int32_t signed_low_bits(int32_t value, uint32_t mask) {
 // hud_draw_group_standings (0C08B850): group `group` (0..7, four a line) of `record`, `progress` frames into the
 // screen.
 void draw_group_standings(uint32_t record, int32_t group, int32_t progress, ContextPointer context) {
-    SavedMacl macl;
     int32_t entry_by_rank[kTeamsPerGroup] = {};   // the ranks of a group are 0..3, one each
 
     float x = 16.0f;

@@ -80,8 +80,6 @@ void advance_unscaled(uint32_t reference, uint32_t player, uint32_t anim, uint32
 
 // ball_entry_target_delegate @0C0B539E (record, rating).
 void entry_target_delegate(uint32_t record, float rating, ContextPointer context) {
-    // The original saves MACL around its entry multiply and the step product.
-    const SavedMacl savedMacl;
     const uint32_t entry =
         record + kRecordEntries + multiply_u16(kEntrySize, load<uint8_t>(record + kRecordEntryIndex));
     const uint32_t player = load<uint32_t>(context.address + kCtxPlayers + 4 * load<int8_t>(entry + kEntryPlayer));

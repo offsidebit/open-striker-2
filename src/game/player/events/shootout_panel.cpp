@@ -48,11 +48,9 @@ constexpr uint32_t kSideCodeStride = 36;
 // sprite (code 38/39 while the clock record runs and the options name this side, else the side's code), then,
 // when the name is narrower than 23, sprite 19507 stretched by the difference, and, unless wider, the end sprite
 // 19510. Rows are sprite 1098's height apart below the screen word plus 12. Then both teams' marks for every kick.
-// The register moves are single moves only with FPSCR.SZ = 0 (the entry mode was never audited); MACL is saved and
-// restored around the products, as the original does.
+// The register moves are single moves only with FPSCR.SZ = 0 (the entry mode was never audited);
 void shootout_draw_panel(ContextPointer context) {
     gfx::vector_unit::require_single_moves("pk_shootout_draw_panel entered with FPSCR.SZ=1");
-    const SavedMacl savedMacl;
     const uint32_t setting = static_cast<uint32_t>(call::match_mode_setting_column3()) & 0xFF;
     const uint32_t perTeam = load<uint32_t>(kKicksPerSetting + 4 * setting);
     const int32_t kicks = perTeam == kOpenEnded ? kOpenEndedKicks : static_cast<int32_t>(perTeam);

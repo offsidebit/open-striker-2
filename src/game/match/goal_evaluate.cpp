@@ -93,7 +93,6 @@ int32_t clamp_by_calls(Call call, int32_t maximum) {
 // goal_evaluate_score @0C0D7848: the original keeps its frame (six registers, fr12..fr15, pr, MACL and 80 bytes;
 // the checksum halfword at +44 is handed to the copy routine) and restores fr12..fr15 and MACL on exit.
 void goal_evaluate_score(ContextPointer context) {
-    SavedMacl savedMacl;
     SavedCalleeSavedFloats savedFloats;
     GuestFrame frame(128);
     const uint32_t checksumWord = frame[44];
@@ -541,13 +540,11 @@ void goal_evaluate_score(ContextPointer context) {
 
 // goal_conceding_keeper_state_high: whether, at replay frame `frame` (at least 16), the conceding team's first player
 // (index 11 * the side that did not score) is in a state of 75 or more: the replay frame is read, the player's entry of
-// 0C29DDA4 picks an entry of the controller's object table, and its byte +17 is compared. MACL is saved and restored
-// around the product, as the original does.
+// 0C29DDA4 picks an entry of the controller's object table, and its byte +17 is compared.
 int32_t conceding_keeper_state_high(uint32_t goal, int32_t frame, ContextPointer context) {
     constexpr uint32_t kReplayObjectIndices = 0x0C29DDA4;   // u32 object table index per player
     constexpr int32_t kFirstFrame = 16;
     constexpr uint8_t kHighState = 75;
-    const SavedMacl savedMacl;
     const uint32_t scoringSide = bitfield_extract_s16(goal + kScoringSideField, kScoringSideBits);
     const uint32_t keeper = multiply_32(kPlayersPerTeam, 1 - scoringSide);
     call::replay_read_player_frame(frame >= kFirstFrame ? frame : kFirstFrame, 0);

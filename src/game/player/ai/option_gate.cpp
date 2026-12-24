@@ -79,7 +79,6 @@ int32_t player_byte(uint32_t player, uint32_t offset) { return load<int8_t>(play
 // relative to the world's ring counter.
 int32_t option_gate(ContextPointer context, uint32_t slot, uint32_t player, uint32_t option, uint32_t side,
                     uint8_t code, uint32_t time) {
-    SavedMacl savedMacl;
 
     const auto context_word = [&](uint32_t offset) { return load<uint32_t>(context.address + offset); };
     const auto world = [&]() { return context_word(kContextWorld); };
@@ -99,7 +98,6 @@ int32_t option_gate(ContextPointer context, uint32_t slot, uint32_t player, uint
         const uint32_t ownerWorld = world();
         if (load<uint8_t>(ownerWorld + kWorldQueueHeld) == 0 &&
             call::match_queue_a_peek(ownerWorld, 0u) > targetFrame) {
-            // mul.l: the product stays in MACL for the calls below (restored on return).
             const uint32_t entry = world() + kWorldQueueEntries +
                                    multiply_32(kQueueEntrySize, static_cast<uint32_t>(targetFrame) & kQueueEntryMask);
             if (load<float>(entry + kQueueEntryValue) > 0.0f) return 0;

@@ -116,8 +116,6 @@ void team_queue_entry_events(uint32_t team_index, ContextPointer context) {
     int32_t target;
     float x, z;
     {
-        // The original saves MACL on entry and restores it before its tail jump; its own product stays inside.
-        const SavedMacl savedMacl;
         const uint32_t entry =
             load<uint32_t>(context.address + kCtxEntries) + multiply_u16(kEntrySize, team_index & 0xFF);
         const int32_t entry_player = load<int8_t>(entry + kEntryPlayer);

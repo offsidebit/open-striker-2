@@ -20,9 +20,8 @@ constexpr int32_t kLastRow = 3;
 }  // namespace
 
 // hud_copy_blocks_148_620: from row 3 down to row 0, copies each team's record from the row above (row 0: from
-// today's records) with mem_copy_words_then_low_bytes. MACL is saved and restored; T is left clear.
+// today's records) with mem_copy_words_then_low_bytes. T is left clear.
 void shift_ranking_rows() {
-    const SavedMacl savedMacl;
     const uint32_t teamIndicesEnd = kTeamIndices + kTeamIndicesBytes;
     const uint32_t keptTeamIndices = kTeamIndices;
     for (int32_t row = kLastRow;;) {

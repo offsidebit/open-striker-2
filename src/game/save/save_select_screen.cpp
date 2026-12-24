@@ -62,7 +62,6 @@ static_assert(__builtin_bit_cast(uint32_t, kFrameAlpha) == 0x3E999999u);
 // mark the port's state 0 unless it is 1 (confirmed). A missing pad shows the two "insert" prompts and marks the
 // port's selected flag; any other pad leaves the state at 2 (waiting).
 void draw_select_sprites(uint32_t port) {
-    SavedMacl savedMacl;
     const uint32_t pad = call::pad_port_get(port);
     const uint32_t row = multiply_32(25, port);
     store<uint8_t>(kSelectedShown + port, 0);

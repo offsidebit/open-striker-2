@@ -130,7 +130,7 @@ struct Setup {
     void set_kind(uint8_t kind) const { store<uint8_t>(entry + kEntryKind, kind); }
     void set_actor() const { store<uint8_t>(record + kRecordActor, load<int8_t>(player + kPlayerNumber)); }
     int32_t side() const { return load<int8_t>(player + kPlayerSide); }
-    // The record entry the side indexes, which holds the side's target point (muls.w leaves MACL set).
+    // The record entry the side indexes, which holds the side's target point.
     uint32_t side_entry() const { return record + static_cast<uint32_t>(multiply_s16(side(), kEntrySize)); }
     bool mirrored() const { return ((load<uint32_t>(player + kPlayerFlags) >> 1) & kFlagMirrored) != 0; }
     uint32_t world() const { return load<uint32_t>(context.address + kCtxWorld); }
@@ -335,7 +335,6 @@ uint32_t fixed_late(const Setup& s, uint32_t number, uint8_t kind) {
 }  // namespace
 
 uint32_t action_setup_main(uint32_t record, uint32_t player, ContextPointer context) {
-    const SavedMacl savedMacl;  // the original saves MACL around its multiplications
     const uint32_t entry = record + multiply_u16(load<uint8_t>(record + kRecordEntryIndex), kEntrySize);
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     const int16_t animationId = load<int16_t>(player + kPlayerAnimation);

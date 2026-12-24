@@ -111,7 +111,6 @@ void assign_sides(uint32_t pairs, uint32_t side, ContextPointer context) {
 
 // The body of ai_pair_select_step up to its shared tail: returns the side to assign.
 uint32_t select_side(uint32_t pairs, ContextPointer context) {
-    const SavedMacl savedMacl;
     const uint32_t ctx = context.address;
 
     auto player = [&](uint32_t number) { return load<uint32_t>(ctx + kCtxPlayers + 4 * number); };

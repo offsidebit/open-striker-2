@@ -39,9 +39,7 @@ void team_init_colors(uint32_t team) {
 // team_init_ratings @0C0E8A82: for both entries of `team`, copies a byte out of each side's record (at the
 // address in the controller's +76 / +80 plus 932), then stores two percentages: 100 * part / total of the
 // pair at +936/+932 and 50 * part / total of the pair at +944/+940, through the game's float division.
-// MACL is saved around the multiplications as the original does.
 void team_init_ratings(uint32_t team, ContextPointer context) {
-    const SavedMacl macl;
     const uint32_t sideRecords[kSideCount] = {kSideRecordA, kSideRecordB};
     for (uint32_t side = 0; side < kSideCount; ++side) {
         const uint32_t entry = team_stat_address(team, side);

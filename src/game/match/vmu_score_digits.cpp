@@ -109,7 +109,6 @@ void put_bar(uint32_t mode, int32_t left, int32_t right) {
 // frame and replaces it by frame % 20 or frame & 15 when the scoring side's bar is tested, so the second side's test
 // sees the reduced value.
 void match_vmu_banner_digits(uint32_t frame, ContextPointer context) {
-    const SavedMacl savedMacl;
 
     for (uint32_t side = 0; side < kSides; ++side) {
         const int32_t sideX = static_cast<int32_t>(side);

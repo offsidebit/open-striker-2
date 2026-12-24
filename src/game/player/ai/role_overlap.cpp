@@ -36,7 +36,6 @@ bool meets_role(uint32_t side, uint32_t mask) {
 // gate uses side A, otherwise side B counts when the second gate is set.
 int32_t role_overlap(ContextPointer context) {
     constexpr int32_t kNever = -2;
-    SavedMacl saved_macl;
 
     const uint32_t pair = load<uint32_t>(context.address + kContextPair);
     const uint32_t gate_first = load<uint8_t>(pair + kPairFirstGate);

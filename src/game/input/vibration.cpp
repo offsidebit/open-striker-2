@@ -259,7 +259,6 @@ bool phase_is(ContextPointer ctx, bool delayedPhase) {
 // countdown that restarts the effect each frame while above 3, after which the port runs at full power for six
 // frames. The frequency byte starts at 0 and, once an effect turns it on, stays on for the other port too.
 void vibration_frame_step(ContextPointer ctx) {
-    const SavedMacl savedMacl;
     uint8_t frequency = 0;
     int8_t phasePower = 0;
     if (load<uint16_t>(kInhibit) != 0) return;

@@ -10,10 +10,8 @@ namespace vs2::game::hud {
 
 // hud_word_diff_packed: to + (from - to) * weight / 256, with the 16-bit values zero-extended, the weight the u16
 // at record + 4 and the division rounded towards zero (the original adds 255 to a negative product before shifting).
-// MACL is saved and restored.
 uint32_t blend_word(uint32_t record, uint32_t from, uint32_t to) {
     constexpr uint32_t kNegativeRound = 255;
-    SavedMacl savedMacl;
     const uint32_t base = to & 0xFFFF;
     const uint32_t difference = (from & 0xFFFF) - base;
     const uint32_t weight = load<uint16_t>(record + 4);

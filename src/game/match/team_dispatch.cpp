@@ -102,7 +102,6 @@ void scene_events(ContextPointer context, uint32_t side) {
     constexpr float kApproach = 10.0f;
     constexpr int32_t kStateFramesLimit = 1440;
 
-    const SavedMacl savedMacl;
     const uint32_t team = team_record(context, side);
     const auto substate = [&] {
         return load<int16_t>(load<uint32_t>(context.address + kMatchStateRecord) + kSubstate);

@@ -23,7 +23,6 @@ void ai_build_side_lists(uint32_t record, ContextPointer context) {
     constexpr uint32_t kRecordLimit = 126, kRecordZeroed = 128, kRecordWord = 140;
     constexpr uint32_t kSides = 2, kSideSlots = 11, kZeroedPerSide = 5, kRowSize = 11;
     constexpr uint32_t kUnlimitedMarker = 12345;
-    const SavedMacl savedMacl;  // the original keeps the multiply register across its call
     const uint32_t modeIndex = static_cast<uint8_t>(static_cast<uint32_t>(call::match_mode_setting_column3()));
     const uint32_t modeWord = load<uint32_t>(kModeWords + 4 * modeIndex);
     store<uint8_t>(record + kRecordFlag, 0);

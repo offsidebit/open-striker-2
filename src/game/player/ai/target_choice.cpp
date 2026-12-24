@@ -147,7 +147,6 @@ uint32_t free_table(const MatchContext& match, uint32_t player) {
 // the reference point (when it is clearly better) and the world's per-player point.
 uint32_t choose_target_point(uint32_t player, float& outX, float& outZ, uint32_t& outWeight,
                              ContextPointer context) {
-    const SavedMacl savedMacl;  // the original saves and restores its caller's MACL
     const MatchContext match(context);
     const Output out{outX, outZ, outWeight};
 

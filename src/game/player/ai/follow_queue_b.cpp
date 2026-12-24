@@ -38,7 +38,6 @@ uint32_t follow_queue_b_try(uint32_t step, ContextPointer context) {
     constexpr float kHalfLength = 52.5f;
     constexpr uint32_t kClassifyMask = 0x60;
 
-    const SavedMacl savedMacl;
     const uint32_t player = load<uint32_t>(step + kStepPlayer);
     const uint32_t second = load<uint32_t>(step + kStepSecond);
     float leadOut = 0.0f;

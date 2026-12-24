@@ -62,7 +62,6 @@ uint32_t ball_sample(ContextPointer context) {
 
 // ball_entry_heading_allowed: 1 when the entry may go ahead, else 0.
 int32_t entry_heading_allowed(uint32_t record, uint32_t player, ContextPointer context) {
-    const SavedMacl savedMacl;
     const uint32_t entry = record + kEntrySize * load<uint8_t>(record + kEntryIndex);
     const uint32_t team = load<uint32_t>(context.address + kContextTeams + 4 * load<int8_t>(player + kPlayerSide));
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);

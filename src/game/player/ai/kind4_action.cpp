@@ -42,7 +42,6 @@ constexpr uint32_t kGapStraight = 2047, kGapSmall = 6143, kGapLarge = 10239;
 
 // ai_attempt_kind4_action
 int32_t attempt_kind4_action(uint32_t record, uint32_t player, ContextPointer context) {
-    const SavedMacl savedMacl;
     int32_t found = 0;  // the heading found by a target search
     ActionChoice choice{1, 0};
     ActionWord action;
@@ -62,7 +61,7 @@ int32_t attempt_kind4_action(uint32_t record, uint32_t player, ContextPointer co
     int32_t direction = load<int32_t>(load<uint32_t>(record + kRecordDescriptor) + kDescriptorTurn);
     if (((load<uint32_t>(player + kPlayerFlags) >> 1) & 1) != 0) direction = -direction;
 
-    // A turn of `degrees` toward the player's x side, in binary angle units (the product goes through MACL).
+    // A turn of `degrees` toward the player's x side, in binary angle units.
     const auto side_turn = [&](uint32_t degrees) {
         const int32_t signedDegrees = multiply_s16(degrees, widen_byte(side));
         return static_cast<int32_t>(op_ftrc(static_cast<float>(signedDegrees) * kDegree));

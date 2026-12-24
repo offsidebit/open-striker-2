@@ -99,7 +99,7 @@ uint32_t designated_player(ContextPointer context, uint32_t offset) {
     return signed_index(load<int8_t>(load<uint32_t>(context.address + kCtxSideRecords) + offset));
 }
 
-// The offset of the player's side record (the original multiplies with muls.w, leaving the product in MACL).
+// The offset of the player's side record.
 uint32_t side_record_offset(uint32_t player) {
     return static_cast<uint32_t>(multiply_s16(kSideRecordSize, signed_index(load<int8_t>(player + kPlayerSide))));
 }
@@ -210,7 +210,6 @@ bool job_over(uint32_t player, uint32_t ai, MatchContext ctx) {
 }  // namespace
 
 void slot7_step(uint32_t record, ContextPointer context) {
-    SavedMacl savedMacl;   // the original pushes MACL around its multiplication
     const MatchContext ctx(context);
     const uint32_t player = load<uint32_t>(record + kRecordPlayer);
     const uint32_t ai = load<uint32_t>(record + kRecordAi);

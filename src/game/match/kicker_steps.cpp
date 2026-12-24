@@ -76,7 +76,6 @@ void kicker_step_dispatch(ContextPointer context) {
 // held, sets the start frame to 90 per listed player and the countdown to 120 past it, goes to the next step and runs
 // it, then shows the marker sprite, plays effects 282 and 283 and puts the controller's player in state 15.
 void kicker_list_step(ContextPointer context) {
-    SavedMacl macl;
     call::match_set_state_bytes(2u, 0u, 0u, 0u);
     store<uint32_t>(kEventWord, 0);
     store<uint32_t>(kListCount, 0);
@@ -117,7 +116,6 @@ void crowd_pose_setup(ContextPointer context) {
     constexpr float kLineDepth = 34.0f;
     constexpr uint32_t kClearBit9 = 0xFFFFFDFF, kLineUpKeep = 0xFFFFFF5A;   // -513, -166
 
-    SavedMacl macl;
     const uint32_t side = shown_side(context);
     const uint32_t team = load<uint32_t>(context.address + 76 + 4 * side);
     if (countdown(context) == load<uint32_t>(kStartFrame) + 90) call::snd_play_se_command_3(117u);
@@ -255,7 +253,6 @@ void camera_hud_match_info(ContextPointer context) {
 // 0C2E2098 to 500 times the whole part of the float +76 of team `side`.
 void send_event_with_timer(uint8_t side, ContextPointer context) {
     constexpr uint32_t kPendingMessage = 0x0C2E2060, kEventTimer = 0x0C2E2098;
-    SavedMacl macl;
     call::match_event_message_init(load<uint32_t>(kPendingMessage));
     const uint32_t team = load<uint32_t>(context.address + 76 + 4 * static_cast<uint32_t>(side));
     const uint32_t seconds = op_ftrc(load<float>(team + 76));

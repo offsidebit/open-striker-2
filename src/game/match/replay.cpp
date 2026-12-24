@@ -181,7 +181,7 @@ void replay_record_frame(ContextPointer context) {
 // (start - 192) frames later, the record's event frames are moved back by as much, its +0/+6/+8 halfwords become
 // 176, 16 and 146, and leading events before frame 16 are dropped (the rest moved down, the 5-bit event count at
 // +10 decremented). Then 2304 words of capture data are copied when either record is one of 7..10, otherwise
-// 4800. MACL is saved and restored around the products, as the original does.
+// 4800.
 void replay_copy_goal_record(int32_t to, int32_t from) {
     constexpr uint32_t kGoalRecords = 0x0C29E1A0, kGoalRecordSize = 120;
     constexpr uint32_t kCaptureStarts = 0x0C29E170;     // u16 per goal record
@@ -199,7 +199,6 @@ void replay_copy_goal_record(int32_t to, int32_t from) {
         return static_cast<uint32_t>(load<uint16_t>(kCaptureStarts + 2 * static_cast<uint32_t>(record)));
     };
     const auto event_count = [](uint32_t record) { return load<int8_t>(record + kEventCountByte) & 0x1F; };
-    const SavedMacl savedMacl;
     const uint32_t target = kGoalRecords + multiply_32(kGoalRecordSize, static_cast<uint32_t>(to));
     const uint32_t source = kGoalRecords + multiply_32(kGoalRecordSize, static_cast<uint32_t>(from));
     copy_words_unrolled(target, source, kGoalRecordSize);

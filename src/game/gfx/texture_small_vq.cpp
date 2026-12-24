@@ -23,7 +23,7 @@ uint32_t table_word(uint32_t table, uint32_t code) { return bus::load<uint32_t>(
 // gfx_tex_size_from_header: the bytes of the texture whose header is at `header` (+12 width, +16 height, +24 flags
 // with bit 0: mipmapped). Without mipmaps: a quarter of the texels (one index byte per 2x2 block) plus the plain
 // table's bytes. With mipmaps the halved levels are added down to a side of 1 (2 bytes for the 1x1 level, else
-// its block count), then 10 and the mipmapped table's bytes. MACL is left holding the last product.
+// its block count), then 10 and the mipmapped table's bytes.
 uint32_t gfx_tex_size_from_header(uint32_t header) {
     const uint32_t width = bus::load<uint32_t>(header + 12), height = bus::load<uint32_t>(header + 16);
     uint32_t blocksWide = width >> 1, blocksHigh = height >> 1;

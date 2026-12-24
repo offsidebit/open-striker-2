@@ -175,7 +175,6 @@ int32_t player_pair_with_opponent(uint32_t player, ContextPointer context) {
     constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;
     constexpr int32_t kListed = 5;
     const MatchContext ctx(context);
-    const SavedMacl savedMacl;
     auto ai_of = [&](int32_t number) { return load<uint32_t>(ctx.player(number) + kPlayerTeamRecord); };
     auto options = [&] { return load<uint32_t>(context.address + kCtxOptions); };
     auto entry_in = [&](uint32_t optionsRecord, uint32_t teamIndexOffset) {

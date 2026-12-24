@@ -31,9 +31,8 @@ void for_each_pixel(uint32_t pixels, int32_t count, Convert convert) {
 // pixel format in bits 0-3, kind in bits 8-11). Kinds 1, 2, 9, 10 and 13 have width * height pixels, kinds 3 and 4
 // 1024 (palettes); other kinds are left alone. Pixel format 0 (ARGB1555): red loses 1/8, green and blue 1/16, each
 // at most 24. Format 1 (RGB565): red loses 1/8 (at most 24), green 1/16 (at most 48), blue 1/16 (at most 24).
-// Format 2 (ARGB4444): red loses 1/8, green and blue are kept, each at most 12. MACL is saved and restored.
+// Format 2 (ARGB4444): red loses 1/8, green and blue are kept, each at most 12.
 void dim_texture_pixels(uint32_t header, uint32_t pixels) {
-    SavedMacl savedMacl;
     const uint32_t format = load<uint32_t>(header + 4);
     const uint32_t kind = static_cast<uint32_t>(static_cast<int32_t>(format) >> 8) & 15;
     const uint32_t pixelFormat = format & 15;

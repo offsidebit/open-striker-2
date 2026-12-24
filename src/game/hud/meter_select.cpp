@@ -34,7 +34,6 @@ void meter_select_step(uint32_t record, ContextPointer context) {
     const match::MatchContext match(context);
     uint32_t frames;
     {
-        SavedMacl macl;  // pushed on entry, popped before the tail jump
         const uint32_t keptRecord = record;
         const int32_t side = load<int8_t>(load<uint32_t>(context.address + 0x0C) + kRecordCurrentSide);
         const uint32_t list = load<uint32_t>(context.address + kSideLists + 4 * static_cast<uint32_t>(side));

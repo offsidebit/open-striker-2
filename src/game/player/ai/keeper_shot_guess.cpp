@@ -303,7 +303,6 @@ void release(uint32_t state, uint32_t subject, uint32_t player, ContextPointer c
 
 void keeper_shot_guess_step(uint32_t state, ContextPointer context) {
     constexpr uint8_t kCodeTargetSet = 7;
-    const SavedMacl savedMacl;
     const uint32_t subject = load<uint32_t>(state + kStateSubject);
     const uint32_t player = load<uint32_t>(state + kStatePlayer);
     if (load<uint8_t>(state + kStateCode) != kCodeTargetSet) {

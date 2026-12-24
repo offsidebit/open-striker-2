@@ -50,7 +50,6 @@ bool crc_matches(uint16_t& slot, uint32_t computed) { return slot == static_cast
 // save_validate_block @0C0768EE: decodes the image and checks it; a bad image is replaced by a good backup (or
 // reset) and re-encoded. Then seeds the random generator from the clock.
 void validate_image() {
-    const SavedMacl savedMacl;
     call::util_copy_words_shr16(kImage, 0, kEncodedHalfwords);
     const uint32_t imageCrc = crc_of(kImage);
     if (!(load<uint32_t>(kImage) == kImageMagic && load<uint16_t>(kImageCrc) == static_cast<uint16_t>(imageCrc))) {

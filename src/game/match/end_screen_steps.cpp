@@ -179,7 +179,6 @@ void team_stats_step(ContextPointer context) {
 
     bool releaseGroup = false;
     {
-        SavedMacl savedMacl;
         const uint32_t passed = call::match_side_state_check_stride36();
         call::match_anim_frame_wrapper();
         if (load<int16_t>(state(context) + kStateFlag) != 0) {
@@ -261,7 +260,6 @@ void wait_fade_reset(ContextPointer context) {
 
     uint32_t savedMode;
     {
-        SavedMacl savedMacl;
         savedMode = call::asset_wait_mode_get();
         const uint32_t keptSavedMode = savedMode;
         call::asset_wait_mode_set(static_cast<uint32_t>(-2));
@@ -488,7 +486,6 @@ void next_goal_setup(ContextPointer context) {
     constexpr int8_t kNoTeam = 37;
     constexpr int32_t kFirstSideB = 11, kPlayers = 22;
 
-    SavedMacl savedMacl;
     const uint32_t record = goal_record(load<uint8_t>(kGoalIndex));
     call::hud_display_apply_clock(load<uint32_t>(context.address + kCtxDisplay), load<uint32_t>(record + kRecordClock));
     call::hud_display_state_step_thunk(load<uint32_t>(context.address + kCtxDisplay));

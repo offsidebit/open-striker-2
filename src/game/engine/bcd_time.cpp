@@ -24,15 +24,10 @@ int32_t wrapping_add(int32_t a, int32_t b) {
 
 }  // namespace
 
-// Adds `hours` to the BCD time `time`, wrapping once past midnight. Both originals keep the
-// caller's MACL (they save it around their multiplications), and so does SavedMacl here.
+// Adds `hours` to the BCD time `time`, wrapping once past midnight.
 uint32_t bcd_time_add_hours(uint32_t time, int32_t hours) {
-    uint32_t value;
-    {
-        SavedMacl macl;
-        value = static_cast<uint32_t>(call::math_bcd_to_int(time)) + static_cast<uint32_t>(hours) * kHourWeight;
-        if (static_cast<int32_t>(value) >= kOneDay) value -= kOneDay;
-    }
+    uint32_t value = static_cast<uint32_t>(call::math_bcd_to_int(time)) + static_cast<uint32_t>(hours) * kHourWeight;
+    if (static_cast<int32_t>(value) >= kOneDay) value -= kOneDay;
     return static_cast<uint32_t>(call::math_bcd_time_div_mod.tail(value));
 }
 
@@ -41,7 +36,6 @@ uint32_t bcd_time_add_hours(uint32_t time, int32_t hours) {
 uint32_t bcd_time_scale(uint32_t time, int32_t factor) {
     uint32_t value;
     {
-        SavedMacl macl;
         const int32_t decimal = call::math_bcd_to_int(time);
         int32_t hours = wrapping_mul(game_div(decimal, kHourWeight), factor);
         int32_t minutes = wrapping_mul(game_mod(game_div(decimal, kMinuteWeight), kMinuteWeight), factor);

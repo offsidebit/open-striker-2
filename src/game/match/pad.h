@@ -24,13 +24,10 @@ constexpr uint32_t kPadMappingSize = 44;
 // buttons sit 16 bits higher.
 inline uint32_t pad_buttons(uint32_t pads, uint32_t bit) { return ((pads & 1) << bit) | ((pads & 2) << (bit + 15)); }
 
-// The confirm mask of `side`'s pad. The original indexes the table with
-// mul.l, leaving the byte offset in MACL; so does this.
+// The confirm mask of `side`'s pad.
 inline uint32_t side_confirm_mask(ContextPointer context, uint32_t side) {
     const uint32_t pad = load<uint32_t>(load<uint32_t>(context.address + kSidePadRecords + 4 * side));
-    const uint32_t offset = pad * kPadMappingSize;
-    g_cpu.macl = offset;
-    return load<uint32_t>(kPadMappings + offset);
+    return load<uint32_t>(kPadMappings + pad * kPadMappingSize);
 }
 
 // Whether `side` pressed one of its confirm buttons this frame.

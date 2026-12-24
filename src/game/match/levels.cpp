@@ -179,7 +179,6 @@ void update_balance(ContextPointer context, uint32_t record) {
 //    factor at +72; and `amount`, the crowd amount (0C2E2090) plus the swing.
 //    Nothing happens unless the amount exceeds 2000 or the swing 5000; the
 //    delay is 360 frames, and level * factor * 1000 is added to the balance.
-// MACL is saved on entry and restored on exit.
 void goal_crowd_reaction(ContextPointer context, uint32_t side) {
     constexpr uint32_t kCrowdAmount = 0x0C2E2090;   // float
     constexpr uint32_t kBalance = 0x0C2E2098;       // s16
@@ -197,7 +196,6 @@ void goal_crowd_reaction(ContextPointer context, uint32_t side) {
     constexpr float kPercent = 100.0f;
     constexpr int16_t kBalanceStep = 1000;
 
-    const SavedMacl savedMacl;
     const uint32_t sideOffset = 4 * (side & 0xFF);
     const auto team = [&](uint32_t offset) { return load<uint32_t>(context.address + 0x4C + offset); };
     const auto factor = [&] { return op_ftrc(load<float>(team(sideOffset) + kTeamFactor)); };

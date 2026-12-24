@@ -64,7 +64,6 @@ void leave_screen(ContextPointer context, uint32_t mode, uint32_t slot) {
 
 // Everything up to the tail calls, with MACL pushed on entry and popped before them.
 Leave step_screen(ContextPointer context) {
-    const SavedMacl savedMacl;
     const MatchContext match(context);
     const MatchRecord record(context);
     const int8_t slot = record.current_slot();

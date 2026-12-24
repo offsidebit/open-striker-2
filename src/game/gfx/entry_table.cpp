@@ -7,7 +7,7 @@ namespace vs2::game::gfx {
 
 // Resets the entry whose index is the word at `index_pointer`: the index itself at +0, zeros everywhere else
 // except the state 3 at +24, and +20 of the companion entry. The entry address is recomputed from the index and
-// the table pointer before every store, as the original does (products through MACL). Returns 0.
+// the table pointer before every store, as the original does. Returns 0.
 int32_t entry_table_reset(uint32_t index_pointer) {
     constexpr uint32_t kTablePointer = 0x0C18AB64, kEntriesOffset = 4, kEntryBytes = 52;
     constexpr uint32_t kCompanionBytes = 32, kCompanionField = 20;

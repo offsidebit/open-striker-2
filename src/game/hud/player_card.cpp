@@ -46,7 +46,6 @@ void upload_card_palettes(ContextPointer context, uint32_t card) {
     constexpr uint32_t kWeights = 0x0C17AA4C;     // s16 per colour
     constexpr int32_t kMaxFade = 192, kFull = 256;
     constexpr uint32_t kLocalPalettes = 20;       // the faded copy in the frame: 2 x 16 halfwords
-    const SavedMacl savedMacl;
     // Six saved registers, pr, MACL and 84 bytes of locals.
     GuestFrame frame(116);
 

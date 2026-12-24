@@ -25,7 +25,6 @@ void player_update_timer_state(uint32_t state, uint32_t player, ContextPointer c
     constexpr uint32_t kWaitFrames = 60;
     const float kOne = 1.0f, kBoundary = float_from_bits(0x41200000), kTenth = float_from_bits(0x3DCCCCCC);
     const float kStep = float_from_bits(0x40800000), kMax = float_from_bits(0x42C80000);
-    const SavedMacl savedMacl;
     const MatchContext ctx(context);
     const uint32_t team = load<uint32_t>(player + kPlayerTeamRecord);
     const uint32_t object = load<uint32_t>(

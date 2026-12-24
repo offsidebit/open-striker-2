@@ -34,7 +34,6 @@ public:
 }  // namespace
 
 // player_init_motion_block @0C095B16: restarts the block from its two parameters: state 2, every slot unset, counters zero.
-// The original's multiply saves and restores MACL.
 void init_motion_block(uint32_t address) {
     constexpr int32_t kInitialState = 2;
     constexpr int32_t kScale = 11, kBias = 10;

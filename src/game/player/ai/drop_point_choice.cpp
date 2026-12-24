@@ -59,7 +59,6 @@ constexpr int32_t kNoDrop = 8;                    // the result when no drop poi
 // entries, so it stays inside the array.
 int32_t choose_drop_point(uint32_t player, uint32_t row, uint32_t nowArg, uint32_t& outSequence, float x, float z,
                           float& outX, float& outZ, ContextPointer context) {
-    const SavedMacl savedMacl;    // the group products are muls.w / mulu.w; MACL is saved and restored
     const uint32_t now = nowArg & 0xFFFF;
 
     const uint32_t state = load<uint32_t>(player + kPlayerState);

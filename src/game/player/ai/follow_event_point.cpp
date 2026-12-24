@@ -73,7 +73,6 @@ bool events_approach(MatchContext ctx, bool inCornerZone, float fromZ, float eve
 }  // namespace
 
 int32_t follow_event_point_step(uint32_t step, ContextPointer context) {
-    SavedMacl savedMacl;   // the original pushes MACL around its multiplication
     float eventX = 0.0f, eventY = 0.0f, eventZ = 0.0f;   // the event read last
     float aheadX = 0.0f, aheadZ = 0.0f;                  // the point 0.6 ahead of the player
     const MatchContext ctx(context);

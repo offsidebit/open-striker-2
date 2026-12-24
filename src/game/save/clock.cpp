@@ -94,7 +94,7 @@ uint32_t rtc_weekday_formula(uint32_t year, uint32_t month, uint32_t day) {
         month += 12;
         year -= 1;
     }
-    const int32_t month_term = static_cast<int32_t>(multiply_u16(month & 0xFF, kDaysPerMonthTerm) + 8);  // mulu.w: MACL
+    const int32_t month_term = static_cast<int32_t>(multiply_u16(month & 0xFF, kDaysPerMonthTerm) + 8);
     const int32_t quotient = game_div(month_term, 5);
     const uint32_t y = year & 0xFFFF;
     const int32_t sum = static_cast<int32_t>((y >> 2) + static_cast<uint32_t>(quotient) + y + (day & 0xFF)) - 15;
@@ -124,7 +124,7 @@ uint32_t rtc_get_datetime(ClockTime& date) {
 // mapped weekday byte at +7 (table lookup by the low 3 bits of input[7]).
 void rtc_decode_date(uint32_t output, CardDate& input) {
     const uint32_t century = bcd_to_decimal(input.bcd[0]);
-    // mulu.w: only the low 16 bits of the decoded century take part, and the product stays in MACL
+    // mulu.w: only the low 16 bits of the decoded century take part
     uint32_t year = multiply_u16(century, 100);
     year += bcd_to_decimal(input.bcd[1]);
     bus::store<uint16_t>(output + kDecodeOutputYear, static_cast<uint16_t>(year));

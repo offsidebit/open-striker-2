@@ -8,12 +8,11 @@ namespace vs2::game::gfx {
 
 // For each of the 16 slots: copies its dirty word to the int table 0C1AD1C4 and its vector to the shadow table
 // 0C1AD204 (16 bytes a slot), reloads the vector from 0C18A850 (gfx_store_vec4) and clears the dirty word; then
-// clears 0C18A78C. MACL is saved and restored, as in the original.
+// clears 0C18A78C.
 void gfx_refresh_slots() {
     constexpr uint32_t kSlotCount = 16;
     constexpr uint32_t kDirtyShadow = 0x0C1AD1C4, kVectorShadow = 0x0C1AD204, kVectorBytes = 16;
     constexpr uint32_t kDefaultVector = 0x0C18A850, kRefreshPending = 0x0C18A78C;
-    const SavedMacl saved_macl;
     for (uint32_t i = 0; i < kSlotCount; ++i) {
         const TableEntry slot(multiply_32(TableEntry::kBytes, i) + TableEntry::kAddress);
         store<int32_t>(kDirtyShadow + 4 * i, slot.dirty_word());

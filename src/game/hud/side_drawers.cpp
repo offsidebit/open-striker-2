@@ -108,7 +108,6 @@ void draw_side_status(ContextPointer context, uint32_t panel, uint32_t sideArgum
     constexpr int16_t kSubstateHighlight = 2;
     constexpr int32_t kPanelValueHighlight = 52;
 
-    const SavedMacl savedMacl;  // pushed on entry, popped on exit
     const uint32_t side = sideArgument & 0xFF;
     const uint32_t kind = kindArgument & 0xFF;
 

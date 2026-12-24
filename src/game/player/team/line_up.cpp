@@ -68,8 +68,6 @@ uint32_t pick(const uint32_t (&anims)[3], float roll) {
 
 // scene_line_up_players @0C0C1590 (no arguments; called by the scripted scene at its frame 660).
 void scene_line_up_players(ContextPointer context) {
-    // The original saves MACL around its row multiplies (mul.l), and fr12..fr15 / r8..r13 as usual.
-    const SavedMacl savedMacl;
     TeamLists ids = {}, scores = {};
     call::team_rank_players_by_level(ids, scores);
 

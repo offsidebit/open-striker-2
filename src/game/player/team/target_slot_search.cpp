@@ -68,7 +68,6 @@ uint32_t slot_count(uint32_t team, uint32_t sideField) {
 // level * n * level * n (n = 1 + |level - kind|) times 6, 12 or 24 by the risk mode, and the slot counts of both
 // sides (+720) must allow one more.
 int32_t player_search_target_slot(uint32_t team, ContextPointer context) {
-    const SavedMacl savedMacl;
     const MatchContext ctx(context);
 
     const uint32_t world = ctx.world();

@@ -50,7 +50,6 @@ uint32_t level_product(uint32_t record) {
 // scores - the product of (level + 1) of the player's level record, plus 1000000 for the team code's favoured player -
 // then sorts each team's lists by ascending score (a bubble sort of 11 passes that swaps the ids along).
 void team_rank_players_by_level(TeamLists& ids, TeamLists& scores, ContextPointer context) {
-    const SavedMacl savedMacl;  // the original saves and restores MACL around its multiplications
     for (int32_t team = 0; team < kTeams; ++team) {
         const uint32_t code = static_cast<uint32_t>(team_code(context, team));
         const uint32_t records = load<uint32_t>(kLevelRecordSets + 4 * code);
@@ -92,7 +91,6 @@ void player_update_all(ContextPointer context) {
     constexpr float kLineSpacing = 0.7f;            // game value 0x3F333333
     constexpr int32_t kStartFrame = 300;
 
-    const SavedMacl savedMacl;
     const MatchContext match(context);
     TeamLists ids = {}, scores = {};
     call::team_rank_players_by_level(ids, scores);

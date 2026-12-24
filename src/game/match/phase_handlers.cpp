@@ -320,8 +320,7 @@ void decision_step(ContextPointer context) {
 // event added, the focus record re-initialised, and the goal music chosen with the engine word temporarily -2. In
 // the case state +16 == 11 (pair word 2, no restart flag, stage 10), when the goal record's side is the scorer's
 // team (div 11) and the goal counts, the goal-of-the-day points are shown and ten rounds of sound bytes queued for
-// the side. Finally the step timer is set to 30 and the window's next step runs at once (a tail call). MACL is saved
-// across it, as in the original, and the two stack words mirror the original's locals.
+// the side. Finally the step timer is set to 30 and the window's next step runs at once (a tail call).
 void goal_step(ContextPointer context) {
     constexpr uint8_t kDisplayPendingGoal = 2;
     constexpr int32_t kNone = -2;
@@ -337,7 +336,6 @@ void goal_step(ContextPointer context) {
     const auto pair = [&] { return load<uint32_t>(context.address + kContextPair); };
     uint32_t next;
     {
-        SavedMacl macl;  // pushed on entry, popped before the tail call
         uint32_t keptRecord = 0;
         const uint32_t display = context.address + kContextDisplay;
         if (load<int8_t>(load<uint32_t>(display) + kDisplayShown) == 0) {

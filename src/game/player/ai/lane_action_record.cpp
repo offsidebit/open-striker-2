@@ -65,7 +65,6 @@ uint32_t list_entry(uint32_t index) { return kLaneList + 2 * index; }
 // the match state may act. Returns 1 when ai_find_lane_mate found a mate (then the record's angle word and row
 // value are set), else 0.
 int32_t fill_lane_action_record(uint32_t ai, uint32_t player, uint32_t mode, uint32_t anySlot, ContextPointer context) {
-    const SavedMacl savedMacl;
     const uint8_t modeByte = static_cast<uint8_t>(mode);
     const int8_t row = load<int8_t>(load<uint32_t>(player + kPlayerAi) + kAiBlockRow);
     uint8_t zone = 0;

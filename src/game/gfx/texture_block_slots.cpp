@@ -28,10 +28,9 @@ uint32_t id_record(uint32_t id) { return bus::load<uint32_t>(kIdRecords) + 8 * i
 // tex_bind_block_slots: for each entry of `block`, takes a slot number for its id when the id has no user yet,
 // counts the use, and loads the slot when it has no binding yet: tex_load_slot(sources + 16 * id, slot, palettes +
 // 4 * (source +8 >> 2)) with the slot record in r12, then tex_slot_clear(slot) and the record's +56 = slot; then
-// counts the binding. Returns the OR of the tex_load_slot results (0 for a null block). MACL is saved and
-// restored; every exit leaves T set.
+// counts the binding. Returns the OR of the tex_load_slot results (0 for a null block).
+// Every exit leaves T set.
 uint32_t bind_block_slots(uint32_t block, uint32_t sources, uint32_t palettes) {
-    const SavedMacl savedMacl;
     g_cpu.t = 1;
     if (block == 0) return 0;
     uint32_t loaded = 0;
@@ -70,9 +69,8 @@ uint32_t bind_block_slots(uint32_t block, uint32_t sources, uint32_t palettes) {
 // tex_release_block_slots: the reverse for each entry of `block`: an id in use drops one use; at zero its slot is
 // released - freed with tex_free_slot (r11 = -1) unless kept loaded, its binding count cleared, +56 set to -1,
 // its slot number freed (tex_free_index) and the id's slot set to -1. Returns 1 when a tex_free_slot returned
-// non-zero, else 0. MACL is saved and restored; every exit leaves T set.
+// non-zero, else 0. every exit leaves T set.
 uint32_t release_block_slots(uint32_t block) {
-    const SavedMacl savedMacl;
     uint32_t anyFailed = 0;
     g_cpu.t = 1;
     if (block == 0) return 0;

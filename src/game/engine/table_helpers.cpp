@@ -112,7 +112,6 @@ public:
 }  // namespace
 
 // Packed BCD (any number of digits, units in the low nibble) to binary; arithmetic wraps at 32 bits.
-// The original saves and restores MACL around its multiplications, so it is left untouched here.
 uint32_t bcd_to_binary(uint32_t bcd) {
     uint32_t weight = 1, value = 0;
     for (; bcd != 0; bcd >>= 4) {

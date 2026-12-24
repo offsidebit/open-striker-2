@@ -419,7 +419,7 @@ void pk_shootout_update_display(uint32_t record, int32_t frames) {
 // being cleared (sprite_layer_free_in_rect over its cell) and redrawn as sprite 19509 (`mark` 1), 19506 (2), 19511
 // (3) or 19512 (anything else). The rows sit `team` times sprite 1098's height below the screen word at 0C362304
 // plus 12. For the open-ended shootout the first team's row also gets sprite 19505 left of the marks (by sprite
-// 3121's width, one height higher). MACL is saved and restored around the products, as the original does.
+// 3121's width, one height higher).
 void pk_shootout_draw_marks(uint32_t team, uint32_t index, uint32_t mark) {
     constexpr uint32_t kKicksPerSide = 0x0C16DC48;  // s32 per setting
     constexpr uint32_t kMarkEntry = kSpriteLayouts + 18750;  // sprite 3125
@@ -431,7 +431,6 @@ void pk_shootout_draw_marks(uint32_t team, uint32_t index, uint32_t mark) {
     constexpr uint32_t kLayer = 3;
     constexpr uint32_t kLabelSprite = 19505;
     constexpr uint32_t kScoredSprite = 19509, kMissedSprite = 19506, kMark3Sprite = 19511, kOtherSprite = 19512;
-    const SavedMacl savedMacl;
     const uint8_t teamByte = static_cast<uint8_t>(team);
     const uint8_t markByte = static_cast<uint8_t>(mark);
     const int32_t kicks = load<int32_t>(kKicksPerSide + 4 * (static_cast<uint32_t>(call::match_mode_setting_column3()) & 0xFF));

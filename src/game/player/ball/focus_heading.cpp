@@ -28,7 +28,6 @@ void focus_choose_heading(uint32_t focus, ContextPointer context) {
     const float kReach = 9.0f;
     const float kEpsilon = float_from_bits(0x33D6BF94);  // 1e-7: below it the square root is skipped
     const MatchContext ctx(context);
-    const SavedMacl savedMacl;
 
     const uint32_t otherTeam = ctx.team(load<uint8_t>(focus + kFocusOtherTeam));
     if (load<uint32_t>(ctx.team(load<uint8_t>(focus + kFocusTeam)) + kTeamGate) == 0) return;

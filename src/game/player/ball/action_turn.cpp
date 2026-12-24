@@ -104,8 +104,6 @@ void start_ball_action_with_turn(uint32_t record, uint32_t player, uint32_t mode
     const uint32_t ctx = context.address;
     store<uint8_t>(record + kRecordMode, static_cast<uint8_t>(mode));
     store<uint8_t>(record + kRecordEntryIndex, kEntryActive);
-    // The original saves MACL (its entry multiply must not leak) and restores it on exit.
-    const SavedMacl savedMacl;
 
     const uint32_t entry =
         record + kRecordEntries + multiply_u16(kEntrySize, load<uint8_t>(record + kRecordEntryIndex));

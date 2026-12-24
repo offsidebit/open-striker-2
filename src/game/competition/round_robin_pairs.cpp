@@ -24,9 +24,8 @@ constexpr int32_t kMaxTeams = 39;
 // hud_draw_box_clamped (competition_build_league_pairs): clears the matrix diagonal (every other cell 1) and sets
 // every step flag; then for each step s of a pass of n * n steps still flagged, with team a = s mod n, finds the
 // first later step t still flagged whose team b = t mod n has not met a, and records the match a-b: both cells and
-// both steps' flags cleared, the pair stored and counted. MACL is saved and restored.
+// both steps' flags cleared, the pair stored and counted.
 void build_league_pairs(uint32_t record) {
-    const SavedMacl savedMacl;
     const int32_t n = load<int8_t>(record + kTeamCount);
     const int32_t passLength = n * n;
     std::array<bool, kMaxTeams * kMaxTeams> stepFree;

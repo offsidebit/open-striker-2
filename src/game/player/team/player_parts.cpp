@@ -78,7 +78,6 @@ uint32_t part_slot(uint32_t player, uint32_t part, uint32_t offset) {
 // cleared and, at the end, every part slot is reset to -1 and eleven slots are refilled from the pair row of its
 // style.
 void setup_player_parts(uint32_t player, ContextPointer context) {
-    const SavedMacl savedMacl;  // the original saves MACL around its multiplications and its call
 
     const int32_t side = load<int8_t>(player + kPlayerSide);
     const uint32_t team = load<uint32_t>(context.address + kCtxTeams + 4 * side);

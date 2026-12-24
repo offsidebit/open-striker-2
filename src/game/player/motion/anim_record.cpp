@@ -38,7 +38,6 @@ uint32_t player_select_anim_record(uint32_t owner, uint32_t player, uint32_t tar
     constexpr uint8_t kType71 = 71, kType73 = 73, kType75 = 75, kType84 = 84;
     constexpr uint32_t kId694 = 694, kId856 = 856;
     const MatchContext ctx(context);
-    const SavedMacl savedMacl;
     const int32_t slot_index = load<int8_t>(player + kPlayerSlotIndex);
     const uint32_t slot = load<uint32_t>(context.address + kSlotTable + 4 * static_cast<uint32_t>(slot_index));
     uint32_t base = anim_base(target);

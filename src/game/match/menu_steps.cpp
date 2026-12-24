@@ -102,7 +102,6 @@ void menu_draw_step(ContextPointer context) {
     uint32_t tail = 0;
     int32_t tailArgument = 0;
     {
-        const SavedMacl savedMacl;
         match_state(context);
         const uint32_t timer = load<uint32_t>(match_state(context) + kStateTimer);
         const float squared = static_cast<float>(static_cast<int32_t>(multiply_32(timer, timer)));
@@ -330,7 +329,6 @@ void menu_cursor_step(ContextPointer context) {
     constexpr uint32_t kBlankPad = 0x000F06FE, kBlankPad2 = 2047;
     constexpr int32_t kSharedPort = 2, kNoPort = -2;
     constexpr float kHintY = 424.0f, kHintDepth = 0x1.0385c4p-9f, kTitleY = 32.0f, kCell = 8.0f;
-    const SavedMacl savedMacl;
     const SavedCalleeSavedFloats savedFloats;
     // The original keeps its values in r8..r13 and fr12..fr15 across its calls; the callees save those registers on
     // the stack, where the values stay after they return. They are mirrored here at each call.

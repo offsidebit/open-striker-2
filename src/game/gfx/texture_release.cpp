@@ -14,7 +14,7 @@ namespace vs2::game::gfx {
 // frees the slot's memory if it has no handle (a failure marks 0C1B16D8 = 2 and returns tex_free_slot's
 // result), empties the slot, frees its bitmap bits, unlinks the reference, and - when 0C18A60C is clear and
 // 0C1BEFC0 set - calls 0C025680 for a palettized texture (formats 5 and 6) whose palette index is below
-// *0C20E184. Returns 0 otherwise. MACL is saved and restored, as in the original.
+// *0C20E184. Returns 0 otherwise.
 int32_t gfx_tex_release_slot(uint32_t table, uint32_t /*unused*/, uint32_t index, int32_t mode) {
     constexpr uint32_t kTableEntryBytes = 16, kEntryReference = 12;
     constexpr uint32_t kReferenceBase = 0x0C1BED3C, kReferences = 0x0C1ABFDC, kReferenceBytes = 8;
@@ -24,7 +24,6 @@ int32_t gfx_tex_release_slot(uint32_t table, uint32_t /*unused*/, uint32_t index
     constexpr uint32_t kLastError = 0x0C1B16D8, kFreeFailed = 2;
     constexpr uint32_t kKeepPalettes = 0x0C18A60C, kPalettesEnabled = 0x0C1BEFC0, kPaletteLimit = 0x0C20E184;
     constexpr uint32_t kPalette4 = 5, kPalette8 = 6;
-    const SavedMacl saved_macl;
 
     uint32_t reference = index;
     if (mode == 1) reference = load<uint32_t>(table + index * kTableEntryBytes + kEntryReference);

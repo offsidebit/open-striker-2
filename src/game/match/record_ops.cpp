@@ -161,7 +161,6 @@ void update_side_rating(ContextPointer context, uint32_t sideArgument) {
     constexpr int32_t kFirstBonus = 5, kSteadyStep = 6, kScheduleSteps = 5;
     constexpr int32_t kStep = 3;
     constexpr float kPercent = 100.0f;
-    const SavedMacl savedMacl;    // the original saves and restores MACL around its multiply
 
     const int8_t side = static_cast<int8_t>(sideArgument);
     const int32_t code = call::match_phase_stat_code();

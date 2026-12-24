@@ -56,7 +56,6 @@ void stadium_object_restart(uint32_t object, uint32_t period) {
     constexpr uint32_t kIdPhaseStep = 0x00543200;
     constexpr uint32_t kBaseDivisor = 30, kSpreadDivisor = 300, kOffsetDivisor = 600;
     constexpr float kUnsignedBias = 0x1p32f;
-    const SavedMacl savedMacl;
     store<uint32_t>(object + kObjectPhase, multiply_32(kIdPhaseStep, load<uint8_t>(object + kObjectId)));
     const uint32_t base = game_udiv(period, kBaseDivisor);
     const float roll = call::rand_float_abs();
@@ -71,7 +70,6 @@ void stadium_object_restart(uint32_t object, uint32_t period) {
 // 9) and advances the phase by the global rate times the object's phase rate.
 void stadium_object_step(uint32_t object, float amplitude, ContextPointer context) {
     constexpr uint32_t kFastShift = 7, kSlowShift = 8;
-    const SavedMacl savedMacl;
     const bool halfSpeed =
         load<int16_t>(load<uint32_t>(context.address + kContextClock) + kClockPhase) == kPhaseHalfSpeed;
     const uint32_t phase = load<uint32_t>(object + kObjectPhase);

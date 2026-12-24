@@ -55,7 +55,6 @@ void draw_block_meter(uint32_t blocks, uint32_t column, uint32_t row, int16_t ne
     constexpr uint32_t kNumberColumn = 7, kTailColumn = 10;
     // The frame is 48 bytes of saved registers, pr and MACL plus 32 bytes of locals.
 
-    const SavedMacl saved_macl;  // pushed on entry, popped on exit
 
     const uint32_t count = blocks & 0xFF;
     const int8_t countSigned = static_cast<int8_t>(blocks);  // the byte local reloaded sign-extended
@@ -151,7 +150,6 @@ void draw_slot_select(uint32_t mode, ContextPointer context) {
     constexpr float kLabelDepth = 0.7f;  // 0x3F333333
     constexpr float kCell = 8.0f;
 
-    const SavedMacl saved_macl;  // pushed on entry, popped on exit
     uint8_t mask = 0;
 
     const int32_t screenMode = static_cast<int32_t>(mode & 0xFF);
@@ -431,7 +429,6 @@ int32_t draw_message_panel(uint32_t message, uint32_t slot) {
     constexpr int32_t kResultBusy = 4;
     constexpr float kTimerSteps = 10.0f;
 
-    const SavedMacl saved_macl;  // pushed on entry, popped on exit
 
     const int8_t side = load<int8_t>(kPanelSide);
     const int32_t slotIndex = static_cast<int32_t>(slot & 0xFF);

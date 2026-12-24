@@ -21,7 +21,6 @@ constexpr uint32_t kBallX = 8, kBallZ = 16;
 
 // ball_entry_heading @0C0B140C: binary angle (16 bits) of the entry's point seen from the ball.
 uint32_t entry_heading(uint32_t record, ContextPointer context) {
-    const SavedMacl savedMacl;
     const uint32_t entry = record + multiply_u16(kEntrySize, load<uint8_t>(record + kEntryIndex));
     const uint32_t world = load<uint32_t>(context.address + kContextWorld);
     const uint32_t ball = load<uint32_t>(world + kWorldBall);

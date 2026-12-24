@@ -51,7 +51,6 @@ constexpr int32_t kLeftEnded = 20, kLeftSteered = 556, kLeftFar = 152, kLeftNear
 // Returns the value the original leaves in r0 (20, 556, 152 or 22), which ai_guard_step returns in turn.
 int32_t ai_chase_world_point(uint32_t actor, ContextPointer context) {
     const uint32_t ctx = context.address;
-    SavedMacl macl;  // pushed on entry, popped on exit
 
     const uint32_t world = load<uint32_t>(ctx + kContextWorld);
     if (load<int8_t>(world + kWorldHold) == 0) {

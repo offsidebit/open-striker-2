@@ -22,7 +22,7 @@ uint32_t save_set_slot_params(uint32_t slot, uint32_t source) {
 }
 
 // The card slot handler (registered by system_setup): stores `a` at +16, `b` at +8 and `c` at +12 of card slot
-// `slot`'s record. The original keeps MACL (it saves it around its multiplication). Returns 0.
+// `slot`'s record. Returns 0.
 int32_t save_store_vmu_record_76(uint32_t slot, uint32_t a, uint32_t b, uint32_t c) {
     constexpr uint32_t kCardSlots = 0x0C34E548;
     constexpr uint32_t kRecordBytes = 76;

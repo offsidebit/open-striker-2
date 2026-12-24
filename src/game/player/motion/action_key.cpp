@@ -25,7 +25,6 @@ uint32_t player_select_action_key(uint32_t player, uint32_t match, uint32_t owne
     constexpr uint32_t kRecordA = 20, kRecordB = 24, kObjectType = 17, kKeySize = 60;
     constexpr uint8_t kAttached = 4;
     const float kSpeedLimit = float_from_bits(0x4131C71B);  // 11.1111
-    const SavedMacl savedMacl;
     const MatchContext ctx(context);
     const uint8_t keptModeArg = static_cast<uint8_t>(mode_arg);
     uint32_t cursor = load<uint32_t>(load<uint32_t>(owner + kOwnerAnims));
@@ -152,7 +151,6 @@ uint32_t player_select_action_key_entry3(uint32_t player, uint32_t record, uint3
     constexpr uint32_t kCtxState = 16, kStateLevel = 88, kStateMode = 84;
     constexpr uint32_t kClassTable = 0x0C16DBC4;
     constexpr uint32_t kSelector = 3;
-    const SavedMacl savedMacl;
     const MatchContext ctx(context);
     uint32_t keptOwner = owner;
     uint32_t cursor = load<uint32_t>(load<uint32_t>(owner + kOwnerAnims) + kEntryOffset);
@@ -249,7 +247,6 @@ uint32_t player_select_action_key_entry2_action_37_38(uint32_t player, uint32_t 
     constexpr uint32_t kTrackEntry = 20;
     constexpr int32_t kNone = -2, kCountLimit = 30;
     const float kTrackLimit = float_from_bits(0x423C3D70), kReachLimit = float_from_bits(0x423E0000);
-    const SavedMacl savedMacl;
     uint32_t key = load<uint32_t>(load<uint32_t>(owner + kOwnerAnims) + kEntryOffset);
     const uint32_t count = call::ai_type_priority(player, owner, kSelector);
     const uint32_t world = load<uint32_t>(context.address + kCtxWorld);
@@ -321,7 +318,6 @@ uint32_t player_anim_seek_track(uint32_t /*unused*/, uint32_t player, uint32_t o
     constexpr uint32_t kStrideTable = 0x0C16DC1C;                       // words indexed by the selector
     constexpr int32_t kCountDivisor = 4;
     constexpr uint32_t kKeySize = 60;
-    const SavedMacl savedMacl;
     uint32_t key = load<uint32_t>(load<uint32_t>(owner + kOwnerTrack) + kRecordWord);
     const uint32_t selector = load<uint8_t>(load<uint32_t>(context.address + kCtxStrideRecord) + kStrideSelector);
     const int32_t total = load<int32_t>(load<uint32_t>(owner + kOwnerCount) + kRecordWord);
@@ -354,7 +350,6 @@ uint32_t player_select_target_action_key(uint32_t player, uint32_t match, uint32
     constexpr int32_t kNoObject = -1;
     constexpr uint32_t kClearedSlot = 0xFFFFFFFE;  // -2
     constexpr uint8_t kAttached = 4;
-    const SavedMacl savedMacl;
     const MatchContext ctx(context);
 
     const uint32_t team = load<uint32_t>(match + kMatchTeam);

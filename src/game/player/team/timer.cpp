@@ -81,7 +81,6 @@ void roll_over(uint32_t team, ContextPointer context) {
 // option byte +24 is 1, when the context mask matches the side's mask-table row, the match state is not 1 and the
 // global record's word +4 is below 26 - the rotation is forced forward; otherwise +168 is cleared.
 void player_tick_timer_600(uint32_t team, ContextPointer context) {
-    const SavedMacl savedMacl;  // the original saves MACL around its call and its mul.l
     {
         store<uint32_t>(team + kFrameCounter, load<uint32_t>(team + kFrameCounter) + 1);
         const int32_t period = static_cast<int32_t>(load<uint32_t>(team + kPeriodCounter) + 1);

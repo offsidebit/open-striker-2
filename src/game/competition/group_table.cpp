@@ -69,8 +69,7 @@ void draw_team_icon(int32_t column, int32_t row, int32_t team) {
 // per position. A row's boxes are full opacity for a marked team and dimmed (0.6) otherwise; the opponent boxes
 // show the pairing outcome, the team's own column an empty box with sprite 18776.
 void draw_group_table(uint32_t record, int32_t cellBase, int32_t column, int32_t row) {
-    const SavedCalleeSavedFloats savedFloats;   // the original saves and restores fr12..fr15 and MACL
-    const SavedMacl savedMacl;
+    const SavedCalleeSavedFloats savedFloats;   // the original saves and restores fr12..fr15
     const float left = static_cast<float>(column) * kUnit;
     const float top = static_cast<float>(row) * kUnit;
 

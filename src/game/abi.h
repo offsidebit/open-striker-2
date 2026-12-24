@@ -395,42 +395,13 @@ private:
     uint32_t index_, saved_;
 };
 
-// muls.w: signed 16 x 16 -> 32-bit product. Originals that multiply this way
-// leave the product in MACL; a rewrite mirrors it so the machine state after
-// the call is the same.
-inline int32_t multiply_s16(uint32_t a, uint32_t b) {
-    const int32_t product = static_cast<int16_t>(a) * static_cast<int16_t>(b);
-    g_cpu.macl = static_cast<uint32_t>(product);
-    return product;
-}
-
-// mulu.w: unsigned 16 x 16 -> 32-bit product, left in MACL as the original does.
-inline uint32_t multiply_u16(uint32_t a, uint32_t b) {
-    const uint32_t product = (a & 0xFFFF) * (b & 0xFFFF);
-    g_cpu.macl = product;
-    return product;
-}
-
-// mul.l: 32 x 32 -> low 32 bits of the product. Originals that multiply this way leave each product in MACL (they
-// read it back with `sts macl`), so a rewrite does too: the last product of a call stays visible to the caller.
-inline uint32_t multiply_32(uint32_t a, uint32_t b) {
-    const uint32_t product = a * b;
-    g_cpu.macl = product;
-    return product;
-}
-
-// Some originals push MACL on entry and pop it on exit, so neither their own multiplications nor their callees'
-// MACL reach their caller; constructing one of these first in a rewrite keeps that.
-class SavedMacl {
-public:
-    SavedMacl() : macl_(g_cpu.macl) {}
-    ~SavedMacl() { g_cpu.macl = macl_; }
-    SavedMacl(const SavedMacl&) = delete;
-    SavedMacl& operator=(const SavedMacl&) = delete;
-
-private:
-    uint32_t macl_;
-};
+// The SH-4's multiplications.
+// muls.w: signed 16 x 16 -> 32-bit product.
+inline int32_t multiply_s16(uint32_t a, uint32_t b) { return static_cast<int16_t>(a) * static_cast<int16_t>(b); }
+// mulu.w: unsigned 16 x 16 -> 32-bit product.
+inline uint32_t multiply_u16(uint32_t a, uint32_t b) { return (a & 0xFFFF) * (b & 0xFFFF); }
+// mul.l: 32 x 32 -> low 32 bits of the product.
+inline uint32_t multiply_32(uint32_t a, uint32_t b) { return a * b; }
 
 // The callee-saved float registers fr12..fr15: originals that save them on entry and restore them on exit hide any
 // change their callees make to them; constructing one of these first in a rewrite keeps that.

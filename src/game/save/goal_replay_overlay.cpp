@@ -194,13 +194,10 @@ bool overlay_frame(uint32_t caption, ContextPointer context, uint32_t& player) {
 
 }  // namespace
 
-// save_setup_goal_replay_slot(caption): one frame of the overlay (see the top of the file). The original saves MACL
-// on entry and restores it before it returns or tail-calls.
+// save_setup_goal_replay_slot(caption): one frame of the overlay (see the top of the file).
 void goal_replay_overlay(uint32_t caption, ContextPointer context) {
-    const uint32_t callerMacl = g_cpu.macl;
     uint32_t player = 0;
     const bool stepped = overlay_frame(caption, context, player);
-    g_cpu.macl = callerMacl;
     if (stepped) call::player_init_goal_replay_slot.tail(player);
 }
 

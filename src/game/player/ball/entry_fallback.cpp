@@ -107,7 +107,7 @@ constexpr uint32_t kEighthTurn = 8191;
 
 uint32_t profile(uint32_t number) { return kProfileTable + kProfileSize * number; }
 
-// The record's current entry (mulu.w, leaving the product in MACL).
+// The record's current entry.
 uint32_t current_entry(uint32_t record) {
     return record + multiply_u16(kEntrySize, load<uint8_t>(record + kRecordEntryIndex));
 }
@@ -172,7 +172,6 @@ float reach_across_goal(uint32_t record, uint32_t player, uint32_t team, uint32_
 
 // ---- the team's marked mate (the heading toward the cell-0 member is allowed)
 void target_marked_mate(uint32_t record, uint32_t player, ContextPointer context) {
-    const SavedMacl savedMacl;
     constexpr uint8_t kKindMarkFirst = 2, kKindMarkNext = 9;
     constexpr uint32_t kProfileMarkFirst = 12, kProfileMarkNext = 19;
     constexpr uint8_t kMotionDirect = 1, kMotionDirectAlt = 26, kMotionReference = 23, kMotionLinked = 1;
@@ -244,7 +243,6 @@ void target_marked_mate(uint32_t record, uint32_t player, ContextPointer context
 
 // ---- entry kind 11: the nearest team-mate around a point off the heading
 void target_along_arc(uint32_t record, uint32_t player) {
-    const SavedMacl savedMacl;
     const uint32_t entry = current_entry(record);
     const int8_t sign = static_cast<int8_t>(static_cast<uint32_t>(call::player_team_mark_sign(player)));
     const float radius = load<float>(record + kRecordRadius);
@@ -265,7 +263,6 @@ void target_along_arc(uint32_t record, uint32_t player) {
 
 // ---- entry kind 13: a team-mate ahead (profiles 114 and 116) or the reach toward the post
 void target_hold(uint32_t record, uint32_t player, ContextPointer context) {
-    const SavedMacl savedMacl;
     constexpr uint32_t kProfileHoldA = 114, kProfileHoldB = 116;
     constexpr int8_t kStyleShort = 1, kStyleLong = 2;
     constexpr float kHalf = 0.5f;
@@ -311,7 +308,6 @@ void target_narrow(uint32_t record, uint32_t player) {
     constexpr float kLongStyleScale = 0x1.199998p+0f;  // 1.1 (0x3F8CCCCC)
     uint32_t entry;
     {
-        const SavedMacl savedMacl;
         entry = current_entry(record);
         const uint32_t code = static_cast<uint32_t>(call::player_action_code_from_angle(static_cast<uint32_t>(side_of(player)),
                                                   load<uint32_t>(record + kRecordHeading)));
@@ -338,7 +334,6 @@ void target_narrow(uint32_t record, uint32_t player) {
 
 // ---- profiles 95 and 96 with a calm style: the reach to where the heading crosses the goal or the goal line
 void target_goal(uint32_t record, uint32_t player, ContextPointer context) {
-    const SavedMacl savedMacl;
     constexpr uint32_t kQuarterTurn = 16383, kThreeQuarterTurn = 49151;
     constexpr uint32_t kProfileWide = 95;
     constexpr float kSideZ = 34.0f, kProbeRadius = 200.0f;
@@ -433,7 +428,6 @@ void reach_to_side_point(uint32_t record, uint32_t player, ContextPointer /*cont
 }
 
 void target_focus(uint32_t record, uint32_t player, ContextPointer context) {
-    const SavedMacl savedMacl;
     float x = 0.0f, z = 0.0f;
     constexpr uint32_t kSpreadNear = 12287, kSpreadFar = 20479;
     constexpr uint8_t kModeHeading = 1, kStageHeading = 1, kStageNearest = 2;
@@ -626,7 +620,6 @@ bool reach_toward_goal(uint32_t record, uint32_t player, uint32_t team, uint32_t
 }
 
 void target_reach(uint32_t record, uint32_t player, ContextPointer context) {
-    const SavedMacl savedMacl;
     constexpr uint8_t kStyleOpen = 2;
     constexpr int8_t kSideCodeOpen = 2, kTrimMode = 3;
     constexpr uint32_t kProfileTrimmed = kProfileReachIn;
@@ -666,7 +659,6 @@ Fallback choose_fallback(uint32_t record, uint32_t player, ContextPointer contex
     constexpr uint32_t kProfileNarrow = 105, kProfileGoal = 95, kProfileGoalLate = 96;
     constexpr uint8_t kClassGoal = 1;
 
-    const SavedMacl savedMacl;
     const uint32_t entry = current_entry(record);
     const uint8_t kindOnEntry = load<uint8_t>(entry + kEntryKind);
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);

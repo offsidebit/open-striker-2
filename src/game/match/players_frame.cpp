@@ -52,7 +52,7 @@ constexpr uint32_t kOrderWords = kOrderRows * kPlayerCount;
 // "not deferred", +8..+359) and the two sides' roles (+360, +364), as in the original. A player with a refresh request
 // (and bit 2 of +83 clear) is refreshed at once; the others are marked in the row of their kind and refreshed
 // afterwards, row by row. The original keeps four floats in fr12..fr15 (restored on exit; no callee reads them), passed
-// here as constants. MACL is saved across the function, as in the original.
+// here as constants.
 void update_players_frame(ContextPointer context) {
     constexpr float kScaleNormal = 0x1.47ae14p+0f;  // 1.28
     constexpr float kScaleLarge = 0x1.7ae146p+0f;  // 1.48 (bits 0x3FBD70A3)
@@ -68,7 +68,6 @@ void update_players_frame(ContextPointer context) {
         if (load<int16_t>(match.match_state() + 4) == kModeOne) store<uint32_t>(kVisibilityFlag, 0);
     };
 
-    SavedMacl macl;  // pushed on entry, popped on exit
     std::array<bool, kOrderWords> drawLate = {};   // a row of players per kind
     store<uint32_t>(kWord2855C8, 0);
     store<uint32_t>(kVisibilityFlag, 0);

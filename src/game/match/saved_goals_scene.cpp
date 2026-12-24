@@ -104,7 +104,6 @@ void saved_goals_screen_step(ContextPointer context) {
 
     enum class Then { Return, RefreshEffects, StartPlayback } then = Then::Return;
     {
-        SavedMacl savedMacl;    // the original saves MACL around its record index products (restored before its
         const uint32_t report = static_cast<uint32_t>(call::vmu_saved_goals_screen_step());
         if (report == kGoalPicked) {
             call::sprite_layer_clear_flags_all();

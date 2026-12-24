@@ -73,8 +73,6 @@ void start_ball_action(uint32_t record, uint32_t player, uint32_t mode, ContextP
     store<uint8_t>(record + kRecordMode, static_cast<uint8_t>(mode));
     store<uint8_t>(record + kRecordEntryIndex, kEntryActive);
     {
-        // The original saves MACL (its own entry multiply must not leak) and restores it before either exit.
-        const SavedMacl saved_macl;
         // Three saved registers, the return address, MACL and the word holding the team record.
         uint32_t keptFocus = 0;
         const uint32_t entry =
@@ -147,8 +145,6 @@ void start_ball_action_turned(uint32_t record, uint32_t player, uint32_t mode, C
     store<uint8_t>(record + kRecordMode, static_cast<uint8_t>(mode));
     store<uint8_t>(record + kRecordEntryIndex, kEntryActive);
     {
-        // The original saves MACL around its entry multiply and restores it before either exit.
-        const SavedMacl saved_macl;
         const uint32_t entry =
             record + kRecordEntries + multiply_u16(kEntrySize, load<uint8_t>(record + kRecordEntryIndex));
         if (load<int16_t>(player + kPlayerState) != kStateGeneric) {
@@ -247,8 +243,6 @@ uint32_t snap_to_octant(uint32_t heading) {
 // with an extra quarter-ish turn (53249 / 12287 by the swing's sign) when the swing exceeds 4095.
 void ball_action_heading(uint32_t record, uint32_t player, ContextPointer context) {
     const uint32_t ctx = context.address;
-    // The original saves MACL around its multiplies and restores it on exit.
-    const SavedMacl saved_macl;
 
     const uint32_t entry =
         record + kRecordEntries + multiply_u16(kEntrySize, load<uint8_t>(record + kRecordEntryIndex));

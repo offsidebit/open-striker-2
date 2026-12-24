@@ -119,7 +119,6 @@ void maybe_kick(uint32_t piece, float tick, float ballX, float ballY, float ball
 
 // Steps the piece and sets XMTRX for drawing it; false when it is not drawn.
 bool step(uint32_t piece, float ballX, float ballY, float ballZ, float otherX, float otherZ) {
-    const SavedMacl savedMacl;
     const float tick = static_cast<float>(load<int32_t>(kFrameStep)) * kTickUnit;
     const uint8_t state = load<uint8_t>(piece + kPieceState);
     if (state == kFlying) {

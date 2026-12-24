@@ -159,9 +159,8 @@ uint32_t gfx_debug_printf(PrintfWords text) {
 
 // gfx_update_viewport_from_window: puts the text cursor (and the left margin) at column `column`, row `row` in
 // character cells, offset by the viewport origin; in the vertical screen mode by the other origin and counted from
-// the bottom. MACL is saved and restored around the products.
+// the bottom.
 void gfx_text_locate(uint32_t column, uint32_t row) {
-    SavedMacl savedMacl;
     const float cellX = to_float(multiply_32(column, bus::load<uint32_t>(kCharWidth)));
     if (bus::load<uint32_t>(kVerticalScreen) == 0) {
         const uint32_t x = op_ftrc(cellX + bus::load<float>(kViewportX0));

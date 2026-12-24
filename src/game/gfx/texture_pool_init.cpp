@@ -9,13 +9,12 @@ namespace vs2::game::gfx {
 // Lays the pool out from `base`: `slots` + 1 slot records of 60 bytes (tex_slots_setup), then, 8 bytes on, the
 // table of `entries` + 1 reference entries {0, -1} (0C1ABFDC; the one before the first entry, index -1, included as
 // tex_pool_reset does) and the free bitmap of ceil((entries + 1) / 32) words (0C1ABFE0, cleared); resets the
-// reference base 0C1BED3C. MACL is saved and restored, as in the original.
+// reference base 0C1BED3C.
 void tex_pool_init(uint32_t base, int32_t slots, int32_t entries) {
     constexpr uint32_t kSlotBytes = 60, kTableGap = 8, kReferenceBytes = 8;
     constexpr uint32_t kReferences = 0x0C1ABFDC, kBitmap = 0x0C1ABFE0;
     constexpr uint32_t kEntryCount = 0x0C18A600, kBitmapWords = 0x0C18A604, kReferenceBase = 0x0C1BED3C;
     constexpr int32_t kBitsPerWord = 32;
-    const SavedMacl saved_macl;
     const int32_t slot_records = slots + 1, reference_entries = entries + 1;
     call::tex_slots_setup(base, slot_records);
 

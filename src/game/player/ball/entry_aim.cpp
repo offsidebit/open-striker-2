@@ -72,7 +72,6 @@ float clamped_radius(uint32_t entry, ContextPointer context) {
 // ball_aim_entry_point: sets the aim point (see the file comment). Returns 1 for a curved descriptor with entry code 6,
 // else 0.
 int32_t aim_entry_point(uint32_t record, ContextPointer context) {
-    const SavedMacl savedMacl;
     const uint32_t entry = record + kEntrySize * load<uint8_t>(record + kEntryIndex);
     const uint8_t code = static_cast<uint8_t>(load<int8_t>(entry + kEntryCode));
     const uint32_t curved = load<uint32_t>(record + kAction);

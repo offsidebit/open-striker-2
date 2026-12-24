@@ -35,7 +35,6 @@ void set_palette_bank(uint32_t descriptor, uint32_t bank) {
 // When 0C18A60C is set, a palettised texture just takes its palette number as its bank. Otherwise, with palettes
 // enabled (*0C1BEFC0) and the number below *0C20E184, the descriptor records the palette and takes the cached
 // bank - a palette not cached yet is copied into a newly allocated bank (bank 0 when that fails). Returns 0.
-// MACL is saved and restored, as in the original.
 int32_t tex_slot_acquire_ref(uint32_t table, uint32_t palettes, uint32_t index, int32_t mode) {
     constexpr uint32_t kTableEntryBytes = 16, kEntryReference = 12, kEntryLoadArgument = 8;
     constexpr uint32_t kReferenceBase = 0x0C1BED3C, kReferences = 0x0C1ABFDC, kReferenceBytes = 8;
@@ -49,7 +48,6 @@ int32_t tex_slot_acquire_ref(uint32_t table, uint32_t palettes, uint32_t index, 
     constexpr uint32_t kPalette4 = 5, kPalette8 = 6;
     constexpr uint32_t kBankEntriesShift = 4;           // 16 palette entries per bank
     constexpr uint32_t kBlockColours = 16, kBlockShift = 4;
-    const SavedMacl savedMacl;
 
     const uint32_t entry = table + index * kTableEntryBytes;
     uint32_t reference = index;
@@ -155,7 +153,6 @@ int32_t tex_load_part_textures(uint32_t model, uint32_t table, uint32_t first, u
     constexpr uint32_t kPalette4 = 5, kPalette8 = 6;
     constexpr uint32_t kBankEntriesShift = 4;           // 16 palette entries per bank
     constexpr uint32_t kBlockColours = 16, kBlockShift = 4;
-    const SavedMacl savedMacl;
 
     bool loadedOne = false;
     int32_t result = 0;

@@ -139,8 +139,6 @@ void penalty_setup(uint32_t action, ContextPointer context) {
 // offset, and the others a line from the area edge by their place in the kicking order, facing their team's heading.
 // Every placed player except the shootout keeper and the line-up gets flags 0x6000.
 void penalty_place(uint32_t action, uint32_t player, ContextPointer context) {
-    // The original saves MACL on entry and restores it on exit, hiding its callees' and its own products.
-    const SavedMacl savedMacl;
     float x = 0.0f, z = 0.0f;
     const MatchContext ctx(context);
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);

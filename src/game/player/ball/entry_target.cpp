@@ -78,8 +78,6 @@ void ball_entry_target_update(uint32_t ai, uint32_t other, ContextPointer contex
     const float kPullFactor = float_from_bits(0x3E056041);   // 0.13025, one ulp below 0.13025f
     constexpr float kNearRating = 20.0f;
 
-    // The original saves MACL around its own multiply (whose product its callees see) and its calls.
-    const SavedMacl savedMacl;
     uint32_t row = 0, rowSecond = 0;
     const MatchContext ctx(context);
     const uint32_t entry = ai + multiply_u16(kEntrySize, load<uint8_t>(ai + kEntryIndex));

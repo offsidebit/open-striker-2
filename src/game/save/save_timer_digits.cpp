@@ -54,7 +54,6 @@ void play_cursor_sound() { call::snd_play_se_command_2(kCursorSound); }
 // save_draw_timer_digits on the caller's context: draws the goal list screen and moves its cursor. Returns the
 // cursor's row in the window (the original leaves it in r0).
 uint32_t draw_goal_list(ContextPointer context) {
-    SavedMacl macl;
 
     // The arrows' blink: the clock mod 20 as an unsigned float, folded to a triangle 0..9; -1 while busy.
     float blink;

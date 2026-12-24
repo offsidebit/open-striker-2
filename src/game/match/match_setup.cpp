@@ -108,7 +108,6 @@ void bind_and_reset(uint32_t controller, uint32_t field, uint32_t block, uint32_
 // original's frame, which is kept at its size (six registers, fr15, pr, MACL and 40 bytes); MACL is restored on
 // exit as the original pops it, and its own products (mul.l, mulu.w) are left there as it does.
 void match_setup(ContextPointer context) {
-    SavedMacl savedMacl;
     const uint32_t controller = context.address;
     const auto match_state = [controller] { return load<uint32_t>(controller + kMatchState); };
 

@@ -98,7 +98,6 @@ void model_draw_players_full_set(uint32_t player, ContextPointer context) {
     enum class Tail { None, Marker, MarkerSlot } tail = Tail::None;
     int32_t tailKind = 0, tailSlot = 0;
     {
-        SavedMacl savedMacl;  // the original saves MACL; the setters it calls change it
         if ((load<uint32_t>(player + kFlags) & kDrawnThisPass) == 0) return;
         const int32_t modelSet = load<int8_t>(player + kModelSet);
         const uint32_t models = player + kPartModels + static_cast<uint32_t>(kModelsPerSet * modelSet);
@@ -155,7 +154,6 @@ void model_draw_players_full_set(uint32_t player, ContextPointer context) {
             return;
         }
     }
-    // The original pops its frame (restoring MACL) and branches to the marker routine.
     const float x = load<float>(player + kGroundX), z = load<float>(player + kGroundZ);
     if (tail == Tail::Marker)
         call::model_draw_player_shadow.tail(player, tailKind, x, z);
@@ -208,7 +206,6 @@ void model_draw_players_deferred_refresh(uint32_t player, ContextPointer context
     enum class Tail { None, Marker, MarkerSlot } tail = Tail::None;
     int32_t tailKind = 0, tailSlot = 0;
     {
-        SavedMacl savedMacl;  // the original saves MACL; it multiplies, and so do the setters it calls
         if ((load<uint32_t>(player + kFlags) & kDrawnThisPass) == 0) return;
         const uint32_t models = player + kPartModels;
 
@@ -285,7 +282,6 @@ void model_draw_players_deferred_refresh(uint32_t player, ContextPointer context
             return;
         }
     }
-    // The original pops its frame (restoring MACL) and branches to the marker routine.
     const float x = load<float>(player + kGroundX), z = load<float>(player + kGroundZ);
     if (tail == Tail::Marker)
         call::model_draw_player_shadow.tail(player, tailKind, x, z);

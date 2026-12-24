@@ -3,8 +3,7 @@
 // and which value it writes there, from the current action's code, the team's pending state, the match event and
 // the match phase; then mirrors the result into the player's flag bits and clears the team's pending state.
 //
-// The original keeps MACL on its stack (it multiplies once) and restores it on exit, and none of its callees
-// reads MACL, so the rewrite leaves MACL alone. Its locals live in guest stack slots no callee reads; the
+// Its locals live in guest stack slots no callee reads; the
 // callees are the native rewrites ai_anim_id_46_66_gate, ai_select_state_word and math_mod_int (game_mod).
 #include "abi.h"
 #include "guest.h"
@@ -153,7 +152,6 @@ int8_t control_kind(const Stage& s) {
     for (uint32_t i = 0; i < 3; ++i) store<uint32_t>(s.team + kTeamCopy + 4 * i, word(s.record + kRecordCopy + 4 * i));
     if (load<uint8_t>(word(s.record + kRecordDescriptor) + kDescriptorCode) == 17) return 2;
     const uint32_t number = player_number(s);
-    // muls.w side,44: the product the original leaves in MACL is dropped by its MACL restore.
     const int32_t row = static_cast<int32_t>(load<int8_t>(s.player + kPlayerSide)) * static_cast<int32_t>(kRecord14RowSize);
     const uint32_t rows = context_record(s, kCtxRecord14);
     if (signed_index(load<int8_t>(rows + static_cast<uint32_t>(row) + kRecord14RowNumber)) == number) return 1;
