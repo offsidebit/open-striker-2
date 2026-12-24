@@ -47,31 +47,44 @@ float distance(float x, float z, float toX, float toZ) {
     return std::sqrt(squared);
 }
 
-// Stack locals of the original check b (the helpers write their results there): per player i (0, 1), at +4i.
-namespace check_b {
-constexpr uint32_t kFrameBytes = 160;  // six registers, fr12, fr15, pr and 31 words of locals
-constexpr uint32_t kHitX = 0, kHitZ = 4;
-constexpr uint32_t kEndX = 36, kEndZ = 28;      // far end of the segment
-constexpr uint32_t kStartX = 52, kStartZ = 44;  // near end of the segment
-constexpr uint32_t kDistance = 60;
-constexpr uint32_t kReach = 68, kTargetZ = 76, kTargetX = 84, kWeight = 92, kHeading = 100, kState = 108;
-constexpr uint32_t kPlayer = 116;
-}  // namespace check_b
+// One of the two players: his record, his AI state and the target his AI picked.
+struct Runner {
+    uint32_t player = 0, state = 0;
+    float targetX = 0.0f, targetZ = 0.0f, reach = 0.0f;
+    int32_t weight = 0;
+    uint32_t heading = 0;
+    uint8_t kind = 0;
+};
 
-// Stack locals of the original check a: the player's run (start, end), the other's three short spokes (behind, two
-// sides) and the two crossings, then per player i the copied target fields.
-namespace check_a {
-constexpr uint32_t kFrameBytes = 164;  // six registers, fr15, pr and 33 words of locals
-constexpr uint32_t kRunStartX = 0, kRunStartZ = 4, kRunEndX = 8, kRunEndZ = 12;
-constexpr uint32_t kBehindX = 20, kBehindZ = 24;
-constexpr uint32_t kSideAX = 28, kSideAZ = 32;  // turned a quarter one way
-constexpr uint32_t kSideBX = 36, kSideBZ = 40;  // turned a quarter the other way
-constexpr uint32_t kOther = 44, kPlayerLocal = 48;
-constexpr uint32_t kNearHitX = 52, kNearHitZ = 56;
-constexpr uint32_t kSideHitX = 60, kSideHitZ = 64;
-constexpr uint32_t kReach = 72, kTargetZ = 80, kTargetX = 88, kKind = 96, kWeight = 100, kHeading = 108;
-constexpr uint32_t kState = 116, kPlayer = 124;
-}  // namespace check_a
+Runner pick_target(uint32_t player) {
+    Runner runner;
+    runner.player = player;
+    runner.state = load<uint32_t>(player + kPlayerState);
+    call::player_ai_pick_target_point(player);
+    runner.targetX = load<float>(runner.state + kStateTargetX);
+    runner.targetZ = load<float>(runner.state + kStateTargetZ);
+    runner.weight = load<int32_t>(runner.state + kStateTargetWeight);
+    runner.reach = load<float>(runner.state + kStateTargetReach);
+    runner.heading = load<uint32_t>(runner.state + kStateTargetHeading);
+    runner.kind = load<uint8_t>(runner.state + kStateTargetKind);
+    return runner;
+}
+
+// `weight` over `other`: 1 for equal ones, 0 when either is 0.
+float weight_ratio(int32_t weight, int32_t other) {
+    if (weight == other) return 1.0f;
+    if (weight == 0 || other == 0) return 0.0f;
+    return static_cast<float>(weight) / static_cast<float>(other);
+}
+
+// The point `length` from (x, z) along `heading`.
+PointXZ along(uint32_t heading, float x, float z, float length) {
+    PointXZ point;
+    call::math_polar_offset16(heading, point.x, point.z, x, z, length);
+    return point;
+}
+
+float distance(const PointXZ& a, const PointXZ& b) { return distance(a.x, a.z, b.x, b.z); }
 
 }  // namespace
 
@@ -81,76 +94,41 @@ constexpr uint32_t kState = 116, kPlayer = 124;
 // the point its weighted reach puts ahead of it. They cross when the segments meet and the meeting point is within
 // 0.8 of the same distance from both near ends.
 int32_t pair_check_b(uint32_t player, uint32_t other) {
-    using namespace check_b;
-    const GuestFrame frame(kFrameBytes);
     if (other == player) return 0;
     if (call::player_role_check_0x11(other) == 1) return 0;
+    const Runner first = pick_target(player), second = pick_target(other);
 
-    const auto slot = [&](uint32_t base, int32_t i) { return frame[base + 4 * static_cast<uint32_t>(i)]; };
-    store<uint32_t>(slot(kPlayer, 0), player);
-    store<uint32_t>(slot(kPlayer, 1), other);
-    for (int32_t i = 0; i < 2; ++i) {
-        const uint32_t state = load<uint32_t>(load<uint32_t>(slot(kPlayer, i)) + kPlayerState);
-        store<uint32_t>(slot(kState, i), state);
-        call::player_ai_pick_target_point(load<uint32_t>(slot(kPlayer, i)));
-        const uint32_t picked = load<uint32_t>(slot(kState, i));
-        store<uint32_t>(slot(kTargetX, i), load<uint32_t>(picked + kStateTargetX));
-        store<uint32_t>(slot(kTargetZ, i), load<uint32_t>(picked + kStateTargetZ));
-        store<uint32_t>(slot(kWeight, i), load<uint32_t>(picked + kStateTargetWeight));
-        store<uint32_t>(slot(kReach, i), load<uint32_t>(picked + kStateTargetReach));
-        store<uint32_t>(slot(kHeading, i), load<uint32_t>(picked + kStateTargetHeading));
-    }
+    const bool firstHeavier = first.weight > second.weight;
+    const Runner& crosswise = firstHeavier ? second : first;
+    const Runner& ahead = firstHeavier ? first : second;
 
-    // m runs crosswise, n along its heading.
-    const bool firstHeavier = load<int32_t>(slot(kWeight, 0)) > load<int32_t>(slot(kWeight, 1));
-    const int32_t m = firstHeavier ? 1 : 0, n = firstHeavier ? 0 : 1;
-
-    const int32_t gap = static_cast<int16_t>(load<uint32_t>(slot(kHeading, m)) - load<uint32_t>(slot(kHeading, n)));
+    const int32_t gap = static_cast<int16_t>(crosswise.heading - ahead.heading);
     const uint32_t gapMagnitude = static_cast<uint16_t>(gap >= 0 ? gap : -gap);
     const float halfWidth = call::math_lerp_frac16(gapMagnitude, kNearWidth, kFarWidth);
 
-    int32_t turn = static_cast<int16_t>(load<uint32_t>(slot(kHeading, n)) - load<uint32_t>(slot(kHeading, m)));
+    int32_t turn = static_cast<int16_t>(ahead.heading - crosswise.heading);
     if (turn > kQuarter) {
         turn = kHalf - turn;
     } else if (!(turn >= -kQuarter)) {
         turn = -kHalf - turn;
     }
     const int32_t quarterTurn = (turn < 0 ? turn + 3 : turn) >> 2;
-    store<uint32_t>(slot(kHeading, m), static_cast<uint16_t>(load<uint32_t>(slot(kHeading, m)) - quarterTurn));
-    const float targetX = load<float>(slot(kTargetX, m)), targetZ = load<float>(slot(kTargetZ, m));
-    call::math_polar_offset16(static_cast<uint16_t>(load<uint32_t>(slot(kHeading, m)) + kThreeQuarterTurn),
-                    guest_ref<float>(slot(kStartX, m)), guest_ref<float>(slot(kStartZ, m)), targetX, targetZ, halfWidth);
-    call::math_polar_offset16(static_cast<uint16_t>(load<uint32_t>(slot(kHeading, m)) + kQuarterTurn),
-                    guest_ref<float>(slot(kEndX, m)), guest_ref<float>(slot(kEndZ, m)), load<float>(slot(kTargetX, m)), load<float>(slot(kTargetZ, m)),
-                    halfWidth);
+    const uint32_t heading = static_cast<uint16_t>(crosswise.heading - quarterTurn);
+    const PointXZ crossStart = along(static_cast<uint16_t>(heading + kThreeQuarterTurn), crosswise.targetX,
+                                     crosswise.targetZ, halfWidth);
+    const PointXZ crossEnd = along(static_cast<uint16_t>(heading + kQuarterTurn), crosswise.targetX,
+                                   crosswise.targetZ, halfWidth);
 
-    const int32_t weightM = load<int32_t>(slot(kWeight, m)), weightN = load<int32_t>(slot(kWeight, n));
-    float ratio;
-    if (weightN == weightM) {
-        ratio = 1.0f;
-    } else if (weightM == 0 || weightN == 0) {
-        ratio = 0.0f;
-    } else {
-        ratio = static_cast<float>(weightM) / static_cast<float>(weightN);
-    }
-    const float reach = ratio * load<float>(slot(kReach, n)) + kReachMargin;
-    const uint32_t runner = load<uint32_t>(slot(kPlayer, n));
-    call::math_polar_offset16(load<uint32_t>(slot(kHeading, n)), guest_ref<float>(slot(kStartX, n)), guest_ref<float>(slot(kStartZ, n)),
-                    load<float>(runner + kPlayerX), load<float>(runner + kPlayerZ), reach);
-    call::math_polar_offset16(load<uint32_t>(slot(kHeading, n)), guest_ref<float>(slot(kEndX, n)), guest_ref<float>(slot(kEndZ, n)),
-                    load<float>(slot(kStartX, n)), load<float>(slot(kStartZ, n)), kRunLength);
+    const float reach = weight_ratio(crosswise.weight, ahead.weight) * ahead.reach + kReachMargin;
+    const PointXZ runStart = along(ahead.heading, load<float>(ahead.player + kPlayerX),
+                                   load<float>(ahead.player + kPlayerZ), reach);
+    const PointXZ runEnd = along(ahead.heading, runStart.x, runStart.z, kRunLength);
 
-    const int32_t hit = call::math_segment_intersection(guest_ref<float>(frame[kHitX]), guest_ref<float>(frame[kHitZ]), load<float>(slot(kStartX, m)),
-                                                        load<float>(slot(kStartZ, m)),
-        load<float>(slot(kEndX, m)), load<float>(slot(kEndZ, m)), load<float>(slot(kStartX, n)),
-        load<float>(slot(kStartZ, n)), load<float>(slot(kEndX, n)), load<float>(slot(kEndZ, n)));
-    if (hit == 0) return 0;
-
-    for (const int32_t i : {m, n}) {
-        const float x = load<float>(slot(kStartX, i)), z = load<float>(slot(kStartZ, i));
-        store<float>(slot(kDistance, i), distance(x, z, load<float>(frame[kHitX]), load<float>(frame[kHitZ])));
-    }
-    const float mismatch = std::fabs(load<float>(slot(kDistance, m)) - load<float>(slot(kDistance, n)));
+    PointXZ hit;
+    if (call::math_segment_intersection(hit.x, hit.z, crossStart.x, crossStart.z, crossEnd.x, crossEnd.z, runStart.x,
+                                        runStart.z, runEnd.x, runEnd.z) == 0)
+        return 0;
+    const float mismatch = std::fabs(distance(crossStart, hit) - distance(runStart, hit));
     return kRunLength > mismatch ? 1 : 0;
 }
 
@@ -160,89 +138,50 @@ int32_t pair_check_b(uint32_t player, uint32_t other) {
 // other's target kind is 0 or 1). A run that meets neither side spoke fails; one that misses the side-to-side line
 // passes; otherwise it passes when the side line is crossed farther away than the spoke towards the back.
 int32_t pair_check_a(uint32_t player, uint32_t other, ContextPointer context) {
-    using namespace check_a;
-    const GuestFrame frame(kFrameBytes);
-    const auto slot = [&](uint32_t base, int32_t i) { return frame[base + 4 * static_cast<uint32_t>(i)]; };
-    const auto at = [&](uint32_t offset) { return load<float>(frame[offset]); };
-    store<uint32_t>(frame[kPlayerLocal], player);
-    store<uint32_t>(frame[kOther], other);
-    if (load<uint32_t>(frame[kPlayerLocal]) == other) return 0;
+    if (player == other) return 0;
+    const Runner runner = pick_target(player), crossed = pick_target(other);
 
-    store<uint32_t>(slot(kPlayer, 0), load<uint32_t>(frame[kPlayerLocal]));
-    store<uint32_t>(slot(kPlayer, 1), load<uint32_t>(frame[kOther]));
-    for (int32_t i = 0; i < 2; ++i) {
-        store<uint32_t>(slot(kState, i), load<uint32_t>(load<uint32_t>(slot(kPlayer, i)) + kPlayerState));
-        call::player_ai_pick_target_point(load<uint32_t>(slot(kPlayer, i)));
-        const uint32_t picked = load<uint32_t>(slot(kState, i));
-        store<uint32_t>(slot(kTargetX, i), load<uint32_t>(picked + kStateTargetX));
-        store<uint32_t>(slot(kTargetZ, i), load<uint32_t>(picked + kStateTargetZ));
-        store<uint32_t>(slot(kWeight, i), load<uint32_t>(picked + kStateTargetWeight));
-        store<uint32_t>(slot(kReach, i), load<uint32_t>(picked + kStateTargetReach));
-        store<uint32_t>(slot(kHeading, i), load<uint32_t>(picked + kStateTargetHeading));
-        store<int8_t>(frame[kKind + static_cast<uint32_t>(i)], load<int8_t>(picked + kStateTargetKind));
-    }
-
-    if (call::player_role_check_0x11(load<uint32_t>(frame[kOther])) == 1) return 0;
-    if (load<float>(load<uint32_t>(slot(kState, 1)) + kStateUrgency) >
-        load<float>(load<uint32_t>(slot(kState, 0)) + kStateUrgency)) {
-        const auto number = [&](uint32_t record) {
+    if (call::player_role_check_0x11(other) == 1) return 0;
+    if (load<float>(crossed.state + kStateUrgency) > load<float>(runner.state + kStateUrgency)) {
+        const auto number = [](uint32_t record) {
             return static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(record + kPlayerNumber)));
         };
-        const uint32_t preferred = call::player_pick_preferred(number(load<uint32_t>(frame[kPlayerLocal])),
-                                                       number(load<uint32_t>(frame[kOther])));
-        if (preferred == number(load<uint32_t>(frame[kPlayerLocal]))) return 0;
+        if (call::player_pick_preferred(number(player), number(other)) == number(player)) return 0;
     }
 
     // The other's spokes.
-    const auto spoke = [&](uint32_t turn, uint32_t outX, uint32_t outZ, float length) {
-        const uint32_t heading = load<uint32_t>(load<uint32_t>(slot(kPlayer, 1)) + kPlayerHeading);
-        call::math_polar_offset16(static_cast<uint16_t>(heading + turn), guest_ref<float>(frame[outX]), guest_ref<float>(frame[outZ]),
-                        load<float>(slot(kTargetX, 1)), load<float>(slot(kTargetZ, 1)), length);
+    const auto spoke = [&](uint32_t turn, float length) {
+        const uint32_t heading = load<uint32_t>(other + kPlayerHeading);
+        return along(static_cast<uint16_t>(heading + turn), crossed.targetX, crossed.targetZ, length);
     };
-    spoke(kThreeQuarterTurn, kSideBX, kSideBZ, kFarWidth);
-    spoke(kQuarterTurn, kSideAX, kSideAZ, kFarWidth);
-    spoke(kHalfTurn, kBehindX, kBehindZ, kBackLength);
+    const PointXZ sideB = spoke(kThreeQuarterTurn, kFarWidth);
+    const PointXZ sideA = spoke(kQuarterTurn, kFarWidth);
+    const PointXZ behind = spoke(kHalfTurn, kBackLength);
 
     // The player's run.
-    const int32_t weight0 = load<int32_t>(slot(kWeight, 0)), weight1 = load<int32_t>(slot(kWeight, 1));
-    float ratio;
-    if (weight1 == weight0) {
-        ratio = 1.0f;
-    } else if (weight1 == 0 || weight0 == 0) {
-        ratio = 0.0f;
-    } else {
-        ratio = static_cast<float>(weight1) / static_cast<float>(weight0);
-    }
-    const float reach = ratio * load<float>(slot(kReach, 0)) + kReachMargin;
+    const float reach = weight_ratio(crossed.weight, runner.weight) * runner.reach + kReachMargin;
     constexpr uint32_t kWorldFlag14680 = 14680;
-    const bool fromRunner = load<int8_t>(MatchContext(context).world() + kWorldFlag14680) == 1 &&
-                            !(static_cast<int32_t>(load<uint8_t>(frame[kKind + 1])) > 1);
-    const uint32_t runner = load<uint32_t>(slot(kPlayer, 0));
-    store<uint32_t>(frame[16], runner);
-    call::math_polar_offset16(load<uint32_t>(slot(kHeading, 0)), guest_ref<float>(frame[kRunStartX]), guest_ref<float>(frame[kRunStartZ]),
-                    load<float>(runner + kPlayerX), load<float>(runner + kPlayerZ), reach);
-    const float fromX = fromRunner ? at(kRunStartX) : load<float>(slot(kTargetX, 0));
-    const float fromZ = fromRunner ? at(kRunStartZ) : load<float>(slot(kTargetZ, 0));
-    call::math_polar_offset16(load<uint32_t>(slot(kHeading, 0)), guest_ref<float>(frame[kRunEndX]), guest_ref<float>(frame[kRunEndZ]), fromX, fromZ,
-                    kRunLength);
+    const bool fromRunner =
+        load<int8_t>(MatchContext(context).world() + kWorldFlag14680) == 1 && !(crossed.kind > 1);
+    const PointXZ start =
+        along(runner.heading, load<float>(player + kPlayerX), load<float>(player + kPlayerZ), reach);
+    const PointXZ end = along(runner.heading, fromRunner ? start.x : runner.targetX,
+                              fromRunner ? start.z : runner.targetZ, kRunLength);
 
-    const int32_t meetsSideB = call::math_segment_hit_bool(at(kRunStartX), at(kRunStartZ), at(kRunEndX),
-                                                  at(kRunEndZ), at(kBehindX), at(kBehindZ), at(kSideBX), at(kSideBZ));
-    const int32_t meetsSideA = call::math_segment_hit_bool(at(kRunStartX), at(kRunStartZ), at(kRunEndX),
-                                                  at(kRunEndZ), at(kBehindX), at(kBehindZ), at(kSideAX), at(kSideAZ));
+    const auto meets = [&](const PointXZ& side) {
+        return call::math_segment_hit_bool(start.x, start.z, end.x, end.z, behind.x, behind.z, side.x, side.z);
+    };
+    const int32_t meetsSideB = meets(sideB), meetsSideA = meets(sideA);
     if (meetsSideB == 0 && meetsSideA == 0) return 0;
 
-    if (call::math_segment_intersection(guest_ref<float>(frame[kSideHitX]), guest_ref<float>(frame[kSideHitZ]), at(kRunStartX), at(kRunStartZ),
-                           at(kRunEndX), at(kRunEndZ), at(kSideBX), at(kSideBZ), at(kSideAX), at(kSideAZ)) == 0) {
+    PointXZ sideHit, nearHit;
+    if (call::math_segment_intersection(sideHit.x, sideHit.z, start.x, start.z, end.x, end.z, sideB.x, sideB.z,
+                                        sideA.x, sideA.z) == 0)
         return 1;
-    }
-    const bool sideB = meetsSideB == 1;
-    call::math_segment_intersection(guest_ref<float>(frame[kNearHitX]), guest_ref<float>(frame[kNearHitZ]), at(kRunStartX), at(kRunStartZ), at(kRunEndX),
-                       at(kRunEndZ), at(kBehindX), at(kBehindZ), at(sideB ? kSideBX : kSideAX),
-                       at(sideB ? kSideBZ : kSideAZ));
-    const float toNear = distance(at(kRunStartX), at(kRunStartZ), at(kNearHitX), at(kNearHitZ));
-    const float toSide = distance(at(kRunStartX), at(kRunStartZ), at(kSideHitX), at(kSideHitZ));
-    return toSide > toNear ? 1 : 0;
+    const PointXZ& side = meetsSideB == 1 ? sideB : sideA;
+    call::math_segment_intersection(nearHit.x, nearHit.z, start.x, start.z, end.x, end.z, behind.x, behind.z, side.x,
+                                    side.z);
+    return distance(start, sideHit) > distance(start, nearHit) ? 1 : 0;
 }
 
 }  // namespace vs2::game::player

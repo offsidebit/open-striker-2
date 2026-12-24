@@ -93,7 +93,6 @@ uint32_t player_select_target_obj(uint32_t player, uint32_t /*unused*/, uint32_t
 // Stores an action target (up to three slot values a, b, c; c == -2 means two) in the record (+664..), resolves the
 // slots' players and writes the action numbers back into the record's tables, then tells each player's AI to act.
 void player_set_action_target(uint32_t record, uint32_t a, uint32_t b, uint32_t c, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 44;  // six saved registers, pr and 16 bytes of locals
     constexpr uint32_t kTargets = 664, kPlayers = 676, kCountOffset = 660, kOwners = 4;
     constexpr uint32_t kTableBase = 347, kNumbers = 340, kSlotByte = 284;
     constexpr uint32_t kTargetTables = 0x0C13B1E0;
@@ -101,22 +100,17 @@ void player_set_action_target(uint32_t record, uint32_t a, uint32_t b, uint32_t 
     constexpr int32_t kActionFlags = -128;
     const MatchContext ctx(context);
     const int32_t count = c == kNone ? 2 : 3;
-    const GuestFrame frame(kFrameBytes);
-    const uint32_t temp = frame[4];
+    uint32_t targets[3];   // the slot each player takes
     if (count == 2) {
         store<uint32_t>(record + kTargets, a);
         store<uint32_t>(record + kTargets + 4, b);
         store<uint32_t>(record + kTargets + 8, kNone);
-        store<uint32_t>(temp, b);
-        store<uint32_t>(temp + 4, a);
-        store<uint32_t>(temp + 8, kNone);
+        targets[0] = b, targets[1] = a, targets[2] = kNone;
     } else {
         store<uint32_t>(record + kTargets, a);
         store<uint32_t>(record + kTargets + 4, b);
         store<uint32_t>(record + kTargets + 8, c);
-        store<uint32_t>(temp, b);
-        store<uint32_t>(temp + 4, c);
-        store<uint32_t>(temp + 8, a);
+        targets[0] = b, targets[1] = c, targets[2] = a;
     }
     if (count > 0) {
         int32_t index = 0;
@@ -127,16 +121,16 @@ void player_set_action_target(uint32_t record, uint32_t a, uint32_t b, uint32_t 
             ++index;
         } while (index < count);
     }
-    store<uint32_t>(frame[0],
-                    load<uint32_t>(kTargetTables + 4 * static_cast<uint32_t>(load<int8_t>(record + kSlotByte))));
+    const uint32_t targetTable =
+        load<uint32_t>(kTargetTables + 4 * static_cast<uint32_t>(load<int8_t>(record + kSlotByte)));
     if (count > 0) {
         int32_t index = 0;
         do {
             const uint32_t player = ctx.player(static_cast<int32_t>(load<uint32_t>(record + kPlayers + 4 * index)));
             const uint32_t ai = load<uint32_t>(player + Player::kTeamPointer);
-            const uint32_t target = load<uint32_t>(temp + 4 * index);
+            const uint32_t target = targets[index];
             store<uint8_t>(ai + kAiSlot, static_cast<uint8_t>(target));
-            const int32_t number = load<int8_t>(target + load<uint32_t>(frame[0]));
+            const int32_t number = load<int8_t>(target + targetTable);
             store<uint8_t>(record + kNumbers + static_cast<uint32_t>(number),
                            static_cast<uint8_t>(load<int8_t>(player + kPlayerNumber)));
             store<uint8_t>(record + kTableBase + target, static_cast<uint8_t>(load<int8_t>(player + kPlayerKit)));

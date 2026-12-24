@@ -49,7 +49,6 @@ int32_t candidate_rating(uint32_t player, uint32_t other, ContextPointer context
     constexpr float kFarReach = 2.0f, kWideScale = 1.5f, kNormalScale = 1.0f;
     constexpr int32_t kQuarterTurn = 16383, kEighthTurn = 8191;
     const uint32_t ctx = context.address;
-    GuestFrame frame(52);  // three saved registers, one float, the return address and eight local words
 
     const uint32_t team = load<uint32_t>(ctx + kContextTeams + 4 * load<int8_t>(other + kOtherTeam));
     if (load<uint8_t>(player + kPlayerAction) != 1) return 0;
@@ -57,44 +56,21 @@ int32_t candidate_rating(uint32_t player, uint32_t other, ContextPointer context
     if (!(load<uint32_t>(team + kTeamCount) >= kMinCount)) return 0;
     if (load<uint32_t>(load<uint32_t>(ctx + kContextMatch) + kMatchBusy) != 0) return 0;
 
-    // Locals: the other player's position (+0), the aim point (+8), their difference (+16, with -1 at +24).
-    store<float>(frame[0], load<float>(other + kOtherX));
-    store<float>(frame[4], load<float>(other + kOtherZ));
+    const PointXZ from{load<float>(other + kOtherX), load<float>(other + kOtherZ)};
+    PointXZ aim;
     const uint32_t entry = static_cast<uint32_t>(call::ai_steps_until_entry(player, other));
-    if (call::match_track_point(load<uint32_t>(ctx + kContextWorld), entry + 6, frame[8]) == 0) {
-        store<float>(frame[8], load<float>(load<uint32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldBall) + kBallX));
-        store<float>(frame[12], load<float>(load<uint32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldBall) + kBallZ));
+    if (call::match_track_point(load<uint32_t>(ctx + kContextWorld), entry + 6, aim) == 0) {
+        const uint32_t ball = load<uint32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldBall);
+        aim = {load<float>(ball + kBallX), load<float>(ball + kBallZ)};
     }
-    store<float>(frame[16], load<float>(frame[8]) - load<float>(frame[0]));
-    store<float>(frame[20], load<float>(frame[12]) - load<float>(frame[4]));
-    store<float>(frame[24], -1.0f);
+    const float dx = aim.x - from.x, dz = aim.z - from.z;
     const uint32_t profile = load<uint32_t>(other + kOtherProfile);
 
-    uint32_t heading;
-    if (0.0f > load<float>(frame[24])) {
-        const float dz = load<float>(frame[20]) + kNegativeZero;
-        const float dx = load<float>(frame[16]) + kNegativeZero;
-        heading = static_cast<uint16_t>(static_cast<int16_t>(call::math_atan2_fixed(dx, dz)));
-    } else {
-        heading = load<uint32_t>(frame[28]);  // never written here: whatever the stack held
-    }
-
-    float distance;
-    if (0.0f > load<float>(frame[24])) {
-        const float dz = load<float>(frame[20]);
-        const float dzSquare = dz * dz;
-        const float dx = load<float>(frame[16]);
-        if (kTinySquare > dx * dx + dzSquare) {
-            distance = 0.0f;
-        } else {
-            const float dz2 = load<float>(frame[20]);
-            const float dzSquare2 = dz2 * dz2;
-            const float dx2 = load<float>(frame[16]);
-            distance = std::sqrt(dx2 * dx2 + dzSquare2);
-        }
-    } else {
-        distance = load<float>(frame[24]);
-    }
+    const uint32_t heading =
+        static_cast<uint16_t>(static_cast<int16_t>(call::math_atan2_fixed(dx + kNegativeZero, dz + kNegativeZero)));
+    const float dzSquare = dz * dz;
+    const float squared = dx * dx + dzSquare;
+    const float distance = kTinySquare > squared ? 0.0f : std::sqrt(squared);
 
     // Within the profile's reach, the heading tolerance is wider.
     const uint32_t match = load<uint32_t>(ctx + kContextMatch);

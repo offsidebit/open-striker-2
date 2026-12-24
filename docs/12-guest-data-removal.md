@@ -119,9 +119,15 @@ address lends a C++ variable room on the game's stack. A caller whose value real
 (action words, lists, text) that several functions read.
 
 On 2026-12-24 the camera projection, the player step chain and the match-position getter got `float&` / `int8_t&`
-outputs, and 14 more frames turned out to be plain variables: 354 are left. The ones that read words they never wrote
+outputs, and 14 more frames turned out to be plain variables: 354 were left. The ones that read words they never wrote
 (texture_reload, rank_tables, group_table, pitch_bounds, kick_heading, pair_probe_heading) have to stay until the
 value they really want is known.
+
+Later that day whole structures could be passed the same way: `PointXZ&` (a point on the pitch), `SpriteInfo&` (what
+the sprite routines read about an image), `TeamCell&` (who plays a team of a match, and its code), `PlayerNumbers&`.
+`abi::load_value` / `store_value` copy them word by word (half-words for a structure of 2 bytes) when the other side
+wants an address. With them, and with the players' pairing, marking and event routines written with variables, 300
+frames are left.
 
 ## Values the original never wrote (2026-12-24)
 

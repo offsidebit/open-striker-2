@@ -57,37 +57,6 @@ public:
     uint32_t texture() const { return load<uint16_t>(at(32)); }
 };
 
-// Output record of asset_fill_info.
-class SpriteInfoOutput : public GuestRecord {
-public:
-    using GuestRecord::GuestRecord;
-    void set_texture(uint32_t value) const { store<uint32_t>(at(0), value); }
-    void set_zero_4(float v) const { store<float>(at(4), v); }
-    void set_zero_8(float v) const { store<float>(at(8), v); }
-    void set_zero_12(float v) const { store<float>(at(12), v); }
-    void set_copy_x(float v) const { store<float>(at(16), v); }
-    void set_copy_y(float v) const { store<float>(at(20), v); }
-    void set_width_scaled(float v) const { store<float>(at(24), v); }
-    void set_height_scaled(float v) const { store<float>(at(28), v); }
-    void set_right_scaled(float v) const { store<float>(at(32), v); }
-    void set_bottom_scaled(float v) const { store<float>(at(36), v); }
-};
-
-// Asset info record (0x50 bytes).
-class AssetInfo : public GuestRecord {
-public:
-    using GuestRecord::GuestRecord;
-    void set_vector(float x, float y, float z) const {
-        store<float>(at(4), x);
-        store<float>(at(8), y);
-        store<float>(at(12), z);
-    }
-    void set_word_40(uint32_t v) const { store<uint32_t>(at(40), v); }
-    void set_scale(float v) const { store<float>(at(44), v); }              // defaults to 1.0
-    void set_word_a(uint32_t v) const { store<uint32_t>(at(48), v); }       // default 2
-    void set_word_b(uint32_t v) const { store<uint32_t>(at(52), v); }       // default 0x405
-};
-
 // Sprite rectangle filled by asset_get_rect (one shared record).
 class SpriteRect : public GuestRecord {
 public:

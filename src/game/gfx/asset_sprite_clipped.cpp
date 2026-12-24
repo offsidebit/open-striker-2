@@ -22,13 +22,8 @@ constexpr uint32_t kRectX = 0, kRectY = 4;        // position of the sprite's co
 constexpr uint32_t kRectWidth = 8, kRectHeight = 12;
 constexpr uint32_t kRectScaleX = 16, kRectScaleY = 20;
 
-// Frame layout of the original: four locals, the draw record (0x50 bytes) and its fields touched here.
-constexpr uint32_t kFrameBytes = 120;               // 6 saved words and 96 bytes of locals
-constexpr uint32_t kCutBottom = 0, kAlpha = 4, kCutRight = 8, kDepth = 12;
-constexpr uint32_t kInfo = 16;
-constexpr uint32_t kInfoVisibleX = 16, kInfoVisibleY = 20;        // draw record: fraction of the sprite kept
-constexpr uint32_t kInfoWindow = 24;                              // draw record: four floats, the texture window
-constexpr uint32_t kFieldsFirst = 0, kFieldsSecond = 0xFFFFFFFFu, kFieldsThird = 1029;
+constexpr uint32_t kNoRotation = 0, kSpriteFlags = 1029;
+constexpr int32_t kBlendByTranslucency = -1;
 
 // How much of the sprite starts before the clip rectangle's minimum: `minimum - position` when positive, else 0.
 float cut_before(float minimum, float position) { return minimum > position ? minimum - position : 0.0f; }
@@ -46,37 +41,34 @@ float cut_after(float position, float extent, float maximum) {
 // window (+24..+36); nothing is drawn when no area is left.
 void draw_asset_clipped(uint32_t asset, float x, float y, float depth, float alpha) {
     const SavedCalleeSavedFloats savedFloats;
-    GuestFrame frame(kFrameBytes);
-    store<float>(frame[kDepth], depth);
-    store<float>(frame[kAlpha], alpha);
     const uint32_t rect = call::asset_get_rect(asset);
     const float cutLeft = cut_before(load<float>(kClipLeft), x);
     const float cutTop = cut_before(load<float>(kClipTop), y);
     // The original reads each extent twice (compare, then the cut); both reads see the same value.
-    store<float>(frame[kCutRight], cut_after(x, load<float>(rect + kRectWidth), load<float>(kClipRight)));
-    store<float>(frame[kCutBottom], cut_after(y, load<float>(rect + kRectHeight), load<float>(kClipBottom)));
-    if (0.0f > load<float>(frame[kAlpha])) store<float>(frame[kAlpha], 0.0f);
+    const float cutRight = cut_after(x, load<float>(rect + kRectWidth), load<float>(kClipRight));
+    const float cutBottom = cut_after(y, load<float>(rect + kRectHeight), load<float>(kClipBottom));
+    if (0.0f > alpha) alpha = 0.0f;
 
-    const uint32_t info = frame[kInfo];
+    SpriteInfo info;
     call::asset_init_info(info);
     call::asset_fill_info(rect, info);
-    call::asset_info_set_vec3(info, x + cutLeft, y + cutTop, load<float>(frame[kDepth]));
-    call::asset_info_set_fields(info, kFieldsFirst, kFieldsSecond, kFieldsThird, load<float>(frame[kAlpha]));
+    call::asset_info_set_vec3(info, x + cutLeft, y + cutTop, depth);
+    call::asset_info_set_fields(info, kNoRotation, kBlendByTranslucency, kSpriteFlags, alpha);
 
-    const float keptX = -((cutLeft + load<float>(frame[kCutRight])) / load<float>(rect + kRectWidth)) + 1.0f;
-    store<float>(info + kInfoVisibleX, load<float>(info + kInfoVisibleX) * keptX);
-    const float keptY = -((cutTop + load<float>(frame[kCutBottom])) / load<float>(rect + kRectHeight)) + 1.0f;
-    store<float>(info + kInfoVisibleY, load<float>(info + kInfoVisibleY) * keptY);
-    if (!(load<float>(info + kInfoVisibleX) > 0.0f)) return;
-    if (!(load<float>(info + kInfoVisibleY) > 0.0f)) return;
+    const float keptX = -((cutLeft + cutRight) / load<float>(rect + kRectWidth)) + 1.0f;
+    info.scaleX = info.scaleX * keptX;
+    const float keptY = -((cutTop + cutBottom) / load<float>(rect + kRectHeight)) + 1.0f;
+    info.scaleY = info.scaleY * keptY;
+    if (!(info.scaleX > 0.0f)) return;
+    if (!(info.scaleY > 0.0f)) return;
 
     const float scaleX = load<float>(rect + kRectScaleX), scaleY = load<float>(rect + kRectScaleY);
-    store<float>(info + kInfoWindow, (load<float>(rect + kRectX) + cutLeft) * scaleX);
-    store<float>(info + kInfoWindow + 4, (load<float>(rect + kRectY) + cutTop) * scaleY);
-    const float right = load<float>(rect + kRectX) + load<float>(rect + kRectWidth) - load<float>(frame[kCutRight]);
-    store<float>(info + kInfoWindow + 8, right * scaleX);
-    const float bottom = load<float>(rect + kRectY) + load<float>(rect + kRectHeight) - load<float>(frame[kCutBottom]);
-    store<float>(info + kInfoWindow + 12, bottom * scaleY);
+    info.u0 = (load<float>(rect + kRectX) + cutLeft) * scaleX;
+    info.v0 = (load<float>(rect + kRectY) + cutTop) * scaleY;
+    const float right = load<float>(rect + kRectX) + load<float>(rect + kRectWidth) - cutRight;
+    info.u1 = right * scaleX;
+    const float bottom = load<float>(rect + kRectY) + load<float>(rect + kRectHeight) - cutBottom;
+    info.v1 = bottom * scaleY;
     call::gfx_draw_sprite(info);
 }
 

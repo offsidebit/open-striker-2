@@ -112,7 +112,8 @@ void match_end_release_sides(ContextPointer context) {
         store<uint8_t>(frame[5], load<int8_t>(knockout + kKnockoutByte73) == 0 ? 1 : 0);
         store<uint8_t>(load<uint32_t>(context.address + kContextMatchRecord) + kRecordCurrentSlot, 0);
         store<uint8_t>(knockout_record() + kKnockoutByte72, 0);
-        call::match_set_up_sides(knockout_record() + kKnockoutByte72, frame[4], frame[0], 0u);
+        call::match_set_up_sides(guest_ref<TeamCell>(knockout_record() + kKnockoutByte72), guest_ref<TeamCell>(frame[4]),
+                                  frame[0], 0u);
         store<uint32_t>(kUndoRequest, 0);
         call::util_store_byte_if_changed(state_record(context), 2u);
         call::player_read_state_bytes(state_record(context));

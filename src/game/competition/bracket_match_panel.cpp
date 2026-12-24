@@ -50,8 +50,6 @@ constexpr uint32_t kRowsX = 16, kRowsSlideStep = 4, kRowsA = 25, kRowsB = 37, kR
 
 // r8..r13, fr12..fr15, the return address and 12 bytes: the first team's pair at +8, the second's at +4 and the
 // title's opacity at +0.
-constexpr uint32_t kFrameBytes = 56;
-constexpr uint32_t kTitleAlpha = 0, kSecondPair = 4, kFirstPair = 8;
 
 int32_t s8(uint32_t address) { return load<int8_t>(address); }
 int32_t frame_counter(uint32_t record) { return load<int16_t>(record + kFrame); }
@@ -86,7 +84,7 @@ void draw_backdrop(float alpha) {
 void draw_side_rows(uint32_t x) { call::hud_draw_side_rows_styled(x, kRowsA, kRowsB, kRowsStyle); }
 
 // Frames 20..80: waits for button 4 and holds the panel, the marker fading out and the round title in after frame 40.
-void hold_panel(uint32_t record, uint32_t side, const GuestFrame& frame, ContextPointer context) {
+void hold_panel(uint32_t record, uint32_t side, ContextPointer context) {
     if (static_cast<uint32_t>(call::input_button_4_free(side)) != 0) {
         call::snd_play_se_command_2(kCloseSoundA);
         call::snd_play_se_command_2(kCloseSoundB);
@@ -98,11 +96,10 @@ void hold_panel(uint32_t record, uint32_t side, const GuestFrame& frame, Context
     const float titleAlpha = frame_counter(record) > kTitleFadeStart
                                  ? static_cast<float>(frame_counter(record) - kTitleFadeStart) / kFadeFrames
                                  : 0.0f;
-    store<float>(frame[kTitleAlpha], titleAlpha);
     draw_sprite(kMarkerSprite, kMarkerX, kSpriteY, 1.0f, 1.0f, kSpriteDepth, 1.0f - titleAlpha);
     const bool opening = opening_round(record);
     draw_sprite(round_title(record, opening), title_x(record, opening), kSpriteY, 1.0f, 1.0f, kSpriteDepth,
-                load<float>(frame[kTitleAlpha]));
+                titleAlpha);
     draw_backdrop(kBackdropAlpha);
     draw_side_rows(kRowsX);
     call::competition_draw_selection_panel(0);
@@ -136,13 +133,13 @@ void slide_out(uint32_t record) {
 // passed 100, else 0.
 int32_t bracket_match_panel_step(uint32_t record, ContextPointer context) {
     const SavedCalleeSavedFloats savedFloats;  // the original saves and restores fr12..fr15
-    const GuestFrame frame(kFrameBytes);
+    TeamCell first, second;
     int32_t side = s8(load<uint32_t>(context.address + kControlRecord) + kControlSide);
-    call::competition_read_slot_pairs(record, frame[kFirstPair], frame[kSecondPair]);
+    call::competition_read_slot_pairs(record, first, second);
     if (s8(load<uint32_t>(kSessionRecordPointer) + kSessionMode) > kSharedMode) side = kSharedSide;
     const uint32_t pad = static_cast<uint32_t>(side);
     call::side_controller_class(pad);
-    call::competition_assign_match_sides(frame[kFirstPair], frame[kSecondPair]);
+    call::competition_assign_match_sides(first, second);
     call::bracket_screen_draw(record);
     if (frame_counter(record) == kSoundFrame) {
         call::snd_play_se_command_3(load<uint32_t>(kRoundSounds + round_entry(record, opening_round(record), 4)));
@@ -150,7 +147,7 @@ int32_t bracket_match_panel_step(uint32_t record, ContextPointer context) {
 
     const int32_t counter = frame_counter(record);
     if (counter >= kHoldStart && counter <= kHoldEnd) {
-        hold_panel(record, pad, frame, context);
+        hold_panel(record, pad, context);
         if (frame_counter(record) < kHoldEnd) {
             store<int16_t>(record + kFrame, static_cast<int16_t>(frame_counter(record) + 1));
         }

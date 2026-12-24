@@ -35,10 +35,6 @@ namespace vs2::game::player {
 namespace {
 
 // Saved r8..r13 (24), fr15, pr and macl (12), then 36 bytes of locals.
-constexpr uint32_t kFrameBytes = 24 + 12 + 36;
-constexpr uint32_t kLocalAimX = 0, kLocalAimZ = 4;  // floats: the aimed point (math_polar_offset16's results)
-constexpr uint32_t kLocalOwnNearest = 24;  // word: team_nearest_outfield_in_half's index, own side
-constexpr uint32_t kLocalOtherNearest = 28;  // word: the same for the other side
 
 // The state record handed in.
 constexpr uint32_t kRecordPlayer = 0;  // word: the player record
@@ -186,7 +182,7 @@ void finish_step(uint32_t record, uint32_t ai) {
 }
 
 // The aimed variant without the pad: a new aim heading when the record needs a new target.
-void pick_aim(uint32_t record, uint32_t player, uint32_t team, ContextPointer context, const GuestFrame& frame) {
+void pick_aim(uint32_t record, uint32_t player, uint32_t team, ContextPointer context) {
     if (load<uint32_t>(record + kRecordDecided) != 0) return;
     if (call::ai_follow_needs_retarget(record) == 0) return;
     store<uint32_t>(record + kRecordDecided, 1);
@@ -199,9 +195,10 @@ void pick_aim(uint32_t record, uint32_t player, uint32_t team, ContextPointer co
     const uint32_t flags = static_cast<uint32_t>(call::player_classify_point(team_of(context, player), load<float>(mate + kPlayerX),
                                                load<float>(mate + kPlayerZ)));
     if ((flags & kClassifyFar) != 0) {
+        int32_t nearest = 0;
         const float opponentDistance =
             call::team_nearest_outfield_in_half(signed_index(load<int8_t>(player + kPlayerOtherSide)),
-                             guest_ref<int32_t>(frame[kLocalOtherNearest]), load<float>(mate + kPlayerX), load<float>(mate + kPlayerZ));
+                             nearest, load<float>(mate + kPlayerX), load<float>(mate + kPlayerZ));
         if (opponentDistance > kMateClearance) {
             const float dz = load<float>(mate + kPlayerZ) - load<float>(player + kPlayerZ);
             const float dx = load<float>(mate + kPlayerX) - load<float>(player + kPlayerX);
@@ -268,8 +265,7 @@ void follow_pad(uint32_t record, uint32_t player, uint32_t action, ContextPointe
 }
 
 // The aimed variant: the target, the small shift of animation 691 near the goal posts, the aim and its result.
-void step_aimed(uint32_t record, uint32_t player, uint32_t ai, uint32_t team, uint32_t action, ContextPointer context,
-                const GuestFrame& frame) {
+void step_aimed(uint32_t record, uint32_t player, uint32_t ai, uint32_t team, uint32_t action, ContextPointer context) {
     const uint32_t state = load<uint32_t>(context.address + kCtxState);
     if (load<uint32_t>(state + kStateOwner) == signed_index(load<int8_t>(player + kPlayerId)) &&
         load<int32_t>(state + kStateClock) > kClockLimit) {
@@ -290,22 +286,24 @@ void step_aimed(uint32_t record, uint32_t player, uint32_t ai, uint32_t team, ui
     }
 
     if (load<int8_t>(side_options(context, player) + kSidePadFlag) == 0)
-        pick_aim(record, player, team, context, frame);
+        pick_aim(record, player, team, context);
     else
         follow_pad(record, player, action, context);
 
-    call::math_polar_offset16(load<uint32_t>(record + kRecordAimHeading), guest_ref<float>(frame[kLocalAimX]), guest_ref<float>(frame[kLocalAimZ]),
+    PointXZ aim;
+    call::math_polar_offset16(load<uint32_t>(record + kRecordAimHeading), aim.x, aim.z,
               load<float>(player + kPlayerX), load<float>(player + kPlayerZ), kAimRadius);
     call::ai_steer_to_point(record, kTargetMode, load<uint32_t>(record + kRecordAimHeading),
-              load<float>(frame[kLocalAimX]), load<float>(frame[kLocalAimZ]));
+              aim.x, aim.z);
 
     if (load<uint32_t>(record + kRecordDecided) == 0 || load<uint32_t>(record + kRecordAimMode) == 0) return;
     if (load<uint32_t>(record + kRecordAimMode) == 1) {
         const int8_t code = load<int8_t>(side_options(context, player) + kSideTeamCode);
         store<uint8_t>(record + kRecordResult, team_code_marked(code, player) ? 1 : 0);
     } else {
-        const float distance = call::team_nearest_outfield_in_half(side_of(player), guest_ref<int32_t>(frame[kLocalOwnNearest]),
-                                                load<float>(frame[kLocalAimX]), load<float>(frame[kLocalAimZ]));
+        int32_t nearest = 0;
+        const float distance = call::team_nearest_outfield_in_half(side_of(player), nearest,
+                                                aim.x, aim.z);
         store<uint8_t>(record + kRecordResult, kAimRadius > distance ? 3 : 2);
     }
 }
@@ -314,7 +312,6 @@ void step_aimed(uint32_t record, uint32_t player, uint32_t ai, uint32_t team, ui
 
 void slot8_step(uint32_t record, ContextPointer context) {
     const SavedMacl savedMacl;  // the original saves MACL around its multiplications
-    const GuestFrame frame(kFrameBytes);
     const uint32_t player = load<uint32_t>(record + kRecordPlayer);
     const uint32_t ai = load<uint32_t>(record + kRecordAi);
     const uint32_t team = team_of(context, player);  // read once; later reads of the team table re-read it
@@ -339,7 +336,7 @@ void slot8_step(uint32_t record, ContextPointer context) {
 
     if (load<int8_t>(record + kRecordActive) != 0) {
         if (load<uint32_t>(record + kRecordAimed) != 0) {
-            step_aimed(record, player, ai, team, action, context, frame);
+            step_aimed(record, player, ai, team, action, context);
         } else {
             // Without the aimed variant the record only tries the event track sample.
             store<uint8_t>(record + kRecordSpecialId, static_cast<uint32_t>(call::player_special_id_in_range(player)));

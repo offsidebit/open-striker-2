@@ -19,11 +19,6 @@ constexpr uint32_t kChampion = 72, kThirdPlaceWinner = 78;
 constexpr uint32_t kCellBytes = 2, kEntryBytes = 4, kTeamCode = 1;
 constexpr int32_t kLastRoundBeforeFinal = 3;
 
-// Two-byte pairs in the frame: the match's first pair at +4, its second at +6 (as competition_read_slot_pairs
-// copies them); the result byte at +0.
-constexpr uint32_t kFrameBytes = 20;  // r13, r12, the return address and 8 bytes
-constexpr uint32_t kResult = 0, kPairs = 4;
-
 int32_t s8(uint32_t address) { return load<int8_t>(address); }
 
 // The cell of team `index` in a table of two-cell entries, computed as the original does: entry index / 2, cell
@@ -33,15 +28,9 @@ uint32_t next_round_cell(uint32_t record, uint32_t table, int32_t index) {
            kCellBytes * static_cast<uint32_t>(index % 2);
 }
 
-// The pair `which` of the frame (0 = the match's first team, 1 = its second; -1 and -2 read the frame bytes before
-// them, as the original would for such a result).
-uint32_t frame_pair(const GuestFrame& frame, int32_t which) {
-    return frame[kPairs] + kCellBytes * static_cast<uint32_t>(which);
-}
-
-void copy_cell(uint32_t destination, uint32_t source) {
-    store<int8_t>(destination, load<int8_t>(source));
-    store<int8_t>(destination + kTeamCode, load<int8_t>(source + kTeamCode));
+void store_cell(uint32_t destination, TeamCell cell) {
+    store<int8_t>(destination, cell.mark);
+    store<int8_t>(destination + kTeamCode, cell.team);
 }
 
 }  // namespace
@@ -53,9 +42,10 @@ void copy_cell(uint32_t destination, uint32_t source) {
 // 2 - also goes to the third-place cells at +74), the third-place winner's cell (+78) for round 3 and the champion's
 // (+72) for the final. Any other round writes the cell over the record's own first two bytes.
 void store_match_winner(uint32_t record, uint32_t result) {
-    const GuestFrame frame(kFrameBytes);
-    store<uint8_t>(frame[kResult], static_cast<uint8_t>(result));
-    call::competition_read_slot_pairs(record, frame_pair(frame, 0), frame_pair(frame, 1));
+    TeamCell first, second;
+    call::competition_read_slot_pairs(record, first, second);
+    const bool firstWon = static_cast<uint8_t>(result) == 0;
+    const TeamCell winner = firstWon ? first : second, loser = firstWon ? second : first;
 
     uint32_t destination = record;
     switch (s8(record + kRound)) {
@@ -64,19 +54,14 @@ void store_match_winner(uint32_t record, uint32_t result) {
         case kSemiFinals: {
             const int32_t match = s8(record + kMatch);
             destination = next_round_cell(record, kFinalCells, match);
-            const uint32_t loser = frame_pair(frame, (s8(frame[kResult]) + 1) % 2);
-            store<int8_t>(record + kThirdPlaceCells + kCellBytes * static_cast<uint32_t>(match), load<int8_t>(loser));
-            // The original reads the match index again for the team code.
-            const uint32_t thirdPlaceCell =
-                record + kThirdPlaceCells + kCellBytes * static_cast<uint32_t>(s8(record + kMatch));
-            store<int8_t>(thirdPlaceCell + kTeamCode, load<int8_t>(loser + kTeamCode));
+            store_cell(record + kThirdPlaceCells + kCellBytes * static_cast<uint32_t>(match), loser);
             break;
         }
         case kThirdPlace: destination = record + kThirdPlaceWinner; break;
         case kFinal: destination = record + kChampion; break;
         default: break;
     }
-    copy_cell(destination, frame_pair(frame, s8(frame[kResult])));
+    store_cell(destination, winner);
 }
 
 // competition_advance_match @0C086CFA(record): the next match - the match index (+0) counts up, and after the

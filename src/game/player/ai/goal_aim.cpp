@@ -77,42 +77,21 @@ int32_t heading_between_posts(uint32_t /*unused*/, uint32_t player, uint32_t hea
     constexpr float kPostScale = 0x1.E47AE0p+2f;  // game value 7.56999969 (twice the post's z)
     constexpr float kOpenLimit = 40.0f;
     constexpr int32_t kOpenAngle = 8191;
-    // Locals: the two post directions (x, z, -1), the heading's (sin, cos, 1, angle), the position and the posts.
-    constexpr uint32_t kToPostB = 0, kToPostA = 16, kDirection = 32, kDirectionScale = 40, kAngle = 44;
-    constexpr uint32_t kPosition = 48, kPostB = 56, kPostA = 64;
-
-    GuestFrame frame(76);  // return address and 72 bytes of locals
     const uint32_t team = load<uint32_t>(context.address + kContextTeams + 4 * load<int8_t>(player + kPlayerTeam));
-    store<float>(frame[kPostA], load<float>(team + kTeamDirection) * kGoalLineX);
-    store<float>(frame[kPostA + 4], load<float>(team + kTeamPostFactorA) * kPostScale);
-    store<float>(frame[kPostB], load<float>(team + kTeamDirection) * kGoalLineX);
-    store<float>(frame[kPostB + 4], load<float>(team + kTeamPostFactorB) * kPostScale);
-    store<float>(frame[kPosition], load<float>(player + kPlayerX));
+    const float goalX = load<float>(team + kTeamDirection) * kGoalLineX;
+    const PointXZ postA{goalX, load<float>(team + kTeamPostFactorA) * kPostScale};
+    const PointXZ postB{goalX, load<float>(team + kTeamPostFactorB) * kPostScale};
+    const PointXZ position{load<float>(player + kPlayerX), load<float>(player + kPlayerZ)};
     const math::SineCosine unit = math::fsca_sin_cos(heading & 0xFFFF);
-    store<float>(frame[kPosition + 4], load<float>(player + kPlayerZ));
-    const float one = 1.0f;
-    store<float>(frame[kDirection], unit.sin);
-    store<float>(frame[kDirection + 4], unit.cos);
-    store<float>(frame[kDirection], load<float>(frame[kDirection]) * one);
-    store<float>(frame[kDirection + 4], load<float>(frame[kDirection + 4]) * one);
-    store<float>(frame[kDirectionScale], one);
-    store<uint32_t>(frame[kAngle], heading);
-    store<float>(frame[kToPostA], load<float>(frame[kPostA]) - load<float>(frame[kPosition]));
-    store<float>(frame[kToPostA + 4], load<float>(frame[kPostA + 4]) - load<float>(frame[kPosition + 4]));
-    store<float>(frame[kToPostA + 8], -one);
-    store<float>(frame[kToPostB], load<float>(frame[kPostB]) - load<float>(frame[kPosition]));
-    store<float>(frame[kToPostB + 4], load<float>(frame[kPostB + 4]) - load<float>(frame[kPosition + 4]));
-    store<float>(frame[kToPostB + 8], -one);
+    PointXZ toPostA{postA.x - position.x, postA.z - position.z};
+    PointXZ toPostB{postB.x - position.x, postB.z - position.z};
     if (!(load<float>(load<uint32_t>(context.address + kContextReach) + kReachValue) > kOpenLimit)) {
-        call::vec_rotate2_angle(frame[kToPostA], frame[kToPostA], kOpenAngle);
-        call::vec_rotate2_angle(frame[kToPostB], frame[kToPostB], -kOpenAngle);
+        PointXZ fromA = toPostA, fromB = toPostB;
+        call::vec_rotate2_angle(toPostA, fromA, kOpenAngle);
+        call::vec_rotate2_angle(toPostB, fromB, -kOpenAngle);
     }
-    const float bx = load<float>(frame[kToPostB]);
-    const float sine = load<float>(frame[kDirection]);
-    const float az = load<float>(frame[kToPostA + 4]);
-    const float cosine = load<float>(frame[kDirection + 4]);
-    const float ax = load<float>(frame[kToPostA]);
-    const float bz = load<float>(frame[kToPostB + 4]);
+    const float ax = toPostA.x, az = toPostA.z, bx = toPostB.x, bz = toPostB.z;
+    const float sine = unit.sin, cosine = unit.cos;
     const float crossA = sine * az - cosine * ax;
     const float crossB = sine * bz - cosine * bx;
     if (crossA * crossB > 0.0f) return 0;

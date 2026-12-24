@@ -429,17 +429,11 @@ int32_t track_position(uint32_t track, uint32_t index, float& outputA, float& ou
 }
 
 // match_track_point: the same lookup with one output, the x/z
-// pair stored as two consecutive floats; the entry is fetched into a local
-// pair first.
-int32_t track_point(uint32_t track, uint32_t index, uint32_t output) {
+// pair as a point.
+int32_t track_point(uint32_t track, uint32_t index, PointXZ& output) {
     constexpr uint32_t kFirst = 4, kEnd = 8, kMode = 20;
     constexpr int32_t kFixedMode = 15;
-    float x = 0.0f, z = 0.0f;
-    const auto fetch = [&](uint32_t entry) {
-        call::match_event_get_xz(track, entry, x, z);
-        store<float>(output, x);
-        store<float>(output + 4, z);
-    };
+    const auto fetch = [&](uint32_t entry) { call::match_event_get_xz(track, entry, output.x, output.z); };
     index += load<uint32_t>(track + kFirst);
     if (static_cast<int32_t>(index) <= load<int32_t>(track + kEnd)) {
         fetch(index);

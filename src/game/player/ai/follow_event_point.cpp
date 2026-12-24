@@ -26,10 +26,6 @@ using gfx::vector_unit::planar_length_squared;
 namespace {
 
 // Saved r8..r13 (24), fr14, fr15, pr and macl (16), then 44 bytes of locals.
-constexpr uint32_t kFrameBytes = 24 + 16 + 44;
-constexpr uint32_t kEventZ = 0, kEventX = 4, kEventY = 8;   // the event read last
-constexpr uint32_t kAheadX = 12, kAheadZ = 20;               // the point 0.6 ahead of the player
-constexpr uint32_t kContextX = 36, kContextZ = 40;           // ai_copy_context_point's result
 
 // The step record, its player and AI record.
 constexpr uint32_t kStepPlayer = 0, kStepAi = 4;
@@ -78,7 +74,8 @@ bool events_approach(MatchContext ctx, bool inCornerZone, float fromZ, float eve
 
 int32_t follow_event_point_step(uint32_t step, ContextPointer context) {
     SavedMacl savedMacl;   // the original pushes MACL around its multiplication
-    GuestFrame frame(kFrameBytes);
+    float eventX = 0.0f, eventY = 0.0f, eventZ = 0.0f;   // the event read last
+    float aheadX = 0.0f, aheadZ = 0.0f;                  // the point 0.6 ahead of the player
     const MatchContext ctx(context);
     const uint32_t player = load<uint32_t>(step + kStepPlayer);
 
@@ -95,8 +92,8 @@ int32_t follow_event_point_step(uint32_t step, ContextPointer context) {
         static_cast<int32_t>(call::player_in_corner_zone(load<float>(ball + kBallX), load<float>(ball + kBallZ))) != 0;
     bool found = false;
     if (inCornerZone) {
-        call::match_event_get_xz(ctx.world(), static_cast<uint32_t>(index), guest_ref<float>(frame[kEventX]), guest_ref<float>(frame[kEventZ]));
-        if (kCornerCentreBand > std::fabs(load<float>(frame[kEventZ]))) {
+        call::match_event_get_xz(ctx.world(), static_cast<uint32_t>(index), eventX, eventZ);
+        if (kCornerCentreBand > std::fabs(eventZ)) {
             index = planned() - kCornerStepBack;
             found = true;
         }
@@ -114,10 +111,10 @@ int32_t follow_event_point_step(uint32_t step, ContextPointer context) {
     if (!found) return 0;
 
     const auto read_event = [&](int32_t at) {
-        call::match_event_get_xyz(ctx.world(), static_cast<uint32_t>(at), guest_ref<float>(frame[kEventX]), guest_ref<float>(frame[kEventY]),
-                                  guest_ref<float>(frame[kEventZ]));
+        call::match_event_get_xyz(ctx.world(), static_cast<uint32_t>(at), eventX, eventY,
+                                  eventZ);
     };
-    const auto raised = [&] { return load<float>(frame[kEventY]) > kRaisedHeight; };
+    const auto raised = [&] { return eventY > kRaisedHeight; };
     read_event(index);
     found = false;
     if (raised()) {
@@ -130,18 +127,19 @@ int32_t follow_event_point_step(uint32_t step, ContextPointer context) {
             fromX = load<float>(player + kPlayerX);
             fromZ = load<float>(player + kPlayerZ);
         } else {
-            call::ai_copy_context_point(frame[kContextX], ai + kAiAction, player);
-            fromX = load<float>(frame[kContextX]);
-            fromZ = load<float>(frame[kContextZ]);
+            PointXZ from;
+            call::ai_copy_context_point(from, ai + kAiAction, player);
+            fromX = from.x;
+            fromZ = from.z;
         }
-        call::math_offset_point_by_angle(step, guest_ref<float>(frame[kAheadX]), guest_ref<float>(frame[kAheadZ]), fromX, fromZ, kAheadDistance);
+        call::math_offset_point_by_angle(step, aheadX, aheadZ, fromX, fromZ, kAheadDistance);
         const auto distance_squared = [&] {
-            const float dx = load<float>(frame[kAheadX]) - load<float>(frame[kEventX]);
-            const float dz = load<float>(frame[kAheadZ]) - load<float>(frame[kEventZ]);
+            const float dx = aheadX - eventX;
+            const float dz = aheadZ - eventZ;
             return planar_length_squared(dx, dz);
         };
 
-        if (events_approach(ctx, inCornerZone, fromZ, load<float>(frame[kEventZ]))) {
+        if (events_approach(ctx, inCornerZone, fromZ, eventZ)) {
             float closest = distance_squared();
             while (index > kMinLead && index > 0) {
                 read_event(--index);
@@ -156,8 +154,7 @@ int32_t follow_event_point_step(uint32_t step, ContextPointer context) {
         } else {
             while (index > kMinLead && index > 0) {
                 read_event(index);
-                const float eventX = load<float>(frame[kEventX]);
-                if (0.0f > eventX ? eventX > load<float>(frame[kAheadX]) : load<float>(frame[kAheadX]) > eventX)
+                if (0.0f > eventX ? eventX > aheadX : aheadX > eventX)
                     found = true;
                 if (raised()) found = true;
                 if (found) {
@@ -172,10 +169,10 @@ int32_t follow_event_point_step(uint32_t step, ContextPointer context) {
 
     const uint32_t team = ctx.team(load<int8_t>(player + kPlayerSide));
     const uint32_t flags =
-        static_cast<uint32_t>(call::player_classify_point(team, load<float>(frame[kEventX]),
-                                                          load<float>(frame[kEventZ])));
+        static_cast<uint32_t>(call::player_classify_point(team, eventX,
+                                                          eventZ));
     if ((flags & kClassifyFlags) == 0) return 0;
-    if (std::fabs(load<float>(frame[kEventZ])) > kTargetCentreBand) return 0;
+    if (std::fabs(eventZ) > kTargetCentreBand) return 0;
     store<int32_t>(step + kStepTarget, index);
     call::ai_follow_refresh_target(step);
     call::ai_store_speed_level(step);

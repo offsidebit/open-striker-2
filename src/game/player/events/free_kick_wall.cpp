@@ -208,7 +208,7 @@ uint32_t move_role_to_point(const Wall& wall, int32_t point, uint32_t row, uint3
 
 void reassign_blocked(const Wall& wall, int32_t count) {
     call::team_reassign_blocked_slots(wall.scan, static_cast<int32_t>(load<int8_t>(wall.team + kTeamIndex)), count,
-                    wall.local(kLocalWallPlayers));
+                                      guest_ref<PlayerNumbers>(wall.local(kLocalWallPlayers)));
 }
 
 // The wall-end slot of a two-player wall: the player whose z side (by the team's side flags) matches the wall's.

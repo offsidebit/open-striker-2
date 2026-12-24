@@ -117,7 +117,7 @@ void set_up_bonus_match(ContextPointer context, uint32_t frame, uint32_t boardLi
     store<uint8_t>(frame + 5, load<int8_t>(knockout_record() + kWinnerTeam) == 0 ? 1 : 0);
     store<uint8_t>(load<uint32_t>(context.address + kContextMatchRecord) + kMatchRecordByte10, 0);
     store<uint8_t>(knockout_record() + kWinnerMark, 0);
-    call::match_set_up_sides(knockout_record() + kWinnerMark, frame + 4, frame, 0u);
+    call::match_set_up_sides(guest_ref<TeamCell>(knockout_record() + kWinnerMark), guest_ref<TeamCell>(frame + 4), frame, 0u);
     store<uint32_t>(kSceneSwitch, 0);
     call::util_store_byte_if_changed(state_record(context), boardLine);
     call::player_read_state_bytes(state_record(context));

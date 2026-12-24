@@ -36,29 +36,22 @@ constexpr float kTouchline = 34.0f;
 constexpr float kZeroReplacement = 0x1.47ae14p-7f;  // 0.01: stands in for dz = 0
 constexpr float kHalf = 2.0f;
 
-constexpr uint32_t kFrameBytes = 44 + 16;  // saved registers plus the two points
-constexpr uint32_t kNegativeX = 0, kNegativeZ = 4;
-constexpr uint32_t kPositiveX = 8, kPositiveZ = 12;
-
 // Pulls a point that is almost level with the player halfway to the touchline on its side.
-void pull_towards_touchline(float playerX, float playerZ, uint32_t pointX, uint32_t pointZ) {
-    const float ratio = std::fabs(playerZ - load<float>(pointZ)) / std::fabs(playerX - load<float>(pointX));
+void pull_towards_touchline(float playerX, float playerZ, PointXZ& point) {
+    const float ratio = std::fabs(playerZ - point.z) / std::fabs(playerX - point.x);
     if (!(kLevelRatio > ratio)) return;
-    const float z = load<float>(pointZ);
+    const float z = point.z;
     const float shifted = z > 0.0f ? z + kTouchline : z + -kTouchline;
-    store<float>(pointZ, shifted / kHalf);
+    point.z = shifted / kHalf;
 }
 
 }  // namespace
 
 void player_scan_nearest_two_sides(uint32_t record, float reach, ContextPointer context) {
-    GuestFrame frame(kFrameBytes);
+    PointXZ positivePoint, negativePoint;
     const float reachSquared = reach * reach;
     float negativeBest = -kFar;
     float positiveBest = kFar;
-    for (uint32_t slot : {frame[kPositiveX], frame[kPositiveZ], frame[kNegativeX], frame[kNegativeZ]}) {
-        store<float>(slot, 0.0f);
-    }
     const uint32_t player = load<uint32_t>(record + kRecordPlayer);
 
     for (uint32_t index = kFirstCandidate; index < kEndCandidate; ++index) {
@@ -88,26 +81,24 @@ void player_scan_nearest_two_sides(uint32_t record, float reach, ContextPointer 
         if (ratio > 0.0f) {
             if (!(positiveBest > ratio)) continue;
             positiveBest = ratio;
-            store<float>(frame[kPositiveX], load<float>(other + kPlayerX));
-            store<float>(frame[kPositiveZ], load<float>(other + kPlayerZ));
+            positivePoint = {load<float>(other + kPlayerX), load<float>(other + kPlayerZ)};
         } else {
             if (!(ratio > negativeBest)) continue;
             negativeBest = ratio;
-            store<float>(frame[kNegativeX], load<float>(other + kPlayerX));
-            store<float>(frame[kNegativeZ], load<float>(other + kPlayerZ));
+            negativePoint = {load<float>(other + kPlayerX), load<float>(other + kPlayerZ)};
         }
     }
 
     const float playerX = load<float>(player + kPlayerX);
     const float playerZ = load<float>(player + kPlayerZ);
-    pull_towards_touchline(playerX, playerZ, frame[kPositiveX], frame[kPositiveZ]);
-    pull_towards_touchline(playerX, playerZ, frame[kNegativeX], frame[kNegativeZ]);
+    pull_towards_touchline(playerX, playerZ, positivePoint);
+    pull_towards_touchline(playerX, playerZ, negativePoint);
 
-    const uint32_t positive = static_cast<uint16_t>(call::math_atan2_fixed(load<float>(frame[kPositiveX]) - playerX, load<float>(frame[kPositiveZ]) - playerZ));
+    const uint32_t positive = static_cast<uint16_t>(call::math_atan2_fixed(positivePoint.x - playerX, positivePoint.z - playerZ));
     store<uint32_t>(record + kRecordHeadingPositive, positive);
     const uint32_t negative = static_cast<uint16_t>(call::math_atan2_fixed(
-                                                                       load<float>(frame[kNegativeX]) - playerX,
-                                                                       load<float>(frame[kNegativeZ]) - playerZ));
+                                                                       negativePoint.x - playerX,
+                                                                       negativePoint.z - playerZ));
     store<uint32_t>(record + kRecordHeadingNegative, negative);
 }
 

@@ -15,10 +15,6 @@
 namespace vs2::game::player {
 namespace {
 
-// Saved r8..r13, fr14, fr15 and pr, plus 48 bytes of locals.
-constexpr uint32_t kFrameBytes = 6 * 4 + 2 * 4 + 4 + 48;
-constexpr uint32_t kMidpointX = 4, kMidpointZ = 8;
-
 // The match context (r14).
 constexpr uint32_t kCtxDirection = 0;  // word: the direction routine (dx, dz) -> 16-bit angle
 constexpr uint32_t kCtxWorld = 4;
@@ -105,20 +101,21 @@ int32_t row_for_code(int32_t code) {
 }
 
 // The heading from the player toward the ball, a pair midpoint, or the midpoint mirrored through the ball.
-int32_t base_heading(ContextPointer context, const GuestFrame& frame, uint32_t player, uint32_t ai, uint32_t team,
+int32_t base_heading(ContextPointer context, uint32_t player, uint32_t ai, uint32_t team,
                      uint16_t state) {
+    PointXZ midpoint;
     if (state == kStateMidpointA || state == kStateMidpointB) {
-        call::ai_pair_midpoint(player, int32_t{2}, guest_ref<float>(frame[kMidpointX]), guest_ref<float>(frame[kMidpointZ]));
-        const float dz = load<float>(frame[kMidpointZ]) - load<float>(player + kPlayerZ);
-        const float dx = load<float>(frame[kMidpointX]) - load<float>(player + kPlayerX);
+        call::ai_pair_midpoint(player, int32_t{2}, midpoint.x, midpoint.z);
+        const float dz = midpoint.z - load<float>(player + kPlayerZ);
+        const float dx = midpoint.x - load<float>(player + kPlayerX);
         return direction(context, dx, dz);
     }
     const bool towardBall =
         pair_angle_size(ai) >= kQuarterTurn || state == kStateBallA || state == kStateBallB || state == kStateBallC;
     if (!towardBall) {
         const int32_t row = row_for_code(static_cast<int32_t>(load<uint32_t>(ai + kAiRowCode)));
-        if (call::ai_pair_midpoint(player, row, guest_ref<float>(frame[kMidpointX]), guest_ref<float>(frame[kMidpointZ])) != 0) {
-            const float mx = load<float>(frame[kMidpointX]), mz = load<float>(frame[kMidpointZ]);
+        if (call::ai_pair_midpoint(player, row, midpoint.x, midpoint.z) != 0) {
+            const float mx = midpoint.x, mz = midpoint.z;
             const float ahead = load<float>(team + kTeamSign) * (mx - load<float>(ball(context) + kBallX));
             const uint32_t from = ball(context);
             // Both cases take dz = ball - midpoint; only dx flips (as the original has it).
@@ -143,7 +140,6 @@ void pair_launch_aim(uint32_t controller, int16_t& headingOut, int16_t& turnOut,
     const uint32_t team = load<uint32_t>(context.address + kCtxTeams + 4 * load<int8_t>(player + kPlayerSide));
     const float distanceFromCentre = std::fabs(load<float>(player + kPlayerX));
     const uint16_t state = load<uint16_t>(player + kPlayerState);
-    const GuestFrame frame(kFrameBytes);
 
     if (load<float>(ball(context) + kBallHeight) > kHighBall) {
         turnOut = kTurnHigh;
@@ -179,7 +175,7 @@ void pair_launch_aim(uint32_t controller, int16_t& headingOut, int16_t& turnOut,
         return;
     }
 
-    int32_t heading = base_heading(context, frame, player, ai, team, state);
+    int32_t heading = base_heading(context, player, ai, team, state);
 
     // Toward a marked other player when it is roughly ahead (within 4096 of the heading, the direction taken with
     // its z for x as well, as the original does) and the AI record's heading agrees: aim 8.5 beside it.

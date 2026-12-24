@@ -58,9 +58,6 @@ constexpr uint32_t kTeamKeyPlayer = 776;           // s32: index into the contex
 constexpr uint32_t kTeamLevel = 784;               // u32
 
 constexpr int32_t kNoPlayer = -2;
-// Six saved registers, fr12, pr and 24 bytes of locals: the two intercept points (+0..+12).
-constexpr uint32_t kFrameBytes = 56;
-constexpr uint32_t kLocalOtherZ = 0, kLocalOtherX = 4, kLocalOwnZ = 8, kLocalOwnX = 12;
 
 bool clock_kind_limited(uint32_t clock) {
     const int16_t kind = load<int16_t>(clock + kClockKind);
@@ -81,7 +78,6 @@ bool clock_kind_limited(uint32_t clock) {
 // end a zero pass target (+36) clears the state again.
 void update_pass_state(uint32_t ai, ContextPointer context) {
     const uint32_t ctx = context.address;
-    GuestFrame frame(kFrameBytes);
     const uint32_t player = load<uint32_t>(ai + kAiPlayer);
 
     auto clear_state = [&] {
@@ -168,9 +164,9 @@ void update_pass_state(uint32_t ai, ContextPointer context) {
     if (kind != 4) return clear_and_finish();
 
     // Kind 4: who is nearer to his own intercept point of the event track.
-    for (const uint32_t local : {kLocalOtherZ, kLocalOtherX, kLocalOwnZ, kLocalOwnX}) store<float>(frame[local], 0.0f);
-    call::ai_track_intercept_point(ai + kAiInterceptTarget, player, guest_ref<float>(frame[kLocalOwnX]), guest_ref<float>(frame[kLocalOwnZ]));
-    call::ai_track_intercept_point(otherAi + kAiInterceptTarget, other, guest_ref<float>(frame[kLocalOtherX]), guest_ref<float>(frame[kLocalOtherZ]));
+    PointXZ ownPoint, otherPoint;
+    call::ai_track_intercept_point(ai + kAiInterceptTarget, player, ownPoint.x, ownPoint.z);
+    call::ai_track_intercept_point(otherAi + kAiInterceptTarget, other, otherPoint.x, otherPoint.z);
 
     const uint32_t matchState = load<uint32_t>(ctx + kCtxMatchState);
     if (load<int32_t>(matchState + kMatchHolder) == kNoPlayer) {
@@ -179,13 +175,11 @@ void update_pass_state(uint32_t ai, ContextPointer context) {
         const uint32_t play = load<uint32_t>(ctx + kCtxPlayRecord);
         if (load<int8_t>(play + kPlayFirst) != kNoPlayer &&
             load<int8_t>(load<uint32_t>(ctx + kCtxPlayRecord) + kPlaySecond) == kNoPlayer) {
-            const float ownZ = load<float>(frame[kLocalOwnZ]), ownX = load<float>(frame[kLocalOwnX]);
-            const float ownDz = load<float>(player + kPlayerZ) - ownZ;
-            const float ownDx = load<float>(player + kPlayerX) - ownX;
+            const float ownDz = load<float>(player + kPlayerZ) - ownPoint.z;
+            const float ownDx = load<float>(player + kPlayerX) - ownPoint.x;
             const float own = planar_length_squared(ownDx, ownDz);
-            const float otherZ = load<float>(frame[kLocalOtherZ]), otherX = load<float>(frame[kLocalOtherX]);
-            const float otherDz = load<float>(other + kPlayerZ) - otherZ;
-            const float otherDx = load<float>(other + kPlayerX) - otherX;
+            const float otherDz = load<float>(other + kPlayerZ) - otherPoint.z;
+            const float otherDx = load<float>(other + kPlayerX) - otherPoint.x;
             if (planar_length_squared(otherDx, otherDz) > own) return set_state(1);
         }
     }

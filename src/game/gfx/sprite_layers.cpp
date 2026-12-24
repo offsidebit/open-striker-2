@@ -147,8 +147,8 @@ uint32_t sprite_layer_alloc(int32_t layer, uint32_t x, uint32_t y, uint32_t fram
         if (sprite == 0) return 0;
         const SpriteSlot slot(sprite);
         const uint32_t rect = call::asset_get_rect(frame);
-        call::asset_init_info(slot.info());
-        call::asset_fill_info(rect, slot.info());
+        call::asset_init_info(guest_ref<SpriteInfo>(slot.info()));
+        call::asset_fill_info(rect, guest_ref<SpriteInfo>(slot.info()));
         slot.set_x(static_cast<uint16_t>(x));
         slot.set_y(static_cast<uint16_t>(y));
         const int32_t width = static_cast<int32_t>(op_ftrc(load<float>(rect + kRectWidth)));
@@ -160,7 +160,7 @@ uint32_t sprite_layer_alloc(int32_t layer, uint32_t x, uint32_t y, uint32_t fram
         const float scale = call::sprite_layer_get_scale(layer);
         const float px = static_cast<float>(static_cast<int32_t>(x << kPositionShift));
         const float py = static_cast<float>(static_cast<int32_t>(y << kPositionShift));
-        call::asset_info_set_vec3(slot.info(), px, py, scale);
+        call::asset_info_set_vec3(guest_ref<SpriteInfo>(slot.info()), px, py, scale);
         return slot.info();
     }
     // Variant frames: the original branches into the free routine with its own frame already popped.
@@ -235,7 +235,7 @@ void sprite_layer_draw_with_offset(int32_t layer) {
             sprite.set_alpha(alpha);
             sprite.set_draw_flags(sprite.draw_flags() | extraFlags);
             sprite.set_blend(blend);
-            call::gfx_draw_sprite(sprite.info());
+            call::gfx_draw_sprite(guest_ref<SpriteInfo>(sprite.info()));
             sprite.set_alpha_bits(savedAlpha);
             sprite.set_draw_flags(savedFlags);
             if (edgeShift != 0.0f) sprite.set_draw_x(layoutX);

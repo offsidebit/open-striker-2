@@ -59,10 +59,6 @@ int32_t ai_action_list_gate(uint32_t out, uint32_t player, uint32_t parameter, C
     constexpr int32_t kMaxAimOffset = 18431;
     constexpr uint8_t kArcOwner = 23, kArcDefault = 45;
 
-    // Five saved registers, a saved float, the return address and five locals: the track point (+0, +4), the
-    // parameter (+8) and the context point (+12, +16).
-    GuestFrame frame(48);
-    store<uint32_t>(frame[8], parameter);
     const uint32_t world = load<uint32_t>(context.address + kContextWorld);
     const uint32_t ai = Player(player).team();
     const int32_t state_code = load<int16_t>(player + kPlayerState);
@@ -109,12 +105,12 @@ int32_t ai_action_list_gate(uint32_t out, uint32_t player, uint32_t parameter, C
         const float entry_time = call::ai_entry_time_float(ai + kAiBlock, player);
         const float lead = entry_time + kTrackLead;
         const uint32_t frame_index = op_ftrc(lead);
-        if (call::match_track_pos(load<uint32_t>(context.address + kContextWorld), frame_index, guest_ref<float>(frame[0]),
-                               guest_ref<float>(frame[4])) != 0) {
-            if (!slot_two(load<float>(frame[0]), load<float>(frame[4]))) return 0;
+        PointXZ point;
+        if (call::match_track_pos(load<uint32_t>(context.address + kContextWorld), frame_index, point.x, point.z) != 0) {
+            if (!slot_two(point.x, point.z)) return 0;
         } else {
-            call::ai_copy_context_point(frame[12], ai + kAiBlock, player);
-            if (!slot_two(load<float>(frame[12]), load<float>(frame[16]))) return 0;
+            call::ai_copy_context_point(point, ai + kAiBlock, player);
+            if (!slot_two(point.x, point.z)) return 0;
         }
     }
 
@@ -127,7 +123,7 @@ int32_t ai_action_list_gate(uint32_t out, uint32_t player, uint32_t parameter, C
                            degrees) != 0)
         return 0;
 
-    call::ai_build_action_candidates(out, player, load<uint32_t>(frame[8]));
+    call::ai_build_action_candidates(out, player, parameter);
     store<uint32_t>(out + kOutReady, 1);
     store<uint32_t>(out + kOutReadyCopy, 1);
     return 1;

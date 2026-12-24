@@ -175,9 +175,6 @@ void ball_pass_scan_evaluate_mate(uint32_t ai, uint32_t player, uint32_t mate, f
                                   float distance, float x, float z, int32_t& bestTurn, ContextPointer context) {
     constexpr uint32_t kProfileTable = 0x0C135AE4;    // action descriptors, 96 bytes each
     constexpr int32_t kProfileBytes = 96;
-    constexpr uint32_t kFrameBytes = 124;  // r8-r13, fr12-fr15, pr, MACL and 76 bytes of locals
-    constexpr uint32_t kLocalLeadZ = 0, kLocalLeadX = 4;      // the weighted lead's direction (cos, sin parts)
-    constexpr uint32_t kLocalPointX = 16, kLocalPointZ = 20;  // P
 
     // Ball AI record, its entries and its action descriptor.
     constexpr uint32_t kEntryX = 0, kEntryZ = 4, kEntryDistanceOut = 8, kEntryPlayer = 39;
@@ -224,13 +221,9 @@ void ball_pass_scan_evaluate_mate(uint32_t ai, uint32_t player, uint32_t mate, f
 
     const SavedCalleeSavedFloats savedFloats;
     const SavedMacl savedMacl;
-    const GuestFrame frame(kFrameBytes);
+    PointXZ lead;   // the weighted lead's direction
     const MatchContext ctx(context);
-    const auto lead = [&](uint32_t part) { return load<float>(frame[part]); };
-    const auto clearLead = [&] {
-        store<float>(frame[kLocalLeadZ], 0.0f);
-        store<float>(frame[kLocalLeadX], 0.0f);
-    };
+    const auto clearLead = [&] { lead = {}; };
     const auto modeAt = [](uint32_t team, float value, float line) {
         return load<int8_t>(team + (value > line ? kModeAhead : kModeBehind));
     };
@@ -275,7 +268,7 @@ void ball_pass_scan_evaluate_mate(uint32_t ai, uint32_t player, uint32_t mate, f
             }
         } else if (load<float>(ai + kLeadWeight) > kLeadMinimum &&
                    (kind == 2 || kind == 14 || kind == 13 || kind == 30) && (code == 0 || code == 10)) {
-            call::math_polar_offset16(mateAngle, guest_ref<float>(frame[kLocalLeadX]), guest_ref<float>(frame[kLocalLeadZ]), 0.0f, 0.0f, kLeadStep);
+            call::math_polar_offset16(mateAngle, lead.x, lead.z, 0.0f, 0.0f, kLeadStep);
             store<float>(ai + kLeadWeight, kLeadAimed);
             if (kind == 14 || kind == 30) bonus = -6.0f;
         } else {
@@ -304,7 +297,7 @@ void ball_pass_scan_evaluate_mate(uint32_t ai, uint32_t player, uint32_t mate, f
                 } else {
                     store<float>(ai + kLeadWeight, kLeadOblique);
                 }
-                call::math_polar_offset16(quarter & 0xFFFF, guest_ref<float>(frame[kLocalLeadX]), guest_ref<float>(frame[kLocalLeadZ]), 0.0f, 0.0f,
+                call::math_polar_offset16(quarter & 0xFFFF, lead.x, lead.z, 0.0f, 0.0f,
                           kLeadStep);
             }
         }
@@ -319,8 +312,8 @@ void ball_pass_scan_evaluate_mate(uint32_t ai, uint32_t player, uint32_t mate, f
     if (1.0f > load<float>(ai + kLeadScale)) store<float>(ai + kLeadScale, 1.0f);
     const float scale = load<float>(ai + kLeadScale);
     const float weight = load<float>(ai + kLeadWeight);
-    const float targetX = velocityX + (weight * (lead(kLocalLeadX) * scale) + load<float>(mate + kPositionX));
-    const float targetZ = velocityZ + (weight * (lead(kLocalLeadZ) * scale) + load<float>(mate + kPositionZ));
+    const float targetX = velocityX + (weight * (lead.x * scale) + load<float>(mate + kPositionX));
+    const float targetZ = velocityZ + (weight * (lead.z * scale) + load<float>(mate + kPositionZ));
 
     const uint32_t reference = load<uint32_t>(ctx.world() + kWorldReference);
     const uint32_t targetAngle =
@@ -354,13 +347,13 @@ void ball_pass_scan_evaluate_mate(uint32_t ai, uint32_t player, uint32_t mate, f
     }
 
     const uint32_t from = load<uint32_t>(ctx.world() + kWorldReference);
-    call::math_polar_offset16(load<uint32_t>(ai + kAngle), guest_ref<float>(frame[kLocalPointX]), guest_ref<float>(frame[kLocalPointZ]),
+    PointXZ point;
+    call::math_polar_offset16(load<uint32_t>(ai + kAngle), point.x, point.z,
               load<float>(from + 8), load<float>(from + 16), distance);
     const float limit = (distance - load<float>(ai + kNearDistance)) * slope + load<float>(ai + kNearValue);
-    const float pointX = load<float>(frame[kLocalPointX]), pointZ = load<float>(frame[kLocalPointZ]);
-    const float pointToTarget = planar_distance(pointX - targetX, pointZ - targetZ);
+    const float pointToTarget = planar_distance(point.x - targetX, point.z - targetZ);
     const float pointToMate =
-        planar_distance(pointX - load<float>(mate + kPositionX), pointZ - load<float>(mate + kPositionZ));
+        planar_distance(point.x - load<float>(mate + kPositionX), point.z - load<float>(mate + kPositionZ));
     const uint32_t again = load<uint32_t>(ctx.world() + kWorldReference);
     const float referenceToTarget =
         planar_distance(load<float>(again + 8) - targetX, load<float>(again + 16) - targetZ);

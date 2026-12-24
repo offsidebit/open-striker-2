@@ -185,7 +185,8 @@ void draw_bracket_screen(uint32_t record, ContextPointer context) {
 
     const int8_t teams = session_teams();
     const uint32_t layout = teams == kFourTeams ? kLayoutFour : teams == kEightTeams ? kLayoutEight : kLayoutSixteen;
-    call::competition_read_slot_pairs_alt(record, frame[kShownFirstCell], frame[kShownSecondCell]);
+    call::competition_read_slot_pairs_alt(record, guest_ref<TeamCell>(frame[kShownFirstCell]),
+                                          guest_ref<TeamCell>(frame[kShownSecondCell]));
 
     if (s8(record + kStep) == kFirstStep && s8(record + kPlayedRound) <= kFinalRound) {
         const int8_t teamsNow = session_teams();

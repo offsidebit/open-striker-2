@@ -34,14 +34,15 @@ constexpr float kHalf = 0.5f;
 
 uint32_t slot_address(uint32_t player, uint32_t slot) { return player + kSlotArray + kSlotStride * slot; }
 
-// The two slot positions, copied into locals of the original's frame the way it
-// did (A at +0, B at +12) through vec_copy_xyz_0x30.
-void copy_slot_positions(const GuestFrame& frame, uint32_t player) {
-    call::vec_copy_xyz_0x30(slot_address(player, kSlotA), frame[0], frame[4], frame[8]);
-    call::vec_copy_xyz_0x30(slot_address(player, kSlotB), frame[12], frame[16], frame[20]);
-}
+struct Point3 {
+    float x = 0.0f, y = 0.0f, z = 0.0f;
+};
 
-float local(const GuestFrame& frame, uint32_t offset) { return load<float>(frame[offset]); }
+Point3 slot_position(uint32_t player, uint32_t slot) {
+    Point3 point;
+    call::vec_copy_xyz_0x30(slot_address(player, slot), point.x, point.y, point.z);
+    return point;
+}
 
 // Pushes the point into the ring, clears the ring for the owner and marks the
 // first argument done.
@@ -57,24 +58,24 @@ void push_and_finish(ContextPointer context, uint32_t record, uint32_t object, f
 // match_restart_ring_weighted: like restart_ring_at_midpoint, after running the blend helper
 // on `object` with flags 0x840000. With a positive weight (capped at 1) the
 // point moves from the midpoint towards a second point: the pair-0 offset of
-// `object` (ai_pair_midpoint3, writing slot B's locals; it leaves them unchanged
+// `object` (ai_pair_midpoint3, written over slot B's position; it stays as it is
 // when the pair does not apply), averaged with the midpoint.
 void restart_ring_weighted(ContextPointer context, uint32_t record, uint32_t object, float weight) {
     constexpr uint32_t kBlendFlags = 0x00840000;
     constexpr uint32_t kPair = 1;
-    GuestFrame frame(48);  // r13, r12, fr15, fr14, pr and 28 bytes of locals
     const uint32_t source = load<uint32_t>(context.address + kSourcePlayer);
     call::player_probe_pose(object, kBlendFlags, load<float>(object + kBlendSpeed));
-    copy_slot_positions(frame, source);
-    float x = (local(frame, 0) + local(frame, 12)) * kHalf;
-    float y = (local(frame, 4) + local(frame, 16)) * kHalf;
-    float z = (local(frame, 8) + local(frame, 20)) * kHalf;
+    const Point3 a = slot_position(source, kSlotA);
+    Point3 b = slot_position(source, kSlotB);
+    float x = (a.x + b.x) * kHalf;
+    float y = (a.y + b.y) * kHalf;
+    float z = (a.z + b.z) * kHalf;
     if (weight > 0.0f) {
         if (weight > 1.0f) weight = 1.0f;
-        call::ai_pair_midpoint3(object, kPair, guest_ref<float>(frame[12]), guest_ref<float>(frame[16]), guest_ref<float>(frame[20]));
-        const float targetX = (x + local(frame, 12)) * kHalf;
-        const float targetY = (y + local(frame, 16)) * kHalf;
-        const float targetZ = (z + local(frame, 20)) * kHalf;
+        call::ai_pair_midpoint3(object, kPair, b.x, b.y, b.z);
+        const float targetX = (x + b.x) * kHalf;
+        const float targetY = (y + b.y) * kHalf;
+        const float targetZ = (z + b.z) * kHalf;
         x = weight * (targetX - x) + x;
         y = weight * (targetY - y) + y;
         z = weight * (targetZ - z) + z;

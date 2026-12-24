@@ -16,11 +16,6 @@
 namespace vs2::game::player {
 namespace {
 
-// Saved r8..r13, fr14, fr15, pr and MACL, plus 32 bytes of locals.
-constexpr uint32_t kFrameBytes = 6 * 4 + 2 * 4 + 4 + 4 + 32;
-constexpr uint32_t kPointX = 8, kPointZ = 12;      // math_polar_offset16's results for the row points
-constexpr uint32_t kProbeX = 20, kProbeZ = 24;     // and for the probe of the selector's flag
-
 // The match context (r14).
 constexpr uint32_t kCtxWorld = 4;
 constexpr uint32_t kCtxFocus = 24;
@@ -170,7 +165,7 @@ uint32_t speed_column(uint8_t speedClass) {
 
 // Any other entry kind: fixed turns on the two wide profile rows, otherwise the selector row of the heading's
 // action code, then a nudge off the exact quarter turns near the side lines (|ball z| beyond 17).
-void turn_by_profile(ContextPointer context, const GuestFrame& frame, uint32_t record, uint32_t player, uint32_t ai,
+void turn_by_profile(ContextPointer context, uint32_t record, uint32_t player, uint32_t ai,
                      uint32_t entry, uint32_t team, int8_t sideByte) {
     if (load<uint32_t>(record + kRecordProfileRow) == kRowWideA) {
         turn(record, code_blocked(player) == 1 ? 728 : 64808);
@@ -221,12 +216,13 @@ void turn_by_profile(ContextPointer context, const GuestFrame& frame, uint32_t r
                 store<uint32_t>(record + kRecordFlagA, 0);
             } else {
                 const uint32_t ball = load<uint32_t>(load<uint32_t>(context.address + kCtxWorld) + kWorldBall);
-                call::math_polar_offset16(load<uint32_t>(record + kRecordHeading), guest_ref<float>(frame[kProbeX]), guest_ref<float>(frame[kProbeZ]),
+                PointXZ probe;
+                call::math_polar_offset16(load<uint32_t>(record + kRecordHeading), probe.x, probe.z,
                                 load<float>(ball + kBallX), load<float>(ball + kBallZ),
                                 load<float>(record + kRecordRadius));
                 const uint32_t flag =
-                    static_cast<uint32_t>(call::player_classify_point(team, load<float>(frame[kProbeX]),
-                                                                      load<float>(frame[kProbeZ])));
+                    static_cast<uint32_t>(call::player_classify_point(team, probe.x,
+                                                                      probe.z));
                 if ((flag & kClassFlagInside) == 0) store<uint32_t>(record + kRecordFlagA, 0);
             }
         }
@@ -254,7 +250,6 @@ void turn_by_profile(ContextPointer context, const GuestFrame& frame, uint32_t r
 void row_followup_update(uint32_t record, uint32_t player, ContextPointer context) {
     // The original saves MACL around its entry multiply.
     const SavedMacl savedMacl;
-    const GuestFrame frame(kFrameBytes);
     const uint32_t entry =
         record + kRecordEntries + multiply_u16(kEntrySize, load<uint8_t>(record + kRecordEntryIndex));
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
@@ -274,21 +269,22 @@ void row_followup_update(uint32_t record, uint32_t player, ContextPointer contex
         if (load<uint8_t>(entry + kEntryKind) == kEntryKindCoded)
             turn_coded(record, player, ai);
         else
-            turn_by_profile(context, frame, record, player, ai, entry, team, sideByte);
+            turn_by_profile(context, record, player, ai, entry, team, sideByte);
     }
 
     call::player_scale_by_heading(record);
     store<uint32_t>(entry + kEntryReach, load<uint32_t>(record + kRecordReach));
+    PointXZ point;
     const auto point_around_player = [&](float radius) {
-        call::math_polar_offset16(load<uint32_t>(record + kRecordHeading), guest_ref<float>(frame[kPointX]), guest_ref<float>(frame[kPointZ]),
+        call::math_polar_offset16(load<uint32_t>(record + kRecordHeading), point.x, point.z,
                         load<float>(player + kPlayerX), load<float>(player + kPlayerZ), radius);
     };
     point_around_player(load<float>(record + kRecordRadius));
-    store<uint32_t>(record + kRecordPointX, load<uint32_t>(frame[kPointX]));
-    store<uint32_t>(record + kRecordPointZ, load<uint32_t>(frame[kPointZ]));
+    store<float>(record + kRecordPointX, point.x);
+    store<float>(record + kRecordPointZ, point.z);
     point_around_player(load<float>(entry + kEntryReach));
-    store<uint32_t>(entry + kEntryX, load<uint32_t>(frame[kPointX]));
-    store<uint32_t>(entry + kEntryZ, load<uint32_t>(frame[kPointZ]));
+    store<float>(entry + kEntryX, point.x);
+    store<float>(entry + kEntryZ, point.z);
 }
 
 }  // namespace vs2::game::player

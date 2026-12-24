@@ -95,9 +95,9 @@ int32_t action_decider_first(uint32_t slot, uint32_t player, ContextPointer cont
         const int32_t steps = call::ai_steps_until_entry(slot, player);
         frames = op_ftrc(static_cast<float>(steps) + kTrackLead);
     }
-    if (static_cast<uint32_t>(call::match_track_point(load<uint32_t>(ctx + kContextWorld), frames, trackPoint)) == 0)
+    if (static_cast<uint32_t>(call::match_track_point(load<uint32_t>(ctx + kContextWorld), frames, guest_ref<PointXZ>(trackPoint))) == 0)
         return give_up();
-    call::ai_copy_context_point(contextPoint, slot, player);
+    call::ai_copy_context_point(guest_ref<PointXZ>(contextPoint), slot, player);
 
     // The ball point seen from the context point and from the team partner (by the player's byte +15).
     store<float>(ballDirection + kDirectionX, load<float>(trackPoint) - load<float>(contextPoint));

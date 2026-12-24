@@ -288,7 +288,6 @@ int32_t pipeline_choose_side(uint32_t slot, uint32_t player, uint32_t object, ui
     constexpr float kNegativeZero = -0.0f;          // the original adds it to both components
     constexpr uint32_t kQuarterTurn = 16384;
     const uint32_t ctx = context.address;
-    GuestFrame frame(72);   // r8, r10-r13, fr13-fr15, pr and 36 bytes of locals (the tracked point at +28)
 
     const auto angle_to = [&](float dx, float dz) {
         return static_cast<uint32_t>(call::math_atan2_fixed(dx, dz)) & 0xFFFF;
@@ -343,14 +342,14 @@ int32_t pipeline_choose_side(uint32_t slot, uint32_t player, uint32_t object, ui
             const float extra = load<float>(player + kPlayerExtra);
             const float time = static_cast<float>(static_cast<int32_t>(load<uint16_t>(record + kRecordTime)));
             const int32_t rest = call::ratio_round_up(time - load<float>(player + kPlayerDistance), extra);
-            const uint32_t point = frame[28];
+            PointXZ point;
             call::match_track_point(load<uint32_t>(ctx + kContextWorld), static_cast<uint32_t>(lead + rest), point);
 
             const uint32_t offset = load<uint32_t>(load<uint32_t>(slot + kSlotEntry) + kEntryHeadingOffset);
             const uint32_t heading =
                 (load<uint32_t>(player + kPlayerHeading) + (mirrored(player) ? 0u - offset : offset)) & 0xFFFF;
-            const float dx = load<float>(point) - load<float>(player + kPlayerX);
-            const float dz = load<float>(point + 4) - load<float>(player + kPlayerZ);
+            const float dx = point.x - load<float>(player + kPlayerX);
+            const float dz = point.z - load<float>(player + kPlayerZ);
             // The original compares the constant -1 it stores as the point's height with 0; the test always holds.
             ahead = signed16(angle_to(dx + kNegativeZero, dz + kNegativeZero) - heading) >= 0;
         }

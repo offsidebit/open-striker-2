@@ -42,10 +42,9 @@ constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144, kPlayerPreviousX = 1148, kP
 
 constexpr float kTinySquare = 0x1.ad7f28p-24f;   // 9.99999941e-08 (0x33D6BF94)
 
-// Frame: r8..r13, fr14, fr15 and pr pushed (36 bytes) and 76 bytes of locals; the part points are locals.
-constexpr uint32_t kFrameBytes = 36 + 76;
-constexpr uint32_t kPointB = 0;     // x, y, z of the second player's part
-constexpr uint32_t kPointA = 12;    // x, y, z of the first player's part
+struct Point {
+    float x = 0.0f, y = 0.0f, z = 0.0f;
+};
 
 // `mask |= 1 << bit` with the original's arithmetic shift (shad).
 void set_bit(uint32_t word, uint32_t bit) { store<uint32_t>(word, load<uint32_t>(word) | op_shad(1, bit)); }
@@ -57,12 +56,10 @@ uint32_t step_heading(ContextPointer /*context*/, uint32_t player) {
     return static_cast<uint32_t>(static_cast<int16_t>(call::math_atan2_fixed(dx, dz)));
 }
 
-// Distance between the two part points in the locals (dot product of the difference, w = 0).
-float points_apart(const GuestFrame& frame) {
+// Distance between two part points (dot product of the difference, w = 0).
+float distance(const Point& a, const Point& b) {
     using gfx::vector_unit::Vec4;
-    const Vec4 d{load<float>(frame[kPointA]) - load<float>(frame[kPointB]),
-                 load<float>(frame[kPointA + 4]) - load<float>(frame[kPointB + 4]),
-                 load<float>(frame[kPointA + 8]) - load<float>(frame[kPointB + 8]), 0.0f};
+    const Vec4 d{a.x - b.x, a.y - b.y, a.z - b.z, 0.0f};
     return std::sqrt(gfx::vector_unit::dot(d, d));
 }
 
@@ -73,37 +70,37 @@ void pair_prepare_heading_distances(uint32_t pair, ContextPointer context) {
     const uint32_t first = load<uint32_t>(pair + kPairPlayerA);
     const uint32_t second = load<uint32_t>(pair + kPairPlayerB);
     if (load<uint32_t>(first) == 0 || load<uint32_t>(second) == 0) return;
-    GuestFrame frame(kFrameBytes);
 
     const float apartZ = load<float>(first + kPlayerZ) - load<float>(second + kPlayerZ);
     const float apartX = load<float>(first + kPlayerX) - load<float>(second + kPlayerX);
     const float squared = apartZ * apartZ + apartX * apartX;
-    const float distance = kTinySquare > squared ? 0.0f : std::sqrt(squared);
-    if (distance > load<float>(kGroupRadius)) return;
+    const float playersApart = kTinySquare > squared ? 0.0f : std::sqrt(squared);
+    if (playersApart > load<float>(kGroupRadius)) return;
 
     const uint32_t headingA = step_heading(context, first);
     const uint32_t headingB = step_heading(context, second);
 
-    // ai_pair_midpoint3 of `player`'s `part` into the point at `point`.
-    const auto part_point = [&](uint32_t player, uint32_t part, uint32_t point) {
-        return call::ai_pair_midpoint3(player, part, guest_ref<float>(frame[point]), guest_ref<float>(frame[point + 4]), guest_ref<float>(frame[point + 8])) != 0;
+    // The last point looked up of each player; the group tests after a part loop see that loop's last part.
+    Point pointA, pointB;
+    const auto part_point = [](uint32_t player, uint32_t part, Point& point) {
+        return call::ai_pair_midpoint3(player, part, point.x, point.y, point.z) != 0;
     };
 
     for (int32_t groupA = 0; groupA < kGroupCount; ++groupA) {
-        if (!part_point(first, load<uint32_t>(kGroupPart + 4 * groupA), kPointA)) continue;
+        if (!part_point(first, load<uint32_t>(kGroupPart + 4 * groupA), pointA)) continue;
         const float radiusA = load<float>(kGroupRadius + 4 * groupA);
         for (int32_t groupB = 0; groupB < kGroupCount; ++groupB) {
-            if (!part_point(second, load<uint32_t>(kGroupPart + 4 * groupB), kPointB)) continue;
-            if (points_apart(frame) > load<float>(kGroupRadius + 4 * groupB) + radiusA) continue;
+            if (!part_point(second, load<uint32_t>(kGroupPart + 4 * groupB), pointB)) continue;
+            if (distance(pointA, pointB) > load<float>(kGroupRadius + 4 * groupB) + radiusA) continue;
 
             for (int32_t partA = load<int32_t>(kGroupFirstPart + 4 * groupA);
                  !(partA > load<int32_t>(kGroupLastPart + 4 * groupA)); ++partA) {
-                if (!part_point(first, partA, kPointA)) continue;
+                if (!part_point(first, partA, pointA)) continue;
                 const float partRadiusA = load<float>(kPartRadius + 4 * partA);
                 for (int32_t partB = load<int32_t>(kGroupFirstPart + 4 * groupB);
                      !(partB > load<int32_t>(kGroupLastPart + 4 * groupB)); ++partB) {
-                    if (!part_point(second, partB, kPointB)) continue;
-                    const float apart = points_apart(frame);
+                    if (!part_point(second, partB, pointB)) continue;
+                    const float apart = distance(pointA, pointB);
                     if (!(load<float>(kPartRadius + 4 * partB) + partRadiusA > apart)) continue;
 
                     // The slots may collide; the parts touch. Each slot word is re-read, as in the original.

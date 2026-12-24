@@ -75,12 +75,6 @@ int32_t kind4_target_search(uint32_t record, uint32_t player, uint32_t pass, uin
     const uint32_t ctx = context.address;
     const uint32_t passIndex = pass & 0xFF;
     const uint32_t passEntry = kPassTable + kPassEntrySize * passIndex;
-    // Six saved registers, fr15, the return address and 36 bytes of locals:
-    //   +0 the out pointer, later the reach side (1 within the profile's reach, else -1);
-    //   +4 the player's context point (x, z), +12 the aim point (x, z), +20 their difference (x, z, then -1.0).
-    GuestFrame frame(68);
-    constexpr uint32_t kSlot = 0, kOwn = 4, kAim = 12, kDelta = 20;
-    store<uint32_t>(frame[kSlot], outTurn);
     const uint32_t profile = load<uint32_t>(player + kPlayerProfile);
 
     if (load<uint32_t>(load<uint32_t>(ctx + kContextMatch) + kMatchBusy) != 0) return 0;
@@ -99,62 +93,36 @@ int32_t kind4_target_search(uint32_t record, uint32_t player, uint32_t pass, uin
         trackOffset = passIndex == 2 ? 10 : 15;
     }
 
-    call::ai_copy_context_point(frame[kOwn], profile + kProfileKey, player);
+    PointXZ own, aim;   // the player's context point, and the point he aims at
+    call::ai_copy_context_point(own, profile + kProfileKey, player);
     const int32_t steps = call::ai_steps_until_entry(record, player);
     const uint32_t world = load<uint32_t>(ctx + kContextWorld);
-    if (call::match_track_point(world, static_cast<uint32_t>(steps) + trackOffset, frame[kAim]) == 0) {
-        store<float>(frame[kAim],
-                     load<float>(load<uint32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldBall) + kBallX));
-        store<float>(frame[kAim + 4],
-                     load<float>(load<uint32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldBall) + kBallZ));
+    if (call::match_track_point(world, static_cast<uint32_t>(steps) + trackOffset, aim) == 0) {
+        const uint32_t ballRecord = load<uint32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldBall);
+        aim = {load<float>(ballRecord + kBallX), load<float>(ballRecord + kBallZ)};
     }
-    store<float>(frame[kDelta], load<float>(frame[kAim]) - load<float>(frame[kOwn]));
-    store<float>(frame[kDelta + 4], load<float>(frame[kAim + 4]) - load<float>(frame[kOwn + 4]));
-    store<float>(frame[kDelta + 8], -1.0f);
-
-    // The original tests the -1.0 it just stored before each use of the difference; the other branches read the
-    // word after the locals (never written here: whatever the stack held) and the -1.0 itself.
-    uint32_t heading;
-    if (0.0f > load<float>(frame[kDelta + 8])) {
-        const float dz = load<float>(frame[kDelta + 4]) + kNegativeZero;
-        const float dx = load<float>(frame[kDelta]) + kNegativeZero;
-        heading = static_cast<uint16_t>(static_cast<int16_t>(call::math_atan2_fixed(dx, dz)));
-    } else {
-        heading = load<uint32_t>(frame[32]);
-    }
+    const float deltaX = aim.x - own.x, deltaZ = aim.z - own.z;
+    const uint32_t heading = static_cast<uint16_t>(
+        static_cast<int16_t>(call::math_atan2_fixed(deltaX + kNegativeZero, deltaZ + kNegativeZero)));
     const uint32_t reversed = (heading + kHalfTurn) & 0xFFFF;
-    store<int32_t>(load<uint32_t>(frame[kSlot]),
-                   static_cast<int16_t>(heading - load<uint32_t>(record + kRecordHeading)));
+    store<int32_t>(outTurn, static_cast<int16_t>(heading - load<uint32_t>(record + kRecordHeading)));
     const uint32_t ball = load<uint32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldBall);
     const int32_t ballTurn = static_cast<int16_t>(reversed - static_cast<uint32_t>(load<int16_t>(ball + kBallHeading)));
-    const int32_t aimTurn = load<int32_t>(load<uint32_t>(frame[kSlot]));
+    const int32_t aimTurn = load<int32_t>(outTurn);
     if (magnitude16(ballTurn) + magnitude16(aimTurn) >= kTurnBudget) return 0;
 
     const uint32_t activeIndex = load<uint32_t>(load<uint32_t>(ctx + kContextMatch) + kMatchActive);
     const uint32_t target = load<uint32_t>(ctx + kContextPlayers + 4 * activeIndex);
     const uint32_t targetProfile = load<uint32_t>(target + kPlayerProfile);
 
-    float distance;
-    if (0.0f > load<float>(frame[kDelta + 8])) {
-        const float dz = load<float>(frame[kDelta + 4]);
-        const float dzSquare = dz * dz;
-        const float dx = load<float>(frame[kDelta]);
-        if (kTinySquare > dx * dx + dzSquare) {
-            distance = 0.0f;
-        } else {
-            const float dz2 = load<float>(frame[kDelta + 4]);
-            const float dzSquare2 = dz2 * dz2;
-            const float dx2 = load<float>(frame[kDelta]);
-            distance = std::sqrt(dx2 * dx2 + dzSquare2);
-        }
-    } else {
-        distance = load<float>(frame[kDelta + 8]);
-    }
-    store<int32_t>(frame[kSlot], 0.0f > distance - load<float>(profile + kProfileReach) ? 1 : -1);
+    const float dzSquare = deltaZ * deltaZ;
+    const float squared = deltaX * deltaX + dzSquare;
+    const float distance = kTinySquare > squared ? 0.0f : std::sqrt(squared);
+    const bool withinReach = 0.0f > distance - load<float>(profile + kProfileReach);
 
     // The reach limit of the side the distance falls on.
     const auto within_reach_limit = [&] {
-        const uint32_t limit = load<int32_t>(frame[kSlot]) > 0 ? kPassReachFar : kPassReachNear;
+        const uint32_t limit = withinReach ? kPassReachFar : kPassReachNear;
         return load<float>(passEntry + limit) > distance ? 1 : 0;
     };
     if (load<int8_t>(passEntry + kPassMode) == 0) return within_reach_limit();
@@ -164,17 +132,17 @@ int32_t kind4_target_search(uint32_t record, uint32_t player, uint32_t pass, uin
     }
     if (load<uint8_t>(passEntry + kPassMode) != 1) return 0;
 
-    const int32_t tactic = call::ai_project_action_points(profile, target, 1u, frame[kAim], frame[kOwn]);
+    const int32_t tactic = call::ai_project_action_points(profile, target, 1u, aim, own);
     if (tactic == 1) {
         // The tactical update rewrote both points. Their squared distance is compared with the pass's two radii;
         // the facing gap of the two players decides which comparison counts when the first does not settle it.
         const float distanceSquare =
-            gfx::vector_unit::planar_length_squared(load<float>(frame[kAim]) - load<float>(frame[kOwn]),
-                                                    load<float>(frame[kAim + 4]) - load<float>(frame[kOwn + 4]));
+            gfx::vector_unit::planar_length_squared(aim.x - own.x,
+                                                    aim.z - own.z);
         const int32_t facingGap =
             static_cast<int16_t>(load<uint32_t>(target + kPlayerFacing) - load<uint32_t>(player + kPlayerFacing));
-        const float dz = load<float>(frame[kOwn + 4]) - load<float>(frame[kAim + 4]);
-        const float dx = load<float>(frame[kOwn]) - load<float>(frame[kAim]);
+        const float dz = own.z - aim.z;
+        const float dx = own.x - aim.x;
         const int32_t turn = turn_from(call::math_atan2_fixed(dx, dz), load<uint32_t>(player + kPlayerFacing));
         if (magnitude16(turn) > kQuarterTurn) return 0;
         const auto square_b = [&] {

@@ -104,7 +104,7 @@ int32_t step_turn_to_point(uint32_t record, uint32_t player, ContextPointer cont
         const float stepLength = static_cast<float>(static_cast<int32_t>(load<uint16_t>(step)));
         const float remaining = stepLength - load<float>(record + kRecordStepTime);
         const uint32_t ahead = static_cast<uint32_t>(call::ratio_round_up(remaining, load<float>(record + kRecordStepRate)));
-        call::match_track_point(load<uint32_t>(ctx + kContextWorld), ahead, frame[kPoint]);
+        call::match_track_point(load<uint32_t>(ctx + kContextWorld), ahead, guest_ref<PointXZ>(frame[kPoint]));
     } else {
         return 0;
     }
@@ -130,7 +130,7 @@ int32_t step_turn_to_point(uint32_t record, uint32_t player, ContextPointer cont
     // The original leaves the player's z in the first float argument register; the action pipeline's callees read
     // whatever is there when the bearing is not computed below.
     set_last_float(playerZ);
-    call::vec_rotate2_angle(frame[kTurned], frame[kAnchor], facing);
+    call::vec_rotate2_angle(guest_ref<PointXZ>(frame[kTurned]), guest_ref<PointXZ>(frame[kAnchor]), facing);
     call::vec_add2(frame[kAnchorPoint], frame[kPosition], frame[kTurned]);
     store<float>(frame[kOffset], load<float>(frame[kPoint]) - load<float>(frame[kAnchorPoint]));
     store<float>(frame[kOffset + 4], load<float>(frame[kPoint + 4]) - load<float>(frame[kAnchorPoint + 4]));

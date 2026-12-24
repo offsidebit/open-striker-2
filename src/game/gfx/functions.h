@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/sprite_info.h"
 
 // anim_pose.cpp
 namespace vs2::game::gfx {
@@ -995,7 +996,7 @@ inline constexpr GameFunction<0x0C0E137E, game::gfx::player_load_slot_anim_sets>
 
 // sprite_draw.cpp
 namespace vs2::game::gfx {
-int32_t draw_sprite(uint32_t spriteAddress);
+int32_t draw_sprite(SpriteInfo& sprite);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C02C858, game::gfx::draw_sprite> gfx_draw_sprite{};
@@ -1047,7 +1048,7 @@ inline constexpr GameFunction<0x0C122D4E, game::gfx::sprite_layer_free_in_rect> 
 
 // sprite_quad.cpp
 namespace vs2::game::gfx {
-void sprite_quad_corners(uint32_t sprite, uint32_t xs, uint32_t ys, float scaleX, float scaleY, float sine,
+void sprite_quad_corners(SpriteInfo& sprite, CornerValues& xs, CornerValues& ys, float scaleX, float scaleY, float sine,
                          float cosine);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {

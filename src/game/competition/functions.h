@@ -7,6 +7,13 @@
 
 // bracket_draw.cpp
 namespace vs2::game::competition {
+// A team of a match: who plays it ('p' = nobody at a pad) and its code.
+struct TeamCell {
+    int8_t mark = 0;
+    int8_t team = 0;
+};
+}  // namespace vs2::game::competition
+namespace vs2::game::competition {
 void draw_bracket(uint32_t record, uint32_t cells, int32_t count, ContextPointer context);
 }  // namespace vs2::game::competition
 namespace vs2::game::call {
@@ -149,7 +156,7 @@ inline constexpr GameFunction<0x0C085E68, game::competition::match_intro_screen_
 
 // match_side_setup.cpp
 namespace vs2::game::competition {
-void match_set_up_sides(uint32_t firstCell, uint32_t secondCell, uint32_t swapFlag, uint32_t mode,
+void match_set_up_sides(TeamCell& firstCell, TeamCell& secondCell, uint32_t swapFlag, uint32_t mode,
                         ContextPointer context);
 }  // namespace vs2::game::competition
 namespace vs2::game::call {
@@ -256,10 +263,10 @@ inline constexpr GameFunction<0x0C083B40, game::competition::session_pack> sessi
 
 // slot_pairs.cpp
 namespace vs2::game::competition {
-void assign_match_sides(uint32_t firstCell, uint32_t secondCell, ContextPointer context);
+void assign_match_sides(TeamCell& firstCell, TeamCell& secondCell, ContextPointer context);
 void start_slot_pairs(uint32_t entry, ContextPointer context);
-void read_slot_pairs(uint32_t record, uint32_t first, uint32_t second);
-void read_slot_pairs_alt(uint32_t record, uint32_t first, uint32_t second);
+void read_slot_pairs(uint32_t record, TeamCell& first, TeamCell& second);
+void read_slot_pairs_alt(uint32_t record, TeamCell& first, TeamCell& second);
 void play_unattended_rounds(uint32_t record, ContextPointer context);
 void start_round_match(uint32_t record, ContextPointer context);
 }  // namespace vs2::game::competition

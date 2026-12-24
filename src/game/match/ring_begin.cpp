@@ -111,21 +111,14 @@ void begin_at_point(uint32_t ring, float x, float y, float z) {
 // (match_event_clear(ring, the source's slot byte +12)) and sets byte +45 of `player`. Each point is copied into
 // the frame first (vec_copy_xyz_0x30), as the original does.
 void match_restart_ring_at_midpoint(uint32_t player, uint32_t source, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 36;   // r13, pr, the two points and the saved player
     constexpr uint32_t kBoneMatrices = 1920, kBoneMatrixBytes = 64, kFirstBone = 18, kSecondBone = 19;
     constexpr uint32_t kContextRing = 4, kSourceSlot = 12, kPlayerRestarted = 45;
     constexpr float kHalf = 0.5f;
-    GuestFrame frame(kFrameBytes);
-    const uint32_t first = frame[0], second = frame[12];   // x, y, z each
-    call::vec_copy_xyz_0x30(source + kBoneMatrices + kSecondBone * kBoneMatrixBytes, first, first + 4, first + 8);
-    call::vec_copy_xyz_0x30(source + kBoneMatrices + kFirstBone * kBoneMatrixBytes, second, second + 4, second + 8);
-    for (uint32_t axis = 0; axis < 3; ++axis) {
-        const uint32_t middle = first + 4 * axis;
-        store<float>(middle, (load<float>(middle) + load<float>(second + 4 * axis)) * kHalf);
-    }
-    call::match_ring_begin_at_point(load<uint32_t>(context.address + kContextRing), load<float>(first),
-                                    load<float>(first + 4),
-              load<float>(first + 8));
+    float x1 = 0.0f, y1 = 0.0f, z1 = 0.0f, x2 = 0.0f, y2 = 0.0f, z2 = 0.0f;
+    call::vec_copy_xyz_0x30(source + kBoneMatrices + kSecondBone * kBoneMatrixBytes, x1, y1, z1);
+    call::vec_copy_xyz_0x30(source + kBoneMatrices + kFirstBone * kBoneMatrixBytes, x2, y2, z2);
+    call::match_ring_begin_at_point(load<uint32_t>(context.address + kContextRing), (x1 + x2) * kHalf,
+                                    (y1 + y2) * kHalf, (z1 + z2) * kHalf);
     call::match_event_clear(load<uint32_t>(context.address + kContextRing), load<int8_t>(source + kSourceSlot));
     store<uint8_t>(player + kPlayerRestarted, 1);
 }

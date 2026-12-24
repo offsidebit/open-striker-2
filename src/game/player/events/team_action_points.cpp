@@ -66,12 +66,6 @@ constexpr float kQuarterTurnF = 0x1.fffffep+13f;  // 16383.999 (0x467FFFFF)
 constexpr float kNearAtSide = 40.0f;
 constexpr float kSpreadDivisor = 12.0f;
 
-constexpr uint32_t kFrameBytes = 68;              // r8..r13, fr12..fr15, pr and 24 bytes of locals
-constexpr uint32_t kLocalSideX = 0, kLocalSideZ = 4;      // out point of the side offsets
-constexpr uint32_t kLocalPointX = 8, kLocalPointZ = 12;   // out point of the taker's offsets
-constexpr uint32_t kLocalPose = 16;               // out word of player_classify_pose_flags
-constexpr uint32_t kLocalTurn = 20;
-
 uint32_t number_offset(uint32_t player) {
     return static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerNumber)));
 }
@@ -126,7 +120,7 @@ void wait_in_front_of_goal(ContextPointer context, uint32_t ai, uint32_t team) {
 // The designated player (+340): when the target point is close enough to the goal for its angle off the goal line,
 // it goes 5 units to one side of the point (which side from the pose flags, or the post for the point's z), then
 // 5 units back along the goal's direction; otherwise it plays the point itself and the designation is cleared.
-void designated_player(const GuestFrame& frame, ContextPointer /*context*/, uint32_t action, uint32_t player, uint32_t ai,
+void designated_player(uint32_t action, uint32_t player, uint32_t ai,
                        uint32_t team) {
     const float goalX = load<float>(team + kTeamAttack) * kHalfPitchLength;
     // The original adds 0 to -z and -0 to z (bit-exact no-ops except for the sign of a zero).
@@ -136,17 +130,11 @@ void designated_player(const GuestFrame& frame, ContextPointer /*context*/, uint
 
     const float dz = load<float>(action + kActionPointZ) + -0.0f;
     const float dx = load<float>(action + kActionPointX) - load<float>(team + kTeamAttack) * kHalfPitchLength;
-    float distance;
-    if (kTinySquare > dx * dx + dz * dz) {
-        distance = 0.0f;
-    } else {
-        store<float>(frame[0] - 4, dx);   // the original spills dx below its frame while summing the squares
-        distance = std::sqrt(dx * dx + dz * dz);
-    }
+    const float squared = dx * dx + dz * dz;
+    const float distance = kTinySquare > squared ? 0.0f : std::sqrt(squared);
 
     const int32_t lineAngle = static_cast<int32_t>(op_ftrc(-(load<float>(team + kTeamAttack) * kQuarterTurnF)));
     const int32_t turn = static_cast<int16_t>(static_cast<uint32_t>(lineAngle) - toGoal);
-    store<uint32_t>(frame[kLocalTurn], static_cast<uint32_t>(turn));
     const uint32_t turnSize = static_cast<uint16_t>(turn < 0 ? -turn : turn);
     const float reach = call::math_lerp_frac16(turnSize, kNearAtSide, 0.0f);
     if (!(reach > distance)) {
@@ -156,9 +144,10 @@ void designated_player(const GuestFrame& frame, ContextPointer /*context*/, uint
     }
 
     float side;
+    uint32_t poseWord = 0;
     const uint32_t teamIndex = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(action + kActionTeam)));
-    if (static_cast<int8_t>(call::player_classify_pose_flags(teamIndex, guest_ref<uint32_t>(frame[kLocalPose]))) != 0) {
-        const uint32_t pose = static_cast<uint16_t>(load<uint32_t>(frame[kLocalPose]));
+    if (static_cast<int8_t>(call::player_classify_pose_flags(teamIndex, poseWord)) != 0) {
+        const uint32_t pose = static_cast<uint16_t>(poseWord);
         const bool facingBack = static_cast<int32_t>(pose) > static_cast<int32_t>(kQuarterTurn) &&
                                 !(static_cast<int32_t>(pose) >= static_cast<int32_t>(kThreeQuarterTurn));
         const bool firstTeam = load<int8_t>(action + kActionTeam) == 0;
@@ -168,12 +157,13 @@ void designated_player(const GuestFrame& frame, ContextPointer /*context*/, uint
         side = load<int8_t>(team + sideByte) == 0 ? 1.0f : -1.0f;
     }
     const uint32_t sideAngle = static_cast<uint16_t>(op_ftrc(side * kQuarterTurnF) + toGoal);
-    call::math_polar_offset16(sideAngle, guest_ref<float>(frame[kLocalSideX]), guest_ref<float>(frame[kLocalSideZ]),
+    PointXZ point;
+    call::math_polar_offset16(sideAngle, point.x, point.z,
                     load<float>(action + kActionPointX), load<float>(action + kActionPointZ), kSideDistance);
-    call::math_polar_offset16(static_cast<uint32_t>(static_cast<uint16_t>(toGoal + kHalfTurn)), guest_ref<float>(frame[kLocalSideX]),
-                    guest_ref<float>(frame[kLocalSideZ]), load<float>(frame[kLocalSideX]), load<float>(frame[kLocalSideZ]),
+    call::math_polar_offset16(static_cast<uint32_t>(static_cast<uint16_t>(toGoal + kHalfTurn)), point.x,
+                    point.z, point.x, point.z,
                     kSideDistance);
-    set_direct_and_held(ai, load<float>(frame[kLocalSideX]), load<float>(frame[kLocalSideZ]));
+    set_direct_and_held(ai, point.x, point.z);
 }
 
 // A busy player of the other team: mode 1 rolls the slot state (2, 3 or 1 from a random 0..spread/12+0.5,
@@ -211,7 +201,6 @@ void other_team_busy(uint32_t action, uint32_t player) {
 // Players of the other team get their slot state cleared; an idle one gets a step target and its controller is
 // put in the idle slot and stepped, a busy one goes through other_team_busy.
 void action_assign_points(uint32_t action, uint32_t player, ContextPointer context) {
-    const GuestFrame frame(kFrameBytes);
     const MatchContext ctx(context);
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     const int32_t teamIndex = load<int8_t>(player + kPlayerTeam);
@@ -235,17 +224,18 @@ void action_assign_points(uint32_t action, uint32_t player, ContextPointer conte
     const uint32_t actionTeam = ctx.team(load<uint8_t>(action + kActionTeam));
     const uint32_t slot = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerSlot)));
     if (load<uint32_t>(actionTeam + kTeamFirstTaker) == slot) {
+        PointXZ point;
         const auto along = [&](float radius) {
             call::math_polar_offset16(static_cast<uint32_t>(load<uint16_t>(action + kActionDirection)),
-                            guest_ref<float>(frame[kLocalPointX]), guest_ref<float>(frame[kLocalPointZ]), load<float>(action + kActionSpotX),
+                            point.x, point.z, load<float>(action + kActionSpotX),
                             load<float>(action + kActionSpotZ), radius);
         };
         along(load<float>(action + kActionDistance));
-        store<float>(ai + kDirectX, load<float>(frame[kLocalPointX]));
-        store<float>(ai + kDirectZ, load<float>(frame[kLocalPointZ]));
+        store<float>(ai + kDirectX, point.x);
+        store<float>(ai + kDirectZ, point.z);
         along(kHeldDistance);
-        store<float>(ai + kHeldX, load<float>(frame[kLocalPointX]));
-        store<float>(ai + kHeldZ, load<float>(frame[kLocalPointZ]));
+        store<float>(ai + kHeldX, point.x);
+        store<float>(ai + kHeldZ, point.z);
         return;
     }
 
@@ -254,7 +244,7 @@ void action_assign_points(uint32_t action, uint32_t player, ContextPointer conte
         return;
     }
     if (load<int8_t>(action + kActionDesignated) == load<int8_t>(player + kPlayerSlot)) {
-        designated_player(frame, context, action, player, ai, team);
+        designated_player(action, player, ai, team);
         return;
     }
     play_or_step(action, player, team);

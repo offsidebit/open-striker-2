@@ -149,8 +149,6 @@ uint32_t choose_action_row(uint32_t record, uint32_t owner, uint32_t source, uin
 //  * 5 - with the tracked point getting closer and its heading more than about 0.44 turn off the reference angle,
 //    33 when the track entry 30 ahead exists and lies more than its distance minus 2 from the reference point.
 int32_t player_default_action(uint32_t player, ContextPointer context) {
-    constexpr uint32_t kSavedBytes = 40;  // two registers, fr13, fr14, pr and 20 bytes of locals
-    constexpr uint32_t kLocalTrackPoint = 12;  // two floats: x, z
     constexpr int32_t kActionPlain = 2;
     constexpr uint32_t kPlayerOwner = 3328;  // pointer: the player's AI state record
     constexpr uint32_t kPlayerTeamPosition = 13;  // s8: index within the team, 0 for its first player
@@ -170,7 +168,6 @@ int32_t player_default_action(uint32_t player, ContextPointer context) {
     const float kCoincidentSquared = float_from_bits(0x33D6BF94);  // 1e-7
     constexpr float kReferenceHigh = 0x1.638e36p+3f;  // 11.1111097 (0x4131C71B)
 
-    const GuestFrame frame(kSavedBytes);
     const MatchContext ctx(context);
     const uint32_t owner = load<uint32_t>(player + kPlayerOwner);
     const auto target_distance = [&] { return load<float>(owner + kOwnerTargetDistance); };
@@ -225,12 +222,13 @@ int32_t player_default_action(uint32_t player, ContextPointer context) {
             if (!(angle_gap(load<int16_t>(reference() + 6), load<int16_t>(owner + kOwnerTrackedHeading)) > kWideGap)) {
                 return kActionPlain;
             }
-            if (call::match_track_point(ctx.world(), kTrackAhead, frame[kLocalTrackPoint]) == 0) {
+            PointXZ ahead;
+            if (call::match_track_point(ctx.world(), kTrackAhead, ahead) == 0) {
                 return kActionPlain;
             }
             const uint32_t ref = reference();
-            const float dx = load<float>(ref + 8) - load<float>(frame[kLocalTrackPoint]);
-            const float dz = load<float>(ref + 16) - load<float>(frame[kLocalTrackPoint + 4]);
+            const float dx = load<float>(ref + 8) - ahead.x;
+            const float dz = load<float>(ref + 16) - ahead.z;
             const float dzSquared = dz * dz;
             const float squared = dx * dx + dzSquared;
             const float distance = kCoincidentSquared > squared ? 0.0f : std::sqrt(squared);

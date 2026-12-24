@@ -2,7 +2,6 @@
 // is pushed for every player of the side, the clock phases 12 and 23 push code 20, the control state pushes codes 18
 // and 17 for the marked players, and the team step runs the team updates and pushes the role codes 3, 10 and 2.
 #include <cstdint>
-#include <optional>
 
 #include "abi.h"
 #include "guest.h"
@@ -134,9 +133,6 @@ void push_clock_codes(uint32_t side, ContextPointer context) {
     const uint32_t clock = context_word(context, kCtxClockRecord);
     const int16_t phase = load<int16_t>(clock + kClockPhase);
     const uint32_t team = ctx.team(static_cast<int32_t>(side & 0xFF));
-    // r9..r13, pr and 8 bytes of locals.
-    std::optional<GuestFrame> frame;
-    frame.emplace(32);
     if (phase == 12) {
         if (!(static_cast<int32_t>(load<uint16_t>(kFrameCounter)) > static_cast<int32_t>(kFrameWindow))) return;
         for (int32_t number = load<int32_t>(team + kTeamFirst); number <= load<int32_t>(team + kTeamLast); ++number) {
@@ -162,7 +158,6 @@ void push_clock_codes(uint32_t side, ContextPointer context) {
     const uint32_t keyWord = load<uint32_t>(ctx.team(load<int8_t>(team + kTeamOther)) + kTeamKeyWord);
     const uint8_t state = load<uint8_t>(context_word(context, kCtxControlRecord) + kControlState);
     if (state == 3) {
-        frame.reset();
         call::player_event_queue_push_ex.tail(keyPlayer, 18, keyWord);
         return;
     }
@@ -170,24 +165,19 @@ void push_clock_codes(uint32_t side, ContextPointer context) {
         call::player_event_queue_push_ex(keyPlayer, 18, keyWord);
         uint32_t control = context_word(context, kCtxControlRecord);
         if (load<int8_t>(control + kControlFirst) != kNone) {
-            store<uint32_t>((*frame)[0], control);
             const int32_t marker = load<int8_t>(control + kControlMarker);
             call::player_event_queue_push_ex(
-                static_cast<int32_t>(load<int8_t>(load<uint32_t>((*frame)[0]) + kControlFirst)), 18, marker);
+                static_cast<int32_t>(load<int8_t>(control + kControlFirst)), 18, marker);
         }
         control = context_word(context, kCtxControlRecord);
         const int8_t second = load<int8_t>(control + kControlSecond);
         if (second == kNone) return;
         if (load<int8_t>(control + kControlFirst) == second) return;
         control = context_word(context, kCtxControlRecord);
-        store<uint32_t>((*frame)[4], control);
         const int8_t player = load<int8_t>(control + kControlSecond);
-        store<int8_t>((*frame)[0], player);
         const uint32_t ai = ai_of(ctx, player);
         const float x = load<float>(ai + kAiPointX), z = load<float>(ai + kAiPointZ);
-        const int32_t number = load<int8_t>((*frame)[0]);
-        frame.reset();
-        call::player_event_queue_push_rev.tail(number, 17, x, z);
+        call::player_event_queue_push_rev.tail(int32_t{player}, 17, x, z);
         return;
     }
     if (state == 4) {
@@ -216,8 +206,6 @@ void push_clock_codes(uint32_t side, ContextPointer context) {
 //    with no code yet, it gets code 2 with its mark.
 void team_event_step(uint32_t side, ContextPointer context) {
     const MatchContext ctx(context);
-    // r8..r13, pr and 12 bytes of locals: a word (cursor, then index) and the two remembered role players.
-    const GuestFrame frame(40);
     const uint32_t team = ctx.team(static_cast<int32_t>(side & 0xFF));
     const int16_t phase = load<int16_t>(context_word(context, kCtxClockRecord) + kClockPhase);
     const uint32_t roles = context_word(context, kCtxRoles);
@@ -251,25 +239,23 @@ void team_event_step(uint32_t side, ContextPointer context) {
             call::player_event_queue_push(load<uint32_t>(team + kTeamMarked), 3);
     }
 
-    const uint32_t remembered = frame[4];
-    store<uint32_t>(frame[0], team + kTeamRoleWords);
-    for (uint32_t offset = 0; offset < 8; offset += 4) {
+    int32_t remembered[2];   // role players busy with another code
+    for (uint32_t role = 0; role < 2; ++role) {
+        const uint32_t offset = 4 * role;
         loop_back_edge(0x0C102FA0);
-        store<int32_t>(remembered + offset, kNone);
+        remembered[role] = kNone;
         const int32_t player = load<int32_t>(team + kTeamRolePlayers + offset);
         if (player != kNone) {
             const uint8_t event = load<uint8_t>(ai_of(ctx, player) + kAiEventCode);
             if (event == 0)
-                call::player_event_queue_push_ex(player, 10, load<uint32_t>(load<uint32_t>(frame[0])));
+                call::player_event_queue_push_ex(player, 10, load<uint32_t>(team + kTeamRoleWords + offset));
             else if (event != 10)
-                store<int32_t>(remembered + offset, player);
+                remembered[role] = player;
         }
-        store<uint32_t>(frame[0], load<uint32_t>(frame[0]) + 4);
     }
 
     call::team_build_support_chain(roles, side);
 
-    // The index lives in the frame word; it is stored before every test, the last one (3) included.
     const auto mark_player = [&](uint32_t slot) {
         const int32_t player = load<int32_t>(roles + 8 + slot);
         if (player == kNone) return;
@@ -278,7 +264,7 @@ void team_event_step(uint32_t side, ContextPointer context) {
         if (event != 0 && event != 10) return;
         for (uint32_t role = 0; role < 2; ++role) {
             loop_back_edge(0x0C10303C);
-            if (load<int32_t>(remembered + 4 * role) == load<int32_t>(roles + 20 + slot)) {
+            if (remembered[role] == load<int32_t>(roles + 20 + slot)) {
                 store<int32_t>(team + kTeamRolePlayers + 4 * role, player);
                 call::player_event_queue_push_ex(player, 10, load<uint32_t>(team + kTeamRoleWords + 4 * role));
                 return;
@@ -286,11 +272,9 @@ void team_event_step(uint32_t side, ContextPointer context) {
         }
         if (event == 0) call::player_event_queue_push_ex(player, 2, load<uint32_t>(roles + 20 + slot));
     };
-    for (int32_t index = 0;; index = load<int32_t>(frame[0]) + 1) {
-        store<int32_t>(frame[0], index);
-        if (index >= 3) break;
+    for (uint32_t index = 0; index < 3; ++index) {
         loop_back_edge(0x0C102FFE);
-        mark_player(4 * static_cast<uint32_t>(load<int32_t>(frame[0])));
+        mark_player(4 * index);
     }
 }
 

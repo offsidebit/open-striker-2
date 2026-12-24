@@ -455,7 +455,7 @@ inline constexpr GameFunction<0x0C084876, game::match::release_assets_and_switch
 // match_players.cpp
 namespace vs2::game::match {
 int32_t track_position(uint32_t track, uint32_t index, float& outputA, float& outputB);
-int32_t track_point(uint32_t track, uint32_t index, uint32_t output);
+int32_t track_point(uint32_t track, uint32_t index, PointXZ& output);
 int32_t position_outside_window(ContextPointer context, uint32_t world, uint32_t team);
 void add_score_situation(ContextPointer context, uint32_t team);
 void add_score_part(ContextPointer context, uint32_t team);

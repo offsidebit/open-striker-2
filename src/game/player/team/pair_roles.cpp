@@ -19,18 +19,6 @@ namespace {
 
 // Game routines called through the game's calling convention.
 
-// Saved r8..r13, fr15 and pr, plus 48 bytes of locals.
-constexpr uint32_t kFrameBytes = 6 * 4 + 4 + 4 + 48;
-constexpr uint32_t kLocalFirstSlot = 0;  // word: address of the pair's first entry
-constexpr uint32_t kLocalSecondSlot = 4;  // word: address of its second entry
-constexpr uint32_t kLocalWorldFlag = 8;  // word
-constexpr uint32_t kLocalCursor = 12;  // word: address of the current eligibility word
-constexpr uint32_t kLocalSide = 16;  // byte
-constexpr uint32_t kLocalOutput = 20;  // word
-constexpr uint32_t kLocalEligible = 24;  // two words: 1 when the member may take the ball
-constexpr uint32_t kLocalAi = 32;  // two words: the members' AI records
-constexpr uint32_t kLocalPair = 40;  // two words: the members (player records)
-
 constexpr uint32_t kCtxPlayers = 196;
 constexpr uint32_t kStateMode = 4, kStateHolder = 80, kStateSide = 192;  // words of the match state
 constexpr uint32_t kWorldFlag = 14680;  // s8
@@ -58,58 +46,46 @@ void team_assign_pair_roles(uint32_t output, uint32_t side, ContextPointer conte
     const auto player_at = [context](uint32_t index) {
         return load<uint32_t>(context.address + kCtxPlayers + 4 * index);
     };
-    const GuestFrame frame(kFrameBytes);
-    const auto member = [&frame](uint32_t k) { return load<uint32_t>(frame[kLocalPair + 4 * k]); };
+    uint32_t member[2];                 // the pair
+    bool eligible[2] = {false, false};  // whether each may take the ball
     const auto member_side = [&member](uint32_t k) {
-        return static_cast<int32_t>(load<int8_t>(member(k) + kPlayerSide));
+        return static_cast<int32_t>(load<int8_t>(member[k] + kPlayerSide));
     };
-    const auto eligible = [&frame](uint32_t k) { return load<uint32_t>(frame[kLocalEligible + 4 * k]); };
 
-    store<uint32_t>(frame[kLocalOutput], output);
-    store<uint8_t>(frame[kLocalSide], static_cast<uint8_t>(side));
-    store<uint32_t>(frame[kLocalWorldFlag],
-                    static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(ctx.world() + kWorldFlag))));
+    const uint32_t worldFlag =
+        static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(ctx.world() + kWorldFlag)));
     const uint32_t holder = player_at(load<uint32_t>(ctx.state() + kStateHolder));
     const float holderReach = load<float>(load<uint32_t>(holder + kPlayerAi) + kHolderReach);
-    const uint32_t team = ctx.team(load<uint8_t>(frame[kLocalSide]));
+    const uint32_t team = ctx.team(static_cast<uint8_t>(side));
 
-    store<uint32_t>(frame[kLocalFirstSlot], frame[kLocalPair]);
-    store<uint32_t>(frame[kLocalPair], player_at(load<uint32_t>(team + kTeamMarked)));
-    store<uint32_t>(frame[kLocalSecondSlot], frame[kLocalPair + 4]);
-    const uint32_t partner = static_cast<uint32_t>(call::player_choose_partner(member(0)));
-    store<uint32_t>(frame[kLocalPair + 4], player_at(partner));
+    member[0] = player_at(load<uint32_t>(team + kTeamMarked));
+    const uint32_t partner = static_cast<uint32_t>(call::player_choose_partner(member[0]));
+    member[1] = player_at(partner);
 
-    store<uint32_t>(frame[kLocalCursor], frame[kLocalEligible]);
     for (uint32_t k = 0; k < 2; ++k) {
-        store<uint32_t>(frame[kLocalAi + 4 * k], load<uint32_t>(member(k) + kPlayerAi));
-        const uint32_t evaluated = load<uint32_t>(frame[kLocalAi + 4 * k]);
-        const uint32_t polar = static_cast<uint32_t>(call::player_pair_check_polar_and_intersection(member(k), holder));
-        store<uint8_t>(evaluated + kAiEvaluationA, static_cast<uint8_t>(polar));
-        const uint32_t lerp = static_cast<uint32_t>(call::player_pair_check_lerp_and_intersection(member(k), holder));
-        store<uint8_t>(evaluated + kAiEvaluationB, static_cast<uint8_t>(lerp));
+        const uint32_t ai = load<uint32_t>(member[k] + kPlayerAi);
+        const uint32_t polar = static_cast<uint32_t>(call::player_pair_check_polar_and_intersection(member[k], holder));
+        store<uint8_t>(ai + kAiEvaluationA, static_cast<uint8_t>(polar));
+        const uint32_t lerp = static_cast<uint32_t>(call::player_pair_check_lerp_and_intersection(member[k], holder));
+        store<uint8_t>(ai + kAiEvaluationB, static_cast<uint8_t>(lerp));
         bool canTake = false;
-        if (load<int8_t>(load<uint32_t>(frame[kLocalAi + 4 * k]) + kAiEvaluationA) == 0) {
+        if (load<int8_t>(ai + kAiEvaluationA) == 0) {
             const int32_t holderSideNow = load<int8_t>(holder + kPlayerSide);
             const int32_t preferred = static_cast<int32_t>(call::player_pick_preferred(member_side(k), holderSideNow));
             if (preferred == member_side(k)) {
                 canTake = true;
-            } else if (holderReach > load<float>(load<uint32_t>(frame[kLocalAi + 4 * k]) + kAiReach) &&
-                       call::player_turn_delta_abs(member(k)) == 1) {
+            } else if (holderReach > load<float>(ai + kAiReach) &&
+                       call::player_turn_delta_abs(member[k]) == 1) {
                 canTake = true;
             }
         }
-        if (canTake)
-            store<uint32_t>(load<uint32_t>(frame[kLocalCursor]), 1);
-        else
-            store<uint32_t>(frame[kLocalEligible + 4 * k], 0);
-        store<uint32_t>(frame[kLocalCursor], load<uint32_t>(frame[kLocalCursor]) + 4);
+        eligible[k] = canTake;
     }
 
     const int32_t bestSide = call::player_pick_pair_best(member_side(0), member_side(1));
     const uint32_t best = bestSide == member_side(0) ? 0 : 1;
     const uint32_t other = 1 - best;
-    // Both are re-read at every use: the queue routines may change the records.
-    const auto worldFlag = [&frame] { return load<uint32_t>(frame[kLocalWorldFlag]); };
+    // Re-read at every use: the queue routines may change the record.
     const auto holderSide = [holder] { return static_cast<int32_t>(load<int8_t>(holder + kPlayerSide)); };
 
     const uint32_t state = ctx.state();
@@ -118,31 +94,31 @@ void team_assign_pair_roles(uint32_t output, uint32_t side, ContextPointer conte
         call::player_event_queue_push(member_side(0), kState8);
         if (best == 0) {
             call::player_event_queue_push_ex(member_side(1), kState11, member_side(0));
-        } else if (eligible(1) == 1) {
-            call::player_queue_state_event(member_side(1), worldFlag());
-        } else if (worldFlag() == 1) {
+        } else if (eligible[1]) {
+            call::player_queue_state_event(member_side(1), worldFlag);
+        } else if (worldFlag == 1) {
             call::player_event_queue_push_ex(member_side(1), kState10, holderSide());
         } else {
             call::player_event_queue_push(member_side(1), kState8);
         }
     } else {
-        if (eligible(best) == 1) {
-            call::player_queue_state_event(member_side(best), worldFlag());
-        } else if (worldFlag() == 1) {
+        if (eligible[best]) {
+            call::player_queue_state_event(member_side(best), worldFlag);
+        } else if (worldFlag == 1) {
             call::player_event_queue_push_ex(member_side(best), kState10, holderSide());
         } else {
             call::player_event_queue_push(member_side(best), kState8);
         }
-        if (eligible(best) == 0 && eligible(other) == 1) {
-            call::player_queue_state_event(member_side(other), worldFlag());
+        if (!eligible[best] && eligible[other]) {
+            call::player_queue_state_event(member_side(other), worldFlag);
         } else {
             call::player_event_queue_push_ex(member_side(other), kState11, member_side(best));
         }
     }
 
-    call::team_send_window_runners(load<uint32_t>(frame[kLocalOutput]),
-                    static_cast<int32_t>(load<int8_t>(frame[kLocalSide])));
-    call::player_store_pair(load<uint32_t>(frame[kLocalOutput]), member_side(best), member_side(other));
+    call::team_send_window_runners(output,
+                    static_cast<int32_t>(static_cast<int8_t>(side)));
+    call::player_store_pair(output, member_side(best), member_side(other));
 }
 
 // The variant of team_assign_pair_roles for the attacking phase. The world flag is worked out first: in match states 6
@@ -155,12 +131,6 @@ void team_assign_pair_roles(uint32_t output, uint32_t side, ContextPointer conte
 // nearest the lane from the world reference point to the aim point (margin: a fifth of their distance, at least 2)
 // is evaluated too and, when free and preferred over the holder, gets the state event. The pair is stored last.
 void team_assign_pair_roles_lane(uint32_t output, uint32_t side, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 96;  // r8-r13, fr13-fr15, pr and 56 bytes of locals
-    // Word 0 holds the team, then the clearing cursor into the eligibility words, the pair's address, the world
-    // reference and the lane runner's AI record; word 4 is the setting cursor.
-    constexpr uint32_t kLocalScratch = 0, kLocalCursorSet = 4;
-    constexpr uint32_t kLocalWorldFlag = 8, kLocalSide = 12, kLocalHolderSide = 16, kLocalOutput = 20;
-    constexpr uint32_t kLocalEligible = 32, kLocalAi = 40, kLocalPair = 48;  // two words each
     constexpr uint32_t kCtxBall = 20;  // pointer: the ball record
     constexpr uint32_t kBallKind = 125;  // u8
     constexpr uint32_t kBallAimX = 88, kBallAimZ = 92;  // floats
@@ -173,16 +143,13 @@ void team_assign_pair_roles_lane(uint32_t output, uint32_t side, ContextPointer 
     constexpr int32_t kNone = -2;
 
     const SavedCalleeSavedFloats savedFloats;
-    const GuestFrame frame(kFrameBytes);
+    uint32_t member[2];                 // the pair
+    bool eligible[2] = {false, false};  // whether each may take the ball
     const MatchContext ctx(context);
-    const auto member = [&frame](uint32_t k) { return load<uint32_t>(frame[kLocalPair + 4 * k]); };
     const auto member_side = [&member](uint32_t k) {
-        return static_cast<int32_t>(load<int8_t>(member(k) + kPlayerSide));
+        return static_cast<int32_t>(load<int8_t>(member[k] + kPlayerSide));
     };
-    const auto eligible = [&frame](uint32_t k) { return load<uint32_t>(frame[kLocalEligible + 4 * k]); };
-    const auto worldFlag = [&frame] { return load<uint32_t>(frame[kLocalWorldFlag]); };
-    const auto holderSide = [&frame] { return load<int32_t>(frame[kLocalHolderSide]); };
-    const auto sideByte = [&frame] { return static_cast<int32_t>(load<int8_t>(frame[kLocalSide])); };
+    const int32_t sideByte = static_cast<int8_t>(side);
     const auto ballKind = [&] { return load<uint8_t>(load<uint32_t>(context.address + kCtxBall) + kBallKind); };
     const auto worldFlagSet = [&] { return load<int8_t>(ctx.world() + kWorldFlag) == 1; };
     // Evaluates a player against the holder into its AI bytes +122/+123.
@@ -193,24 +160,21 @@ void team_assign_pair_roles_lane(uint32_t output, uint32_t side, ContextPointer 
         store<uint8_t>(ai + kAiEvaluationB, static_cast<uint8_t>(lerp));
     };
 
-    store<uint32_t>(frame[kLocalOutput], output);
-    store<uint8_t>(frame[kLocalSide], static_cast<uint8_t>(side));
-    const uint32_t team = ctx.team(load<uint8_t>(frame[kLocalSide]));
-    store<uint32_t>(frame[kLocalScratch], team);
+    const uint32_t team = ctx.team(static_cast<uint8_t>(side));
     const uint32_t holder = ctx.player(load<int32_t>(ctx.state() + kStateHolder));
     const float holderReach = load<float>(load<uint32_t>(holder + kPlayerAi) + kHolderReach);
 
-    bool flag;
+    bool flag;   // the world flag
     const uint32_t stateCode = load<uint32_t>(ctx.state() + kStateCode);
     if (stateCode == 6 || stateCode == 7) {
         flag = ballKind() == 10 ? false : ballKind() == 4 ? true : worldFlagSet();
     } else {
         flag = worldFlagSet();
     }
-    store<uint32_t>(frame[kLocalWorldFlag], flag ? 1 : 0);
+    const uint32_t worldFlag = flag ? 1 : 0;
 
     float aimX, aimZ;
-    if (load<uint32_t>(ctx.state() + kStateCode) == 6 && load<uint32_t>(frame[kLocalWorldFlag]) == 0) {
+    if (load<uint32_t>(ctx.state() + kStateCode) == 6 && !flag) {
         const uint32_t ball = load<uint32_t>(context.address + kCtxBall);
         aimX = load<float>(ball + kBallAimX);
         aimZ = load<float>(ball + kBallAimZ);
@@ -221,79 +185,66 @@ void team_assign_pair_roles_lane(uint32_t output, uint32_t side, ContextPointer 
         aimZ = load<float>(holderAi + kAiTargetZ);
     }
 
-    store<int32_t>(frame[kLocalHolderSide], load<int8_t>(holder + kPlayerSide));
-    store<uint32_t>(frame[kLocalCursorSet], frame[kLocalPair]);
-    const uint32_t savedTeam = load<uint32_t>(frame[kLocalScratch]);
-    store<uint32_t>(frame[kLocalPair], ctx.player(load<int32_t>(savedTeam + kTeamMarked)));
-    const uint32_t first = load<uint32_t>(load<uint32_t>(frame[kLocalCursorSet]));
-    const uint32_t partner = static_cast<uint32_t>(call::player_choose_partner(first));
-    store<uint32_t>(frame[kLocalPair + 4], ctx.player(static_cast<int32_t>(partner)));
+    const int32_t holderSide = load<int8_t>(holder + kPlayerSide);
+    member[0] = ctx.player(load<int32_t>(team + kTeamMarked));
+    member[1] = ctx.player(static_cast<int32_t>(call::player_choose_partner(member[0])));
 
-    store<uint32_t>(frame[kLocalScratch], frame[kLocalEligible]);
-    store<uint32_t>(frame[kLocalCursorSet], frame[kLocalEligible]);
     for (uint32_t k = 0; k < 2; ++k) {
-        store<uint32_t>(frame[kLocalAi + 4 * k], load<uint32_t>(member(k) + kPlayerAi));
-        evaluate(member(k), load<uint32_t>(frame[kLocalAi + 4 * k]), holder);
+        const uint32_t ai = load<uint32_t>(member[k] + kPlayerAi);
+        evaluate(member[k], ai, holder);
         bool canTake = false;
-        if (load<int8_t>(load<uint32_t>(frame[kLocalAi + 4 * k]) + kAiEvaluationA) == 0) {
+        if (load<int8_t>(ai + kAiEvaluationA) == 0) {
             const int32_t holderSideNow = load<int8_t>(holder + kPlayerSide);
             const int32_t preferred = static_cast<int32_t>(call::player_pick_preferred(member_side(k), holderSideNow));
             if (preferred == member_side(k)) {
                 canTake = true;
-            } else if (holderReach > load<float>(load<uint32_t>(frame[kLocalAi + 4 * k]) + kAiReach) &&
-                       call::player_turn_delta_abs(member(k)) == 1) {
+            } else if (holderReach > load<float>(ai + kAiReach) &&
+                       call::player_turn_delta_abs(member[k]) == 1) {
                 canTake = true;
             }
         }
-        if (canTake)
-            store<uint32_t>(load<uint32_t>(frame[kLocalCursorSet]), 1);
-        else
-            store<uint32_t>(load<uint32_t>(frame[kLocalScratch]), 0);
-        store<uint32_t>(frame[kLocalScratch], load<uint32_t>(frame[kLocalScratch]) + 4);
-        store<uint32_t>(frame[kLocalCursorSet], load<uint32_t>(frame[kLocalCursorSet]) + 4);
+        eligible[k] = canTake;
     }
 
-    store<uint32_t>(frame[kLocalScratch], frame[kLocalPair]);
     const int32_t bestSide = call::player_pick_pair_best(member_side(0), member_side(1));
     const uint32_t best = bestSide == member_side(0) ? 0 : 1;
     const uint32_t other = 1 - best;
     const auto attackMode = [&] { return load<uint32_t>(ctx.state() + kStateAttackMode); };
 
-    if (eligible(best) == 1 || attackMode() == 1) {
-        call::player_queue_state_event(member_side(best), worldFlag());
+    if (eligible[best] || attackMode() == 1) {
+        call::player_queue_state_event(member_side(best), worldFlag);
     } else {
-        call::player_event_queue_push_ex(member_side(best), kState10, holderSide());
+        call::player_event_queue_push_ex(member_side(best), kState10, holderSide);
     }
-    if (attackMode() == 1 || (eligible(best) == 0 && eligible(other) == 1)) {
-        call::player_queue_state_event(member_side(other), worldFlag());
+    if (attackMode() == 1 || (!eligible[best] && eligible[other])) {
+        call::player_queue_state_event(member_side(other), worldFlag);
     } else {
         call::player_event_queue_push_ex(member_side(other), kState11, member_side(best));
     }
 
-    if (call::team_send_window_runners(load<uint32_t>(frame[kLocalOutput]), sideByte()) == 0) {
+    if (call::team_send_window_runners(output, sideByte) == 0) {
         const uint32_t reference = load<uint32_t>(ctx.world() + kWorldReference);
         const float distance =
             planar_distance(load<float>(reference + kReferenceX) - aimX, load<float>(reference + kReferenceZ) - aimZ);
         float margin = distance / kMarginDivisor;
         if (kMinimumMargin > margin) margin = kMinimumMargin;
         const uint32_t from = load<uint32_t>(ctx.world() + kWorldReference);
-        store<uint32_t>(frame[kLocalScratch], from);
-        const int32_t runner = call::player_nearest_in_lane(sideByte(), 1, load<float>(from + kReferenceX),
+        const int32_t runner = call::player_nearest_in_lane(sideByte, 1, load<float>(from + kReferenceX),
                                                   load<float>(from + kReferenceZ), aimX, aimZ, 0.0f, margin);
         if (runner != kNone && load<int8_t>(load<uint32_t>(ctx.player(runner) + kPlayerAi) + kAiBusy) == 0) {
             const uint32_t runnerPlayer = ctx.player(runner);
-            store<uint32_t>(frame[kLocalScratch], load<uint32_t>(runnerPlayer + kPlayerAi));
-            evaluate(runnerPlayer, load<uint32_t>(frame[kLocalScratch]), holder);
+            const uint32_t runnerAi = load<uint32_t>(runnerPlayer + kPlayerAi);
+            evaluate(runnerPlayer, runnerAi, holder);
             const auto runnerSide = [runnerPlayer] {
                 return static_cast<int32_t>(load<int8_t>(runnerPlayer + kPlayerSide));
             };
-            if (load<int8_t>(load<uint32_t>(frame[kLocalScratch]) + kAiEvaluationA) == 0 &&
-                call::player_pick_pair_best(runnerSide(), holderSide()) == runnerSide()) {
-                call::player_queue_state_event(runnerSide(), worldFlag());
+            if (load<int8_t>(runnerAi + kAiEvaluationA) == 0 &&
+                call::player_pick_pair_best(runnerSide(), holderSide) == runnerSide()) {
+                call::player_queue_state_event(runnerSide(), worldFlag);
             }
         }
     }
-    call::player_store_pair(load<uint32_t>(frame[kLocalOutput]), member_side(best), member_side(other));
+    call::player_store_pair(output, member_side(best), member_side(other));
 }
 
 }  // namespace vs2::game::player

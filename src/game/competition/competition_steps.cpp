@@ -108,10 +108,6 @@ void store_competition_player_bytes(ContextPointer context) {
     constexpr uint32_t kKnockoutCells = 12, kKnockoutTable = 80, kKnockoutSwap = 5;
     constexpr uint32_t kCellTeam = 1;  // s8 team id in a two-byte cell
     constexpr int32_t kKnockoutCellCount = 16, kNotFound = -1;
-    // Saved r8..r13 and pr, and 12 bytes of locals: the two byte pairs competition_read_slot_pairs fills are at +8 and +4.
-    GuestFrame frame(40);
-    constexpr uint32_t kFirstPair = 8, kSecondPair = 4;
-
     const int16_t mode =
         load<int16_t>(load<uint32_t>(context.address + match::controller_fields::kMatchState) + kStateMode);
     if (mode == kSessionMode) {
@@ -129,15 +125,15 @@ void store_competition_player_bytes(ContextPointer context) {
         copy_player_bytes(context, kGroupRecordPointer, kGroupSwap, kGroupTable, load<int8_t>(pairing) + groupBase,
                           load<int8_t>(pairing + 1) + groupBase);
     } else if (mode == kKnockoutMode || mode == kKnockoutMode12) {
-        call::competition_read_slot_pairs(load<uint32_t>(kKnockoutRecordPointer), frame[kFirstPair],
-                                          frame[kSecondPair]);
+        TeamCell first, second;
+        call::competition_read_slot_pairs(load<uint32_t>(kKnockoutRecordPointer), first, second);
         const uint32_t cells = load<uint32_t>(kKnockoutRecordPointer) + kKnockoutCells;
         int32_t firstTeam = kNotFound, secondTeam = kNotFound;
         for (int32_t cell = 0; cell < kKnockoutCellCount; ++cell) {
             // The original addresses the cell as 4 * (cell / 2) + 2 * (cell % 2), which is 2 * cell here.
             const uint32_t team = cells + 2 * static_cast<uint32_t>(cell) + kCellTeam;
-            if (load<int8_t>(team) == load<int8_t>(frame[kFirstPair] + kCellTeam)) firstTeam = cell;
-            if (load<int8_t>(team) == load<int8_t>(frame[kSecondPair] + kCellTeam)) secondTeam = cell;
+            if (load<int8_t>(team) == first.team) firstTeam = cell;
+            if (load<int8_t>(team) == second.team) secondTeam = cell;
         }
         if (firstTeam == kNotFound || secondTeam == kNotFound) return;
         copy_player_bytes(context, kKnockoutRecordPointer, kKnockoutSwap, kKnockoutTable, firstTeam, secondTeam);
@@ -159,7 +155,8 @@ void start_competition_match(uint32_t record, ContextPointer context) {
     call::match_init_slot_record(1u);
     store<uint8_t>(load<uint32_t>(context.address + match::controller_fields::kMatchRecord) + kRecordByte11, 0);
     call::player_clear_listed_flags();
-    call::match_set_up_sides.tail(record + kFirstWord, record + kSecondWord, record + kCells, slot);
+    call::match_set_up_sides.tail(guest_ref<TeamCell>(record + kFirstWord), guest_ref<TeamCell>(record + kSecondWord),
+                                   record + kCells, slot);
 }
 
 // competition_store_bracket_entry: enters a result into the bracket of `record`: the low byte of its word +4 goes to

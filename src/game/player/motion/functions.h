@@ -63,7 +63,7 @@ inline constexpr GameFunction<0x0C0E77E4, game::player::update_action_latch> pla
 
 // action_projection.cpp
 namespace vs2::game::player {
-int32_t project_action_points(uint32_t ai, uint32_t target, uint32_t level, uint32_t actingOut, uint32_t targetOut,
+int32_t project_action_points(uint32_t ai, uint32_t target, uint32_t level, PointXZ& actingOut, PointXZ& targetOut,
                               ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {

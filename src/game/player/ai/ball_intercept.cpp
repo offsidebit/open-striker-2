@@ -22,10 +22,6 @@
 namespace vs2::game::player {
 namespace {
 
-// Saved r8..r13 (24), fr15, pr and macl (12), then the two words math_offset_point_by_angle writes.
-constexpr uint32_t kFrameBytes = 24 + 12 + 8;
-constexpr uint32_t kLocalX = 0, kLocalZ = 4;
-
 // The state record handed in.
 constexpr uint32_t kRecordPlayer = 0;       // word: the player record
 constexpr uint32_t kRecordAi = 4;           // word: the player's AI record
@@ -144,11 +140,12 @@ void judge(uint32_t record, uint32_t world, float ringValue) {
         store<uint8_t>(record + kRecordVerdict, kVerdictUnreachable);
 }
 
-void track_target(uint32_t record, uint32_t player, MatchContext ctx, const GuestFrame& frame) {
-    call::math_offset_point_by_angle(record, guest_ref<float>(frame[kLocalX]), guest_ref<float>(frame[kLocalZ]), load<float>(player + kPlayerX),
+void track_target(uint32_t record, uint32_t player, MatchContext ctx) {
+    PointXZ ahead;
+    call::math_offset_point_by_angle(record, ahead.x, ahead.z, load<float>(player + kPlayerX),
               load<float>(player + kPlayerZ), kAheadDistance);
-    const float dx = load<float>(frame[kLocalX]) - load<float>(record + kRecordTargetX);
-    const float dz = load<float>(frame[kLocalZ]) - load<float>(record + kRecordTargetZ);
+    const float dx = ahead.x - load<float>(record + kRecordTargetX);
+    const float dz = ahead.z - load<float>(record + kRecordTargetZ);
     const float squared = gfx::vector_unit::planar_length_squared(dx, dz);
     store<uint8_t>(record + kRecordBand, distance_band(squared));
 
@@ -216,7 +213,6 @@ void reset_and_reenter(uint32_t record, uint32_t player, uint32_t action, Contex
 
 void intercept_step(uint32_t record, ContextPointer context) {
     SavedMacl savedMacl;   // the original pushes MACL around its multiplications
-    GuestFrame frame(kFrameBytes);
     const MatchContext ctx(context);
     const uint32_t player = load<uint32_t>(record + kRecordPlayer);
     const uint32_t ai = load<uint32_t>(record + kRecordAi);
@@ -229,7 +225,7 @@ void intercept_step(uint32_t record, ContextPointer context) {
         store<uint8_t>(record + kRecordBand, 0);
         store<uint8_t>(record + kRecordVerdict, kVerdictReachable);
     } else {
-        track_target(record, player, ctx, frame);
+        track_target(record, player, ctx);
         if (load<uint8_t>(record + kRecordCountdown) > 0)
             store<int8_t>(record + kRecordCountdown, static_cast<int8_t>(load<int8_t>(record + kRecordCountdown) - 1));
     }

@@ -81,28 +81,26 @@ void set_role(uint32_t ai, uint32_t team) {
     store<uint8_t>(ai + kAiRole, load<uint32_t>(team + kTeamRoleMode) == 1 ? 2 : 1);
 }
 
-// The heading from the player to the event's point, as the context's angle routine (word +0x00) gives it. The
-// original parks the event record in its frame slot before the call.
-uint16_t heading_to_event(uint32_t player, ContextPointer context, const GuestFrame& frame) {
+// The heading from the player to the event's point, as the context's angle routine (word +0x00) gives it.
+uint16_t heading_to_event(uint32_t player, ContextPointer context) {
     const uint32_t event = event_record(context);
-    store<uint32_t>(frame[0], event);
     const float dz = load<float>(event + kEventZ) - load<float>(player + kPlayerZ);
     const float dx = load<float>(event + kEventX) - load<float>(player + kPlayerX);
     return static_cast<uint16_t>(call::math_atan2_fixed(dx, dz));
 }
 
-void face_event(uint32_t player, ContextPointer context, const GuestFrame& frame) {
-    store<uint32_t>(player + kPlayerHeading, heading_to_event(player, context, frame));
+void face_event(uint32_t player, ContextPointer context) {
+    store<uint32_t>(player + kPlayerHeading, heading_to_event(player, context));
 }
 
 // Puts the player `radius` from the event's point along `angle`, turns it back towards the point and makes that its
 // target.
-void place_at_event(uint32_t ai, uint32_t player, ContextPointer context, const GuestFrame& frame, uint32_t angle,
+void place_at_event(uint32_t ai, uint32_t player, ContextPointer context, uint32_t angle,
                     float radius) {
     const uint32_t event = event_record(context);
     call::math_polar_offset16(angle, guest_ref<float>(player + kPlayerX), guest_ref<float>(player + kPlayerZ), load<float>(event + kEventX),
                     load<float>(event + kEventZ), radius);
-    const uint16_t heading = heading_to_event(player, context, frame);
+    const uint16_t heading = heading_to_event(player, context);
     store<uint32_t>(player + kPlayerHeading, heading);
     call::player_set_target_pos(ai, kTargetModePlaced, static_cast<uint32_t>(heading),
                     load<float>(player + kPlayerX), load<float>(player + kPlayerZ));
@@ -132,7 +130,7 @@ void finish(uint32_t ai, uint32_t player, uint32_t notify) {
 }
 
 // The tail of every handler: unless the AI's +0x11 is set, the side's controller record goes to `routine` (a tail
-// jump, after the frame is gone).
+// jump).
 void hand_over(uint32_t ai, ContextPointer context, uint32_t routine) {
     if (load<int8_t>(ai + kAiHandsOver) != 0) return;
     const int32_t side = load<int8_t>(ai + kAiSide);
@@ -144,9 +142,7 @@ void hand_over(uint32_t ai, ContextPointer context, uint32_t routine) {
 // Mode 1.
 void ai_event_mode1_setup(uint32_t ai, ContextPointer context) {
     constexpr uint32_t kHandOver = 0x0C09C996;
-    constexpr uint32_t kFrameBytes = 20;  // r11..r13, pr and a slot
     {
-        const GuestFrame frame(kFrameBytes);
         const uint32_t team = team_of(ai, context);
         const uint32_t player = load<uint32_t>(ai + kAiPlayer);
         uint16_t heading;
@@ -156,7 +152,7 @@ void ai_event_mode1_setup(uint32_t ai, ContextPointer context) {
             const float dx = load<float>(team + kTeamGoalX) * 1.0f - load<float>(player + kPlayerX);
             heading = static_cast<uint16_t>(call::math_atan2_fixed(dx, dz));
         } else {
-            heading = heading_to_event(player, context, frame);
+            heading = heading_to_event(player, context);
         }
         store<uint32_t>(player + kPlayerHeading, heading);
         call::ai_event_reset_state(ai);
@@ -171,19 +167,17 @@ void ai_event_mode1_setup(uint32_t ai, ContextPointer context) {
 void ai_event_mode3_setup(uint32_t ai, ContextPointer context) {
     constexpr uint32_t kNotify = 0x0C0693CC;  // ai_event_block_mode3(block, player)
     constexpr uint32_t kHandOver = 0x0C09C9F6;
-    constexpr uint32_t kFrameBytes = 20;  // r11..r13, pr and a slot
     {
-        const GuestFrame frame(kFrameBytes);
         const uint32_t team = team_of(ai, context);
         const uint32_t player = load<uint32_t>(ai + kAiPlayer);
         if (!owns_event(ai, context) || !is_named(ai, team)) {
-            face_event(player, context, frame);
+            face_event(player, context);
         } else if (is_first_named(ai, team)) {
             set_role(ai, team);
             take_event_angle(player, context, kEventAngle);
         } else {
             const uint32_t angle = static_cast<uint16_t>(load<int16_t>(event_record(context) + kEventAngle));
-            place_at_event(ai, player, context, frame, angle, kMode3Radius);
+            place_at_event(ai, player, context, angle, kMode3Radius);
         }
         finish(ai, player, kNotify);
     }
@@ -194,13 +188,11 @@ void ai_event_mode3_setup(uint32_t ai, ContextPointer context) {
 void ai_event_mode5_setup(uint32_t ai, ContextPointer context) {
     constexpr uint32_t kNotify = 0x0C069418;  // ai_event_block_mode5(block, player)
     constexpr uint32_t kHandOver = 0x0C09CA0C;  // player_init_state_record_thunk
-    constexpr uint32_t kFrameBytes = 16;  // r12, r13, pr and a slot
     {
-        const GuestFrame frame(kFrameBytes);
         const uint32_t team = team_of(ai, context);
         const uint32_t player = load<uint32_t>(ai + kAiPlayer);
         if (!owns_event(ai, context) || !is_named(ai, team)) {
-            face_event(player, context, frame);
+            face_event(player, context);
         } else if (is_first_named(ai, team)) {
             set_role(ai, team);
             const uint32_t heading = static_cast<uint32_t>(call::player_clamp_angle_idx(event_record(context)));
@@ -208,8 +200,7 @@ void ai_event_mode5_setup(uint32_t ai, ContextPointer context) {
         } else {
             const uint32_t angle =
                 static_cast<uint32_t>(call::player_clamp_angle_idx(event_record(context))) & 0xFFFF;
-            store<uint32_t>(frame[0], event_record(context));
-            place_at_event(ai, player, context, frame, angle, kMode5Radius);
+            place_at_event(ai, player, context, angle, kMode5Radius);
         }
         finish(ai, player, kNotify);
     }
@@ -220,9 +211,7 @@ void ai_event_mode5_setup(uint32_t ai, ContextPointer context) {
 void ai_event_mode7_setup(uint32_t ai, ContextPointer context) {
     constexpr uint32_t kNotify = 0x0C069480;  // ai_event_block_mode7(block, player)
     constexpr uint32_t kHandOver = 0x0C09CA1C;
-    constexpr uint32_t kFrameBytes = 16;  // r12, r13, pr and a slot
     {
-        const GuestFrame frame(kFrameBytes);
         const uint32_t team = team_of(ai, context);
         const uint32_t player = load<uint32_t>(ai + kAiPlayer);
         if (owns_event(ai, context) && is_first_named(ai, team)) {
@@ -236,7 +225,7 @@ void ai_event_mode7_setup(uint32_t ai, ContextPointer context) {
             if (!own_side && load<uint32_t>(flag) == 1) {
                 take_event_angle(player, context, kEventSecondAngle);
             } else {
-                face_event(player, context, frame);
+                face_event(player, context);
             }
         }
         finish(ai, player, kNotify);
@@ -248,13 +237,11 @@ void ai_event_mode7_setup(uint32_t ai, ContextPointer context) {
 void ai_event_mode4_setup(uint32_t ai, ContextPointer context) {
     constexpr uint32_t kNotify = 0x0C069648;  // ai_event_block_mode4(block, player)
     constexpr uint32_t kHandOver = 0x0C09CAE0;  // player_init_state_record_thunk_b
-    constexpr uint32_t kFrameBytes = 16;  // r12, r13, pr and a slot
     {
-        const GuestFrame frame(kFrameBytes);
         const uint32_t team = team_of(ai, context);
         const uint32_t player = load<uint32_t>(ai + kAiPlayer);
         if (!owns_event(ai, context) || !is_named(ai, team)) {
-            face_event(player, context, frame);
+            face_event(player, context);
         } else if (is_first_named(ai, team)) {
             set_role(ai, team);
             take_event_angle(player, context, kEventAngle);
@@ -265,8 +252,7 @@ void ai_event_mode4_setup(uint32_t ai, ContextPointer context) {
             const uint32_t turn = 0.0f > product ? kMode4TurnBack : kMode4Turn;
             const uint32_t angle =
                 (static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(event + kEventAngle))) + turn) & 0xFFFF;
-            store<uint32_t>(frame[0], event_record(context));
-            place_at_event(ai, player, context, frame, angle, kMode4Radius);
+            place_at_event(ai, player, context, angle, kMode4Radius);
         }
         finish(ai, player, kNotify);
     }

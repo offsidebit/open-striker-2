@@ -48,16 +48,52 @@ struct PrintfWords {
     uint32_t values[6] = {};
 };
 
+// Two consecutive floats of the original: a point on the pitch.
+struct PointXZ {
+    float x = 0.0f, z = 0.0f;
+};
+
+namespace abi {
+// load / store of a value whose address the original passes: a number, or a structure (of whole words or half-words).
+template <typename T>
+using UnitOf = std::conditional_t<sizeof(T) % 4 == 0, uint32_t, uint16_t>;
+template <typename T>
+T load_value(uint32_t address) {
+    if constexpr (std::is_class_v<T>) {
+        using Unit = UnitOf<T>;
+        static_assert(std::is_trivially_copyable_v<T> && sizeof(T) % sizeof(Unit) == 0);
+        Unit units[sizeof(T) / sizeof(Unit)];
+        for (uint32_t i = 0; i < sizeof(T) / sizeof(Unit); ++i) units[i] = load<Unit>(address + sizeof(Unit) * i);
+        T value;
+        std::memcpy(&value, units, sizeof value);
+        return value;
+    } else {
+        return load<T>(address);
+    }
+}
+template <typename T>
+void store_value(uint32_t address, const T& value) {
+    if constexpr (std::is_class_v<T>) {
+        using Unit = UnitOf<T>;
+        Unit units[sizeof(T) / sizeof(Unit)];
+        std::memcpy(units, &value, sizeof value);
+        for (uint32_t i = 0; i < sizeof(T) / sizeof(Unit); ++i) store<Unit>(address + sizeof(Unit) * i, units[i]);
+    } else {
+        store<T>(address, value);
+    }
+}
+}  // namespace abi
+
 // A value in guest memory as an argument for a `T&` parameter of a GameFunction: the function works on a copy, which
 // goes back to memory when it returns, if it changed. Written `guest_ref<float>(address)`.
 template <typename T>
 class guest_ref {
 public:
-    explicit guest_ref(uint32_t address) : address_(address), before_(load<T>(address)), value_(before_) {}
+    explicit guest_ref(uint32_t address) : address_(address), before_(abi::load_value<T>(address)), value_(before_) {}
     ~guest_ref() { write_back(); }
     void write_back() {
         if (std::memcmp(&value_, &before_, sizeof(T)) == 0) return;
-        store<T>(address_, value_);
+        abi::store_value<T>(address_, value_);
         before_ = value_;
     }
     guest_ref(const guest_ref&) = delete;
@@ -204,10 +240,10 @@ public:
     explicit OnStack(T& value) : value_(value), savedSp_(g_cpu.r[15]) {
         g_cpu.r[15] = (savedSp_ - sizeof(T)) & ~3u;
         address_ = g_cpu.r[15];
-        store<T>(address_, value);
+        store_value<T>(address_, value);
     }
     ~OnStack() {
-        value_ = load<T>(address_);
+        value_ = load_value<T>(address_);
         g_cpu.r[15] = savedSp_;
     }
     OnStack(const OnStack&) = delete;

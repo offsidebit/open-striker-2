@@ -136,9 +136,10 @@ int32_t track_intercept_point(uint32_t out, uint32_t player, float& outX, float&
         useLead = load<int8_t>(key + kKeyFlag) == 0;
     }
     if (useLead) {
-        call::ai_copy_context_point(frame[kLocalContextPoint], action, player);
-        playerX = load<float>(frame[kLocalContextPoint]);
-        playerZ = load<float>(frame[kLocalContextPoint + 4]);
+        PointXZ contextPoint;
+        call::ai_copy_context_point(contextPoint, action, player);
+        playerX = contextPoint.x;
+        playerZ = contextPoint.z;
         lead += call::ai_steps_until_entry(action, player);
         if (load<uint8_t>(descriptor + kDescriptorKind) != 2) lead += 65;
         if (load<uint8_t>(descriptor + kDescriptorSub) >= 71 && load<int16_t>(player + kPlayerPhase) != 1) lead += 21;

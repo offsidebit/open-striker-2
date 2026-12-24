@@ -82,15 +82,14 @@ uint32_t stat_panel_marks_differ(uint32_t record) {
 void fill_asset_info_fields(uint32_t asset, float x, float y, float scaleX, float scaleY, float z, float alpha) {
     if (0.0f > alpha) alpha = 0.0f;
 
-    GuestFrame frame(112);   // fr15, pr and 104 bytes of locals; the info record is at +24
-    const uint32_t info = frame[24];
+    SpriteInfo info;
     const uint32_t rect = call::asset_get_rect(asset);
     call::asset_init_info(info);
     call::asset_fill_info(rect, info);
     call::asset_info_set_vec3(info, x, y, z);
     call::asset_info_set_fields(info, kInfoWord40, kInfoWord48, kInfoFlags, alpha);
-    store<float>(info + kInfoWidth, load<float>(info + kInfoWidth) * scaleX);
-    store<float>(info + kInfoHeight, load<float>(info + kInfoHeight) * scaleY);
+    info.scaleX = info.scaleX * scaleX;
+    info.scaleY = info.scaleY * scaleY;
     call::gfx_draw_sprite(info);
 }
 
@@ -101,18 +100,17 @@ void fill_asset_info_band(uint32_t asset, float x, float y, float scaleX, float 
                           float first, float last) {
     if (0.0f > alpha) alpha = 0.0f;
 
-    GuestFrame frame(120);   // fr15, fr14, fr13, pr and 104 bytes of locals; the info record is at +24
-    const uint32_t info = frame[24];
+    SpriteInfo info;
     const uint32_t rect = call::asset_get_rect(asset);
     call::asset_init_info(info);
     call::asset_fill_info(rect, info);
     call::asset_info_set_vec3(info, x, y, z);
     call::asset_info_set_fields(info, kInfoWord40, kInfoWord48, kInfoFlags, alpha);
     const float extent = last - first;
-    store<float>(info + kInfoWidth, load<float>(info + kInfoWidth) * scaleX);
-    store<float>(info + kInfoHeight, load<float>(info + kInfoHeight) * scaleY * extent);
-    store<float>(info + kInfoMarginLeft, first);
-    store<float>(info + kInfoMarginRight, last);
+    info.scaleX = info.scaleX * scaleX;
+    info.scaleY = info.scaleY * scaleY * extent;
+    info.v0 = first;
+    info.v1 = last;
     call::gfx_draw_sprite(info);
 }
 

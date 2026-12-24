@@ -1,5 +1,6 @@
 // The corners of a scaled, rotated 2D sprite (for gfx_draw_sprite).
 #include "abi.h"
+#include "gfx/sprite_info.h"
 #include "guest.h"
 
 namespace vs2::game::gfx {
@@ -13,10 +14,9 @@ namespace vs2::game::gfx {
 // with the sprite's position at +4/+8; gfx_draw_sprite passes its two scale factors and math_sin_u16 /
 // math_cos_u16 of the sprite's angle (+40). A zero offset skips its terms altogether, which keeps the
 // position's bits when a product would be infinite or NaN.
-void sprite_quad_corners(uint32_t sprite, uint32_t xs, uint32_t ys, float scaleX, float scaleY, float sine,
+void sprite_quad_corners(SpriteInfo& sprite, CornerValues& xs, CornerValues& ys, float scaleX, float scaleY, float sine,
                          float cosine) {
     constexpr uint32_t kCornerGrid = 0x0C12A260;   // four (x, y) float pairs: (1,1) (3,1) (3,3) (1,3)
-    constexpr uint32_t kPositionX = 4, kPositionY = 8, kFlags = 52;
     constexpr uint32_t kAnchorBits = 0xF, kAnchorMask = 3, kAnchorRowShift = 2;
     constexpr float kDefaultAnchor = 1.0f;
     constexpr int kCorners = 4;
@@ -29,18 +29,16 @@ void sprite_quad_corners(uint32_t sprite, uint32_t xs, uint32_t ys, float scaleX
     for (int i = 0; i < 2 * kCorners; ++i) grid[i] = load<float>(kCornerGrid + 4 * static_cast<uint32_t>(i));
 
     float anchorX = kDefaultAnchor, anchorY = kDefaultAnchor;
-    if ((load<uint32_t>(sprite + kFlags) & kAnchorBits) != 0) {
-        anchorX = static_cast<float>(static_cast<int32_t>(load<uint32_t>(sprite + kFlags) & kAnchorMask));
-        const int32_t flags = load<int32_t>(sprite + kFlags);
+    if ((sprite.flags & kAnchorBits) != 0) {
+        anchorX = static_cast<float>(static_cast<int32_t>(sprite.flags & kAnchorMask));
+        const int32_t flags = static_cast<int32_t>(sprite.flags);
         anchorY = static_cast<float>((flags >> kAnchorRowShift) & static_cast<int32_t>(kAnchorMask));
     }
 
     for (int corner = 0; corner < kCorners; ++corner) {
         const float dx = grid[2 * corner] - anchorX;
         const float dy = grid[2 * corner + 1] - anchorY;
-        // The position is read again for every corner: the outputs may lie in the sprite record.
-        float x = load<float>(sprite + kPositionX);
-        float y = load<float>(sprite + kPositionY);
+        float x = sprite.x, y = sprite.y;
         if (!(dx == 0.0f)) {
             x = dx * xByX + x;
             y = y + -(yByX * dx);
@@ -49,8 +47,8 @@ void sprite_quad_corners(uint32_t sprite, uint32_t xs, uint32_t ys, float scaleX
             x = dy * xByY + x;
             y = dy * yByY + y;
         }
-        store<float>(xs + 4 * static_cast<uint32_t>(corner), x);
-        store<float>(ys + 4 * static_cast<uint32_t>(corner), y);
+        xs.at[corner] = x;
+        ys.at[corner] = y;
     }
 }
 

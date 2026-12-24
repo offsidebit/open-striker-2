@@ -98,7 +98,7 @@ struct DefendStep {
     bool onLane;
 };
 
-void open_out(const DefendStep& step, const GuestFrame& frame) {
+void open_out(const DefendStep& step) {
     constexpr uint8_t kKindDirect = 2;
     constexpr int32_t kTickLead = 20;
     constexpr float kTeamPointRange = 0x1.03d708p+2f;  // game value 4.05999947 (0x4081EB84)
@@ -109,7 +109,6 @@ void open_out(const DefendStep& step, const GuestFrame& frame) {
     constexpr uint32_t kTurnStep = 8191;
     constexpr float kStepOut = 0x1.7ffffep+0f;        // game value 1.49999988 (0x3FBFFFFF)
     constexpr uint32_t kOpenSlot = 6;
-    constexpr uint32_t kTrackX = 0, kTrackZ = 4;      // locals: the tracked point
 
     const uint32_t ctx = step.ctx, record = step.record, actor = step.actor, partner = step.partner;
     const uint32_t opponentAi = step.opponentAi;
@@ -138,10 +137,9 @@ void open_out(const DefendStep& step, const GuestFrame& frame) {
         const int32_t window = call::ai_heading_in_target_window(step.opponent, load<float>(opponentAi + kAiPointX),
                                                   load<float>(opponentAi + kAiPointZ));
         if (static_cast<int8_t>(window) != 1) return;
-        call::match_track_pos(load<uint32_t>(ctx + kContextWorld), kTrackIndex, guest_ref<float>(frame[kTrackX]), guest_ref<float>(frame[kTrackZ]));
+        float x = 0.0f, z = 0.0f;
+        call::match_track_pos(load<uint32_t>(ctx + kContextWorld), kTrackIndex, x, z);
         const float reachSquare = team_flag(actor) == kFlagFar ? kFarSquare : kNearSquare;
-        float x = load<float>(frame[kTrackX]);
-        float z = load<float>(frame[kTrackZ]);
         const float dx = x - load<float>(actor + kPlayerX);
         const float dz = z - load<float>(actor + kPlayerZ);
         if (!(reachSquare > dx * dx + dz * dz)) return;
@@ -186,10 +184,8 @@ void ai_defend_step(uint32_t record, ContextPointer context) {
     constexpr float kBallFarZ = 18.0f;
     constexpr uint32_t kFlagNoCover = 1;
     constexpr uint32_t kGuardMode = 2;
-    constexpr uint32_t kDefendPoint = 20;           // local: z of the defending point
 
     // Six saved registers, fr12, the return address and 32 bytes of locals.
-    const GuestFrame frame(6 * 4 + 4 + 4 + 32);
     const uint32_t ctx = context.address;
     DefendStep step{};
     step.ctx = ctx;
@@ -205,7 +201,7 @@ void ai_defend_step(uint32_t record, ContextPointer context) {
     step.onLane = call::ai_step_follow_lane(record) != 0;
     call::player_ai_pick_target_point(actor);
     call::player_ai_pick_target_point(step.opponent);
-    open_out(step, frame);
+    open_out(step);
 
     if (load<int8_t>(record + kRecordIntercepting) != 0) {
         call::ai_intercept_step(record);
@@ -248,12 +244,13 @@ void ai_defend_step(uint32_t record, ContextPointer context) {
         return;
     }
 
-    const int32_t kind = call::ai_defend_target_point(record, frame[kDefendPoint]);
+    float defendZ = 0.0f;
+    const int32_t kind = call::ai_defend_target_point(record, defendZ);
     const uint32_t slotAi = step.slot != kNoSlot ? Player(player_at(ctx, static_cast<uint32_t>(step.slot))).team() : 0;
     if (kind != kKindHold && load<uint8_t>(record + kRecordHold) == 0) {
         const float x = load<float>(team_of(ctx, actor, kPlayerTeamIndex) + kTeamDepthScale) * kSteerScale;
         call::ai_steer_to_point(record, kSteerMode, load<uint32_t>(partner + kPartnerHeading), x,
-                        load<float>(frame[kDefendPoint]));
+                        defendZ);
         if (load<int8_t>(record + kRecordPhase) == 0) store<uint8_t>(record + kRecordPhase, 1);
         return;
     }

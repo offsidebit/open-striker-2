@@ -36,18 +36,10 @@ int32_t sign_of(int32_t value) { return value >= 0 ? 1 : -1; }
 // enabled or the track point is missing).
 int32_t ai_track_side_test(uint32_t record, ContextPointer context) {
     const uint32_t ctx = context.address;
-    // r13, the return address and 88 bytes of locals: four direction vectors (+8, +24, +40, +56), the reference
-    // point (+72), the track point (+80), the world (+4) and the first difference (+0).
-    GuestFrame frame(96);
-    const uint32_t difference = frame[0], worldSlot = frame[4];
-    const uint32_t backToTrack = frame[8], backToBall = frame[24], toTrack = frame[40], toBall = frame[56];
-    const uint32_t reference = frame[72], track = frame[80];
-
     if (load<uint8_t>(record + kRecordMode) != 1) return 0;
     if (load<uint8_t>(load<uint32_t>(record + kRecordDescriptor) + kDescriptorMode) != 2) return 0;
-    const float refZ = load<float>(record + kRecordZ);
-    store<float>(reference, load<float>(record + kRecordX));
-    store<float>(reference + 4, refZ);
+    const PointXZ reference{load<float>(record + kRecordX), load<float>(record + kRecordZ)};
+    PointXZ track;
     const uint32_t steps = load<uint32_t>(record + kRecordTrackStep) + kStepsAhead;
     if (call::match_track_point(load<uint32_t>(ctx + kContextWorld), steps, track) != 1) return 0;
 
@@ -55,44 +47,25 @@ int32_t ai_track_side_test(uint32_t record, ContextPointer context) {
     uint32_t turn = load<uint32_t>(load<uint32_t>(record + kRecordDescriptor) + kDescriptorTurn);
     if (load<int8_t>(record + kRecordMirror) != 0) turn = 0 - turn;
     const uint32_t world = load<uint32_t>(ctx + kContextWorld);
-    store<uint32_t>(worldSlot, world);
     const uint32_t ball = load<uint32_t>(world + kWorldBall);
-    const float ballDz = load<float>(ball + kBallZ) - load<float>(reference + 4);
-    const float ballDx = load<float>(ball + kBallX) - load<float>(reference);
-    store<float>(toBall, ballDx);
-    store<float>(toBall + 4, ballDz);
-    store<float>(toBall + 8, -1.0f);
-    store<float>(toTrack, load<float>(track) - load<float>(reference));
-    store<float>(toTrack + 4, load<float>(track + 4) - load<float>(reference + 4));
-    store<float>(toTrack + 8, -1.0f);
+    const PointXZ toBall{load<float>(ball + kBallX) - reference.x, load<float>(ball + kBallZ) - reference.z};
+    const PointXZ toTrack{track.x - reference.x, track.z - reference.z};
     const uint32_t heading = (baseHeading + turn) & 0xFFFF;
 
-    const auto angle_of = [&](uint32_t vector) -> uint32_t {
-        if (!(0.0f > load<float>(vector + 8))) return load<uint32_t>(vector + 12);
-        const float z = load<float>(vector + 4) + kMinusZero;
-        const float x = load<float>(vector) + kMinusZero;
-        const int32_t angle = call::math_atan2_fixed(x, z);
-        return static_cast<uint16_t>(static_cast<int16_t>(angle));
+    const auto angle_of = [&](float x, float z) -> uint32_t {
+        return static_cast<uint16_t>(static_cast<int16_t>(call::math_atan2_fixed(x + kMinusZero, z + kMinusZero)));
     };
-    store<int32_t>(difference, static_cast<int16_t>(angle_of(toBall) - heading));
-    const int32_t trackDifference = static_cast<int16_t>(angle_of(toTrack) - heading);
-    if (sign_of(load<int32_t>(difference)) != sign_of(trackDifference)) return 1;
+    const int32_t ballDifference = static_cast<int16_t>(angle_of(toBall.x, toBall.z) - heading);
+    const int32_t trackDifference = static_cast<int16_t>(angle_of(toTrack.x, toTrack.z) - heading);
+    if (sign_of(ballDifference) != sign_of(trackDifference)) return 1;
 
-    store<float>(backToBall, -load<float>(toBall));
-    store<float>(backToBall + 4, -load<float>(toBall + 4));
-    store<float>(backToBall + 8, -1.0f);
-    store<float>(backToTrack, -load<float>(toTrack));
-    store<float>(backToTrack + 4, -load<float>(toTrack + 4));
-    store<float>(backToTrack + 8, -1.0f);
     const auto ball_heading = [&]() {
         return static_cast<uint32_t>(static_cast<int32_t>(
             load<int16_t>(load<uint32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldBall) + kBallHeading)));
     };
-    const uint32_t backBallAngle = angle_of(backToBall);
-    store<int32_t>(difference, static_cast<int16_t>(backBallAngle - ball_heading()));
-    const uint32_t backTrackAngle = angle_of(backToTrack);
-    const int32_t backTrackDifference = static_cast<int16_t>(backTrackAngle - ball_heading());
-    return sign_of(load<int32_t>(difference)) == sign_of(backTrackDifference) ? 0 : 1;
+    const int32_t backBallDifference = static_cast<int16_t>(angle_of(-toBall.x, -toBall.z) - ball_heading());
+    const int32_t backTrackDifference = static_cast<int16_t>(angle_of(-toTrack.x, -toTrack.z) - ball_heading());
+    return sign_of(backBallDifference) == sign_of(backTrackDifference) ? 0 : 1;
 }
 
 }  // namespace vs2::game::player

@@ -69,17 +69,12 @@ void polar_offset16(uint32_t angle, float& outA, float& outB, float baseA, float
 
 // Rotates the 2-vector `in` by a binary angle into `out` (they may be the same vector):
 // out = (c x + s y, c y - s x).
-void vec_rotate2_angle(uint32_t out, uint32_t in, uint32_t angle) {
+void vec_rotate2_angle(PointXZ& out, PointXZ& in, uint32_t angle) {
     const SinCos sc = sin_cos_fsca(angle);
-    const gfx::Float3 result(out), source(in);
-    result.set_x(source.x());
-    result.set_y(source.y());
-    const float x = result.x();
-    const float y = result.y();
+    const float x = in.x, y = in.z;
     const float rotatedX = sc.cos * x + y * sc.sin;
     const float rotatedY = sc.cos * y + -(x * sc.sin);
-    result.set_x(rotatedX);
-    result.set_y(rotatedY);
+    out = {rotatedX, rotatedY};
 }
 
 // Moves the point (x, y) by `distance` along the heading of an object: the angle is the word at +0x84 of the

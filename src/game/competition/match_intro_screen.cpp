@@ -33,7 +33,7 @@ constexpr uint32_t kMatchSide = 10;
 constexpr uint32_t kContextHeld = 60;                  // word: buttons held, 16 bits per side
 constexpr uint32_t kContextPressed = 68;               // word: buttons pressed this frame, 16 bits per side
 
-constexpr uint8_t kMarkPlayer = 112;                   // 'p'
+constexpr int8_t kMarkPlayer = 112;                   // 'p'
 constexpr uint32_t kPanelLayer = 4;
 constexpr float kDepth = 0x1.0385c4p-9f;               // 0.00197999971 (0x3B01C2E2)
 constexpr float kTitleY = 80.0f;
@@ -62,9 +62,6 @@ constexpr uint32_t kConfirmButton = 4;                 // pressed bit that confi
 constexpr uint32_t kBlockingButtons = 1795;            // ... while none of these (0x703) is held
 constexpr uint32_t kSoundConfirmA = 286, kSoundConfirmB = 285;
 
-// Locals of the original's frame (r11..r13, fr14, fr15, pr and 8 bytes): the two side cells.
-constexpr uint32_t kFrameBytes = 32;
-constexpr uint32_t kCells = 4;
 
 }  // namespace
 
@@ -76,21 +73,15 @@ constexpr uint32_t kCells = 4;
 // entering with paired moves).
 int32_t match_intro_screen_step(uint32_t screen, ContextPointer context) {
     gfx::vector_unit::require_single_moves("match_intro_screen_step");
-    const GuestFrame frame(kFrameBytes);
     const uint32_t ctx = context.address;
     const int32_t side = load<int8_t>(load<uint32_t>(ctx + kContextMatch) + kMatchSide);
-    const int32_t opponent = side ^ 1;
     call::side_controller_class(static_cast<uint32_t>(side));
 
-    const uint32_t cells = frame[kCells];
-    const uint32_t ownCell = cells + 2 * static_cast<uint32_t>(side);
-    store<uint8_t>(ownCell, 0);
-    store<uint8_t>(ownCell + 1, load<uint8_t>(screen + kScreenTeam));
-    const uint32_t opponentCell = cells + 2 * static_cast<uint32_t>(opponent);
-    store<uint8_t>(opponentCell, kMarkPlayer);
+    TeamCell cells[2];   // of the two sides
+    cells[side & 1] = {0, load<int8_t>(screen + kScreenTeam)};
     const int32_t mode = load<int8_t>(screen + kScreenMode);
-    store<uint8_t>(opponentCell + 1, load<uint8_t>(screen + kScreenModeTeams + static_cast<uint32_t>(mode)));
-    call::competition_assign_match_sides(cells, cells + 2);
+    cells[(side & 1) ^ 1] = {kMarkPlayer, load<int8_t>(screen + kScreenModeTeams + static_cast<uint32_t>(mode))};
+    call::competition_assign_match_sides(cells[0], cells[1]);
     call::sprite_layer_clear_flags_all();
     call::hud_place_panel_cells(kPanelLayer);
 

@@ -12,13 +12,11 @@ void vec_add2(uint32_t out, uint32_t a, uint32_t b) {
     sum.set_y(first.y() + second.y());
 }
 
-// Copies the three words at +0x30, +0x34 and +0x38 of a record to three output addresses.
-void vec_copy_xyz_0x30(uint32_t record, uint32_t outX, uint32_t outY, uint32_t outZ) {
-    constexpr uint32_t kVector = 0x30;
-    const gfx::Float3 vector(record + kVector);
-    store<uint32_t>(outX, vector.x_bits());
-    store<uint32_t>(outY, vector.y_bits());
-    store<uint32_t>(outZ, vector.z_bits());
+// The three floats at +0x30, +0x34 and +0x38 of a record (the position in a matrix).
+void vec_copy_xyz_0x30(uint32_t record, float& outX, float& outY, float& outZ) {
+    outX = load<float>(record + 0x30);
+    outY = load<float>(record + 0x34);
+    outZ = load<float>(record + 0x38);
 }
 
 }  // namespace vs2::game::math

@@ -30,7 +30,7 @@ void offset_point_by_angle(uint32_t object, float& outX, float& outY, float x, f
 void polar_offset16(uint32_t angle, float& outA, float& outB, float baseA, float baseB, float radius);
 float math_tan_half_angle(uint32_t angle);
 int32_t math_read_angle_signed(ContextPointer object, float x, float y);
-void vec_rotate2_angle(uint32_t out, uint32_t in, uint32_t angle);
+void vec_rotate2_angle(PointXZ& out, PointXZ& in, uint32_t angle);
 }  // namespace vs2::game::math
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C026F40, game::math::asin_u16> math_asin_u16{};
@@ -153,7 +153,7 @@ inline constexpr GameFunction<0x0C0F7D22, game::math::lerp_u16_by_ratio> util_le
 
 // record_vectors.cpp
 namespace vs2::game::math {
-void vec_copy_xyz_0x30(uint32_t record, uint32_t outX, uint32_t outY, uint32_t outZ);
+void vec_copy_xyz_0x30(uint32_t record, float& outX, float& outY, float& outZ);
 void vec_add2(uint32_t out, uint32_t a, uint32_t b);
 }  // namespace vs2::game::math
 namespace vs2::game::call {

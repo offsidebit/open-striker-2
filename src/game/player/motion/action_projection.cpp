@@ -188,17 +188,16 @@ bool target_distance(uint32_t target, uint32_t record, uint32_t table, int32_t l
 }
 
 // The player's position moved by `distance` along his heading, stored at `out` (x, z).
-void store_projected(uint32_t player, float distance, uint32_t out) {
+void store_projected(uint32_t player, float distance, PointXZ& out) {
     const math::SineCosine heading = math::fsca_sin_cos(load<uint16_t>(player + kPlayerHeading));
     const float dx = heading.sin * distance, dz = heading.cos * distance;
-    store<float>(out, load<float>(player + kPlayerX) + dx);
-    store<float>(out + 4, load<float>(player + kPlayerZ) + dz);
+    out = {load<float>(player + kPlayerX) + dx, load<float>(player + kPlayerZ) + dz};
 }
 
 }  // namespace
 
-int32_t project_action_points(uint32_t ai, uint32_t target, uint32_t level, uint32_t actingOut,
-                              uint32_t targetOut, ContextPointer context) {
+int32_t project_action_points(uint32_t ai, uint32_t target, uint32_t level, PointXZ& actingOut,
+                              PointXZ& targetOut, ContextPointer context) {
     const int32_t levelIndex = static_cast<uint8_t>(level);
     const uint32_t player = load<uint32_t>(ai + kAiPlayer);
     const uint32_t action = load<uint32_t>(ai + kAiAction);

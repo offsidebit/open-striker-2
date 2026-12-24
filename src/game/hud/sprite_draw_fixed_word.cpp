@@ -10,12 +10,9 @@
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kInfoWidth = 16, kInfoHeight = 20;   // floats of the info record
-constexpr uint32_t kInfoWord40 = 0, kInfoWord48 = 0xFFFFFFFF;
+constexpr uint32_t kNoRotation = 0;
+constexpr int32_t kBlendByTranslucency = -1;
 constexpr uint32_t kFixedWord = 33797;
-
-// Saved fr15, pr and 104 bytes of locals; the info record is at +24.
-constexpr uint32_t kFrameSize = 112, kInfoOffset = 24;
 
 }  // namespace
 
@@ -24,15 +21,14 @@ constexpr uint32_t kFrameSize = 112, kInfoOffset = 24;
 void draw_sprite_alpha_fixed_word(uint32_t asset, float x, float y, float scale_x, float scale_y, float z,
                                   float alpha) {
     if (0.0f > alpha) alpha = 0.0f;
-    GuestFrame frame(kFrameSize);
-    const uint32_t info = frame[kInfoOffset];
+    SpriteInfo info;
     const uint32_t rect = call::asset_get_rect(asset);
     call::asset_init_info(info);
     call::asset_fill_info(rect, info);
     call::asset_info_set_vec3(info, x, y, z);
-    call::asset_info_set_fields(info, kInfoWord40, kInfoWord48, kFixedWord, alpha);
-    store<float>(info + kInfoWidth, load<float>(info + kInfoWidth) * scale_x);
-    store<float>(info + kInfoHeight, load<float>(info + kInfoHeight) * scale_y);
+    call::asset_info_set_fields(info, kNoRotation, kBlendByTranslucency, kFixedWord, alpha);
+    info.scaleX = info.scaleX * scale_x;
+    info.scaleY = info.scaleY * scale_y;
     call::gfx_draw_sprite(info);
 }
 

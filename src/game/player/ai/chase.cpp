@@ -43,15 +43,15 @@ constexpr float kZeroDistance = 0x1.AD7F28p-24f;  // game value 9.99999941e-08: 
 // One chase step. Returns the step's sub-state byte as it is left (1 becomes 2); fr0 keeps what the last callee
 // left, as in the original.
 int32_t chase_step(uint32_t step) {
-    GuestFrame frame(40);  // seven saved registers (two of them floats), return address and the target x/z
     const uint32_t player = load<uint32_t>(step + kStepPlayer);
     const uint32_t other = load<uint32_t>(step + kStepOther);
     const uint32_t zoneRecord = player + kPlayerZoneRecord;
     const bool targetAllowed = load<uint8_t>(load<uint32_t>(zoneRecord) + kZoneDescriptorKind) != kStateChase;
     if (targetAllowed && load<uint32_t>(step + kStepChasing) == 0) {
-        call::ai_copy_context_point(frame[0], zoneRecord, other);
-        float x = load<float>(frame[0]);
-        const float z = load<float>(frame[4]);
+        PointXZ target;
+        call::ai_copy_context_point(target, zoneRecord, other);
+        float x = target.x;
+        const float z = target.z;
         int32_t mode = 1;
         // Clamp x into [-limit, limit]; a clamped target uses mode 4.
         if (x > kAcrossLimit) {
@@ -117,12 +117,12 @@ constexpr float kNearSquared = 0x1.70A3D4p+0f;  // game value 1.43999982 (about 
 constexpr float kFarSquared = 4.0f;
 constexpr uint32_t kNearTrackOffset = 15, kFarTrackOffset = 20;
 
-// Squared distance from the subject's position to the track point at `index`, written by match_track_pos into the
-// two words of `out`.
-float track_distance_squared(uint32_t world, uint32_t index, uint32_t out, uint32_t subject) {
-    call::match_track_pos(world, index, guest_ref<float>(out), guest_ref<float>(out + 4));
-    const float dx = load<float>(out) - load<float>(subject + kPlayerX);
-    const float dz = load<float>(out + 4) - load<float>(subject + kPlayerZ);
+// Squared distance from the subject's position to the track point at `index`.
+float track_distance_squared(uint32_t world, uint32_t index, uint32_t subject) {
+    PointXZ point;
+    call::match_track_pos(world, index, point.x, point.z);
+    const float dx = point.x - load<float>(subject + kPlayerX);
+    const float dz = point.z - load<float>(subject + kPlayerZ);
     return dx * dx + dz * dz;
 }
 
@@ -165,14 +165,13 @@ int32_t step_follow_ball(uint32_t step, uint32_t value, ContextPointer context) 
 // index becomes the track base plus that offset, its target is refreshed and handed to the player, the player's
 // timer restarts and the step is marked set. Returns 1 then, 0 when the subject is far from both points.
 int32_t step_follow_lane(uint32_t step, ContextPointer context) {
-    GuestFrame frame(28);  // four saved registers, return address and the track point x/z
     const uint32_t subject = load<uint32_t>(step + kStepOther);
     const uint32_t player = load<uint32_t>(step + kStepPlayer);
     uint32_t offset = kNearTrackOffset;
-    if (track_distance_squared(load<uint32_t>(context.address + kContextWorld), offset, frame[0], subject) >
+    if (track_distance_squared(load<uint32_t>(context.address + kContextWorld), offset, subject) >
         kNearSquared) {
         offset = kFarTrackOffset;
-        if (track_distance_squared(load<uint32_t>(context.address + kContextWorld), offset, frame[0], subject) >
+        if (track_distance_squared(load<uint32_t>(context.address + kContextWorld), offset, subject) >
             kFarSquared)
             return 0;
     }

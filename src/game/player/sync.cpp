@@ -15,121 +15,94 @@ constexpr uint32_t kTeamSlot = 0;          // byte in a team record
 
 }  // namespace
 
-// Runs the resolver over the record's team markers (+792, +796) as two values and writes the results back.
+namespace {
+
+int32_t marker(uint32_t team, uint32_t which) { return load<int32_t>(team + which); }
+
+// Gives the `count` players another number where their slot is blocked or taken twice.
+void reassign(uint32_t record, uint32_t team, int32_t count, PlayerNumbers& players) {
+    call::team_reassign_blocked_slots(record, static_cast<int32_t>(load<int8_t>(team + kTeamSlot)), count, players);
+}
+
+// The same for the team's two markers, and for its second one alone.
+void reassign_both_markers(uint32_t record, uint32_t team) {
+    PlayerNumbers players{{marker(team, kTeamMarkerA), marker(team, kTeamMarkerB)}};
+    reassign(record, team, 2, players);
+    store<int32_t>(team + kTeamMarkerA, players.number[0]);
+    store<int32_t>(team + kTeamMarkerB, players.number[1]);
+}
+void reassign_second_marker(uint32_t record, uint32_t team) {
+    PlayerNumbers players{{marker(team, kTeamMarkerB)}};
+    reassign(record, team, 1, players);
+    store<int32_t>(team + kTeamMarkerB, players.number[0]);
+}
+
+}  // namespace
+
+// The two markers (+792, +796) of the record's team.
 void player_sync_pos_slot(uint32_t record, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 36;  // r13, r12, pr and 24 bytes of locals
-    const MatchContext ctx(context);
-    const GuestFrame frame(kFrameBytes);
-    const uint32_t team = ctx.team(load<uint8_t>(record + kRecordSide));
-    store<uint32_t>(frame[4], load<uint32_t>(team + kTeamMarkerA));
-    store<uint32_t>(frame[0], frame[8]);
-    store<uint32_t>(frame[8], load<uint32_t>(team + kTeamMarkerB));
-    call::team_reassign_blocked_slots(record,
-                                      static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(team + kTeamSlot))), 2u,
-                    frame[4]);
-    store<uint32_t>(team + kTeamMarkerA, load<uint32_t>(frame[4]));
-    store<uint32_t>(team + kTeamMarkerB, load<uint32_t>(load<uint32_t>(frame[0])));
+    reassign_both_markers(record, MatchContext(context).team(load<uint8_t>(record + kRecordSide)));
 }
 
 // For both teams: the record's own team has both markers resolved together, the other team only its second marker.
 void player_sync_pos_vec(uint32_t record, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 48;  // six saved registers, pr and 20 bytes of locals
     const MatchContext ctx(context);
-    const GuestFrame frame(kFrameBytes);
     for (int32_t index = 0; index < 2; ++index) {
         const uint32_t team = ctx.team(index);
-        if (static_cast<uint32_t>(index) == load<uint8_t>(record + kRecordSide)) {
-            store<uint32_t>(frame[0], load<uint32_t>(team + kTeamMarkerA));
-            store<uint32_t>(frame[4], load<uint32_t>(team + kTeamMarkerB));
-            call::team_reassign_blocked_slots(record,
-                            static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(team + kTeamSlot))), 2u, frame[0]);
-            store<uint32_t>(team + kTeamMarkerA, load<uint32_t>(frame[0]));
-            store<uint32_t>(team + kTeamMarkerB, load<uint32_t>(frame[4]));
-        } else {
-            store<uint32_t>(frame[0], load<uint32_t>(team + kTeamMarkerB));
-            call::team_reassign_blocked_slots(record,
-                            static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(team + kTeamSlot))), 1u, frame[0]);
-            store<uint32_t>(team + kTeamMarkerB, load<uint32_t>(frame[0]));
-        }
+        if (static_cast<uint32_t>(index) == load<uint8_t>(record + kRecordSide))
+            reassign_both_markers(record, team);
+        else
+            reassign_second_marker(record, team);
     }
 }
 
 // Like player_sync_pos_vec for the three input bytes (+24, +25, +26) of the record: the record's own team resolves
 // them as three values, the other team resolves its second marker.
 void player_sync_from_input(uint32_t record, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 48;  // six saved registers, pr and 20 bytes of locals
-    constexpr uint32_t kInputA = 24, kInputB = 25, kInputC = 26;
+    constexpr uint32_t kInputs = 24;
     const MatchContext ctx(context);
-    const GuestFrame frame(kFrameBytes);
     for (int32_t index = 0; index < 2; ++index) {
         const uint32_t team = ctx.team(index);
-        if (static_cast<uint32_t>(index) == load<uint8_t>(record + kRecordSide)) {
-            store<uint32_t>(frame[0], static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(record + kInputA))));
-            store<uint32_t>(frame[4], static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(record + kInputB))));
-            store<uint32_t>(frame[8], static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(record + kInputC))));
-            call::team_reassign_blocked_slots(record,
-                            static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(team + kTeamSlot))), 3u, frame[0]);
-            store<uint8_t>(record + kInputA, static_cast<uint8_t>(load<uint32_t>(frame[0])));
-            store<uint8_t>(record + kInputB, static_cast<uint8_t>(load<uint32_t>(frame[4])));
-            store<uint8_t>(record + kInputC, static_cast<uint8_t>(load<uint32_t>(frame[8])));
-        } else {
-            store<uint32_t>(frame[0], load<uint32_t>(team + kTeamMarkerB));
-            call::team_reassign_blocked_slots(record,
-                            static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(team + kTeamSlot))), 1u, frame[0]);
-            store<uint32_t>(team + kTeamMarkerB, load<uint32_t>(frame[0]));
+        if (static_cast<uint32_t>(index) != load<uint8_t>(record + kRecordSide)) {
+            reassign_second_marker(record, team);
+            continue;
         }
+        PlayerNumbers players;
+        for (uint32_t i = 0; i < 3; ++i) players.number[i] = load<int8_t>(record + kInputs + i);
+        reassign(record, team, 3, players);
+        for (uint32_t i = 0; i < 3; ++i) store<uint8_t>(record + kInputs + i, static_cast<uint8_t>(players.number[i]));
     }
 }
 
-// Resolves the record's two flag bytes (+80, +81) against the team markers: for the record's own team the markers
-// and the flag bytes are resolved together (two values when the flags agree, otherwise three, with the pair swapped
-// when the second marker equals the second flag), for the other team only the second marker is.
+// Resolves the record's two flag bytes (+80, +81) against the team markers: for the record's own team the first
+// marker and the flag bytes are resolved together (two values when the flags agree, otherwise three, with the pair
+// swapped when the second marker equals the second flag), for the other team only the second marker is.
 void player_sync_flags(uint32_t record, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 52;  // six saved registers, pr and 24 bytes of locals
     constexpr uint32_t kFlagA = 80, kFlagB = 81;
     const MatchContext ctx(context);
-    const GuestFrame frame(kFrameBytes);
-    const uint32_t values = frame[4];
     for (int32_t index = 0; index < 2; ++index) {
         const uint32_t team = ctx.team(index);
-        const uint32_t slot = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(team + kTeamSlot)));
         if (static_cast<uint32_t>(index) != load<uint8_t>(record + kRecordSide)) {
-            store<uint32_t>(values, load<uint32_t>(team + kTeamMarkerB));
-            call::team_reassign_blocked_slots(record, slot, 1u, values);
-            store<uint32_t>(team + kTeamMarkerB, load<uint32_t>(values));
+            reassign_second_marker(record, team);
             continue;
         }
-        store<uint32_t>(values, load<uint32_t>(team + kTeamMarkerA));
-        if (load<int8_t>(record + kFlagB) == load<int8_t>(record + kFlagA)) {
-            store<uint32_t>(values + 4, load<uint8_t>(record + kFlagB));
-            call::team_reassign_blocked_slots(record, slot, 2u, values);
-            const uint32_t flag = load<uint32_t>(values + 4);
-            store<uint8_t>(record + kFlagA, static_cast<uint8_t>(flag));
-            store<uint8_t>(record + kFlagB, static_cast<uint8_t>(flag));
+        const uint8_t flagA = load<uint8_t>(record + kFlagA), flagB = load<uint8_t>(record + kFlagB);
+        PlayerNumbers players{{marker(team, kTeamMarkerA)}};
+        if (flagA == flagB) {
+            players.number[1] = flagB;
+            reassign(record, team, 2, players);
+            store<uint8_t>(record + kFlagA, static_cast<uint8_t>(players.number[1]));
+            store<uint8_t>(record + kFlagB, static_cast<uint8_t>(players.number[1]));
         } else {
-            const int32_t matches =
-                static_cast<int8_t>(load<uint32_t>(team + kTeamMarkerB) == load<uint8_t>(record + kFlagB) ? 1 : 0);
-            store<uint32_t>(frame[0], static_cast<uint32_t>(matches));
-            uint32_t second;
-            if (matches == 1) {
-                store<uint32_t>(values + 4, load<uint8_t>(record + kFlagB));
-                second = kFlagA;
-            } else {
-                store<uint32_t>(values + 4, load<uint8_t>(record + kFlagA));
-                second = kFlagB;
-            }
-            store<uint32_t>(values + 8, load<uint8_t>(record + second));
-            call::team_reassign_blocked_slots(record, slot, 3u, values);
-            if (static_cast<int32_t>(load<uint32_t>(frame[0])) == 1) {
-                store<uint8_t>(record + kFlagB, static_cast<uint8_t>(load<uint32_t>(values + 4)));
-                store<uint8_t>(record + kFlagA, static_cast<uint8_t>(load<uint32_t>(values + 8)));
-            } else {
-                store<uint8_t>(record + kFlagA, static_cast<uint8_t>(load<uint32_t>(values + 4)));
-                store<uint8_t>(record + kFlagB, static_cast<uint8_t>(load<uint32_t>(values + 8)));
-            }
+            const bool swapped = marker(team, kTeamMarkerB) == flagB;
+            players.number[1] = swapped ? flagB : flagA;
+            players.number[2] = swapped ? flagA : flagB;
+            reassign(record, team, 3, players);
+            store<uint8_t>(record + (swapped ? kFlagB : kFlagA), static_cast<uint8_t>(players.number[1]));
+            store<uint8_t>(record + (swapped ? kFlagA : kFlagB), static_cast<uint8_t>(players.number[2]));
         }
-        store<uint32_t>(team + kTeamMarkerA, load<uint32_t>(values));
-        store<uint32_t>(team + kTeamMarkerB, load<uint32_t>(values + 4));
+        store<int32_t>(team + kTeamMarkerA, players.number[0]);
+        store<int32_t>(team + kTeamMarkerB, players.number[1]);
     }
 }
 

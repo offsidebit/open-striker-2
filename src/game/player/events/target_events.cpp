@@ -64,11 +64,9 @@ const float kWidthScale = 0x1.be1478p+1f;     // 3.485 (0x405F0A3C)
 //    else 36.07, the ball's z) along the team's direction - the one whose direction from that player turns farthest
 //    from its direction to the active player (the first of equals).
 void team_queue_target_events(uint32_t side, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 80;  // r8-r13, pr and 52 bytes of locals
-    constexpr uint32_t kLocalHeight = 8;  // float filled by match_queue_b_lead
-    constexpr uint32_t kLocalTurns = 16;  // three words: the turn of each candidate point
     constexpr uint32_t kCandidates = 3;
-    const GuestFrame frame(kFrameBytes);
+    float leadHeight = 0.0f;
+    int32_t turns[kCandidates];   // the turn of each candidate point
     const MatchContext ctx(context);
     const uint32_t sideIndex = side & 0xFF;
     const uint32_t team = ctx.team(static_cast<int32_t>(sideIndex));
@@ -87,8 +85,8 @@ void team_queue_target_events(uint32_t side, ContextPointer context) {
     if (kind == kKindLeadA || kind == kKindLeadB) {
         const uint32_t world = ctx.world();
         lead = load<int8_t>(world + kWorldFlag) == 1 ||
-               (call::match_queue_b_lead(world, 0, guest_ref<float>(frame[kLocalHeight])) > 0 &&
-                load<float>(frame[kLocalHeight]) > kLeadHeight);
+               (call::match_queue_b_lead(world, 0, leadHeight) > 0 &&
+                leadHeight > kLeadHeight);
     } else if (ballKind() == kKindLead) {
         lead = true;
     } else {
@@ -146,15 +144,14 @@ void team_queue_target_events(uint32_t side, ContextPointer context) {
             magnitude = turn();
         else
             magnitude = -turn();
-        store<uint32_t>(frame[kLocalTurns + 4 * i], static_cast<uint16_t>(magnitude));
+        turns[i] = static_cast<uint16_t>(magnitude);
     }
 
-    const auto turnOf = [&](uint32_t i) { return load<int32_t>(frame[kLocalTurns + 4 * i]); };
     uint32_t best;
-    if (turnOf(0) >= turnOf(1))
-        best = turnOf(0) >= turnOf(2) ? 0 : 2;
+    if (turns[0] >= turns[1])
+        best = turns[0] >= turns[2] ? 0 : 2;
     else
-        best = turnOf(1) >= turnOf(2) ? 1 : 2;
+        best = turns[1] >= turns[2] ? 1 : 2;
     call::player_event_queue2_push_values(number, kCodeGoalSide, pointX[best], pointZ[best]);
 }
 

@@ -453,7 +453,11 @@ inline constexpr GameFunction<0x0C0ABB74, game::player::slot_flag_bit6> player_g
 
 // slot_reassign.cpp
 namespace vs2::game::player {
-void reassign_blocked_slots(uint32_t /*unused*/, int32_t side, int32_t count, uint32_t slots, ContextPointer context);
+// Up to five player numbers; a function that takes one says how many it uses.
+struct PlayerNumbers {
+    int32_t number[5] = {};
+};
+void reassign_blocked_slots(uint32_t /*unused*/, int32_t side, int32_t count, PlayerNumbers& slots, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0F54A6, game::player::reassign_blocked_slots> team_reassign_blocked_slots{};

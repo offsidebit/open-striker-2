@@ -24,22 +24,8 @@ constexpr int32_t kStatusBusy = 2;
 // Asset rectangle record (floats).
 constexpr uint32_t kRectWidth = 8, kRectHeight = 12;
 
-// Draw record (asset_init_info / gfx_draw_sprite), 80 bytes.
-constexpr uint32_t kInfoBytes = 80;
-constexpr uint32_t kInfoX = 4, kInfoY = 8, kInfoDepth = 12;   // floats: draw position
-constexpr uint32_t kInfoVisibleX = 16;                        // float: fraction of the width drawn
-constexpr uint32_t kInfoWindowLeft = 24, kInfoWindowRight = 32;   // floats: texture window, left and right
-constexpr uint32_t kInfoAlpha = 44;                           // float
-constexpr uint32_t kInfoWord48 = 48, kInfoWord52 = 52;
-constexpr uint32_t kWord48Value = 0xFFFFFFFF, kWord52Value = 1029;
-
-// The original's frame: 172 bytes of locals below fr12..fr15, r10..r14 and the return address.
-constexpr uint32_t kFrameBytes = 212;
-constexpr uint32_t kWindowStart = 0;     // float: left edge of the strip's texture window
-constexpr uint32_t kStepX = 4;           // float: screen width of one animation frame
-constexpr uint32_t kBaseX = 8;           // float: left edge of the centred strip
-constexpr uint32_t kStripInfo = 12;      // draw record of the faint full strip
-constexpr uint32_t kFrameInfo = 92;      // draw record of the current frame
+constexpr int32_t kBlendByTranslucency = -1;
+constexpr uint32_t kSpriteFlags = 1029;
 
 constexpr float kScreenWidth = 640.0f, kScreenHeight = 480.0f;
 constexpr float kAnimationFrames = 16.0f;
@@ -55,7 +41,6 @@ constexpr float kStripAlpha = 0x1.999998p-5f;   // 0.049999997 (0x3D4CCCCC, one 
 // animation frame per drawn frame; the request's count is returned.
 int32_t wait_with_loading_anim(uint32_t handle, int32_t mode) {
     const SavedCalleeSavedFloats savedFloats;
-    GuestFrame frame(kFrameBytes);
     uint32_t sprite = 0;
     if (mode != kModePlain) {
         if (mode == kModeAnimate || mode == kModeAnimateLarge) {
@@ -67,39 +52,36 @@ int32_t wait_with_loading_anim(uint32_t handle, int32_t mode) {
     if (sprite == 0) return call::gdFsWaitCompleteReq(handle);
 
     const uint32_t rect = call::asset_get_rect(sprite);
-    const uint32_t frameInfo = frame[kFrameInfo], stripInfo = frame[kStripInfo];
+    SpriteInfo frameInfo;   // the current animation frame
     call::asset_init_info(frameInfo);
     call::asset_fill_info(rect, frameInfo);
-    store<float>(frameInfo + kInfoAlpha, 1.0f);
-    store<uint32_t>(frameInfo + kInfoWord48, kWord48Value);
-    store<uint32_t>(frameInfo + kInfoWord52, kWord52Value);
+    frameInfo.alpha = 1.0f;
+    frameInfo.blendMode = kBlendByTranslucency;
+    frameInfo.flags = kSpriteFlags;
 
     const float baseX = (-load<float>(rect + kRectWidth) + kScreenWidth) / 2.0f;
-    store<float>(frame[kBaseX], baseX);
-    store<float>(frameInfo + kInfoX, baseX);
-    store<float>(frame[kStepX], load<float>(rect + kRectWidth) / kAnimationFrames);
-    store<float>(frameInfo + kInfoY, (-load<float>(rect + kRectHeight) + kScreenHeight) / 2.0f);
-    store<float>(frameInfo + kInfoDepth, kFrameDepth);
-    call::memcpy(stripInfo, frameInfo, kInfoBytes);
-    store<float>(stripInfo + kInfoAlpha, kStripAlpha);
-    store<float>(stripInfo + kInfoDepth, kStripDepth);
+    frameInfo.x = baseX;
+    const float stepX = load<float>(rect + kRectWidth) / kAnimationFrames;
+    frameInfo.y = (-load<float>(rect + kRectHeight) + kScreenHeight) / 2.0f;
+    frameInfo.depth = kFrameDepth;
+    SpriteInfo stripInfo = frameInfo;   // the faint full strip
+    stripInfo.alpha = kStripAlpha;
+    stripInfo.depth = kStripDepth;
 
     // The current frame shows a sixteenth of the strip: its texture window is a sixteenth wide.
-    const float windowStart = load<float>(frameInfo + kInfoWindowLeft);
-    store<float>(frame[kWindowStart], windowStart);
-    const float windowWidth = load<float>(frameInfo + kInfoWindowRight) - windowStart;
-    const float visible = load<float>(frameInfo + kInfoVisibleX) / kAnimationFrames;
+    const float windowStart = frameInfo.u0;
+    const float windowWidth = frameInfo.u1 - windowStart;
+    const float visible = frameInfo.scaleX / kAnimationFrames;
     const float windowStep = windowWidth / kAnimationFrames;
-    store<float>(frameInfo + kInfoVisibleX, visible);
+    frameInfo.scaleX = visible;
     if (!(kAnimationFrames > load<float>(kFrameCounter))) store<float>(kFrameCounter, 0.0f);
 
     for (;;) {
         call::gfx_flush_and_finish();
-        const float left = windowStep * load<float>(kFrameCounter) + load<float>(frame[kWindowStart]);
-        store<float>(frameInfo + kInfoWindowLeft, left);
-        store<float>(frameInfo + kInfoWindowRight, left + windowStep);
-        store<float>(frameInfo + kInfoX,
-                     load<float>(frame[kStepX]) * load<float>(kFrameCounter) + load<float>(frame[kBaseX]));
+        const float left = windowStep * load<float>(kFrameCounter) + windowStart;
+        frameInfo.u0 = left;
+        frameInfo.u1 = left + windowStep;
+        frameInfo.x = stepX * load<float>(kFrameCounter) + baseX;
         call::gfx_draw_sprite(frameInfo);
         call::gfx_draw_sprite(stripInfo);
         const float next = load<float>(kFrameCounter) + 1.0f;

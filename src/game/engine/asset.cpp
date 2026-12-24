@@ -11,9 +11,8 @@
 namespace vs2::game::engine {
 namespace {
 
-constexpr uint32_t kInfoSize = 0x50;
-constexpr int32_t kInfoDefaultA = 2;
-constexpr int32_t kInfoDefaultB = 0x405;
+constexpr int32_t kInfoDefaultBlend = 2;
+constexpr uint32_t kInfoDefaultFlags = 0x405;
 
 constexpr uint32_t kIndexTablePointer = 0x0C3623E0;  // word: address of the 16-bit index table
 constexpr uint32_t kRemapTablePointer = 0x0C3623F0;  // word: address of the remap table (6-byte entries)
@@ -57,55 +56,38 @@ constexpr uint32_t kChainRecordHeader = 80; // the next record follows the size 
 
 }  // namespace
 
-// Builds an output record from a source record: the halfword at +32 widened
-// to a word, three zeros, two copied floats and four products/sums of the
-// source's first six floats. Source words that are re-read after output
-// stores (+16, +20) are read again in the original order.
-void asset_fill_info(uint32_t source_address, uint32_t output_address) {
+// Fills in a sprite's texture, scale and texture window from its rectangle record; its position becomes 0.
+void asset_fill_info(uint32_t source_address, SpriteInfo& output) {
     const SpriteSource source(source_address);
-    const SpriteInfoOutput output(output_address);
-    const float zero = 0.0f;
-    output.set_texture(source.texture());
-    output.set_zero_12(zero);
-    output.set_zero_8(zero);
-    output.set_zero_4(zero);
-    output.set_copy_x(source.copy_x());
-    output.set_copy_y(source.copy_y());
-    const float a = source.a();
-    const float b = source.b();
-    const float c = source.c();
-    const float d = source.d();
-    float scale = source.scale_x();
-    output.set_width_scaled(a * scale);
-    scale = source.scale_y();
-    const float a_plus_c = a + c;
-    output.set_height_scaled(b * scale);
-    const float b_plus_d = b + d;
-    scale = source.scale_x();
-    output.set_right_scaled(a_plus_c * scale);
-    scale = source.scale_y();
-    output.set_bottom_scaled(b_plus_d * scale);
+    output.texture = static_cast<int32_t>(source.texture());
+    output.x = output.y = output.depth = 0.0f;
+    output.scaleX = source.copy_x();
+    output.scaleY = source.copy_y();
+    output.u0 = source.a() * source.scale_x();
+    output.v0 = source.b() * source.scale_y();
+    output.u1 = (source.a() + source.c()) * source.scale_x();
+    output.v1 = (source.b() + source.d()) * source.scale_y();
 }
 
 // Clears an info record and sets its defaults.
-void asset_init_info(uint32_t info_address) {
-    const AssetInfo info(info_address);
-    call::mem_set_bytes(info_address, 0u, kInfoSize);
-    info.set_scale(1.0f);
-    info.set_word_a(kInfoDefaultA);
-    info.set_word_b(kInfoDefaultB);
+void asset_init_info(SpriteInfo& info) {
+    info = SpriteInfo{};
+    info.alpha = 1.0f;
+    info.blendMode = kInfoDefaultBlend;
+    info.flags = kInfoDefaultFlags;
 }
 
-// Stores three floats at +4, +8, +12.
-void asset_set_vector(uint32_t record, float x, float y, float z) { AssetInfo(record).set_vector(x, y, z); }
+void asset_set_vector(SpriteInfo& info, float x, float y, float z) {
+    info.x = x;
+    info.y = y;
+    info.depth = z;
+}
 
-// Stores two words at +40/+48/+52 and a float at +44 (fields of an info record).
-void asset_set_info_fields(uint32_t info_address, uint32_t word_a, uint32_t word_b, uint32_t word_c, float scale) {
-    const AssetInfo info(info_address);
-    info.set_word_40(word_a);
-    info.set_scale(scale);
-    info.set_word_a(word_b);
-    info.set_word_b(word_c);
+void asset_set_info_fields(SpriteInfo& info, uint32_t angle, int32_t blendMode, uint32_t flags, float alpha) {
+    info.angle = angle;
+    info.alpha = alpha;
+    info.blendMode = blendMode;
+    info.flags = flags;
 }
 
 // An index with kRemapFlag set is replaced by the signed halfword found at

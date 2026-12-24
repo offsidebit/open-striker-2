@@ -468,7 +468,7 @@ inline constexpr GameFunction<0x0C06A9F8, game::player::build_entry_flag_word> a
 namespace vs2::game::player {
 float time_left(uint32_t object, uint32_t key, float now);
 int32_t steps_until_entry(uint32_t object, uint32_t key);
-void store_context_pair(uint32_t out, uint32_t a, uint32_t b, ContextPointer context);
+void store_context_pair(PointXZ& out, uint32_t a, uint32_t b, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0682A0, game::player::time_left> ai_time_left_for_entry{};

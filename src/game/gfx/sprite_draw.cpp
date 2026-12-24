@@ -16,25 +16,6 @@
 namespace vs2::game::gfx {
 namespace {
 
-// The sprite record handed to gfx_draw_sprite.
-class Sprite : public GuestRecord {
-public:
-    using GuestRecord::GuestRecord;
-    int32_t texture() const { return load<int32_t>(at(0)); }      // +0: texture reference (index of the index table)
-    float depth() const { return load<float>(at(12)); }           // +12: depth; the vertices get 1 / depth
-    float scale_x() const { return load<float>(at(16)); }         // +16/+20: scale of the texture's size
-    float scale_y() const { return load<float>(at(20)); }
-    float u0() const { return load<float>(at(24)); }              // +24/+28: texture coordinates of the first corner
-    float v0() const { return load<float>(at(28)); }
-    float u1() const { return load<float>(at(32)); }              // +32/+36: and of the opposite corner
-    float v1() const { return load<float>(at(36)); }
-    uint32_t angle() const { return load<uint32_t>(at(40)); }     // +40: rotation, 1/65536 turn
-    float alpha() const { return load<float>(at(44)); }           // +44: opacity
-    int32_t blend_mode() const { return load<int32_t>(at(48)); }  // +48: 0 opaque, 2/4 translucent/punch-through;
-    //      also the display list (-1: by translucency)
-    uint32_t flags() const { return load<uint32_t>(at(52)); }  // +52: see the kFlag constants
-};
-
 // Sprite flags (+52). Bits 0..3 are the anchor (gfx_sprite_quad_corners).
 constexpr uint32_t kFlagMirrorU = 0x10;  // u runs from the opposite corner
 constexpr uint32_t kFlagKeepV = 0x20;  // v is used as given (otherwise flipped)
@@ -119,65 +100,61 @@ constexpr uint32_t kCorners = 4;
 
 }  // namespace
 
-// Draws `spriteAddress`. Returns -1 when its texture reference is beyond the pool, 0 otherwise (also when the
+// Draws `sprite`. Returns -1 when its texture reference is beyond the pool, 0 otherwise (also when the
 // texture is not loaded, which draws nothing).
-int32_t draw_sprite(uint32_t spriteAddress) {
+int32_t draw_sprite(SpriteInfo& sprite) {
     vector_unit::require_single_moves("gfx_draw_sprite entered with FPSCR.SZ=1");
     constexpr int32_t kNoSuchTexture = -1;
-    // Saved r8 and pr, then 124 bytes of locals: the corners' x at +88 and y at +72.
-    constexpr uint32_t kFrameBytes = 8 + 124, kCornerX = 88, kCornerY = 72;
     constexpr float kHalf = 0.5f;
-    GuestFrame frame(kFrameBytes);
-    const Sprite sprite(spriteAddress);
 
-    if (sprite.texture() >= load<int32_t>(kTextureCount)) return kNoSuchTexture;
+    if (sprite.texture >= load<int32_t>(kTextureCount)) return kNoSuchTexture;
     const int32_t texture =
-        load<int16_t>(load<uint32_t>(kTextureIndices) + (static_cast<uint32_t>(sprite.texture()) << 1));
+        load<int16_t>(load<uint32_t>(kTextureIndices) + (static_cast<uint32_t>(sprite.texture) << 1));
     if (texture == kTextureNotLoaded) return 0;
     const TextureDescriptor descriptor(load<uint32_t>(kDescriptors) +
                                        (static_cast<uint32_t>(texture) << TextureDescriptor::kBytesShift));
 
     float alpha = 0.0f;
     bool translucent;
-    const int32_t blendMode = sprite.blend_mode();
+    const int32_t blendMode = sprite.blendMode;
     if (blendMode == kBlendOpaque) {
         translucent = false;
     } else if (blendMode == kBlendTranslucent || blendMode == kBlendPunchThrough) {
-        alpha = sprite.alpha();
+        alpha = sprite.alpha;
         translucent = true;
     } else {
-        alpha = sprite.alpha();
+        alpha = sprite.alpha;
         translucent = 1.0f > alpha || descriptor.translucent_flag() != 0;
     }
 
     // Half the texture's scaled size, and the four corners in screen units.
-    const float scaleX = descriptor.width() * sprite.scale_x() * kHalf;
-    const float scaleY = descriptor.height() * sprite.scale_y() * kHalf;
-    const float inverseDepth = 1.0f / sprite.depth();
-    const float sine = call::math_sin_u16(sprite.angle());
-    const float cosine = call::math_cos_u16(sprite.angle());
-    const uint32_t xs = frame[kCornerX], ys = frame[kCornerY];
-    call::gfx_sprite_quad_corners(spriteAddress, xs, ys, scaleX, scaleY, sine, cosine);
+    const float scaleX = descriptor.width() * sprite.scaleX * kHalf;
+    const float scaleY = descriptor.height() * sprite.scaleY * kHalf;
+    const float inverseDepth = 1.0f / sprite.depth;
+    const float sine = call::math_sin_u16(sprite.angle);
+    const float cosine = call::math_cos_u16(sprite.angle);
+    CornerValues xs, ys;
+    call::gfx_sprite_quad_corners(sprite, xs, ys, scaleX, scaleY, sine, cosine);
     const float toScreenX = load<float>(kScreenScaleX) * (display_is_wide() ? kScreenWidth : load<float>(kViewportWidth));
     const float toScreenY = load<float>(kScreenScaleY) * load<float>(kViewportHeight);
     for (uint32_t corner = 0; corner < kCorners; ++corner) {
         loop_back_edge(kScaleLoop);
-        store<float>(xs + 4 * corner, load<float>(xs + 4 * corner) * toScreenX);
-        store<float>(ys + 4 * corner, load<float>(ys + 4 * corner) * toScreenY);
+        xs.at[corner] *= toScreenX;
+        ys.at[corner] *= toScreenY;
     }
 
     // The polygon words, from the sprite's flags and blend mode.
     descriptor.set_control(descriptor.control() & kControlKeepMask);
     descriptor.set_isp(descriptor.isp() & kIspKeepMask);
     descriptor.set_tsp(descriptor.tsp() & kTspKeepMask);
-    if ((sprite.flags() & kFlagFog) == 0) descriptor.set_tsp(descriptor.tsp() | kTspNoFog);
-    if (sprite.flags() & kFlagBilinear) descriptor.set_tsp(descriptor.tsp() | kTspBilinear);
-    if (sprite.flags() & kFlagSuperSample) descriptor.set_tsp(descriptor.tsp() | kTspSuperSample);
-    int32_t depthCompare = (static_cast<int32_t>(sprite.flags()) >> kFlagDepthCompareShift) & kFlagDepthCompareMask;
+    if ((sprite.flags & kFlagFog) == 0) descriptor.set_tsp(descriptor.tsp() | kTspNoFog);
+    if (sprite.flags & kFlagBilinear) descriptor.set_tsp(descriptor.tsp() | kTspBilinear);
+    if (sprite.flags & kFlagSuperSample) descriptor.set_tsp(descriptor.tsp() | kTspSuperSample);
+    int32_t depthCompare = (static_cast<int32_t>(sprite.flags) >> kFlagDepthCompareShift) & kFlagDepthCompareMask;
     if (depthCompare == 0) depthCompare = kDefaultDepthCompare;
     descriptor.set_isp(descriptor.isp() | static_cast<uint32_t>(depthCompare) << kIspDepthCompareShift);
     if (translucent) {
-        if (sprite.blend_mode() == kBlendPunchThrough) {
+        if (sprite.blendMode == kBlendPunchThrough) {
             descriptor.set_tsp(descriptor.tsp() | kTspPunchThroughBlend);
             descriptor.set_control(descriptor.control() | kControlPunchThroughList);
         } else {
@@ -190,7 +167,7 @@ int32_t draw_sprite(uint32_t spriteAddress) {
         alpha = 1.0f;
     }
     uint32_t colour;
-    if (sprite.flags() & kFlagTinted) {
+    if (sprite.flags & kFlagTinted) {
         colour = call::gfx_pack_color_argb(alpha, load<float>(kTintColour), load<float>(kTintColour + 4),
                                      load<float>(kTintColour + 8));
     } else {
@@ -199,18 +176,18 @@ int32_t draw_sprite(uint32_t spriteAddress) {
     descriptor.set_colour(colour);
 
     // Texture coordinates of corners A (u0, v0), B (u1, v0) and C (u1, v1), as 16-bit floats (the top halves).
-    const uint32_t textureFlags = sprite.flags() & kFlagTextureMask;
-    float u0 = sprite.u0(), u1 = sprite.u1();
+    const uint32_t textureFlags = sprite.flags & kFlagTextureMask;
+    float u0 = sprite.u0, u1 = sprite.u1;
     if (textureFlags & kFlagMirrorU) {
         u0 = 1.0f - u0;
         u1 = 1.0f - u1;
     }
-    float v0 = sprite.v0(), v1 = sprite.v1();
+    float v0 = sprite.v0, v1 = sprite.v1;
     if (!(textureFlags & kFlagKeepV)) {
         v0 = 1.0f - v0;
         v1 = 1.0f - v1;
     }
-    const uint32_t clip = sprite.flags() & kFlagUserClipMask;
+    const uint32_t clip = sprite.flags & kFlagUserClipMask;
     if (clip == kFlagUserClipInside) {
         descriptor.set_control(descriptor.control() | kControlClipInside);
     } else if (clip == kFlagUserClipOutside) {
@@ -219,7 +196,7 @@ int32_t draw_sprite(uint32_t spriteAddress) {
     const uint32_t u0High = float_bits(u0) & kCoordinateHigh, u1High = float_bits(u1) & kCoordinateHigh;
     const uint32_t v0High = float_bits(v0) >> kCoordinateShift, v1High = float_bits(v1) >> kCoordinateShift;
 
-    int32_t list = sprite.blend_mode();
+    int32_t list = sprite.blendMode;
     if (list == kBlendByTranslucency) list = translucent ? kTranslucentList : kOpaqueList;
     const uint32_t listAddress = load<uint32_t>(load<uint32_t>(kListAddresses) + static_cast<uint32_t>(list) * 4);
     const uint32_t areaBits = listAddress >> kQueueAreaShift;
@@ -238,8 +215,8 @@ int32_t draw_sprite(uint32_t spriteAddress) {
     native.baseColour = descriptor.colour();
     native.offsetColour = 0;   // the header's sixth word is stale queue content, unused by the renderer
     for (uint32_t corner = 0; corner < kCorners; ++corner) {
-        native.x[corner] = load<float>(xs + 4 * corner);
-        native.y[corner] = load<float>(ys + 4 * corner);
+        native.x[corner] = xs.at[corner];
+        native.y[corner] = ys.at[corner];
         if (corner + 1 < kCorners) native.depth[corner] = inverseDepth;
     }
     native.uv[0] = v0High | u0High;
@@ -271,8 +248,8 @@ int32_t draw_sprite(uint32_t spriteAddress) {
         bus::store<uint32_t>(queue + 0, kVertexParameterWord);
         for (uint32_t corner = 0; corner < kCorners; ++corner) {
             const uint32_t out = queue + 4 + 12 * corner;
-            bus::store<uint32_t>(out, load<uint32_t>(xs + 4 * corner));
-            bus::store<uint32_t>(out + 4, load<uint32_t>(ys + 4 * corner));
+            bus::store<uint32_t>(out, float_bits(xs.at[corner]));
+            bus::store<uint32_t>(out + 4, float_bits(ys.at[corner]));
             if (corner + 1 < kCorners) bus::store<float>(out + 8, inverseDepth);
         }
         bus::store<uint32_t>(queue + 48, static_cast<uint32_t>(texture) | kTextureTag);

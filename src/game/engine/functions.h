@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "gfx/sprite_info.h"
 
 // anim_key_dispatch.cpp
 namespace vs2::game::engine {
@@ -30,10 +31,10 @@ int asset_index_clear(uint32_t index);
 int32_t asset_bind(uint32_t index, uint32_t descriptor, uint32_t offset, uint32_t argument);
 int32_t asset_unbind(uint32_t index, uint32_t argument);
 uint32_t asset_get_rect(uint32_t index);
-void asset_fill_info(uint32_t source_address, uint32_t output_address);
-void asset_set_vector(uint32_t record, float x, float y, float z);
-void asset_set_info_fields(uint32_t info_address, uint32_t word_a, uint32_t word_b, uint32_t word_c, float scale);
-void asset_init_info(uint32_t info_address);
+void asset_fill_info(uint32_t source_address, SpriteInfo& output);
+void asset_set_vector(SpriteInfo& info, float x, float y, float z);
+void asset_set_info_fields(SpriteInfo& info, uint32_t angle, int32_t blendMode, uint32_t flags, float alpha);
+void asset_init_info(SpriteInfo& info);
 }  // namespace vs2::game::engine
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C122F40, game::engine::asset_load_table> asset_load_table{};

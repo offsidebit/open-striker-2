@@ -63,7 +63,7 @@ inline constexpr GameFunction<0x0C0A1C54, game::player::ai_follow_needs_retarget
 
 // goal_cover.cpp
 namespace vs2::game::player {
-int32_t defend_target_point(uint32_t record, uint32_t out, ContextPointer context);
+int32_t defend_target_point(uint32_t record, float& out, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0A17C2, game::player::defend_target_point> ai_defend_target_point{};

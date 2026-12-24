@@ -368,8 +368,8 @@ uint32_t table_screen(uint32_t record, ContextPointer context) {
         if (byte_at(record + kFrames) != 10)
             store<uint8_t>(record + kFrames, static_cast<uint8_t>(byte_at(record + kFrames) + 1));
         const uint32_t pair = record + kPairs + 2 * static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(record + kPairIndex)));
-        call::competition_assign_match_sides(record + kMarks + 2 * static_cast<uint32_t>(byte_at(pair)),
-                  record + kMarks + 2 * static_cast<uint32_t>(byte_at(pair + 1)));
+        call::competition_assign_match_sides(guest_ref<competition::TeamCell>(record + kMarks + 2 * static_cast<uint32_t>(byte_at(pair))),
+                  guest_ref<competition::TeamCell>(record + kMarks + 2 * static_cast<uint32_t>(byte_at(pair + 1))));
         const int32_t left = 10 - byte_at(record + kFrames);
         call::hud_draw_bordered_panel(17857u, 17858u, 4.0f, static_cast<float>(left * 32) + 88.0f, 96.0f, 464.0f,
                   296.0f, kPanelAlpha, kPanelDepth);
@@ -400,8 +400,8 @@ uint32_t table_screen(uint32_t record, ContextPointer context) {
         call::match_init_slot_record(0u);
         call::match_init_slot_record(1u);
         store<uint8_t>(load<uint32_t>(ctx + kPadObject) + 11, 0);
-        call::match_set_up_sides(record + kMarks + 2 * static_cast<uint32_t>(first_team),
-                  record + kMarks + 2 * static_cast<uint32_t>(second), record + kSwap,
+        call::match_set_up_sides(guest_ref<competition::TeamCell>(record + kMarks + 2 * static_cast<uint32_t>(first_team)),
+                  guest_ref<competition::TeamCell>(record + kMarks + 2 * static_cast<uint32_t>(second)), record + kSwap,
                   static_cast<uint32_t>(byte_at(record + kFlag14)));
         call::player_clear_listed_flags();
         uint32_t first_bytes = record + kPlayerBytes + static_cast<uint32_t>(first_team * static_cast<int32_t>(kPlayerRow));

@@ -2,6 +2,8 @@
 // slot record keeps for its current mode. The mode (0..4) is a signed byte of the record and picks one of five
 // places: four tables of 4-byte entries indexed by a second signed byte of the record (modes 0, 1, 2 and 4) or a
 // single entry at +74 (mode 3). Each entry holds two pairs of bytes, one after the other.
+#include <utility>
+
 #include "abi.h"
 #include "competition/functions.h"
 #include "engine/functions.h"
@@ -43,10 +45,7 @@ bool find_entry(uint32_t record, int32_t mode, uint32_t indexOffset, uint32_t& e
     }
 }
 
-void copy_pair(uint32_t destination, uint32_t source) {
-    store<uint8_t>(destination, static_cast<uint8_t>(load<int8_t>(source)));
-    store<uint8_t>(destination + 1, static_cast<uint8_t>(load<int8_t>(source + 1)));
-}
+TeamCell cell_at(uint32_t address) { return {load<int8_t>(address), load<int8_t>(address + 1)}; }
 
 }  // namespace
 
@@ -54,26 +53,26 @@ void copy_pair(uint32_t destination, uint32_t source) {
 // second pair to `second`. No record has another mode; the original would read the first pair from the record itself
 // and
 // the second through a register it never set, here both are the record's first two bytes.
-void read_slot_pairs(uint32_t record, uint32_t first, uint32_t second) {
+void read_slot_pairs(uint32_t record, TeamCell& first, TeamCell& second) {
     constexpr uint32_t kModeByte = 3, kIndexByte = 0;
     uint32_t entry = 0;
     const bool found = find_entry(record, load<int8_t>(record + kModeByte), kIndexByte, entry);
     const uint32_t firstSource = found ? entry : record;
     const uint32_t secondSource = found ? entry + kSecondPair : record;
-    copy_pair(first, firstSource);
-    copy_pair(second, secondSource);
+    first = cell_at(firstSource);
+    second = cell_at(secondSource);
 }
 
 // competition_read_slot_pairs_alt @0C086B56: the same with the mode byte at +4 and the table index byte at +1; a mode without an entry
 // reads both pairs from the same place at +72 (the original's second pair does not follow the first).
-void read_slot_pairs_alt(uint32_t record, uint32_t first, uint32_t second) {
+void read_slot_pairs_alt(uint32_t record, TeamCell& first, TeamCell& second) {
     constexpr uint32_t kModeByte = 4, kIndexByte = 1, kDefaultPair = 72;
     uint32_t entry = 0;
     const bool found = find_entry(record, load<int8_t>(record + kModeByte), kIndexByte, entry);
     const uint32_t firstSource = found ? entry : record + kDefaultPair;
     const uint32_t secondSource = found ? entry + kSecondPair : record + kDefaultPair;
-    copy_pair(first, firstSource);
-    copy_pair(second, secondSource);
+    first = cell_at(firstSource);
+    second = cell_at(secondSource);
 }
 
 // competition_start_slot_pairs @0C086032(entry): the side recorded in the context's +12 record (signed byte +10) gets the pair
@@ -85,27 +84,20 @@ void start_slot_pairs(uint32_t entry, ContextPointer context) {
     constexpr uint32_t kContextSlotsRecord = 12;  // context word: record with the side (+10) and mode (+11)
     constexpr uint32_t kRecordSide = 10, kRecordMode = 11;
     constexpr uint32_t kEntryMode = 0, kEntryByte = 1, kEntryTable = 2;
-    constexpr uint8_t kOtherPairCode = 112;
-    constexpr uint32_t kPairsOffset = 4, kSecondPairOffset = 2;
-    constexpr uint32_t kFrameBytes = 24;  // three saved registers, the return address and 8 bytes of locals
+    constexpr int8_t kOtherPairCode = 112;
     constexpr uint32_t kSideCount = 2;
 
-    const GuestFrame frame(kFrameBytes);
-    const uint32_t pairs = frame[kPairsOffset];
+    const GuestFrame swapFlag(4);
+    TeamCell cells[kSideCount];
     const int32_t side = load<int8_t>(load<uint32_t>(context.address + kContextSlotsRecord) + kRecordSide);
-    const uint32_t ownPair = pairs + 2 * static_cast<uint32_t>(side);
-    store<uint8_t>(ownPair, 0);
-    store<uint8_t>(ownPair + 1, static_cast<uint8_t>(load<int8_t>(entry + kEntryByte)));
-    const uint32_t otherPair = pairs + 2 * (1u ^ static_cast<uint32_t>(side));
-    store<uint8_t>(otherPair, kOtherPairCode);
+    cells[side & 1] = {0, load<int8_t>(entry + kEntryByte)};
     const int32_t tableIndex = load<int8_t>(entry + kEntryMode);
-    store<uint8_t>(otherPair + 1,
-                   static_cast<uint8_t>(load<int8_t>(entry + kEntryTable + static_cast<uint32_t>(tableIndex))));
+    cells[(side & 1) ^ 1] = {kOtherPairCode, load<int8_t>(entry + kEntryTable + static_cast<uint32_t>(tableIndex))};
     for (uint32_t index = 0; index < kSideCount; ++index) call::match_init_slot_record(index);
     const uint32_t record = load<uint32_t>(context.address + kContextSlotsRecord);
     store<uint8_t>(record + kRecordMode, static_cast<uint8_t>(load<int8_t>(entry + kEntryMode)));
     call::player_clear_listed_flags();
-    call::match_set_up_sides(pairs, pairs + kSecondPairOffset, frame[0], static_cast<uint32_t>(side));
+    call::match_set_up_sides(cells[0], cells[1], swapFlag[0], static_cast<uint32_t>(side));
 }
 
 // competition_start_round_match @0C087E2C(record): starts a match of a knockout round. The round's two pairs
@@ -123,12 +115,9 @@ void start_round_match(uint32_t record, ContextPointer context) {
     constexpr uint32_t kCells = 12, kCellCount = 16, kCellBytes = 2, kCellTeam = 1;
     constexpr uint32_t kRows = 80, kRowBytes = 10;
     constexpr uint32_t kSecondSidePlayers = 11;  // index of the second side's first player
-    constexpr uint32_t kFrameBytes = 24;  // three saved registers, the return address, 8 bytes
-    constexpr uint32_t kFirstPairOffset = 4, kSecondPairOffset = 0;
     constexpr int32_t kNotFound = -1;
 
-    const GuestFrame frame(kFrameBytes);
-    const uint32_t firstPair = frame[kFirstPairOffset], secondPair = frame[kSecondPairOffset];
+    TeamCell firstPair, secondPair;
     call::competition_read_slot_pairs(record, firstPair, secondPair);
     call::match_init_slot_record(0u);
     call::match_init_slot_record(1u);
@@ -137,8 +126,8 @@ void start_round_match(uint32_t record, ContextPointer context) {
     int32_t firstTeam = kNotFound, secondTeam = kNotFound;
     for (uint32_t cell = 0; cell < kCellCount; ++cell) {
         const uint32_t team = record + kCells + kCellBytes * cell + kCellTeam;
-        if (load<int8_t>(firstPair + kCellTeam) == load<int8_t>(team)) firstTeam = static_cast<int32_t>(cell);
-        if (load<int8_t>(secondPair + kCellTeam) == load<int8_t>(team)) secondTeam = static_cast<int32_t>(cell);
+        if (firstPair.team == load<int8_t>(team)) firstTeam = static_cast<int32_t>(cell);
+        if (secondPair.team == load<int8_t>(team)) secondTeam = static_cast<int32_t>(cell);
     }
     call::match_set_up_sides(firstPair, secondPair, record + kRecordSwap,
                     static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(record + kRecordMode))));
@@ -172,17 +161,14 @@ void play_unattended_rounds(uint32_t record, ContextPointer context) {
     constexpr uint32_t kRecordRound = 3;
     constexpr int32_t kLastRound = 4, kMaxMatchRound = 3;
     constexpr int8_t kUnattendedMark = 112;
-    constexpr uint32_t kFrameBytes = 32;  // six saved registers, the return address, 8 bytes
-    constexpr uint32_t kFirstPairOffset = 4, kSecondPairOffset = 0, kPairTeam = 1;
 
-    const GuestFrame frame(kFrameBytes);
-    const uint32_t firstPair = frame[kFirstPairOffset], secondPair = frame[kSecondPairOffset];
+    TeamCell firstPair, secondPair;
     store<uint8_t>(load<uint32_t>(kCompetitionPointer) + kCompetitionRules, 0);
     if (!(load<int8_t>(record + kRecordRound) > kLastRound)) {
         call::competition_read_slot_pairs(record, firstPair, secondPair);
     }
-    while (!(load<int8_t>(record + kRecordRound) > kLastRound) && load<int8_t>(firstPair) == kUnattendedMark &&
-           load<int8_t>(secondPair) == kUnattendedMark) {
+    while (!(load<int8_t>(record + kRecordRound) > kLastRound) && firstPair.mark == kUnattendedMark &&
+           secondPair.mark == kUnattendedMark) {
         const uint32_t matchRecordAddress = context.address + kContextMatchRecord;
         store<uint8_t>(load<uint32_t>(matchRecordAddress) + kMatchRecordRound,
                        static_cast<uint8_t>(load<int8_t>(record + kRecordRound) + 1));
@@ -190,8 +176,8 @@ void play_unattended_rounds(uint32_t record, ContextPointer context) {
         if (round > kMaxMatchRound) {
             store<uint8_t>(load<uint32_t>(matchRecordAddress) + kMatchRecordRound, kMaxMatchRound);
         }
-        const uint32_t firstTeam = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(firstPair + kPairTeam)));
-        const uint32_t secondTeam = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(secondPair + kPairTeam)));
+        const uint32_t firstTeam = static_cast<uint32_t>(static_cast<int32_t>(firstPair.team));
+        const uint32_t secondTeam = static_cast<uint32_t>(static_cast<int32_t>(secondPair.team));
         const int32_t winner =
             call::match_resolve_contest(load<uint32_t>(kCompetitionPointer), firstTeam, secondTeam);
         call::competition_store_match_winner(record, static_cast<uint32_t>(winner));
@@ -205,17 +191,16 @@ namespace {
 
 // One side of competition_assign_match_sides: the match record's per-side words depend on the side's team code (the second byte of
 // its cell): 38 and 39 are special codes, 3 raises the side's own word to 8.
-void set_up_side(uint32_t matchRecord, uint32_t slot, uint32_t cell, uint32_t ownWord) {
+void set_up_side(uint32_t matchRecord, uint32_t slot, TeamCell cell, uint32_t ownWord) {
     constexpr uint32_t kRecordFlag = 35, kRecordValue = 34;
     constexpr uint32_t kRecordFirstWord = 64, kRecordSecondWord = 100;
     constexpr uint32_t kSpecialCodePointer = 0x0C2E48E0, kSpecialCodeBase = 30;
     constexpr uint32_t kSwitchWord = 0x0C2855CC;
     constexpr int8_t kCodeFull = 38, kCodeHalf = 39, kCodeThree = 3;
     constexpr uint32_t kFullValue = 264, kHalfValue = 72, kThreeValue = 8;
-    constexpr uint32_t kTeamCode = 1;
 
     const auto record = [&] { return load<uint32_t>(matchRecord); };
-    const int8_t code = load<int8_t>(cell + kTeamCode);
+    const int8_t code = cell.team;
     bool special = true;
     if (code == kCodeFull) {
         store<uint32_t>(record() + kRecordFirstWord, kFullValue);
@@ -234,8 +219,8 @@ void set_up_side(uint32_t matchRecord, uint32_t slot, uint32_t cell, uint32_t ow
         call::match_set_slot_value(slot,
                         static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(record() + kRecordValue))));
     } else {
-        if (load<int8_t>(cell + kTeamCode) == kCodeThree) store<uint32_t>(record() + ownWord, kThreeValue);
-        const int32_t teamCode = load<int8_t>(cell + kTeamCode);
+        if (cell.team == kCodeThree) store<uint32_t>(record() + ownWord, kThreeValue);
+        const int32_t teamCode = cell.team;
         call::match_set_slot_value(slot, static_cast<uint32_t>(teamCode));
     }
 }
@@ -252,7 +237,7 @@ void set_up_side(uint32_t matchRecord, uint32_t slot, uint32_t cell, uint32_t ow
 // The record's per-side words (+64 / +100), its flag byte (+35, set to 255 first) and the word at 0C2855CC are then
 // set from each cell's team code and match_set_slot_value / match_update_slot_roles tell the slot records; bytes +60 and +96 say
 // whether the first and second cell are unmarked.
-void assign_match_sides(uint32_t firstCell, uint32_t secondCell, ContextPointer context) {
+void assign_match_sides(TeamCell& first, TeamCell& second, ContextPointer context) {
     constexpr uint32_t kModeRecordPointer = 0x0C2DA628;
     constexpr uint32_t kSwitchWord = 0x0C2855CC;
     constexpr uint32_t kContextMatchRecord = 12, kContextClock = 52, kClockSeed = 44, kClockMode = 8;
@@ -266,13 +251,14 @@ void assign_match_sides(uint32_t firstCell, uint32_t secondCell, ContextPointer 
     const uint32_t matchRecord = context.address + kContextMatchRecord;
     const int32_t side = load<int8_t>(load<uint32_t>(matchRecord) + kRecordSide);
     call::rand_seed(load<uint32_t>(load<uint32_t>(context.address + kContextClock) + kClockSeed));
-    const auto marked = [](uint32_t cell) { return load<int8_t>(cell) == kMark; };
+    const auto marked = [](TeamCell cell) { return cell.mark == kMark; };
+    TeamCell firstCell = first, secondCell = second;
 
     bool exchange = false;
     if (!(marked(firstCell) && marked(secondCell))) {
         if (!marked(firstCell) && !marked(secondCell)) {
             store<uint8_t>(load<uint32_t>(matchRecord) + kRecordPairing, 1);
-            exchange = load<int8_t>(firstCell) > load<int8_t>(secondCell);
+            exchange = firstCell.mark > secondCell.mark;
         } else {
             store<uint8_t>(load<uint32_t>(matchRecord) + kRecordPairing, 0);
             if (side == 1 &&
@@ -284,11 +270,7 @@ void assign_match_sides(uint32_t firstCell, uint32_t secondCell, ContextPointer 
             }
         }
     }
-    if (exchange) {
-        const uint32_t held = firstCell;
-        firstCell = secondCell;
-        secondCell = held;
-    }
+    if (exchange) std::swap(firstCell, secondCell);
 
     store<uint8_t>(load<uint32_t>(matchRecord) + kRecordFlag, 255);
     store<uint32_t>(kSwitchWord, 0);

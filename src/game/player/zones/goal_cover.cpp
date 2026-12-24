@@ -13,12 +13,6 @@
 namespace vs2::game::player {
 namespace {
 
-// Saved r8..r13, fr12..fr15 and pr, plus 132 bytes of locals.
-constexpr uint32_t kFrameBytes = 6 * 4 + 4 * 4 + 4 + 132;
-// Locals whose addresses go to the callees (x/z pairs; the gap points keep the original's odd pairing).
-constexpr uint32_t kGapBZ = 0, kGapAZ = 4, kGapBX = 12, kGapAX = 16;
-constexpr uint32_t kSideBX = 28, kSideBZ = 32, kSideAX = 36, kSideAZ = 40;
-constexpr uint32_t kAheadX = 56, kAheadZ = 60;
 
 // The match context (r14).
 constexpr uint32_t kCtxDirection = 0;  // word: the direction routine (dx, dz) -> 16-bit angle
@@ -88,18 +82,16 @@ uint32_t player_ai(ContextPointer context, int32_t index) {
 
 // Casts a ray from the ball at `angle` and crosses it with the team's line (x = 51.2 * sign, as the degenerate
 // segment from z = 0 to z = -0 the original passes). On a hit the crossing's z goes to `out`.
-bool cross_cover_line(ContextPointer context, const GuestFrame& frame, uint32_t team, uint32_t angle, uint32_t pointX,
-                      uint32_t pointZ, uint32_t out) {
+bool cross_cover_line(ContextPointer context, uint32_t team, uint32_t angle, float& out) {
     const float lineX = load<float>(team + kTeamSign) * kCoverLine;
+    PointXZ far, hit;
     uint32_t from = ball(context);
-    call::math_polar_offset16(angle, guest_ref<float>(frame[pointX]), guest_ref<float>(frame[pointZ]), load<float>(from + kBallX),
-                    load<float>(from + kBallZ), kRayLength);
+    call::math_polar_offset16(angle, far.x, far.z, load<float>(from + kBallX), load<float>(from + kBallZ), kRayLength);
     from = ball(context);
-    const int32_t hit = call::math_segment_intersection(guest_ref<float>(frame[pointX]), guest_ref<float>(frame[pointZ]), load<float>(from + kBallX),
-                                           load<float>(from + kBallZ), load<float>(frame[pointX]),
-                                           load<float>(frame[pointZ]), lineX, 0.0f, lineX, -0.0f);
-    if (hit == 0) return false;
-    store<uint32_t>(out, load<uint32_t>(frame[pointZ]));
+    if (call::math_segment_intersection(hit.x, hit.z, load<float>(from + kBallX), load<float>(from + kBallZ), far.x,
+                                        far.z, lineX, 0.0f, lineX, -0.0f) == 0)
+        return false;
+    out = hit.z;
     return true;
 }
 
@@ -110,11 +102,10 @@ bool cross_cover_line(ContextPointer context, const GuestFrame& frame, uint32_t 
 // holder, with the team's flag 0x20, or when the ball (|z|) or the defender (AI +148) is 20.1 or more away. A
 // candidate counts when its AI +148 is under 8 and under the defender's, the holder's AI +252 beats its +248, and
 // its direction from the ball lies strictly inside the cone; its sides are the points 0.3 to its left and right.
-int32_t defend_target_point(uint32_t record, uint32_t out, ContextPointer context) {
+int32_t defend_target_point(uint32_t record, float& out, ContextPointer context) {
     const uint32_t defender = load<uint32_t>(record + kRecordPlayer);
     const uint32_t defenderAi = load<uint32_t>(record + kRecordAi);
     const uint32_t team = load<uint32_t>(context.address + kCtxTeams + 4 * load<int8_t>(defender + kPlayerSide));
-    const GuestFrame frame(kFrameBytes);
 
     const uint32_t state = load<uint32_t>(context.address + kCtxState);
     if (static_cast<int32_t>(load<uint32_t>(state + kStateHolder)) == kNoHolder) return kNoCover;
@@ -132,16 +123,17 @@ int32_t defend_target_point(uint32_t record, uint32_t out, ContextPointer contex
     const uint32_t coneMiddle = middle(endA, endB);
     const int32_t coneHalf = half_size(angle_delta(endB, endA));
 
+    PointXZ ahead;
     {
         const uint32_t from = ball(context);
-        call::math_polar_offset16(load<uint32_t>(team + kTeamHeading), guest_ref<float>(frame[kAheadX]), guest_ref<float>(frame[kAheadZ]),
+        call::math_polar_offset16(load<uint32_t>(team + kTeamHeading), ahead.x, ahead.z,
                         load<float>(from + kBallX), load<float>(from + kBallZ), kAheadDistance);
     }
     int32_t candidates[2];
     candidates[0] = call::team_find_nearest_member(int32_t{load<int8_t>(defender + kPlayerSide)}, int32_t{1},
-                                                   load<float>(frame[kAheadX]), load<float>(frame[kAheadZ]));
+                                                   ahead.x, ahead.z);
     candidates[1] = call::team_find_nearest_excl1(int32_t{load<int8_t>(defender + kPlayerSide)}, candidates[0],
-                                       int32_t{1}, load<float>(frame[kAheadX]), load<float>(frame[kAheadZ]));
+                                       int32_t{1}, ahead.x, ahead.z);
 
     for (const int32_t index : candidates) {
         const uint32_t mate = load<uint32_t>(context.address + kCtxPlayers + 4 * index);
@@ -157,12 +149,13 @@ int32_t defend_target_point(uint32_t record, uint32_t out, ContextPointer contex
 
         const uint32_t rightAngle = (mateDirection + kQuarterRight) & 0xFFFF;
         const uint32_t leftAngle = (mateDirection + kQuarterLeft) & 0xFFFF;
-        call::math_polar_offset16(rightAngle, guest_ref<float>(frame[kSideAX]), guest_ref<float>(frame[kSideAZ]), load<float>(mate + kPlayerX),
+        PointXZ right, left;
+        call::math_polar_offset16(rightAngle, right.x, right.z, load<float>(mate + kPlayerX),
                         load<float>(mate + kPlayerZ), kSideOffset);
-        call::math_polar_offset16(leftAngle, guest_ref<float>(frame[kSideBX]), guest_ref<float>(frame[kSideBZ]), load<float>(mate + kPlayerX),
+        call::math_polar_offset16(leftAngle, left.x, left.z, load<float>(mate + kPlayerX),
                         load<float>(mate + kPlayerZ), kSideOffset);
-        const uint32_t sideA = direction_from_ball(context, load<float>(frame[kSideAX]), load<float>(frame[kSideAZ]));
-        const uint32_t sideB = direction_from_ball(context, load<float>(frame[kSideBX]), load<float>(frame[kSideBZ]));
+        const uint32_t sideA = direction_from_ball(context, right.x, right.z);
+        const uint32_t sideB = direction_from_ball(context, left.x, left.z);
         const int32_t mateHalf = half_size(angle_delta(sideB, sideA));
         // The mate's width (between its two sides) reaches an end when the end is closer to its direction.
         const bool coversA = mateHalf > angle_size(angle_delta(endA, mateDirection));
@@ -170,10 +163,10 @@ int32_t defend_target_point(uint32_t record, uint32_t out, ContextPointer contex
 
         if (coversA && !coversB) {
             // The mate closes the +68 end's side: aim at the middle of the gap between its left side and the +64 end.
-            if (cross_cover_line(context, frame, team, middle(sideB, endB), kGapAX, kGapAZ, out)) return kCoverFromA;
+            if (cross_cover_line(context, team, middle(sideB, endB), out)) return kCoverFromA;
         } else if (coversB && !coversA) {
             // The other way round: the gap between its right side and the +68 end.
-            if (cross_cover_line(context, frame, team, middle(sideA, endA), kGapBX, kGapBZ, out)) return kCoverFromB;
+            if (cross_cover_line(context, team, middle(sideA, endA), out)) return kCoverFromB;
         }
     }
     return kNoCover;

@@ -258,7 +258,7 @@ int32_t ai_test_option_contact(uint32_t player, uint32_t entry, uint32_t /*unuse
         store<float>(turned + kPointX, load<float>(reach + kPointX));
         store<float>(turned + 4, load<float>(reach + kPointZ));
         store<float>(turned + 8, -1.0f);
-        call::vec_rotate2_angle(turned, turned, heading);
+        call::vec_rotate2_angle(guest_ref<PointXZ>(turned), guest_ref<PointXZ>(turned), heading);
         store<float>(candidate + kCandidateOffsetX, load<float>(track + kPointX) - load<float>(turned));
         store<float>(candidate + kCandidateOffsetZ, load<float>(track + kPointZ) - load<float>(turned + 4));
     }
@@ -378,7 +378,7 @@ int32_t ai_plan_pair_contact(uint32_t player, uint32_t entry, uint32_t headingOf
         store<float>(frame[kLocalVector], 0.0f);
         store<float>(frame[kLocalVector + 4], load<float>(frame[kLocalStepLength]));
         store<float>(frame[kLocalVector + 8], -1.0f);
-        call::vec_rotate2_angle(frame[kLocalVector], frame[kLocalVector], heading);
+        call::vec_rotate2_angle(guest_ref<PointXZ>(frame[kLocalVector]), guest_ref<PointXZ>(frame[kLocalVector]), heading);
         store<float>(placed + kPlacedX, load<float>(placed + kPlacedX) + load<float>(frame[kLocalVector]));
         store<float>(placed + kPlacedZ, load<float>(placed + kPlacedZ) + load<float>(frame[kLocalVector + 4]));
     } else {
@@ -387,7 +387,7 @@ int32_t ai_plan_pair_contact(uint32_t player, uint32_t entry, uint32_t headingOf
         store<float>(frame[kLocalVector], load<float>(player + kPlayerX) - load<float>(player + kPlayerSecondX));
         store<float>(frame[kLocalVector + 4], load<float>(player + kPlayerZ) - load<float>(player + kPlayerSecondZ));
         store<float>(frame[kLocalVector + 8], -1.0f);
-        call::vec_rotate2_angle(frame[kLocalVector], frame[kLocalVector], heading);
+        call::vec_rotate2_angle(guest_ref<PointXZ>(frame[kLocalVector]), guest_ref<PointXZ>(frame[kLocalVector]), heading);
         store<float>(placed + kPlacedX, load<float>(player + kPlayerX) + load<float>(frame[kLocalVector]));
         store<float>(placed + kPlacedZ, load<float>(player + kPlayerZ) + load<float>(frame[kLocalVector + 4]));
     }

@@ -240,7 +240,6 @@ uint32_t player_select_action_key_entry3(uint32_t player, uint32_t record, uint3
 // 107, 108, 120, 121 and 122 give 8, 9, 6, 7 and 10.
 uint32_t player_select_action_key_entry2_action_37_38(uint32_t player, uint32_t record, uint32_t owner,
                                                       ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 40;  // five saved registers and 20 bytes of locals
     constexpr uint32_t kOwnerAnims = 4, kEntryOffset = 8, kKeySize = 60, kSelector = 2;
     constexpr uint32_t kPlayerAction = 199, kPlayerRecord = 0, kRecordType = 17;
     constexpr uint32_t kCtxFlags = 20, kFlagsWord = 272, kCtxWorld = 4, kCtxState = 8, kCtxSlots = 76;
@@ -251,10 +250,8 @@ uint32_t player_select_action_key_entry2_action_37_38(uint32_t player, uint32_t 
     constexpr int32_t kNone = -2, kCountLimit = 30;
     const float kTrackLimit = float_from_bits(0x423C3D70), kReachLimit = float_from_bits(0x423E0000);
     const SavedMacl savedMacl;
-    const GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[4], owner);
-    store<uint32_t>(frame[0], load<uint32_t>(load<uint32_t>(owner + kOwnerAnims) + kEntryOffset));
-    const uint32_t count = call::ai_type_priority(player, load<uint32_t>(frame[4]), kSelector);
+    uint32_t key = load<uint32_t>(load<uint32_t>(owner + kOwnerAnims) + kEntryOffset);
+    const uint32_t count = call::ai_type_priority(player, owner, kSelector);
     const uint32_t world = load<uint32_t>(context.address + kCtxWorld);
     const uint32_t state = load<uint32_t>(context.address + kCtxState);
 
@@ -281,13 +278,13 @@ uint32_t player_select_action_key_entry2_action_37_38(uint32_t player, uint32_t 
             stand = type == 2 || type == 13 || type == 14;
         }
         if (stand) {
-            call::match_track_point(world, kTrackEntry, frame[12]);
-            if (kTrackLimit > load<float>(frame[12])) stand = false;
+            PointXZ ahead;
+            call::match_track_point(world, kTrackEntry, ahead);
+            if (kTrackLimit > ahead.x) stand = false;
         }
         if (stand) key_class = load<int32_t>(world + kWorldFlag) == kNone ? 2 : 3;
     } else if (action == 38) {
         const uint32_t reach_record = load<uint32_t>(world + kWorldRecord);
-        store<uint32_t>(frame[8], reach_record);
         const float reach = load<float>(reach_record + kRecordReach);
         const float distance = 0.0f > reach ? -reach : reach;
         const int32_t side = load<int8_t>(record + kRecordSide);
@@ -310,9 +307,9 @@ uint32_t player_select_action_key_entry2_action_37_38(uint32_t player, uint32_t 
     } else if (action == 122) {
         key_class = 10;
     }
-    store<uint32_t>(frame[0], load<uint32_t>(frame[0]) + kKeySize * (key_class * count));
-    call::player_anim_advance_keys(record, guest_ref<uint32_t>(frame[0]), count);
-    return load<uint32_t>(frame[0]);
+    key += kKeySize * (key_class * count);
+    call::player_anim_advance_keys(record, key, count);
+    return key;
 }
 
 // Returns the animation key `count` key groups into the owner's track, where count is a quarter of the word +12 of

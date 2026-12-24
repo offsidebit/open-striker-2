@@ -4,7 +4,10 @@
 // random words of the slots whose code byte is 37.
 #include <cstdint>
 
+#include <utility>
+
 #include "abi.h"
+#include "competition/functions.h"
 #include "engine/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
@@ -37,7 +40,6 @@ constexpr uint32_t kRecordCodeB = 80;               // s8: 37 draws random word 
 constexpr uint32_t kRecordSecondUnmarked = 96;      // byte
 constexpr uint32_t kRecordSecondWord = 100;         // word
 
-constexpr uint32_t kCellMark = 0, kCellTeam = 1;
 constexpr int8_t kMarkPlayer = 112;                 // 'p'
 constexpr int8_t kCodeFull = 38, kCodeHalf = 39, kCodeThree = 3, kCodeRandomWord = 37;
 constexpr uint32_t kFullValue = 264, kHalfValue = 72, kThreeValue = 8;
@@ -48,14 +50,13 @@ constexpr int16_t kClockExchange = 7;
 constexpr int32_t kDrawSpan = 36, kTeamCount = 37;  // drawn team = (other cell's code + rand % 36) % 37
 constexpr float kRandomWordScale = 2.0f;
 
-int32_t team_code(uint32_t cell) { return load<int8_t>(cell + kCellTeam); }
-bool marked(uint32_t cell) { return load<int8_t>(cell + kCellMark) == kMarkPlayer; }
+bool marked(TeamCell cell) { return cell.mark == kMarkPlayer; }
 uint32_t signed_byte(uint32_t address) { return static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(address))); }
 
 // The draw of a special code: the drawn team depends on the *other* cell's team code (as the original reads it).
-void draw_team(uint32_t matchRecord, uint32_t otherCell) {
+void draw_team(uint32_t matchRecord, TeamCell otherCell) {
     const uint32_t target = load<uint32_t>(matchRecord) + kRecordDrawnTeam;
-    const int32_t otherCode = team_code(otherCell);
+    const int32_t otherCode = otherCell.team;
     const int32_t roll = static_cast<int32_t>(call::rand_next());
     const int32_t drawn = game_mod(
         static_cast<int32_t>(static_cast<uint32_t>(otherCode) + static_cast<uint32_t>(game_mod(roll, kDrawSpan))),
@@ -65,9 +66,9 @@ void draw_team(uint32_t matchRecord, uint32_t otherCell) {
 
 // One side: the per-side words of the match record from its team code (38 and 39 also draw a team, 3 raises the
 // side's own word to 8), then the slot value.
-void set_up_side(uint32_t matchRecord, uint32_t slot, uint32_t cell, uint32_t otherCell, uint32_t ownWord) {
+void set_up_side(uint32_t matchRecord, uint32_t slot, TeamCell cell, TeamCell otherCell, uint32_t ownWord) {
     const auto record = [&] { return load<uint32_t>(matchRecord); };
-    const int8_t code = static_cast<int8_t>(team_code(cell));
+    const int8_t code = cell.team;
     if (code == kCodeFull || code == kCodeHalf) {
         const uint32_t value = code == kCodeFull ? kFullValue : kHalfValue;
         if (code == kCodeHalf) store<uint32_t>(kSwitchWord, 1);
@@ -78,8 +79,8 @@ void set_up_side(uint32_t matchRecord, uint32_t slot, uint32_t cell, uint32_t ot
         draw_team(matchRecord, otherCell);
         call::match_set_slot_value(slot, signed_byte(record() + kRecordDrawnTeam));
     } else {
-        if (team_code(cell) == kCodeThree) store<uint32_t>(record() + ownWord, kThreeValue);
-        call::match_set_slot_value(slot, static_cast<uint32_t>(team_code(cell)));
+        if (cell.team == kCodeThree) store<uint32_t>(record() + ownWord, kThreeValue);
+        call::match_set_slot_value(slot, static_cast<uint32_t>(static_cast<int32_t>(cell.team)));
     }
 }
 
@@ -100,10 +101,11 @@ void draw_random_word(uint32_t address) {
 // The flag byte (1 for an exchange) is read back to exchange them. Then the record's flag byte (+35) is set to 255,
 // the switch word and both per-side words cleared, each side set up (followed by match_slot_transition_apply with
 // the flag byte for side 0 and 0 for side 1, and the side's unmarked byte), and the random words drawn.
-void match_set_up_sides(uint32_t firstCell, uint32_t secondCell, uint32_t swapFlag, uint32_t mode,
+void match_set_up_sides(TeamCell& first, TeamCell& second, uint32_t swapFlag, uint32_t mode,
                         ContextPointer context) {
     const uint32_t matchRecord = context.address + kContextMatchRecord;
     const int8_t modeByte = static_cast<int8_t>(mode);
+    TeamCell firstCell = first, secondCell = second;
     store<uint8_t>(swapFlag, 0);
     call::rand_seed(load<uint32_t>(load<uint32_t>(context.address + kContextClock) + kClockSeed));
 
@@ -111,7 +113,7 @@ void match_set_up_sides(uint32_t firstCell, uint32_t secondCell, uint32_t swapFl
         bool exchange;
         if (!marked(firstCell) && !marked(secondCell)) {
             store<uint8_t>(load<uint32_t>(matchRecord) + kRecordUnmarkedBothOrNone, 1);
-            exchange = load<int8_t>(firstCell + kCellMark) > load<int8_t>(secondCell + kCellMark);
+            exchange = firstCell.mark > secondCell.mark;
         } else {
             store<uint8_t>(load<uint32_t>(matchRecord) + kRecordUnmarkedBothOrNone, 0);
             bool testSecond = false;
@@ -125,11 +127,7 @@ void match_set_up_sides(uint32_t firstCell, uint32_t secondCell, uint32_t swapFl
         if (exchange) store<uint8_t>(swapFlag, 1);
     }
     const uint32_t record = load<uint32_t>(matchRecord);  // read before the exchange, as the original does
-    if (load<int8_t>(swapFlag) != 0) {
-        const uint32_t held = firstCell;
-        firstCell = secondCell;
-        secondCell = held;
-    }
+    if (load<int8_t>(swapFlag) != 0) std::swap(firstCell, secondCell);
 
     store<uint8_t>(record + kRecordFlag, 255);
     store<uint32_t>(kSwitchWord, 0);

@@ -109,7 +109,7 @@ int32_t ai_intercept_test(uint32_t player, float time, uint32_t pair, uint32_t c
     store<float>(turned, load<float>(reach));
     store<float>(turned + 4, load<float>(reach + 8));
     store<float>(turned + 8, -1.0f);
-    call::vec_rotate2_angle(turned, turned, load<uint32_t>(player + kPlayerHeading));
+    call::vec_rotate2_angle(guest_ref<PointXZ>(turned), guest_ref<PointXZ>(turned), load<uint32_t>(player + kPlayerHeading));
     store<float>(candidate + kCandidateOffsetX, load<float>(trackX) - load<float>(turned));
     store<float>(candidate + kCandidateOffsetZ, load<float>(trackZ) - load<float>(turned + 4));
     return result;

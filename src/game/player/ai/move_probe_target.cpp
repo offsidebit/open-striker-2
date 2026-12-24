@@ -120,7 +120,8 @@ int32_t start_move_probe_target(uint32_t player, uint32_t descriptor, ContextPoi
         } else {
             source = player + kPoseGroups + (group << kGroupShift);
         }
-        call::vec_copy_xyz_0x30(source, frame[kGroupX], frame[kResultYGroup], frame[kGroupZ]);
+        call::vec_copy_xyz_0x30(source, guest_ref<float>(frame[kGroupX]), guest_ref<float>(frame[kResultYGroup]),
+                                guest_ref<float>(frame[kGroupZ]));
         store<uint32_t>(frame[kSlot0], load<uint32_t>(player + kPlayerHeading) & 0xFFFF);
         stage(frame, kGroupX, kResultYGroup, kGroupZ);
         place_at_staged(frame);
@@ -160,9 +161,10 @@ int32_t start_move_probe_target(uint32_t player, uint32_t descriptor, ContextPoi
             record = load<uint32_t>(ctx + kContextProbe);
             pose_probe(player, load<uint32_t>(frame[kSlot0]));
         }
-        call::vec_copy_xyz_0x30(record + kPoseGroups + firstOffset, frame[kFirstX], frame[kFirstY], frame[kFirstZ]);
-        call::vec_copy_xyz_0x30(record + kPoseGroups + load<uint32_t>(frame[kSlot12]), frame[kSecondX], frame[kSecondY],
-                  frame[kSecondZ]);
+        call::vec_copy_xyz_0x30(record + kPoseGroups + firstOffset, guest_ref<float>(frame[kFirstX]),
+                                guest_ref<float>(frame[kFirstY]), guest_ref<float>(frame[kFirstZ]));
+        call::vec_copy_xyz_0x30(record + kPoseGroups + load<uint32_t>(frame[kSlot12]), guest_ref<float>(frame[kSecondX]),
+                                guest_ref<float>(frame[kSecondY]), guest_ref<float>(frame[kSecondZ]));
         const float dz = load<float>(frame[kSecondZ]) - load<float>(frame[kFirstZ]);
         const float dx = load<float>(frame[kSecondX]) - load<float>(frame[kFirstX]);
         store<uint32_t>(frame[kSlot0], static_cast<uint16_t>(static_cast<int16_t>(call::math_atan2_fixed(dx, dz))));
