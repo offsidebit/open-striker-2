@@ -12,7 +12,7 @@ namespace vs2::game::gfx {
 namespace {
 
 uint32_t load_s16(uint32_t address) {
-    return static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(address)));
+    return static_cast<uint32_t>(static_cast<int32_t>(bus::load<int16_t>(address)));
 }
 
 // engine_store_s16_vertex_at12 (0C0486D2): halfwords h0..h3 at r8 + 12: fr0 = h0 * fr3, fr1 = h1 * fr3 (as floats),
@@ -40,21 +40,21 @@ void store_s16_vertex_at12(Sh4Ctx& cpu) {
     cpu.fpul = r[3];
     r[0] = (r[0] >> 16) | (r[2] << 16);   // xtrct r2,r0
     f[0] = static_cast<float>(static_cast<int32_t>(cpu.fpul));
-    store<uint32_t>(r[12], u[10]);
+    bus::store<uint32_t>(r[12], u[10]);
     f[1] *= f[3];
-    store<uint32_t>(r[12] + 12, r[0]);
+    bus::store<uint32_t>(r[12] + 12, r[0]);
     f[0] *= f[3];
     r[12] -= 4;
-    store<uint32_t>(r[12], u[9]);
+    bus::store<uint32_t>(r[12], u[9]);
     r[0] = 20;
     r[12] -= 4;
-    store<uint32_t>(r[12], u[8]);
+    bus::store<uint32_t>(r[12], u[8]);
     r[8] -= 20;
     r[12] -= 4;
-    store<uint32_t>(r[12], r[6]);
-    store<uint32_t>(r[12] + r[0], u[1]);
+    bus::store<uint32_t>(r[12], r[6]);
+    bus::store<uint32_t>(r[12] + r[0], u[1]);
     r[0] = 16;
-    store<uint32_t>(r[12] + r[0], u[0]);
+    bus::store<uint32_t>(r[12] + r[0], u[0]);
 }
 
 }  // namespace

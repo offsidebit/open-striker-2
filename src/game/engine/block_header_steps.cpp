@@ -24,7 +24,7 @@ void skip_2_bytes(Sh4Ctx& cpu) { cpu.r[4] += 2; }
 void read_reciprocal(Sh4Ctx& cpu) {
     uint32_t* const r = cpu.r;
     float* const f = cpu.fr.f;
-    r[0] = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(r[4] + 2)));
+    r[0] = static_cast<uint32_t>(static_cast<int32_t>(bus::load<int16_t>(r[4] + 2)));
     r[4] += 4;
     cpu.fpul = r[0];
     f[0] = static_cast<float>(static_cast<int32_t>(cpu.fpul));
@@ -37,7 +37,7 @@ void read_reciprocal(Sh4Ctx& cpu) {
 // stored word), r1 (the word's address) and T (its last cmp/ge).
 void read_block_header(Sh4Ctx& cpu) {
     uint32_t* const r = cpu.r;
-    int32_t value = load<int16_t>(r[4] + 2);
+    int32_t value = bus::load<int16_t>(r[4] + 2);
     if (value >= 17) {
         cpu.t = 1;
         value = 10;
@@ -47,7 +47,7 @@ void read_block_header(Sh4Ctx& cpu) {
     }
     r[0] = static_cast<uint32_t>(value) << 2;
     r[1] = kHeaderWord;
-    store<uint32_t>(kHeaderWord, r[0]);
+    bus::store<uint32_t>(kHeaderWord, r[0]);
     r[4] += 4;
 }
 

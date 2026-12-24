@@ -21,32 +21,32 @@ void model_leaf_24(Sh4Ctx& cpu) {
     const uint32_t* const u = cpu.fr.u;
     const uint32_t returnAddress = cpu.pr;
     {
-        r[0] = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(r[8])));
+        r[0] = static_cast<uint32_t>(static_cast<int32_t>(bus::load<int16_t>(r[8])));
         r[8] += 2;
         r[0] <<= 2;
         cpu.t = r[0] >> 31;
         r[0] <<= 1;
         r[1] = cpu.macl;
-        cpu.fr.u[0] = load<uint32_t>(r[1] + r[0]);
+        cpu.fr.u[0] = bus::load<uint32_t>(r[1] + r[0]);
         r[1] -= 4;
-        cpu.fr.u[3] = load<uint32_t>(r[1] + r[0]);
+        cpu.fr.u[3] = bus::load<uint32_t>(r[1] + r[0]);
         r[3] = kSpecularTerm;
         jump_to_subroutine(kSpecularTerm, kReturn);
     }
     r[12] += 16;
     r[8] -= 2;
     r[12] -= 4;
-    store<uint32_t>(r[12], u[6]);
+    bus::store<uint32_t>(r[12], u[6]);
     r[12] -= 4;
-    store<uint32_t>(r[12], u[5]);
+    bus::store<uint32_t>(r[12], u[5]);
     r[12] -= 4;
-    store<uint32_t>(r[12], u[4]);
+    bus::store<uint32_t>(r[12], u[4]);
     r[12] -= 4;
-    store<uint32_t>(r[12], r[6]);
-    store<uint32_t>(r[12] + 16, u[3]);
-    store<uint32_t>(r[12] + 24, u[7]);
+    bus::store<uint32_t>(r[12], r[6]);
+    bus::store<uint32_t>(r[12] + 16, u[3]);
+    bus::store<uint32_t>(r[12] + 24, u[7]);
     r[0] = 28;
-    store<uint32_t>(r[12] + r[0], u[0]);
+    bus::store<uint32_t>(r[12] + r[0], u[0]);
     cpu.pr = returnAddress;
 }
 

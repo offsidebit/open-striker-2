@@ -81,7 +81,7 @@ void specular_term(Sh4Ctx& cpu) {
     f[2] -= f[1];
     if (!cpu.t) return;
     f[2] *= f[2];
-    cpu.r[0] = load<uint32_t>(kSpecularExponent);
+    cpu.r[0] = bus::load<uint32_t>(kSpecularExponent);
     cpu.fr.u[0] = cpu.fr.u[2];
     raise_specular(cpu, cpu.r[0]);
 }
@@ -90,17 +90,17 @@ void specular_term(Sh4Ctx& cpu) {
 // MACL. Leaves r0 = the byte offset, r1 = MACL and T = bit 29 of the index (the original's shll2/shll).
 void load_normal_cosine(Sh4Ctx& cpu) {
     uint32_t* const r = cpu.r;
-    r[0] = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(r[8])));
+    r[0] = static_cast<uint32_t>(static_cast<int32_t>(bus::load<int16_t>(r[8])));
     r[8] += 2;
     r[0] <<= 2;
     cpu.t = r[0] >> 31;
     r[0] <<= 1;
     r[1] = cpu.macl;
-    cpu.fr.u[0] = load<uint32_t>(r[1] + r[0]);
+    cpu.fr.u[0] = bus::load<uint32_t>(r[1] + r[0]);
 }
 
 int32_t next_halfword(Sh4Ctx& cpu) {
-    const int32_t value = load<int16_t>(cpu.r[8]);
+    const int32_t value = bus::load<int16_t>(cpu.r[8]);
     cpu.r[8] += 2;
     return value;
 }
@@ -112,18 +112,18 @@ void store_textured_record(Sh4Ctx& cpu, uint32_t recordAdvance, int colour) {
     const uint32_t* const u = cpu.fr.u;
     r[12] += recordAdvance;
     r[12] -= 4;
-    store<uint32_t>(r[12], u[colour + 2]);
+    bus::store<uint32_t>(r[12], u[colour + 2]);
     r[12] -= 4;
-    store<uint32_t>(r[12], u[colour + 1]);
+    bus::store<uint32_t>(r[12], u[colour + 1]);
     r[12] -= 4;
-    store<uint32_t>(r[12], u[colour]);
+    bus::store<uint32_t>(r[12], u[colour]);
     r[12] -= 4;
-    store<uint32_t>(r[12], r[6]);
-    store<uint32_t>(r[12] + 20, u[1]);
-    store<uint32_t>(r[12] + 16, u[2]);
-    store<uint32_t>(r[12] + 24, u[colour + 3]);
+    bus::store<uint32_t>(r[12], r[6]);
+    bus::store<uint32_t>(r[12] + 20, u[1]);
+    bus::store<uint32_t>(r[12] + 16, u[2]);
+    bus::store<uint32_t>(r[12] + 24, u[colour + 3]);
     r[0] = 28;
-    store<uint32_t>(r[12] + r[0], u[0]);
+    bus::store<uint32_t>(r[12] + r[0], u[0]);
 }
 
 // The textured leaves: after the normal index (at r8 + `normalSkip`) come the s16 texture coordinates u, v, scaled
@@ -167,23 +167,23 @@ void untextured_vertex(Sh4Ctx& cpu, uint32_t normalSkip, int colour) {
     r[8] += normalSkip;
     load_normal_cosine(cpu);
     r[1] -= 4;
-    cpu.fr.u[3] = load<uint32_t>(r[1] + r[0]);
+    cpu.fr.u[3] = bus::load<uint32_t>(r[1] + r[0]);
     r[3] = kSpecularTerm;
     specular_term(cpu);
     r[8] -= normalSkip + 2;
     r[12] += 48;
     r[12] -= 4;
-    store<uint32_t>(r[12], u[colour + 2]);
+    bus::store<uint32_t>(r[12], u[colour + 2]);
     r[12] -= 4;
-    store<uint32_t>(r[12], u[colour + 1]);
+    bus::store<uint32_t>(r[12], u[colour + 1]);
     r[12] -= 4;
-    store<uint32_t>(r[12], u[colour]);
+    bus::store<uint32_t>(r[12], u[colour]);
     r[12] -= 4;
-    store<uint32_t>(r[12], r[6]);
-    store<uint32_t>(r[12] + 16, u[3]);
-    store<uint32_t>(r[12] + 24, u[colour + 3]);
+    bus::store<uint32_t>(r[12], r[6]);
+    bus::store<uint32_t>(r[12] + 16, u[3]);
+    bus::store<uint32_t>(r[12] + 24, u[colour + 3]);
     r[0] = 28;
-    store<uint32_t>(r[12] + r[0], u[0]);
+    bus::store<uint32_t>(r[12] + r[0], u[0]);
 }
 
 }  // namespace

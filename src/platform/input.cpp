@@ -158,7 +158,8 @@ void input_update() {
     }
     // automated exploration (testing): deterministic pseudo-random button presses
     static const long rseed = getenv("VS2_RANDOM_INPUT") ? atol(getenv("VS2_RANDOM_INPUT")) : 0;
-    if (rseed && g_frames > 1500) {
+    static const uint64_t randomFrom = getenv("VS2_RANDOM_FROM") ? strtoull(getenv("VS2_RANDOM_FROM"), nullptr, 10) : 1500;
+    if (rseed && g_frames > randomFrom) {
         static uint32_t st = (uint32_t)rseed * 2654435761u, cur = 0;
         static uint64_t until = 0;
         if (g_frames >= until) {

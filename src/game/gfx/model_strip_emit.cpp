@@ -63,25 +63,25 @@ constexpr StripEmitter kPlainEmitter{4, 2, 0x0C0477B4, 0x0C0477C0, 0x0C041160, t
 
 void push(Sh4Ctx& cpu, uint32_t value) {
     cpu.r[15] -= 4;
-    store<uint32_t>(cpu.r[15], value);
+    bus::store<uint32_t>(cpu.r[15], value);
 }
 
 uint32_t pop(Sh4Ctx& cpu) {
-    const uint32_t value = load<uint32_t>(cpu.r[15]);
+    const uint32_t value = bus::load<uint32_t>(cpu.r[15]);
     cpu.r[15] += 4;
     return value;
 }
 
 uint32_t load_s16(uint32_t address) {
-    return static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(address)));
+    return static_cast<uint32_t>(static_cast<int32_t>(bus::load<int16_t>(address)));
 }
 
 void fschg(Sh4Ctx& cpu) { cpu.fpscr ^= FPSCR_SZ; }
 
 // With FPSCR.SZ = 1: `fmov @rM,drN` (two words) and `fmov drM,drN`.
 void load_pair(Sh4Ctx& cpu, int index, uint32_t address) {
-    cpu.fr.u[index] = load<uint32_t>(address);
-    cpu.fr.u[index + 1] = load<uint32_t>(address + 4);
+    cpu.fr.u[index] = bus::load<uint32_t>(address);
+    cpu.fr.u[index + 1] = bus::load<uint32_t>(address + 4);
 }
 void move_pair(Sh4Ctx& cpu, int to, int from) {
     cpu.fr.u[to] = cpu.fr.u[from];
@@ -101,7 +101,7 @@ void load_vertex_pair(Sh4Ctx& cpu, uint32_t index) {
     r[0] = index << 4;
     load_pair(cpu, 12, r[0] + r[13]);
     r[0] += r[13];
-    r[3] = load<uint32_t>(r[0] + 8);
+    r[3] = bus::load<uint32_t>(r[0] + 8);
     r[0] += 8;
     load_pair(cpu, 14, r[0]);
 }
@@ -159,7 +159,7 @@ constexpr int kAreaRegister = E.areaInFr1 ? 1 : 2;
 // `mov #-1,r0; mov.l r0,@r12; pref @r12; add #32,r12`: ends the strip in the store queue.
 void end_strip(Sh4Ctx& cpu) {
     cpu.r[0] = kEndOfStrip;
-    store<uint32_t>(cpu.r[12], cpu.r[0]);
+    bus::store<uint32_t>(cpu.r[12], cpu.r[0]);
     mem_pref(cpu.r[12]);
     cpu.r[12] += 32;
 }
@@ -173,7 +173,7 @@ void call(uint32_t address, uint32_t returnAddress) {
 // `sts mach,r1; mov.l @(offset,r1),r1; jsr @r1`: a leaf of the table at MACH.
 void call_leaf(Sh4Ctx& cpu, uint32_t offset, uint32_t returnAddress) {
     cpu.r[1] = cpu.mach;
-    cpu.r[1] = load<uint32_t>(cpu.r[1] + offset);
+    cpu.r[1] = bus::load<uint32_t>(cpu.r[1] + offset);
     call(cpu.r[1], returnAddress);
 }
 
@@ -192,14 +192,14 @@ void emit_strips(Sh4Ctx& cpu) {
     r[14] = r[4] + 4;
     if constexpr (E.uvIndirect) {
         r[0] = 0x0C047608;   // mova of the literal holding 0C20E1B8
-        r[4] = load<uint32_t>(r[0]);
-        r[4] = load<uint32_t>(r[4]);
+        r[4] = bus::load<uint32_t>(r[0]);
+        r[4] = bus::load<uint32_t>(r[4]);
     } else {
-        r[4] = load<uint32_t>(kUvOut);
+        r[4] = bus::load<uint32_t>(kUvOut);
         r[4] += 4;
     }
     cpu.macl = r[4];
-    r[0] = load<uint32_t>(E.leafSelect);
+    r[0] = bus::load<uint32_t>(E.leafSelect);
     cpu.t = r[0] == 0;
     r[0] = cpu.t ? E.litLeaves : E.specularLeaves;
     cpu.mach = r[0];
@@ -217,7 +217,7 @@ void emit_strips(Sh4Ctx& cpu) {
         r[8] += 2;
         load_pair(cpu, 8, r[0] + r[13]);
         r[0] += r[13];
-        r[3] = load<uint32_t>(r[0] + 8);
+        r[3] = bus::load<uint32_t>(r[0] + 8);
         r[0] += 8;
         load_pair(cpu, 10, r[0]);
         cpu.t = static_cast<int32_t>(r[7]) >= 0;
@@ -271,7 +271,7 @@ void emit_strips(Sh4Ctx& cpu) {
                     r[1] <<= 4;
                     move_pair(cpu, 8, 12);
                     r[1] += r[13];
-                    r[3] = load<uint32_t>(r[1] + 8);
+                    r[3] = bus::load<uint32_t>(r[1] + 8);
                     r[14] += E.vertexStride;
                     load_pair(cpu, 12, r[1]);
                     r[1] += 8;
@@ -348,7 +348,7 @@ void emit_strips(Sh4Ctx& cpu) {
                     r[0] <<= 2;
                     load_pair(cpu, 12, r[0] + r[13]);
                     r[0] += r[13];
-                    r[3] = load<uint32_t>(r[0] + 8);
+                    r[3] = bus::load<uint32_t>(r[0] + 8);
                     r[0] += 8;
                     load_pair(cpu, 14, r[0]);
                     r[14] += E.vertexStride;
@@ -397,7 +397,7 @@ void emit_strips(Sh4Ctx& cpu) {
                     // 0C046F42: a hidden triangle ends the strip.
                     r[0] = kEndOfStrip;
                     fschg(cpu);   // SZ = 1
-                    store<uint32_t>(r[12], r[0]);
+                    bus::store<uint32_t>(r[12], r[0]);
                     mem_pref(r[12]);
                     r[12] += 32;
                 }
@@ -410,7 +410,7 @@ void emit_strips(Sh4Ctx& cpu) {
                 cpu.t = r[11] == 0;
                 if (!noRun) {
                     r[0] = kEndOfStrip;
-                    store<uint32_t>(r[12], r[0]);
+                    bus::store<uint32_t>(r[12], r[0]);
                     mem_pref(r[12]);
                     r[12] += 32;
                 }
@@ -429,7 +429,7 @@ void emit_strips(Sh4Ctx& cpu) {
     }
     fschg(cpu);   // SZ = 0
     r[3] = cpu.rbank[3];
-    store<uint32_t>(r[3], r[12]);
+    bus::store<uint32_t>(r[3], r[12]);
     r[4] = r[14];
     cpu.pr = pop(cpu);
     r[14] = pop(cpu);

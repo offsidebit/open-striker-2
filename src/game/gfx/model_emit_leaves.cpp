@@ -33,7 +33,7 @@ constexpr LeafSlot kSlot1{true, 2, 48, 8};
 constexpr LeafSlot kSlot2{true, 4, 48, 12};
 
 int32_t next_halfword(Sh4Ctx& cpu) {
-    const int32_t value = load<int16_t>(cpu.r[8]);
+    const int32_t value = bus::load<int16_t>(cpu.r[8]);
     cpu.r[8] += 2;
     return value;
 }
@@ -52,13 +52,13 @@ void push_position(Sh4Ctx& cpu, int position) {
     uint32_t* const r = cpu.r;
     const uint32_t* const u = cpu.fr.u;
     r[12] -= 4;
-    store<uint32_t>(r[12], u[position + 2]);
+    bus::store<uint32_t>(r[12], u[position + 2]);
     r[12] -= 4;
-    store<uint32_t>(r[12], u[position + 1]);
+    bus::store<uint32_t>(r[12], u[position + 1]);
     r[12] -= 4;
-    store<uint32_t>(r[12], u[position]);
+    bus::store<uint32_t>(r[12], u[position]);
     r[12] -= 4;
-    store<uint32_t>(r[12], r[6]);
+    bus::store<uint32_t>(r[12], r[6]);
 }
 
 // The word-store leaves of gfx_model_emit_block_lit (tables 0C046BF4 / 0C046C00): the cosine for the vertex's
@@ -74,7 +74,7 @@ void word_store_leaf(Sh4Ctx& cpu, const LeafSlot& slot, bool specularAt28, uint3
         r[8] += slot.skip;
         r[0] = normal_offset(cpu);
         r[1] = cpu.macl;
-        cpu.fr.u[0] = load<uint32_t>(r[0] + r[1]);
+        cpu.fr.u[0] = bus::load<uint32_t>(r[0] + r[1]);
         r[3] = kSpecularTerm;
         jump_to_subroutine(kSpecularTerm, returnAddress);
     }
@@ -82,13 +82,13 @@ void word_store_leaf(Sh4Ctx& cpu, const LeafSlot& slot, bool specularAt28, uint3
     r[8] -= slot.skip + 2;
     push_position(cpu, slot.position);
     r[0] = 0;
-    store<uint32_t>(r[12] + 16, r[0]);
-    if (!specularAt28) store<uint32_t>(r[12] + 28, r[0]);
+    bus::store<uint32_t>(r[12] + 16, r[0]);
+    if (!specularAt28) bus::store<uint32_t>(r[12] + 28, r[0]);
     r[0] = 24;
-    store<uint32_t>(r[12] + r[0], u[slot.position + 3]);
+    bus::store<uint32_t>(r[12] + r[0], u[slot.position + 3]);
     if (specularAt28) {
         r[0] = 28;
-        store<uint32_t>(r[12] + r[0], u[0]);
+        bus::store<uint32_t>(r[12] + r[0], u[0]);
     }
     cpu.pr = callerReturn;
 }
@@ -122,13 +122,13 @@ void textured_leaf(Sh4Ctx& cpu, const LeafSlot& slot, uint32_t skip, bool uFirst
     r[8] -= skip + 4;
     push_position(cpu, slot.position);
     r[0] = 20;
-    store<uint32_t>(r[12] + r[0], u[1]);
+    bus::store<uint32_t>(r[12] + r[0], u[1]);
     r[0] = 16;
-    store<uint32_t>(r[12] + r[0], u[2]);
+    bus::store<uint32_t>(r[12] + r[0], u[2]);
     r[0] = 24;
-    store<uint32_t>(r[12] + r[0], u[slot.position + 3]);
+    bus::store<uint32_t>(r[12] + r[0], u[slot.position + 3]);
     r[0] = 0;
-    store<uint32_t>(r[12] + 28, r[0]);
+    bus::store<uint32_t>(r[12] + 28, r[0]);
 }
 
 // The leaves of gfx_model_emit_block_run's first table (0C0473B4): the float before the normal's cosine
@@ -143,18 +143,18 @@ void run_leaf(Sh4Ctx& cpu, const LeafSlot& slot) {
     r[8] += slot.skip;
     r[0] = normal_offset(cpu);
     r[1] = cpu.macl;
-    cpu.fr.u[0] = load<uint32_t>(r[0] + r[1]);
+    cpu.fr.u[0] = bus::load<uint32_t>(r[0] + r[1]);
     r[1] -= 4;
-    cpu.fr.u[2] = load<uint32_t>(r[0] + r[1]);
+    cpu.fr.u[2] = bus::load<uint32_t>(r[0] + r[1]);
     r[12] += slot.recordAdvance;
     r[8] -= slot.skip + 2;
     push_position(cpu, slot.position);
     r[0] = 16;
-    store<uint32_t>(r[12] + r[0], u[2]);
+    bus::store<uint32_t>(r[12] + r[0], u[2]);
     r[0] = 24;
-    store<uint32_t>(r[12] + r[0], u[slot.position + 3]);
+    bus::store<uint32_t>(r[12] + r[0], u[slot.position + 3]);
     r[0] = 0;
-    store<uint32_t>(r[12] + 28, r[0]);
+    bus::store<uint32_t>(r[12] + 28, r[0]);
     cpu.pr = prKept;
 }
 
@@ -172,34 +172,34 @@ void colour_leaf(Sh4Ctx& cpu, const LeafSlot& slot, bool faded) {
     r[2] = normal_offset(cpu);
     r[0] = cpu.macl;
     r[12] += slot.recordAdvance - 4;
-    r[0] = load<uint32_t>(r[0] + r[2]);
+    r[0] = bus::load<uint32_t>(r[0] + r[2]);
     if (faded) {
         r[1] = kAlphaFloat;
-        f[0] = load<float>(r[1]);
+        f[0] = bus::load<float>(r[1]);
         r[1] = kFadeLevel;
-        f[2] = load<float>(r[1]);
+        f[2] = bus::load<float>(r[1]);
         f[0] *= f[2];
         cpu.fpul = op_ftrc(f[0]);
         r[1] = cpu.fpul;
         r[1] <<= 24;
     } else {
         r[1] = kAlphaWord;
-        r[1] = load<uint32_t>(r[1]);
+        r[1] = bus::load<uint32_t>(r[1]);
     }
     r[0] |= r[1];
     r[8] -= slot.skip + 2;
-    store<uint32_t>(r[12], u[slot.position + 2]);
-    store<uint32_t>(r[12] + 12, r[0]);
+    bus::store<uint32_t>(r[12], u[slot.position + 2]);
+    bus::store<uint32_t>(r[12] + 12, r[0]);
     r[0] = 0;
-    store<uint32_t>(r[12] + 16, r[0]);
+    bus::store<uint32_t>(r[12] + 16, r[0]);
     r[12] -= 4;
-    store<uint32_t>(r[12], u[slot.position + 1]);
+    bus::store<uint32_t>(r[12], u[slot.position + 1]);
     r[12] -= 4;
-    store<uint32_t>(r[12], u[slot.position]);
+    bus::store<uint32_t>(r[12], u[slot.position]);
     r[12] -= 4;
-    store<uint32_t>(r[12], r[6]);
+    bus::store<uint32_t>(r[12], r[6]);
     r[0] = 0;
-    store<uint32_t>(r[12] + 16, r[0]);
+    bus::store<uint32_t>(r[12] + 16, r[0]);
 }
 
 }  // namespace

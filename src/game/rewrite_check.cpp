@@ -94,16 +94,18 @@ void note_address(const char* file, int line, uint32_t address) {
 }
 #endif
 
-// VS2_CHECK_FROM=<frame>: nothing is compared before that frame, so a session gets there at full speed.
+// VS2_CHECK_FROM=<frame>: nothing is compared (or replaced by VS2_DISABLE_REWRITES) before that frame, so a session
+// gets there at full speed.
 static const uint64_t g_checkFrom = [] {
     const char* v = std::getenv("VS2_CHECK_FROM");
     return v ? std::strtoull(v, nullptr, 10) : 0;
 }();
-bool g_rewritesRunDirectly = (g_mode == CheckMode::Off || g_checkFrom > 0) && !g_disabled.all &&
-                             g_disabled.names.empty() && std::getenv("VS2_BALL_JUMP") == nullptr;
+bool g_rewritesRunDirectly = g_checkFrom > 0 ||
+                             (g_mode == CheckMode::Off && !g_disabled.all && g_disabled.names.empty() &&
+                              std::getenv("VS2_BALL_JUMP") == nullptr);
 
 void rewrite_check_frame(uint64_t frame) {
-    if (g_mode == CheckMode::Off || !g_rewritesRunDirectly || frame < g_checkFrom) return;
+    if (g_checkFrom == 0 || !g_rewritesRunDirectly || frame < g_checkFrom) return;
     g_cpu.fr.f[4] = g_lastFloat;   // where last_float() looks from now on
     g_rewritesRunDirectly = false;
 }
@@ -485,6 +487,9 @@ static void run_rewrite_checked(Sh4Ctx* c, uint32_t address, RcFunc rewrite, con
     g_hwWriteLog = &originalWrites;
     ++depth;
     run_original(c, address);
+    // The tree drawer's entries make the walk return to their epilogue (model_tree_draw.cpp).
+    constexpr uint32_t kTreeEpilogue = 0x0C045AF4;
+    if (c->pc == kTreeEpilogue && before.cpu.pr != kTreeEpilogue) rc_jump(c, kTreeEpilogue);
     --depth;
     g_hwWriteLog = enclosingLog;
     if (enclosingLog) enclosingLog->insert(enclosingLog->end(), originalWrites.begin(), originalWrites.end());

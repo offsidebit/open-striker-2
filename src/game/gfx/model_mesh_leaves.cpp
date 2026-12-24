@@ -39,13 +39,13 @@ void environment_uv(Sh4Ctx& cpu, uint32_t out, uint32_t stride, uint32_t loopHea
     const uint32_t* const u = cpu.fr.u;
     uint32_t v = cpu.r[4] + 12;
     f[7] = as_float(kHalfBits);
-    f[11] = load<float>(kModelScale);
+    f[11] = bus::load<float>(kModelScale);
     f[7] = f[7] / f[11];
     uint32_t count = cpu.r[6];
     for (;;) {
-        f[0] = load<float>(v);
-        f[1] = load<float>(v + 4);
-        f[2] = load<float>(v + 8);
+        f[0] = bus::load<float>(v);
+        f[1] = bus::load<float>(v + 4);
+        f[2] = bus::load<float>(v + 8);
         v += 12;
         f[3] = 0.0f;
         op_ftrv(&cpu, 0);
@@ -56,7 +56,7 @@ void environment_uv(Sh4Ctx& cpu, uint32_t out, uint32_t stride, uint32_t loopHea
         cpu.r[0] = u[0] >> 16;
         cpu.fpul = u[1];
         cpu.r[1] = (cpu.r[0] << 16) | (u[1] >> 16);   // xtrct r0,r1
-        store<uint32_t>(out, cpu.r[1]);
+        bus::store<uint32_t>(out, cpu.r[1]);
         --count;
         cpu.t = count == 0;
         v += 12;
@@ -68,7 +68,7 @@ void environment_uv(Sh4Ctx& cpu, uint32_t out, uint32_t stride, uint32_t loopHea
     cpu.r[3] = out;
     cpu.r[4] = v;
     cpu.r[6] = count;
-    store<uint32_t>(kOutEnd, out);
+    bus::store<uint32_t>(kOutEnd, out);
 }
 
 uint32_t low_byte(uint32_t value) { return value & 0xFF; }
@@ -77,11 +77,11 @@ float byte_float(uint32_t value) { return static_cast<float>(static_cast<int32_t
 }  // namespace
 
 // gfx_model_leaf_32: environment-map texture coordinates into the 8-byte records at *0C20E1B8.
-void gfx_model_leaf_32(Sh4Ctx& cpu) { environment_uv(cpu, load<uint32_t>(kUvOut), 8, 0x0C047572); }
+void gfx_model_leaf_32(Sh4Ctx& cpu) { environment_uv(cpu, bus::load<uint32_t>(kUvOut), 8, 0x0C047572); }
 
 // gfx_model_leaf_33_from_mtx: the same into the transformed vertices at *0C20E1AC (+12 of each 16-byte record).
 void gfx_model_leaf_33_from_mtx(Sh4Ctx& cpu) {
-    environment_uv(cpu, load<uint32_t>(kVertexOut) + 12, 16, 0x0C0480F4);
+    environment_uv(cpu, bus::load<uint32_t>(kVertexOut) + 12, 16, 0x0C0480F4);
 }
 
 // gfx_mtx_leaf_57 (command 14): the material command. After 4 bytes it holds four halfwords: the first two are
@@ -93,7 +93,7 @@ void gfx_mtx_leaf_57(Sh4Ctx& cpu) {
     uint32_t* const r = cpu.r;
     float* const f = cpu.fr.f;
     auto read_halfword = [&r]() {
-        const uint32_t value = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(r[4])));
+        const uint32_t value = static_cast<uint32_t>(static_cast<int32_t>(bus::load<int16_t>(r[4])));
         r[4] += 2;
         return value;
     };
@@ -102,15 +102,15 @@ void gfx_mtx_leaf_57(Sh4Ctx& cpu) {
     f[7] = as_float(kInverse255Bits);
     r[5] = read_halfword();
     r[6] = read_halfword();
-    f[4] = load<float>(kLightColour);
-    f[5] = load<float>(kLightColour + 4);
-    f[6] = load<float>(kLightColour + 8);
+    f[4] = bus::load<float>(kLightColour);
+    f[5] = bus::load<float>(kLightColour + 4);
+    f[6] = bus::load<float>(kLightColour + 8);
     r[2] = kLightColour + 8;
     r[0] = (r[5] << 16) | (r[5] >> 16);   // swap.w
     f[4] = f[4] * f[7];
     r[0] = (r[6] << 16) | (r[0] >> 16);   // xtrct r6,r0
     f[5] = f[5] * f[7];
-    store<uint32_t>(cpu.gbr + kMaterialWord, r[0]);
+    bus::store<uint32_t>(cpu.gbr + kMaterialWord, r[0]);
     f[6] = f[6] * f[7];
 
     r[2] = low_byte(r[5]);
@@ -125,7 +125,7 @@ void gfx_mtx_leaf_57(Sh4Ctx& cpu) {
     f[2] = byte_float(r[2]);
     r[6] >>= 8;
     f[1] = f[1] * f[5];
-    store<float>(r[1], f[0]);
+    bus::store<float>(r[1], f[0]);
     r[6] = low_byte(r[6]);
     f[0] = byte_float(r[6]);
     r[6] = read_halfword();
@@ -134,26 +134,26 @@ void gfx_mtx_leaf_57(Sh4Ctx& cpu) {
     r[5] >>= 8;
     r[5] = low_byte(r[5]);
     r[1] -= 4;
-    store<float>(r[1], f[1]);
+    bus::store<float>(r[1], f[1]);
     f[1] = byte_float(r[2]);
     f[0] = f[0] * f[7];
     r[1] -= 4;
-    store<float>(r[1], f[2]);
+    bus::store<float>(r[1], f[2]);
     r[6] = low_byte(r[6]);
     f[2] = byte_float(r[5]);
     cpu.fpul = r[6];
     r[1] -= 4;
-    store<float>(r[1], f[0]);
+    bus::store<float>(r[1], f[0]);
     f[0] = byte_float(r[6]);
     r[1] += 28;
     f[1] = f[1] * f[6];
     f[2] = f[2] * f[5];
     f[0] = f[0] * f[4];
-    store<float>(r[1], f[1]);
+    bus::store<float>(r[1], f[1]);
     r[1] -= 4;
-    store<float>(r[1], f[2]);
+    bus::store<float>(r[1], f[2]);
     r[1] -= 4;
-    store<float>(r[1], f[0]);
+    bus::store<float>(r[1], f[0]);
 }
 
 }  // namespace vs2::game::gfx

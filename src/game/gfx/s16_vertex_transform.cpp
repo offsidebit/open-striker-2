@@ -44,7 +44,7 @@ void fschg(Sh4Ctx& cpu) { cpu.fpscr ^= FPSCR_SZ; }
 void frchg(Sh4Ctx& cpu) { set_fpscr(&cpu, cpu.fpscr ^ FPSCR_FR); }
 
 uint32_t load_s16(uint32_t address) {
-    return static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(address)));
+    return static_cast<uint32_t>(static_cast<int32_t>(bus::load<int16_t>(address)));
 }
 // mov.w @rN+,rM
 uint32_t load_s16_post(uint32_t& pointer) {
@@ -55,27 +55,27 @@ uint32_t load_s16_post(uint32_t& pointer) {
 
 void push(Sh4Ctx& cpu, uint32_t value) {
     cpu.r[15] -= 4;
-    store<uint32_t>(cpu.r[15], value);
+    bus::store<uint32_t>(cpu.r[15], value);
 }
 uint32_t pop(Sh4Ctx& cpu) {
-    const uint32_t value = load<uint32_t>(cpu.r[15]);
+    const uint32_t value = bus::load<uint32_t>(cpu.r[15]);
     cpu.r[15] += 4;
     return value;
 }
 // mov.l rN,@-rM (the value is taken before the decrement, as `mov.l r12,@-r12` does)
 void push_word(uint32_t value, uint32_t& pointer) {
     pointer -= 4;
-    store<uint32_t>(pointer, value);
+    bus::store<uint32_t>(pointer, value);
 }
 
 // fmov.s @address,FRn (or DRn / XDn with SZ = 1)
 void load_float(Sh4Ctx& cpu, int n, uint32_t address) {
     if (pair_moves(cpu)) {
         uint32_t* const p = dpair(&cpu, n);
-        p[0] = load<uint32_t>(address);
-        p[1] = load<uint32_t>(address + 4);
+        p[0] = bus::load<uint32_t>(address);
+        p[1] = bus::load<uint32_t>(address + 4);
     } else {
-        cpu.fr.u[n] = load<uint32_t>(address);
+        cpu.fr.u[n] = bus::load<uint32_t>(address);
     }
 }
 // fmov.s @rM+,FRn
@@ -87,10 +87,10 @@ void load_float_post(Sh4Ctx& cpu, int n, uint32_t& pointer) {
 void store_float(Sh4Ctx& cpu, int n, uint32_t address) {
     if (pair_moves(cpu)) {
         const uint32_t* const p = dpair(&cpu, n);
-        store<uint32_t>(address, p[0]);
-        store<uint32_t>(address + 4, p[1]);
+        bus::store<uint32_t>(address, p[0]);
+        bus::store<uint32_t>(address + 4, p[1]);
     } else {
-        store<uint32_t>(address, cpu.fr.u[n]);
+        bus::store<uint32_t>(address, cpu.fr.u[n]);
     }
 }
 // fmov.s FRn,@-rM
@@ -146,7 +146,7 @@ void shift_in_clip_bits(Sh4Ctx& cpu, uint32_t clipWord) {
 void close_run(Sh4Ctx& cpu, int reg) {
     uint32_t* const r = cpu.r;
     r[reg] = shift_arithmetic_right(cpu, r[12]);
-    store<uint32_t>(r[12], r[reg]);
+    bus::store<uint32_t>(r[12], r[reg]);
     mem_pref(r[12]);
     r[12] += 32;
 }
@@ -235,7 +235,7 @@ void pack_normal(Sh4Ctx& cpu) {
     load_float_post(cpu, 4, r[0]);
     cpu.t = f[3] > f[5];
     load_float_post(cpu, 3, r[0]);
-    r[1] = load<uint32_t>(r[0]);
+    r[1] = bus::load<uint32_t>(r[0]);
     r[0] -= 4;
     if (!cpu.t) {   // bt 0C048B16 not taken: fr5 >= 0
         f[3] *= f[5];
@@ -256,7 +256,7 @@ void pack_normal(Sh4Ctx& cpu) {
     r[0] = cpu.fpul;
     f[3] = std::sqrt(f[3]);
     r[0] &= 0xFF;   // extu.b
-    r[1] = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(r[1] + r[0])));
+    r[1] = static_cast<uint32_t>(static_cast<int32_t>(bus::load<int8_t>(r[1] + r[0])));
     f[3] *= f[6];
     if (cpu.t) r[1] = 0u - r[1];
     r[2] += r[1];
@@ -299,7 +299,7 @@ RunEnd emit_visible_run(Sh4Ctx& cpu) {
         r[6] = r[0];
         load_float(cpu, 8, r[13] + r[0]);
         r[6] += r[13];
-        r[2] = load<uint32_t>(r[6] + 8);
+        r[2] = bus::load<uint32_t>(r[6] + 8);
         load_float(cpu, 4, r[9]);
         load_float(cpu, 0, r[8]);
         cpu.t = r[2] > r[10];
@@ -355,7 +355,7 @@ void transform_s16_vertex_run(Sh4Ctx& cpu) {
     push(cpu, cpu.pr);
     cpu.fpul = fu[3];   // flds fr3,FPUL: the coordinate scale, fr15 of the other bank below
     r[14] += 4;
-    r[2] = load<uint32_t>(r[2] + 8);
+    r[2] = bus::load<uint32_t>(r[2] + 8);
     r[11] = load_s16_post(r[14]);
     frchg(cpu);
     r[2] += static_cast<uint32_t>(-32);
@@ -392,10 +392,10 @@ void transform_s16_vertex_run(Sh4Ctx& cpu) {
         r[9] = r[0];
         load_float(cpu, 0, r[8]);
         r[9] += r[13];
-        r[2] = load<uint32_t>(r[8] + 8);
+        r[2] = bus::load<uint32_t>(r[8] + 8);
         load_float(cpu, 4, r[9]);
         r[14] += 48;
-        r[1] = load<uint32_t>(r[9] + 8);
+        r[1] = bus::load<uint32_t>(r[9] + 8);
         cpu.t = r[2] > r[10];
         r[7] += static_cast<uint32_t>(-2);
         r[4] = cpu.t;
@@ -414,7 +414,7 @@ void transform_s16_vertex_run(Sh4Ctx& cpu) {
             r[6] <<= 2;
             r[6] <<= 2;
             r[6] += r[13];
-            r[2] = load<uint32_t>(r[6] + 8);
+            r[2] = bus::load<uint32_t>(r[6] + 8);
             load_float(cpu, 8, r[6]);
             shift_in_clip_bits(cpu, r[2]);
             r[3] ^= r[4];
@@ -471,7 +471,7 @@ void transform_s16_vertex_run(Sh4Ctx& cpu) {
                     jump_to_subroutine(kModeDispatch, 0x0C048976);
                     r[0] = shift_arithmetic_right(cpu, r[12]);
                     r[2] = 0;
-                    store<uint32_t>(r[12], r[0]);
+                    bus::store<uint32_t>(r[12], r[0]);
                     r[5] = 0;
                     mem_pref(r[12]);
                     r[12] += 32;
@@ -505,7 +505,7 @@ void transform_s16_vertex_run(Sh4Ctx& cpu) {
         loop_back_edge(0x0C04887C);
     }
     r[1] = cpu.rbank[3];
-    store<uint32_t>(r[1], r[12]);
+    bus::store<uint32_t>(r[1], r[12]);
     move_float(cpu, 15, 2);
     fschg(cpu);
     r[4] = r[14];
@@ -544,12 +544,12 @@ void load_s16_vec3_scaled(Sh4Ctx& cpu) {
     r[0] = cpu.fpul;
     r[0] <<= 8;
     r[2] |= r[0];
-    r[0] = load<uint32_t>(cpu.gbr + kGbrVertexWord);
+    r[0] = bus::load<uint32_t>(cpu.gbr + kGbrVertexWord);
     load_float_post(cpu, 0, r[5]);
     load_float_post(cpu, 1, r[5]);
     r[12] += 60;
     load_float(cpu, 2, r[5]);
-    store<uint32_t>(r[12], r[2]);
+    bus::store<uint32_t>(r[12], r[2]);
     push_word(r[0], r[12]);
     push_float(cpu, 9, r[12]);
     push_float(cpu, 8, r[12]);
@@ -615,7 +615,7 @@ void transform_pair_fr8_src_r8(Sh4Ctx& cpu) {
     fschg(cpu);
     cpu.fpul = r[1];
     load_float(cpu, 3, r[9] + r[0]);
-    r[0] = load<uint32_t>(cpu.gbr + kGbrClipColour);
+    r[0] = bus::load<uint32_t>(cpu.gbr + kGbrClipColour);
     f[11] = fpul_to_float(cpu);
     cpu.fpul = r[2];
     f[14] = fpul_to_float(cpu);
@@ -638,12 +638,12 @@ void transform_pair_fr8_src_r8(Sh4Ctx& cpu) {
     f[7] *= f[2];
     r[5] = pop(cpu);
     f[6] *= f[2];
-    r[0] = load<uint32_t>(cpu.gbr + kGbrVertexWord);
+    r[0] = bus::load<uint32_t>(cpu.gbr + kGbrVertexWord);
     fu[1] = 0;
     cpu.t = f[1] > f[3];
     f[3] *= f[3];
     f[13] -= f[14];
-    store<uint32_t>(r[12], r[5]);
+    bus::store<uint32_t>(r[12], r[5]);
     f[12] -= f[11];
     f[9] -= f[7];
     f[8] -= f[6];
@@ -685,11 +685,11 @@ void transform_pair_fr8_src_r8(Sh4Ctx& cpu) {
     f[4] -= f[6];
     cpu.pr = pop(cpu);
     f[8] -= f[14];
-    store<uint32_t>(r[12] + 12, r[0]);
+    bus::store<uint32_t>(r[12] + 12, r[0]);
     f[1] -= f[11];
-    store<uint32_t>(r[12], r[10]);
+    bus::store<uint32_t>(r[12], r[10]);
     f[7] = f[0] * f[5] + f[7];
-    store<uint32_t>(r[12] + 16, r[5]);
+    bus::store<uint32_t>(r[12] + 16, r[5]);
     f[6] = f[0] * f[4] + f[6];
     f[14] = f[0] * f[8] + f[14];
     r[12] += 8;

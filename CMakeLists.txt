@@ -58,6 +58,14 @@ set(PLATFORM_SOURCES src/platform/main.cpp src/platform/input.cpp src/platform/b
 # The game: the hand-rewritten game modules, the native port layer and the runner for original code that has no
 # rewrite (src/cpu/original.cpp).
 file(GLOB_RECURSE GAME_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/src/game/*.cpp)
+# These read and write the same SH-4 registers as floats and as words through separate pointers.
+set(REGISTER_LEVEL engine/block_header_steps gfx/matrix_bank gfx/matrix_register_ops gfx/model_emit_leaves
+                   gfx/model_leaf_24 gfx/model_mesh_commands gfx/model_mesh_draw gfx/model_mesh_leaves gfx/model_specular
+                   gfx/model_store_s16_vertex gfx/model_strip_emit gfx/model_strip_emit_faded gfx/model_strip_leaves
+                   gfx/s16_vertex_store gfx/s16_vertex_transform)
+foreach(source ${REGISTER_LEVEL})
+  set_source_files_properties(src/game/${source}.cpp PROPERTIES COMPILE_OPTIONS -fno-strict-aliasing)
+endforeach()
 add_executable(vs2
   ${PLATFORM_SOURCES}
   src/cpu/rc_runtime.cpp src/cpu/original.cpp
