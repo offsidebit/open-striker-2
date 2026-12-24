@@ -1,5 +1,8 @@
 #include "frame_builder.h"
 
+#include <xmmintrin.h>
+#include <emmintrin.h>
+
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -255,7 +258,40 @@ void FrameBuilder::mesh_triangles(uint32_t first, const MeshTriangle* triangles,
         const float keepSign = polygon_.cull == Cull::None ? 0.0f : polygon_.cull == Cull::NegativeArea ? 1.0f : -1.0f;
         const float signs[2] = {keepSign, -keepSign};
         const Vertex* const v = &vertices[first];
-        for (const MeshTriangle* t = triangles; t != triangles + count; ++t) {
+        const MeshTriangle* t = triangles;
+        // Four at a time.
+        const __m128 keepSigns = _mm_set1_ps(keepSign);
+        const __m128i firsts = _mm_set1_epi32(static_cast<int>(first)), zeros = _mm_setzero_si128();
+        const auto corner_xy = [&](int corner, __m128& x, __m128& y) {
+            const auto xy = [&](int i) { return reinterpret_cast<const __m64*>(&v[t[i].corner[corner]].x); };
+            const __m128 low = _mm_loadh_pi(_mm_loadl_pi(_mm_setzero_ps(), xy(0)), xy(1));
+            const __m128 high = _mm_loadh_pi(_mm_loadl_pi(_mm_setzero_ps(), xy(2)), xy(3));
+            x = _mm_shuffle_ps(low, high, _MM_SHUFFLE(2, 0, 2, 0));
+            y = _mm_shuffle_ps(low, high, _MM_SHUFFLE(3, 1, 3, 1));
+        };
+        // The last ones are left to the loop below: each index store here writes one entry too many.
+        for (; triangles + count - t > 4; t += 4) {
+            __m128 ax, ay, bx, by, cx, cy;
+            corner_xy(0, ax, ay);
+            corner_xy(1, bx, by);
+            corner_xy(2, cx, cy);
+            const __m128 area = _mm_sub_ps(_mm_mul_ps(_mm_sub_ps(bx, ax), _mm_sub_ps(cy, ay)),
+                                           _mm_mul_ps(_mm_sub_ps(cx, ax), _mm_sub_ps(by, ay)));
+            const __m128i two = _mm_loadu_si128(reinterpret_cast<const __m128i*>(t));
+            const __m128i more = _mm_loadu_si128(reinterpret_cast<const __m128i*>(t + 2));
+            const __m128i corners[4] = {_mm_unpacklo_epi16(two, zeros), _mm_unpackhi_epi16(two, zeros),
+                                        _mm_unpacklo_epi16(more, zeros), _mm_unpackhi_epi16(more, zeros)};
+            const __m128 odd = _mm_shuffle_ps(
+                _mm_castsi128_ps(_mm_unpackhi_epi32(corners[0], corners[1])),
+                _mm_castsi128_ps(_mm_unpackhi_epi32(corners[2], corners[3])), _MM_SHUFFLE(3, 2, 3, 2));
+            const __m128 signs4 = _mm_xor_ps(keepSigns, _mm_castsi128_ps(_mm_slli_epi32(_mm_castps_si128(odd), 31)));
+            const int away = _mm_movemask_ps(_mm_cmplt_ps(_mm_mul_ps(area, signs4), _mm_setzero_ps()));
+            for (int i = 0; i < 4; ++i) {
+                _mm_storeu_si128(reinterpret_cast<__m128i*>(index), _mm_add_epi32(corners[i], firsts));
+                index += away >> i & 1 ? 0 : 3;
+            }
+        }
+        for (; t != triangles + count; ++t) {
             index[0] = first + t->corner[0];
             index[1] = first + t->corner[1];
             index[2] = first + t->corner[2];
