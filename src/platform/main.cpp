@@ -57,6 +57,7 @@ void texture_pack_init(const std::string& pack, bool dump);
 void audio_pull(int16_t* out, int frames);
 void audio_flush();
 uint64_t audio_stalls();
+int audio_reserve_ms();
 static bool g_audioOpen = false;
 void aica_shutdown();
 
@@ -112,10 +113,10 @@ static void pacing_write() {
     if (!g_pacing.frames || getenv("VS2_FAST")) return;
     if (FILE* f = std::fopen((bindings::data_dir() + "/session_last.txt").c_str(), "w")) {
         const char* driver = SDL_GetCurrentAudioDriver();
-        std::fprintf(f, "frames %llu, late %llu, longest %.1f ms, %s\nsound ran dry %llu times, %s\n",
+        std::fprintf(f, "frames %llu, late %llu, longest %.1f ms, %s\nsound ran dry %llu times, %d ms kept queued, %s\n",
                      (unsigned long long)g_pacing.frames, (unsigned long long)g_pacing.late, g_pacing.longestMs,
                      g_vsyncPacing ? "paced by the display" : "paced by the timer",
-                     (unsigned long long)audio_stalls(), driver ? driver : "no sound");
+                     (unsigned long long)audio_stalls(), audio_reserve_ms(), driver ? driver : "no sound");
         std::fclose(f);
     }
 }

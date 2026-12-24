@@ -329,6 +329,7 @@ static AudioQueue g_output;
 void audio_flush() { g_output.flush(); }
 void audio_pull(int16_t* out, int frames) { g_output.pull(out, frames); }
 uint64_t audio_stalls() { return g_output.stalls(); }
+int audio_reserve_ms() { return (int)(g_output.reserve() / 44.1); }
 
 // optional WAV capture for automated checks
 static FILE* g_wav = nullptr;
