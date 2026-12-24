@@ -144,7 +144,7 @@ void player_set_mode_from_code(uint32_t record, uint32_t code, ContextPointer co
 // Looks up, for each of the two player records of the options record (+36 and +72), a state byte from a table indexed
 // by their pair of bytes (+8 and +7); stores them to the first two outputs (-2 when the +8 byte is -2) and the one
 // belonging to the current match half (the u16 at 0x0C2E45E4 below 16384: the first) to the third.
-void player_pack_state_bytes(uint32_t outA, uint32_t outB, uint32_t outC, ContextPointer context) {
+void player_pack_state_bytes(uint8_t& outA, uint8_t& outB, uint8_t& outC, ContextPointer context) {
     constexpr uint32_t kFirst = 36;  // the two 36-byte player records inside the options record start here
     constexpr uint32_t kRowByte = 8, kColumnByte = 7;
     constexpr uint32_t kStateTable = 0x0C16EC88;  // 2 bytes per row
@@ -157,23 +157,22 @@ void player_pack_state_bytes(uint32_t outA, uint32_t outB, uint32_t outC, Contex
     const int32_t columnB = load<int8_t>(second + kColumnByte);
     const int32_t rowA = load<int8_t>(first + kRowByte);
     const int32_t rowB = load<int8_t>(second + kRowByte);
-    store<uint8_t>(outA, rowA == kNoRow ? static_cast<uint8_t>(kNoRow)
-                                        : static_cast<uint8_t>(load<int8_t>(kStateTable + 2 * rowA + columnA)));
-    store<uint8_t>(outB, rowB == kNoRow ? static_cast<uint8_t>(kNoRow)
-                                        : static_cast<uint8_t>(load<int8_t>(kStateTable + 2 * rowB + columnB)));
+    outA = rowA == kNoRow ? static_cast<uint8_t>(kNoRow)
+                          : static_cast<uint8_t>(load<int8_t>(kStateTable + 2 * rowA + columnA));
+    outB = rowB == kNoRow ? static_cast<uint8_t>(kNoRow)
+                          : static_cast<uint8_t>(load<int8_t>(kStateTable + 2 * rowB + columnB));
     const bool secondHalf = static_cast<int32_t>(load<uint16_t>(kHalfCounter)) >= kSecondHalf;
-    store<uint8_t>(outC, static_cast<uint8_t>(load<int8_t>(secondHalf ? outB : outA)));
+    outC = secondHalf ? outB : outA;
 }
 
 // Stores the three packed state bytes into the record (+2, +3, +4), then two option bytes (+44, +80) into +5, +6.
 void player_read_state_bytes(uint32_t record, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 20;  // r13, pr and 12 bytes of locals
     constexpr uint32_t kOptionByteA = 44, kOptionByteB = 80;
-    const GuestFrame frame(kFrameBytes);
-    call::player_pack_state_bytes(frame[0], frame[4], frame[8]);
-    store<uint8_t>(record + 2, static_cast<uint8_t>(load<int8_t>(frame[0])));
-    store<uint8_t>(record + 3, static_cast<uint8_t>(load<int8_t>(frame[4])));
-    store<uint8_t>(record + 4, static_cast<uint8_t>(load<int8_t>(frame[8])));
+    uint8_t first = 0, second = 0, current = 0;
+    call::player_pack_state_bytes(first, second, current);
+    store<uint8_t>(record + 2, first);
+    store<uint8_t>(record + 3, second);
+    store<uint8_t>(record + 4, current);
     const uint32_t options = context_word(context, kCtxOptions);
     store<uint8_t>(record + 5, static_cast<uint8_t>(load<int8_t>(options + kOptionByteA)));
     store<uint8_t>(record + 6, static_cast<uint8_t>(load<int8_t>(context_word(context, kCtxOptions) + kOptionByteB)));

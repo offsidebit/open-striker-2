@@ -48,21 +48,21 @@ void mode_transition(ContextPointer context, uint32_t mode) {
 // 255 one of the two is replaced by 37 plus 1, or 2 when the word at 0C2855CC
 // is set (the first when that byte is 0). Returns the sum of two table
 // entries (0C17B6F8, 8 bytes per entry) plus 72, but at least 190.
-int32_t read_side_values(ContextPointer context, uint32_t first, uint32_t second) {
+int32_t read_side_values(ContextPointer context, int32_t& first, int32_t& second) {
     constexpr uint32_t kSideA = 44, kSideB = 80, kActive = 35;
     constexpr uint32_t kFlagWord = 0x0C2855CC, kTable = 0x0C17B6F8;
     constexpr uint8_t kInactive = 255;
     constexpr int32_t kBase = 37, kBonus = 72, kMinimum = 190;
     const uint32_t record = load<uint32_t>(context.address + 12);
     const uint8_t active = static_cast<uint8_t>(load<int8_t>(record + kActive));
-    store<int32_t>(first, load<int8_t>(record + kSideA));
-    store<int32_t>(second, load<int8_t>(load<uint32_t>(context.address + 12) + kSideB));
+    first = load<int8_t>(record + kSideA);
+    second = load<int8_t>(load<uint32_t>(context.address + 12) + kSideB);
     if (active != kInactive) {
         const int32_t value = kBase + (load<uint32_t>(kFlagWord) != 0 ? 2 : 1);
-        store<int32_t>(active == 0 ? first : second, value);
+        (active == 0 ? first : second) = value;
     }
-    const int32_t second_entry = load<int32_t>(kTable + 8 * load<uint32_t>(second));
-    const int32_t first_entry = load<int32_t>(kTable + 8 * load<uint32_t>(first));
+    const int32_t second_entry = load<int32_t>(kTable + 8 * static_cast<uint32_t>(second));
+    const int32_t first_entry = load<int32_t>(kTable + 8 * static_cast<uint32_t>(first));
     const int32_t result = first_entry + second_entry + kBonus;
     return result >= kMinimum ? result : kMinimum;
 }

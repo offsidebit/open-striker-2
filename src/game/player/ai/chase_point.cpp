@@ -52,9 +52,6 @@ constexpr int32_t kLeftEnded = 20, kLeftSteered = 556, kLeftFar = 152, kLeftNear
 int32_t ai_chase_world_point(uint32_t actor, ContextPointer context) {
     const uint32_t ctx = context.address;
     SavedMacl macl;  // pushed on entry, popped on exit
-    // Two saved registers, two saved floats, pr, macl and the word at +0 (the world, then the heading).
-    GuestFrame frame(28);
-    const uint32_t local = frame[0];
 
     const uint32_t world = load<uint32_t>(ctx + kContextWorld);
     if (load<int8_t>(world + kWorldHold) == 0) {
@@ -74,12 +71,10 @@ int32_t ai_chase_world_point(uint32_t actor, ContextPointer context) {
     const float side =
         load<float>(load<uint32_t>(ctx + kContextWorld) + kWorldPointZ) > 0.0f ? kSideOffset : -kSideOffset;
     const uint32_t pointWorld = load<uint32_t>(ctx + kContextWorld);
-    store<uint32_t>(local, pointWorld);
     const float dz = load<float>(pointWorld + kWorldPointZ) - side;
     const float dx = load<float>(pointWorld + kWorldPointX) - ahead;
     // The angle function gets the player in its first register, as the original leaves it.
     const int16_t heading = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
-    store<int16_t>(local, heading);
     call::ai_steer_to_point(actor, kSteerMode, static_cast<uint32_t>(static_cast<uint16_t>(heading)), ahead,
                     side);
     call::player_update_airborne_flags(actor);

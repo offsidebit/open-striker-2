@@ -149,29 +149,18 @@ void setting_panel_draw(ContextPointer context) {
 // marker chosen by `column` and `row` from the 2 x 2 table at 0C16D8E2,
 // shifted right by the column's offset (0C16D8F4: 8 or 16 units), then the
 // row's label (table 0C16D8EA) and, one label height below it, the label's
-// second line (two entries further). The three tables are copied to locals
-// first, as the original does, and read from there. The first argument is
-// not used.
+// second line (two entries further). The first argument is not used.
 void draw_setting_row_entry(uint32_t /*unused*/, uint32_t column, uint32_t row, float x, float y, float z) {
     constexpr uint32_t kMarkerFrames = 0x0C16D8E2;     // s16[2][2]
     constexpr uint32_t kLabelFrames = 0x0C16D8EA;      // s16[4]: first lines, then second lines
     constexpr uint32_t kColumnOffsets = 0x0C16D8F4;    // float[2]
-    constexpr uint32_t kTableBytes = 8;
-    constexpr uint32_t kOffsetsLocal = 16, kLabelsLocal = 24, kMarkersLocal = 32;
     constexpr uint32_t kSecondLine = 4;                // bytes from a first line to its second line
 
-    // fr12..fr15, pr and 40 bytes of locals.
-    GuestFrame frame(60);
-    for (uint32_t i = 0; i < kTableBytes; ++i) {
-        store<uint8_t>(frame[kMarkersLocal] + i, load<uint8_t>(kMarkerFrames + i));
-        store<uint8_t>(frame[kLabelsLocal] + i, load<uint8_t>(kLabelFrames + i));
-        store<uint8_t>(frame[kOffsetsLocal] + i, load<uint8_t>(kColumnOffsets + i));
-    }
     const auto frame_at = [](uint32_t address) { return static_cast<uint32_t>(load<int16_t>(address)); };
 
-    const uint32_t marker = frame_at(frame[kMarkersLocal] + 4 * column + 2 * row);
-    call::hud_draw_sprite_alpha(marker, load<float>(frame[kOffsetsLocal] + 4 * column) + x, y, 1.0f, 1.0f, z, 1.0f);
-    const uint32_t label = frame[kLabelsLocal] + 2 * row;
+    const uint32_t marker = frame_at(kMarkerFrames + 4 * column + 2 * row);
+    call::hud_draw_sprite_alpha(marker, load<float>(kColumnOffsets + 4 * column) + x, y, 1.0f, 1.0f, z, 1.0f);
+    const uint32_t label = kLabelFrames + 2 * row;
     call::hud_draw_sprite_alpha(frame_at(label), x, y, 1.0f, 1.0f, z, 1.0f);
     const uint32_t labelLayout = layout_entry(load<uint16_t>(label));
     const float labelHeight = static_cast<float>(static_cast<int32_t>(LayoutEntry(labelLayout).height()));

@@ -605,7 +605,7 @@ void match_check_pos_cond(ContextPointer context);
 void mode_transition(ContextPointer context, uint32_t mode);
 void update_side_balances(ContextPointer context);
 void counter_reset_check(ContextPointer context);
-int32_t read_side_values(ContextPointer context, uint32_t first, uint32_t second);
+int32_t read_side_values(ContextPointer context, int32_t& first, int32_t& second);
 void late_lead_check(ContextPointer context);
 int32_t check_play_situation(ContextPointer context);
 }  // namespace vs2::game::match

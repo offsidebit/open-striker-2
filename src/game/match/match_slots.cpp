@@ -498,24 +498,18 @@ void update_slot_roles(ContextPointer context, uint32_t pad) {
     constexpr uint32_t kSubState = 0x07, kStateByte = 0x08, kPreviousCode = 0x09, kRoleCode = 0x0A;
     constexpr uint32_t kTransition = 0x0C, kTransitionSet = 0x0D;
     constexpr int8_t kUnset = -2, kHoldState = 18;
-    // Locals of the original frame.
-    constexpr uint32_t kFirst = 0, kSecond = 4, kPad = 8, kRecordCopy = 12, kRecord = 16, kFirstState = 20;
-    GuestFrame frame(48);    // r9..r13, pr and 24 bytes of locals
-
-    store<uint8_t>(frame[kPad], static_cast<uint8_t>(pad));
-    store<int32_t>(frame[kSecond], kUnset);
-    store<int32_t>(frame[kFirst], kUnset);
-    call::match_side_pair(static_cast<uint32_t>(load<uint8_t>(frame[kPad])), guest_ref<uint32_t>(frame[kFirst]), guest_ref<uint32_t>(frame[kSecond]));
+    pad = static_cast<uint8_t>(pad);
+    uint32_t first = static_cast<uint32_t>(kUnset), second = first;   // the slots of this pad's side and the other
+    call::match_side_pair(pad, first, second);
     const uint32_t record = load<uint32_t>(context.address + 12);
-    store<uint32_t>(frame[kRecord], record);
-    const auto slot = [&](uint32_t local) {
-        return load<uint32_t>(context.address + 12) + 0x24 + 0x24 * load<uint32_t>(frame[local]);
+    const auto slot = [&](uint32_t index) {
+        return load<uint32_t>(context.address + 12) + 0x24 + 0x24 * index;
     };
-    store<int8_t>(frame[kFirstState], load<int8_t>(record + 0x24 + 0x24 * load<uint32_t>(frame[kFirst]) + kStateByte));
-    const int8_t second_state = load<int8_t>(record + 0x24 + 0x24 * load<uint32_t>(frame[kSecond]) + kStateByte);
+    const int8_t first_state = load<int8_t>(record + 0x24 + 0x24 * first + kStateByte);
+    const int8_t second_state = load<int8_t>(record + 0x24 + 0x24 * second + kStateByte);
 
     const uint32_t held = load<uint32_t>(context.address + kHeldButtons);
-    const uint32_t shift = (16 * static_cast<uint32_t>(load<uint8_t>(frame[kPad]))) & 31;
+    const uint32_t shift = (16 * pad) & 31;
     bool chord = true;
     for (const uint32_t button : kChordButtons) {
         if ((held & (button << shift)) == 0) {
@@ -528,27 +522,26 @@ void update_slot_roles(ContextPointer context, uint32_t pad) {
                             static_cast<uint32_t>(static_cast<int32_t>(column)));
     };
 
-    if (static_cast<int8_t>(static_cast<uint32_t>(call::match_get_slot_state(load<uint32_t>(frame[kFirst])))) == kUnset) {
+    if (static_cast<int8_t>(static_cast<uint32_t>(call::match_get_slot_state(first))) == kUnset) {
         const int8_t column = chord ? 1 : 0;
-        const int8_t code = role(load<int8_t>(frame[kFirstState]), column);
-        store<int8_t>(slot(kFirst) + kSubState, column);
-        store<int8_t>(slot(kFirst) + kRoleCode, code);
+        const int8_t code = role(first_state, column);
+        store<int8_t>(slot(first) + kSubState, column);
+        store<int8_t>(slot(first) + kRoleCode, code);
     }
     if (second_state != kUnset) {
         const int8_t preferred_column = chord ? 1 : 0, fallback_column = chord ? 0 : 1;
         const int8_t preferred = role(second_state, preferred_column);
         const int8_t fallback = role(second_state, fallback_column);
         int8_t column = preferred_column, code = preferred;
-        if (call::match_slot_state_allows(load<uint32_t>(frame[kFirst]), static_cast<int32_t>(preferred)) != 0) {
+        if (call::match_slot_state_allows(first, static_cast<int32_t>(preferred)) != 0) {
             column = fallback_column;
             code = fallback;
         }
-        store<int8_t>(slot(kSecond) + kSubState, column);
-        store<int8_t>(slot(kSecond) + kRoleCode, code);
+        store<int8_t>(slot(second) + kSubState, column);
+        store<int8_t>(slot(second) + kRoleCode, code);
     }
 
     const uint32_t current = load<uint32_t>(context.address + 12);
-    store<uint32_t>(frame[kRecordCopy], current);
     const int8_t state0 = load<int8_t>(current + 0x24 + kStateByte);
     const int8_t state1 = load<int8_t>(current + 0x48 + kStateByte);
     const auto side = [&](uint32_t index) { return load<uint32_t>(context.address + 12) + 0x24 + 0x24 * index; };
@@ -557,7 +550,7 @@ void update_slot_roles(ContextPointer context, uint32_t pad) {
         return load<int8_t>(side(index) + kTransition) == 0 && load<int8_t>(side(index) + kTransitionSet) == 1;
     };
     if (state0 != kUnset) {
-        if (state1 != kUnset) call::match_settle_slot_transitions(load<uint32_t>(frame[kFirst]));
+        if (state1 != kUnset) call::match_settle_slot_transitions(first);
         if (state0 != kUnset && entry_changed(0, state0)) {
             call::mode_set_entry_state(0, static_cast<int32_t>(state0));
         }

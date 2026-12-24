@@ -397,7 +397,7 @@ void player_select_slot_team_0(uint32_t record, uint32_t slot, ContextPointer co
 void player_select_slot_team_1(uint32_t record, uint32_t slot, ContextPointer context);
 int32_t player_check_slot_team(uint32_t record, uint32_t team, ContextPointer context);
 void player_clear_state_flags(uint32_t record, ContextPointer context);
-void player_pack_state_bytes(uint32_t outA, uint32_t outB, uint32_t outC, ContextPointer context);
+void player_pack_state_bytes(uint8_t& outA, uint8_t& outB, uint8_t& outC, ContextPointer context);
 void player_read_state_bytes(uint32_t record, ContextPointer context);
 void player_set_mode_from_code(uint32_t record, uint32_t code, ContextPointer context);
 int32_t player_angle_within_limit(uint32_t record, uint32_t angle, int32_t matched);

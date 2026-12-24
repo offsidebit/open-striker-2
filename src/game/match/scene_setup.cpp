@@ -347,8 +347,8 @@ void scene_setup_teams_players(ContextPointer context) {
     }
     {
         const uint32_t sideValue = state() + kStateSideValue;
-        const GuestFrame values(8);  // the two side values, which only the call uses
-        store<uint32_t>(sideValue, static_cast<uint32_t>(call::match_read_side_values(values[0], values[4])));
+        int32_t first = 0, second = 0;   // the two side values, not used here
+        store<uint32_t>(sideValue, static_cast<uint32_t>(call::match_read_side_values(first, second)));
     }
     {
         const uint32_t counter = state() + kStateCounter20;

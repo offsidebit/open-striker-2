@@ -44,23 +44,21 @@ void intro_countdown(ContextPointer context) {
     constexpr uint32_t kSoundCue = 130;
     constexpr uint32_t kTeamStepFrame = 95, kMidpointFrame = 15;
     constexpr uint32_t kTeamTable = 0x4C, kTeamCount = 2;
-    // Saved r9..r13, pr and the two side values.
-    GuestFrame frame(32);
-    const uint32_t firstValue = frame[0], secondValue = frame[4];
+    int32_t firstValue = 0, secondValue = 0;
     const int32_t current = call::match_read_side_values(firstValue, secondValue);
 
     const uint32_t state = match_state(context);
     const int32_t elapsed = static_cast<int32_t>(static_cast<uint32_t>(current) - load<uint32_t>(state + kStateTimer));
     const auto cue = [](uint32_t value) { return kVoiceCues + kVoiceCueSize * value; };
-    const int32_t cueFrame = load<int32_t>(cue(load<uint32_t>(firstValue))) + kCueOffset;
+    const int32_t cueFrame = load<int32_t>(cue(static_cast<uint32_t>(firstValue))) + kCueOffset;
     if (load<int16_t>(state + kStateMode) == kModeWithCues && load<uint32_t>(state + kStateWord54) == 0 &&
         load<uint32_t>(kCueQuiet) == 0) {
         if (elapsed == kFirstCue) {
-            call::snd_play_se_command_3(load<uint32_t>(cue(load<uint32_t>(firstValue)) + 4));
+            call::snd_play_se_command_3(load<uint32_t>(cue(static_cast<uint32_t>(firstValue)) + 4));
         } else if (elapsed == cueFrame) {
             call::snd_play_se_command_3(kSoundCue);
         } else if (elapsed == cueFrame + kSecondCueDelay) {
-            call::snd_play_se_command_3(load<uint32_t>(cue(load<uint32_t>(secondValue)) + 4));
+            call::snd_play_se_command_3(load<uint32_t>(cue(static_cast<uint32_t>(secondValue)) + 4));
         }
     }
 

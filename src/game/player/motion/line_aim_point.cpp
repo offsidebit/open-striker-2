@@ -17,9 +17,6 @@ namespace vs2::game::player {
 // player_compute_aim_point(record, &x, &z): `record` is an AI record (+0 the body record, +12 its team, +13 the
 // other team, +280 eleven floats indexed by the team's level).
 void compute_aim_point(uint32_t record, float& xOut, float& zOut, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 60;   // r9..r13, fr15, pr and 32 bytes of locals
-    constexpr uint32_t kLocalX = 0, kLocalCrossZ = 4, kLocalZ = 8, kLocalCrossX = 12;
-
     constexpr uint32_t kRecordBody = 0, kRecordTeam = 12, kRecordOtherTeam = 13;
     constexpr uint32_t kRecordLevelReach = 280;           // floats, indexed by level + 1 (0..10)
     constexpr uint32_t kTeamReachScale = 52;              // float
@@ -43,7 +40,6 @@ void compute_aim_point(uint32_t record, float& xOut, float& zOut, ContextPointer
     constexpr float kNear = 0x1.999998p-1f;               // 0.8 as the game stores it (0x3F4CCCCC)
     constexpr float kFarOut = 0x1.b0ccccp+4f;             // 27.05 (0x41D86666)
 
-    const GuestFrame frame(kFrameBytes);
     const MatchContext match(context);
     const uint32_t body = load<uint32_t>(record + kRecordBody);
     const uint32_t team = match.team(load<int8_t>(record + kRecordTeam));
@@ -53,9 +49,9 @@ void compute_aim_point(uint32_t record, float& xOut, float& zOut, ContextPointer
     const int32_t lineMode = load<int8_t>(activeAi + kAiLineMode);
     const float laneDepth =
         load<float>(team + kTeamLaneDepths + 4 * load<uint32_t>(team + kTeamLane)) * kLaneDepthScale;
-    store<float>(
-        frame[kLocalZ],
-        call::player_step_axis(record, static_cast<int32_t>(load<int8_t>(team + kTeamLevel))) + laneDepth);
+    PointXZ point;
+    point.z =
+        call::player_step_axis(record, static_cast<int32_t>(load<int8_t>(team + kTeamLevel))) + laneDepth;
 
     float line;
     if (lineMode == 3) {
@@ -65,7 +61,7 @@ void compute_aim_point(uint32_t record, float& xOut, float& zOut, ContextPointer
     } else {
         line = load<float>(otherTeam + kOtherTeamLine);
     }
-    store<float>(frame[kLocalX], line);
+    point.x = line;
 
     int32_t level = load<int8_t>(team + kTeamLevel) + 1;
     if (level < 0) {
@@ -74,36 +70,35 @@ void compute_aim_point(uint32_t record, float& xOut, float& zOut, ContextPointer
         level = kMaxLevel;
     }
     const float reach = load<float>(team + kTeamReachScale) * load<float>(record + kRecordLevelReach + 4 * level);
-    const bool reachAhead = reach > load<float>(frame[kLocalX]);
+    const bool reachAhead = reach > point.x;
     const int8_t reachMode = load<int8_t>(team + (reachAhead ? kTeamModeAhead : kTeamModeBehind));
-    if (reachMode == kModeReach) store<float>(frame[kLocalX], reach);
+    if (reachMode == kModeReach) point.x = reach;
 
     const bool activePositive = load<float>(active + kPlayerZ) > 0.0f;
     const int32_t side = load<int8_t>(team + (activePositive ? kTeamSidePositive : kTeamSideNegative));
     if (static_cast<uint32_t>(side) == load<uint32_t>(team + kTeamLane)) {
         const bool bodyAhead = load<float>(body + kPlayerX) > load<float>(active + kPlayerX);
         if (load<int8_t>(team + (bodyAhead ? kTeamModeAhead : kTeamModeBehind)) == kModeLimit) {
-            call::player_limit_target_point(record, guest_ref<float>(frame[kLocalX]), guest_ref<float>(frame[kLocalZ]), kLimitKind);
-            const int32_t crossed = call::math_segment_intersection(guest_ref<float>(frame[kLocalCrossX]), guest_ref<float>(frame[kLocalCrossZ]),
+            call::player_limit_target_point(record, point.x, point.z, kLimitKind);
+            PointXZ cross;
+            const int32_t crossed = call::math_segment_intersection(cross.x, cross.z,
                                                                     load<float>(body + kPlayerX),
-                load<float>(body + kPlayerZ), load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]),
+                load<float>(body + kPlayerZ), point.x, point.z,
                 load<float>(active + kPlayerX), load<float>(active + kPlayerZ), load<float>(activeAi + kAiLineX),
                 load<float>(activeAi + kAiLineZ));
             if (crossed == 1) {
-                const float crossX = load<float>(frame[kLocalCrossX]);
-                const float crossZ = load<float>(frame[kLocalCrossZ]);
                 const float fromBody =
-                    planar_distance(load<float>(body + kPlayerX) - crossX, load<float>(body + kPlayerZ) - crossZ);
+                    planar_distance(load<float>(body + kPlayerX) - cross.x, load<float>(body + kPlayerZ) - cross.z);
                 const float fromActive =
-                    planar_distance(load<float>(active + kPlayerX) - crossX, load<float>(active + kPlayerZ) - crossZ);
-                if (kNear > fromBody && kNear > fromActive && std::fabs(load<float>(frame[kLocalCrossZ])) > kFarOut) {
-                    store<float>(frame[kLocalZ], load<float>(frame[kLocalCrossZ]) - laneDepth);
+                    planar_distance(load<float>(active + kPlayerX) - cross.x, load<float>(active + kPlayerZ) - cross.z);
+                if (kNear > fromBody && kNear > fromActive && std::fabs(cross.z) > kFarOut) {
+                    point.z = cross.z - laneDepth;
                 }
             }
         }
     }
-    xOut = load<float>(frame[kLocalX]);
-    zOut = load<float>(frame[kLocalZ]);
+    xOut = point.x;
+    zOut = point.z;
 }
 
 }  // namespace vs2::game::player

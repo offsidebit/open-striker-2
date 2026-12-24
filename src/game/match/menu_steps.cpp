@@ -166,8 +166,7 @@ void menu_panel_step(ContextPointer context) {
     constexpr uint32_t kTurnBlockers = 1795, kTurnButton = 4;
     constexpr uint8_t kVoiceAt = 32, kVoiceLimit = 64;
     constexpr int32_t kIdleFrames = 10800;
-    GuestFrame frame(40);   // r8..r13, fr15, fr14, pr and one local word (the row count, later a flag byte)
-    const uint32_t count = frame[0];
+    int32_t rows;
     if (load<uint8_t>(kVoiceDelay) < kVoiceLimit)
         store<int8_t>(kVoiceDelay, static_cast<int8_t>(load<int8_t>(kVoiceDelay) + 1));
     if (load<uint8_t>(kVoiceDelay) == kVoiceAt) {
@@ -177,15 +176,15 @@ void menu_panel_step(ContextPointer context) {
     }
     int32_t cursor;
     if (load<int8_t>(kSubScreen) == 0) {
-        store<uint32_t>(count, 6);
+        rows = 6;
         cursor = load<int8_t>(kCursor);
     } else {
         cursor = load<int8_t>(kSecondCursor);
         if (load<int8_t>(kSubScreen) == 1) {
-            store<uint32_t>(count, 3);
+            rows = 3;
             call::menu_draw_three_entry_panel();
         } else {
-            store<uint32_t>(count, 2);
+            rows = 2;
             call::menu_draw_two_entry_panel();
         }
     }
@@ -205,11 +204,11 @@ void menu_panel_step(ContextPointer context) {
         --cursor;
         moved();
     } else if (pressed(kUpMask)) {
-        cursor = load<int32_t>(count) - 1;
+        cursor = rows - 1;
         moved();
     }
     // Down: step on, or wrap to the first row on a fresh press.
-    if (cursor < load<int32_t>(count) - 1 && (pressed(kDownMask) || repeating(kDownMask))) {
+    if (cursor < rows - 1 && (pressed(kDownMask) || repeating(kDownMask))) {
         ++cursor;
         moved();
     } else if (pressed(kDownMask)) {
@@ -223,7 +222,7 @@ void menu_panel_step(ContextPointer context) {
 
     const auto choose = [&](int16_t choice) { store<int16_t>(match_state(context) + kStateChoice, choice); };
     if (static_cast<uint32_t>(call::input_button_4_free(2)) != 0) {
-        store<uint8_t>(count, 0);
+        bool turns = false;     // the choice starts a side turn
         bool flagged = false;   // the steps that end by setting the flag byte and counting up the step
         if (load<int8_t>(kSubScreen) == 0) {
             switch (cursor) {
@@ -243,7 +242,7 @@ void menu_panel_step(ContextPointer context) {
             case 5:
                 if (cursor == 4) {
                     choose(9);
-                    store<uint8_t>(count, 1);
+                    turns = true;
                 } else {
                     choose(10);
                     call::snd_play_se_command_2(285);
@@ -273,10 +272,10 @@ void menu_panel_step(ContextPointer context) {
             flagged = true;
         }
         if (flagged) {
-            store<uint8_t>(count, 1);
+            turns = true;
             count_up_s16(match_state(context) + kStateStep);
         }
-        if (load<int8_t>(count) == 1) {
+        if (turns) {
             const bool turnButton =
                 (ctx_word(context, kCtxPressed) & kTurnButton) != 0 && (ctx_word(context, kCtxHeld) & kTurnBlockers) == 0;
             call::match_init_state_block();

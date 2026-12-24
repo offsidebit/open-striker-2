@@ -126,7 +126,7 @@ value they really want is known.
 Later that day whole structures could be passed the same way: `PointXZ&` (a point on the pitch), `SpriteInfo&` (what
 the sprite routines read about an image), `TeamCell&` (who plays a team of a match, and its code), `PlayerNumbers&`.
 `abi::load_value` / `store_value` copy them word by word (half-words for a structure of 2 bytes) when the other side
-wants an address. With them, and with the players' pairing, marking and event routines written with variables, 300
+wants an address. With them, and with the pairing, marking, event and menu routines written with variables, 291
 frames are left.
 
 ## Values the original never wrote (2026-12-24)
