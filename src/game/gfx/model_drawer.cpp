@@ -36,6 +36,7 @@
 // negative: a point is behind the near plane when the limit's bits are above the depth's bits as unsigned words
 // (for negative floats that means a depth above the limit; the comparison is kept on the bits).
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -44,6 +45,7 @@
 #include "abi.h"
 #include "gfx/model_sub_drawers.h"
 #include "gfx/vector_unit.h"
+#include "frame.h"
 #include "gpu_models.h"
 #include "guest.h"
 #include "ta.h"
@@ -941,8 +943,23 @@ bool ModelDrawer::emit_vertices_packed(bool triangles) {
     const size_t count = records.size();
     const uint32_t destination = ta_list_destination(listWrite_);
     TaVertex* const inPlace = fifo_ ? nullptr : ta_native_run_vertex_space(destination, static_cast<uint32_t>(count));
-    if (!inPlace && elsewhere.size() < count) elsewhere.resize(count);
+    // A list that goes straight to the TA: the vertices are computed as the frame keeps them, if their polygon allows it.
+    const TaStripSpace frame = fifo_ ? ta_native_strip_space(static_cast<uint32_t>(count)) : TaStripSpace{};
+    if (!inPlace && !frame.vertices && elsewhere.size() < count) elsewhere.resize(count);
     TaVertex* const out = inPlace ? inPlace : elsewhere.data();
+    static_assert(sizeof(render::Vertex) == 32 && offsetof(render::Vertex, v) == 16 && offsetof(render::Vertex, base) == 20 &&
+                  offsetof(render::Vertex, offset) == 24 && offsetof(render::Vertex, fullScreen2d) == 28);
+    // Red, green and blue of four vertices as colour words: `colour` times each one's scale, clamped to 0..1 (not a
+    // number: 0) and rounded to bytes.
+    const auto colour_words = [](const float colour[3], __m128 scale) {
+        const auto channel = [scale](float value) {
+            __m128 c = _mm_mul_ps(_mm_set1_ps(value), scale);
+            c = _mm_min_ps(_mm_max_ps(c, _mm_setzero_ps()), _mm_set1_ps(1.0f));
+            return _mm_cvttps_epi32(_mm_add_ps(_mm_mul_ps(c, _mm_set1_ps(255.0f)), _mm_set1_ps(0.5f)));
+        };
+        return _mm_or_si128(channel(colour[0]), _mm_or_si128(_mm_slli_epi32(channel(colour[1]), 8),
+                                                             _mm_slli_epi32(channel(colour[2]), 16)));
+    };
     const float* const m = g_cpu.xf.f;
     // Row `row` of XMTRX times (x, y, z, 1).
     const auto row = [m](int r, __m128 x, __m128 y, __m128 z) {
@@ -975,7 +992,10 @@ bool ModelDrawer::emit_vertices_packed(bool triangles) {
             intensity = _mm_or_ps(_mm_and_ps(facing, _mm_add_ps(ambient, diffuse)), _mm_andnot_ps(facing, ambient));
             // The lit loop adds (previous intensity - itself) to n0: nothing, unless an intensity is not finite.
             const __m128 difference = _mm_sub_ps(intensity, intensity);
-            if (_mm_movemask_ps(_mm_cmpneq_ps(difference, zero)) != 0) return false;
+            if (_mm_movemask_ps(_mm_cmpneq_ps(difference, zero)) != 0) {
+                if (frame.vertices) ta_native_strips_dropped();
+                return false;
+            }
             if (mode == Shading::Highlight && _mm_movemask_ps(facing) != 0) {
                 const __m128 product = _mm_add_ps(
                     _mm_add_ps(_mm_add_ps(_mm_mul_ps(n1, highX), _mm_mul_ps(n2, highY)), _mm_mul_ps(n0, highZ)),
@@ -993,6 +1013,23 @@ bool ModelDrawer::emit_vertices_packed(bool triangles) {
             }
         }
         __m128 u = b[2], v = b[3], unused = zero;
+        if (frame.vertices) {
+            __m128 base = _mm_castsi128_ps(_mm_or_si128(colour_words(frame.face, intensity),
+                                                        _mm_set1_epi32(static_cast<int>(frame.faceAlpha))));
+            __m128 specular = zero;
+            if (frame.usesOffset)
+                specular = _mm_castsi128_ps(_mm_or_si128(colour_words(frame.offset, offset),
+                                                         _mm_set1_epi32(static_cast<int>(frame.offsetAlpha))));
+            _MM_TRANSPOSE4_PS(x, y, inverseW, u);          // each is now a vertex's (x, y, 1/w, u)
+            _MM_TRANSPOSE4_PS(v, base, specular, unused);  // and its (v, base, offset, no full-screen layer)
+            const __m128 head[4] = {x, y, inverseW, u}, tail[4] = {v, base, specular, unused};
+            for (size_t i = 0; i < lanes; ++i) {
+                float* const vertex = &frame.vertices[first + i].x;
+                _mm_storeu_ps(vertex, head[i]);
+                _mm_storeu_ps(vertex + 4, tail[i]);
+            }
+            continue;
+        }
         _MM_TRANSPOSE4_PS(x, y, inverseW, u);              // each is now a vertex's (x, y, 1/w, u)
         _MM_TRANSPOSE4_PS(v, intensity, offset, unused);   // and its (v, intensity, offset)
         const __m128 head[4] = {x, y, inverseW, u}, tail[4] = {v, intensity, offset, unused};
@@ -1004,7 +1041,8 @@ bool ModelDrawer::emit_vertices_packed(bool triangles) {
             vertex.stripEnd = false;
         }
     }
-    for (const uint32_t i : lastOfStrip) out[i].stripEnd = true;
+    if (!frame.vertices)
+        for (const uint32_t i : lastOfStrip) out[i].stripEnd = true;
 
     // What the original's registers hold afterwards (see the end of the loop in emit_vertices).
     if (mode != Shading::Highlight) {
@@ -1013,17 +1051,26 @@ bool ModelDrawer::emit_vertices_packed(bool triangles) {
             const float* v = reinterpret_cast<const float*>(records[i]);
             return matrix.transform(v[0], v[1], v[2]);
         };
-        const float u = float_from(out[count - 1].u);
+        struct Place {
+            float x, y, u;
+        };
+        const auto place = [&](size_t i) -> Place {
+            if (frame.vertices) return {frame.vertices[i].x, frame.vertices[i].y, frame.vertices[i].u};
+            return {out[i].x, out[i].y, float_from(out[i].u)};
+        };
+        const float u = place(count - 1).u;
         if (count % 2 == 0) {
             const Vec4 t = transformed(count - 1);
             highlight_ = {t.x, t.y, mode == Shading::Lit ? u : t.z};
         } else {
-            if (count > 1) highlight_ = {transformed(count - 2).x, out[count - 2].x, out[count - 2].y};
+            if (count > 1) highlight_ = {transformed(count - 2).x, place(count - 2).x, place(count - 2).y};
             if (mode == Shading::Lit) highlight_.z = u;
         }
     }
     cursor_ = cursor;
-    if (inPlace)
+    if (frame.vertices)
+        ta_native_strips_written(lastOfStrip.data(), static_cast<uint32_t>(lastOfStrip.size()));
+    else if (inPlace)
         ta_native_run_vertices_written(destination, static_cast<uint32_t>(count));
     else
         submit_vertices(out, static_cast<uint32_t>(count));

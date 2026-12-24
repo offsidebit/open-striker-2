@@ -114,12 +114,38 @@ void FrameBuilder::finish_strip() {
     // The offset colour only matters when it is added after texturing or carries the per-vertex fog factor. Where
     // it is unused the game leaves whatever the store queue held (a sprite's header takes its sixth word from it), so
     // it is zeroed: the frame then does not depend on the queue's history.
-    if (!polygon_.material.offsetColour && polygon_.material.fog != Fog::PerVertex)
+    if (!uses_offset())
         for (uint32_t i = 0; i < count; ++i) std::memset(frame_.vertices[stripFirst_ + i].offset, 0, 4);
-    if (polygon_.gouraud || share_flat_colours(count))
-        emit_shared_strip(count);
-    else
+    if (!polygon_.gouraud && !share_flat_colours(count))
         emit_flat_strip(count);
+    else if (!emit_shared_strip(count))
+        frame_.vertices.resize(stripFirst_);
+}
+
+void FrameBuilder::finish_strips(const uint32_t* last, uint32_t strips) {
+    if (!polygon_.drawn) return drop_strip();
+    stripLength_ = 0;
+    FrameVector<Vertex>& vertices = frame_.vertices;
+    const uint32_t first = stripFirst_;
+    const size_t end = vertices.size();
+    // Strips with no triangle left are taken out: those after them move down to `kept`.
+    uint32_t start = first, kept = first;
+    bool appended = false;   // to the frame, after the block: the block then keeps its length
+    for (uint32_t i = 0; i < strips; ++i) {
+        const uint32_t count = first + last[i] + 1 - start;
+        stripFirst_ = start;
+        start += count;
+        if (count < 3) continue;
+        if (!polygon_.gouraud && !share_flat_colours(count)) {
+            emit_flat_strip(count);
+            appended = true;
+            continue;
+        }
+        if (stripFirst_ != kept) std::memmove(&vertices[kept], &vertices[stripFirst_], count * sizeof(Vertex));
+        stripFirst_ = kept;
+        if (emit_shared_strip(count)) kept += count;
+    }
+    if (!appended && vertices.size() == end) vertices.resize(kept);   // a stretched layer appends too
 }
 
 // --widescreen: 2D layers arrive in 4:3 screen coordinates and are centred (pillarboxed). The ones meant to reach the
@@ -133,8 +159,8 @@ static bool stretched_layer(const Vertex& a, const Vertex& b, const Vertex& c) {
     return covers_view(minX, maxX, std::min(a.y, std::min(b.y, c.y)), std::max(a.y, std::max(b.y, c.y)));
 }
 
-// The strip's vertices stay where they are and its triangles refer to them.
-void FrameBuilder::emit_shared_strip(uint32_t count) {
+// The strip's vertices stay where they are and its triangles refer to them. Returns whether any is left.
+bool FrameBuilder::emit_shared_strip(uint32_t count) {
     Draw& draw = current_draw();
     FrameVector<Vertex>& vertices = frame_.vertices;
     const size_t before = frame_.indices.size();
@@ -180,7 +206,7 @@ void FrameBuilder::emit_shared_strip(uint32_t count) {
     const size_t added = static_cast<size_t>(index - (frame_.indices.data() + before));
     frame_.indices.resize(before + added);
     draw.count += static_cast<uint32_t>(added);
-    if (added == 0) vertices.resize(stripFirst_);
+    return added != 0;
 }
 
 // Under flat shading a triangle has the colours of its last vertex. When those are the same all along the strip (nine
@@ -199,8 +225,9 @@ bool FrameBuilder::share_flat_colours(uint32_t count) {
 // Flat shading with colours that change along the strip: no vertex is shared.
 void FrameBuilder::emit_flat_strip(uint32_t count) {
     static std::vector<Vertex> strip;   // storage reused (frames are built on one thread)
-    strip.assign(frame_.vertices.end() - count, frame_.vertices.end());
-    frame_.vertices.resize(stripFirst_);
+    const auto first = frame_.vertices.begin() + stripFirst_;
+    strip.assign(first, first + count);
+    if (frame_.vertices.size() == stripFirst_ + count) frame_.vertices.resize(stripFirst_);   // else they stay, not drawn
     Draw& draw = current_draw();
     for (uint32_t i = 2; i < count; ++i) {
         Vertex t[3] = {strip[i - 2], strip[i - 1], strip[i]};

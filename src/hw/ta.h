@@ -3,6 +3,9 @@
 
 namespace vs2 {
 
+namespace render {
+struct Vertex;
+}
 struct TaHeader;
 struct TaVertex;
 struct TaTriangle;
@@ -84,6 +87,23 @@ struct TaHeader {
 // A block of vertices at once: one or more strips, the last one possibly still open.
 void ta_stream_native_vertices(uint32_t key, const TaVertex* vertices, uint32_t count);
 void ta_native_vertices_direct(const TaVertex* vertices, uint32_t count);
+// The frame's own storage for the vertices of whole strips of the polygon the last header opened, for the game to compute
+// them there. A vertex's colours are the polygon's times the vertex's intensities, clamped to 0..1 and rounded to bytes.
+struct TaStripSpace {
+    render::Vertex* vertices = nullptr;
+    float face[3], offset[3];           // red, green and blue: times the intensity, and times the offset intensity
+    uint32_t faceAlpha, offsetAlpha;    // in the top byte of the colour word
+    bool usesOffset;                    // the polygon shows the offset colour; else it is all zero, its alpha too
+};
+// Null vertices when the polygon is not of the usual kind (textured, with intensities, in a drawn list). The strips
+// join the frame with ..._written: `last` holds the position of each one's last vertex; the very last ends `count`.
+TaStripSpace ta_stream_strip_space(uint32_t key, uint32_t count);
+void ta_stream_strips_written(uint32_t key, const uint32_t* last, uint32_t strips);
+void ta_stream_strips_dropped(uint32_t key);
+// The same for the context the TA FIFO goes to now.
+TaStripSpace ta_native_strip_space(uint32_t count);
+void ta_native_strips_written(const uint32_t* last, uint32_t strips);
+void ta_native_strips_dropped();
 void ta_stream_native_header(uint32_t key, const TaHeader& header);
 // The header goes to the TA FIFO now; the TA's list and parameter-size tracking sees it as if its blocks had passed.
 void ta_native_header_direct(const TaHeader& header);

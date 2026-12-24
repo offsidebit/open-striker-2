@@ -113,6 +113,18 @@ void ta_native_vertices_direct(const TaVertex* vertices, uint32_t count) {
     g_nativeStats.vertices += count;
 }
 
+TaStripSpace ta_native_strip_space(uint32_t count) {
+    if (!g_open) ta_list_init(pvr_reg(reg::kPvrTaIspBase), 0);
+    return ta_stream_strip_space(g_key, count);
+}
+
+void ta_native_strips_written(const uint32_t* last, uint32_t strips) {
+    ta_stream_strips_written(g_key, last, strips);
+    g_nativeStats.vertices += last[strips - 1] + 1;
+}
+
+void ta_native_strips_dropped() { ta_stream_strips_dropped(g_key); }
+
 void ta_native_sprite_direct(const TaSprite& sprite) {
     if (!g_open) ta_list_init(pvr_reg(reg::kPvrTaIspBase), 0);
     // What ta_write_block makes of a sprite header followed by its vertex.

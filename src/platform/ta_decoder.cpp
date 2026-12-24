@@ -288,6 +288,20 @@ public:
             if (ended) builder.finish_strip();
         }
     }
+    TaStripSpace strip_space(uint32_t count) {
+        TaStripSpace space;
+        if (list_ == 1 || list_ == 3 || sprite_ || (header_.vtype != 7 && header_.vtype != 13) || builder.strip_open())
+            return space;
+        space.vertices = builder.strip_space(count);
+        for (int i = 0; i < 3; ++i) {
+            space.face[i] = header_.face[1 + i];
+            space.offset[i] = header_.faceOffs[1 + i];
+        }
+        space.faceAlpha = static_cast<uint32_t>(header_.alpha) << 24;
+        space.offsetAlpha = static_cast<uint32_t>(header_.offsetAlpha) << 24;
+        space.usesOffset = builder.uses_offset();
+        return space;
+    }
     // --gpu-transform (render/gpu_models.h): a mesh block for the polygon the last header opened, with its colours.
     void native_gpu_draw(render::GpuDraw& d) {
         for (int i = 0; i < 4; ++i) {
@@ -523,6 +537,14 @@ void ta_stream_native_vertex(uint32_t key, const TaVertex& vertex) { context_for
 void ta_stream_native_vertices(uint32_t key, const TaVertex* vertices, uint32_t count) {
     context_for(key).native_vertices(vertices, count);
 }
+
+TaStripSpace ta_stream_strip_space(uint32_t key, uint32_t count) { return context_for(key).strip_space(count); }
+
+void ta_stream_strips_written(uint32_t key, const uint32_t* last, uint32_t strips) {
+    context_for(key).builder.finish_strips(last, strips);
+}
+
+void ta_stream_strips_dropped(uint32_t key) { context_for(key).builder.drop_strip(); }
 
 void ta_stream_native_sprite(uint32_t key, const TaSprite& sprite) { context_for(key).native_sprite(sprite); }
 
