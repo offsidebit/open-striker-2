@@ -75,7 +75,8 @@ setjmp/longjmp, runs each task on a host coroutine (`tasks.cpp`), and the wait f
 | file | replaces |
 |---|---|
 | `hw/mem.cpp` | memory map, SH-4 on-chip peripherals (timers, DMA, store queues) |
-| `hw/holly.cpp` | Holly system bus: interrupts, DMA, video timing, Maple (pad + VMU) |
+| `hw/holly.cpp` | Holly system bus: interrupts, DMA, video timing |
+| `hw/memory_card.cpp`, `game/input/device_bus.cpp` | the memory card's file; controllers and cards answered natively, no Maple bus |
 | `hw/bios.cpp`, `hw/boot.cpp` | Dreamcast BIOS syscalls, GD-ROM reads straight from the `.cdi`, flash settings, boot |
 | `hw/ta.cpp`, `platform/display_list.cpp`, `platform/texture_cache.cpp`, `platform/gl_renderer.cpp` | PowerVR2 tile accelerator: TA command stream → triangles and batches, texture decoding and cache, OpenGL 3.3 drawing |
 | `hw/registers.h` | named addresses of the Holly, PowerVR2, AICA and SH-4 peripheral registers |
@@ -118,7 +119,7 @@ spin forever in the sync model; a *spin valve* lets time pass after
 reports it. `VS2_SPIN_LIMIT=20000 VS2_SPIN_TRACE=1` plus
 `tools/spin_trace.py build/vs2 <log>` shows the host call chain of each wait,
 which is how the two listed loops were found (texture DMA completion; the
-memory-card scan whose index the maple service rewrites). With them listed,
+memory-card scan whose index the maple service rewrote, native since 2026-12-24). With them listed,
 no valve fires over 12,000 (seed 77) and 20,000 (seed 51) frames.
 
 The display is the pacing clock: with vsync on a ~60 Hz screen one game frame

@@ -3,6 +3,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "input/functions.h"
 #include "records.h"
 #include "sdk/functions.h"
 
@@ -20,16 +21,15 @@ constexpr uint32_t kFlagShift = 7;
 
 // Writes five halfwords to `out` from the info bytes of the device behind `request`: (b0 + 1), (b1 + 1) * 32,
 // the high and low nibbles of b2, and bit 7 of b3. Returns 0, or -1 when there is no such device.
-int32_t read_port_info(uint32_t out_address, uint32_t request) {
-    const DeviceInfoHalves out(out_address);
+int32_t read_port_info(StorageInfo& out, uint32_t request) {
     const uint32_t info_address = call::kdDevGetFD(request, kInfoKind);
     if (info_address == 0) return kNoDevice;
     const DeviceInfoBytes info(info_address);
-    out.set_first(info.byte(0) + 1);
-    out.set_second((info.byte(1) + 1) << kRowScale);
-    out.set_third((info.byte(2) >> 4) & kLowNibbleMask);
-    out.set_fourth(info.byte(2) & kLowNibbleMask);
-    out.set_fifth((info.byte(3) >> kFlagShift) & 1);
+    out.partitions = static_cast<uint16_t>(info.byte(0) + 1);
+    out.blockBytes = static_cast<uint16_t>((info.byte(1) + 1) << kRowScale);
+    out.writePhases = static_cast<uint16_t>((info.byte(2) >> 4) & kLowNibbleMask);
+    out.readPhases = static_cast<uint16_t>(info.byte(2) & kLowNibbleMask);
+    out.removable = static_cast<uint16_t>((info.byte(3) >> kFlagShift) & 1);
     return 0;
 }
 

@@ -32,9 +32,6 @@ constexpr uint32_t kSbIml4Err = 0x005F6928;          // SB_IML4ERR
 constexpr uint32_t kSbIml6Nrm = 0x005F6930;          // SB_IML6NRM
 constexpr uint32_t kSbIml6Ext = 0x005F6934;          // SB_IML6EXT
 constexpr uint32_t kSbIml6Err = 0x005F6938;          // SB_IML6ERR
-// maple (controller bus) DMA
-constexpr uint32_t kSbMapleDmaAddress = 0x005F6C04;  // SB_MDSTAR: command table address
-constexpr uint32_t kSbMapleDmaStart = 0x005F6C18;    // SB_MDST
 // GD-ROM drive (ATA task-file registers)
 constexpr uint32_t kGdromBegin = 0x005F7000;
 constexpr uint32_t kGdromEnd = 0x005F7100;           // exclusive

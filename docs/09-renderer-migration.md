@@ -185,7 +185,7 @@ unit of risk):
    renderer because the renderer is what defines a frame.
 2. **Audio** — `hw/aica.cpp` + ARM7 emulation gives way to a native mixer fed
    by the same voice calls; `DTPK` banks are already decoded (`docs/03`).
-3. **Input** — Maple bus → SDL events (mostly done in `platform/input.cpp`).
+3. **Input** — Maple bus → SDL events (done 2026-12-24: `game/input/device_bus.cpp`).
 4. **Files/saves** — GD-ROM GFS → asset table reads; VMU → a file.
 5. **Memory map** — once only rewritten code remains, guest memory becomes
    plain game data structures.
@@ -349,7 +349,7 @@ between the game and the host, roughly from the most tractable to the most work:
 4. **Timing and Holly**: a cycle counter, 64 emulated cycles per hardware access, idle points, interrupt windows,
    SB/PVR register files. Native: frame pacing and events from the host clock and vsync; the game's waits become
    native waits. This is the boundary between "native renderer" and "native game" (docs/09, stage 4.1).
-5. **Peripherals**: GD-ROM (GDFS) and VMU saves behind the BIOS's HLE, the Maple pad bus, the BIOS HLE itself.
+5. **Peripherals**: GD-ROM (GDFS) and VMU saves behind the BIOS's HLE, the BIOS HLE itself (the Maple bus is gone since 2026-12-24).
 6. **The SH-4 itself**: `gen/` (647k instructions of recompiled code; 2,552 of the 2,558 live functions are rewritten,
    the rest are the exception vectors, boot shims, `c_setjmp`, idle loops and the sub-drawer leftovers), the register
    file (`Sh4Ctx`), the 16 MB guest memory with its address routing (`is_ram`, store-queue areas) and the

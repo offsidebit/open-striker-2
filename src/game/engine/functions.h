@@ -1056,14 +1056,6 @@ inline constexpr GameFunction<0x0C05ABAA, game::engine::step_toward> s16_step_to
 inline constexpr GameFunction<0x0C0793AE, game::engine::not_greater_u32> util_ge_u32{};
 }  // namespace vs2::game::call
 
-// word_byte_swap.cpp
-namespace vs2::game::engine {
-uint32_t swap_word_bytes(uint32_t words, uint32_t count);
-}  // namespace vs2::game::engine
-namespace vs2::game::call {
-inline constexpr GameFunction<0x0C05AB68, game::engine::swap_word_bytes> util_swap_bytes_loop{};
-}  // namespace vs2::game::call
-
 // word_copy.cpp
 namespace vs2::game::engine {
 int32_t copy_counted_words(uint32_t source, uint32_t destination, int32_t bytes);

@@ -149,12 +149,17 @@ A variable passed as input and output of the same call has two copies on the emu
 original (`abi::OnStack`). Only a copy the callee changed is stored back; before 2026-12-24 the unchanged input replaced
 the result. The game itself never took that path, only the checker, which reported it in `ai_intercept_test`.
 
-Where they are: engine 20, save 16, player 11, gfx 10, input 10, competition 7, sdk 6, hud 5, match 4,
-sound 2, stadium 1, camera 1. The order for the next stages:
+Then the controllers and the memory card: the Maple bus driver (26 files: the frames built in memory, their answers,
+the vblank service) is gone. `input/device_bus.cpp` answers what the game asks of a unit from the pads and from
+`hw/memory_card.cpp` (the card's file), at the same frame as before; its routines are declared with
+`VS2_DEVICE_FUNCTION`, which the checker never compares, because the originals talk to hardware that is no longer there.
+The vibration's parameters are a C++ structure. Sessions that write the card leave the same file, byte by byte. 79 left.
+
+Where they are: engine 18, save 13, player 11, gfx 10, competition 8, sdk 6, hud 5, match 4, sound 2, stadium 1, camera 1. The order for the next stages:
 
 1. (Done) The action words of the players.
 2. (Done, but for the model drawers) gfx: vectors and matrices handed to the math routines, and parameter blocks of the drawing calls.
-3. save and input: message and file blocks of the memory card. They go with a native memory card, not one by one.
+3. (input done, save in part) Message and file blocks of the memory card, with the native memory card.
 4. engine and sdk: they disappear with the routines they serve.
 
 ## Values the original never wrote (2026-12-24)

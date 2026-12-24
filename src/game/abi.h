@@ -555,6 +555,13 @@ inline void dispatch_rewrite(Sh4Ctx* c, uint32_t address, const char* name) {
     run_rewrite(c, address, call_native<native>, name, result_register(native), argument_stack_bytes(native));
 }
 
+// The body of a function bound with VS2_DEVICE_FUNCTION.
+template <auto native>
+inline void dispatch_device(Sh4Ctx* c, uint32_t address) {
+    RC_CHECK(c, address);
+    call_native<native>(c);
+}
+
 // A game function by name: `call::hud_draw_text(...)` runs the native function `Fn` that is bound to `Address`, with
 // typed arguments and result. The functions.h of each part of the game lists its own. A `ContextPointer` parameter is
 // not an argument: the callee gets the caller's context.
@@ -714,5 +721,13 @@ private:
 #define VS2_GAME_FUNCTION(address, symbol, native)                                                                     \
     namespace vs2 {                                                                                                    \
     void symbol(Sh4Ctx* c) { ::vs2::game::dispatch_rewrite<native>(c, address, #symbol); }                             \
+    VS2_NATIVE_ENTRY(address, symbol)                                                                                  \
+    }
+
+// Binds a function that takes the place of an original driving hardware the host does not have (the controller bus). It
+// keeps its state outside the game's memory and is never compared with the original.
+#define VS2_DEVICE_FUNCTION(address, symbol, native)                                                                   \
+    namespace vs2 {                                                                                                    \
+    void symbol(Sh4Ctx* c) { ::vs2::game::dispatch_device<native>(c, address); }                                       \
     VS2_NATIVE_ENTRY(address, symbol)                                                                                  \
     }

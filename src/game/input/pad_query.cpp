@@ -11,8 +11,6 @@
 namespace vs2::game::input {
 namespace {
 
-constexpr uint32_t kOpQueryLayout = 5;               // the operation asked before reading the capabilities
-constexpr int32_t kLayoutEncoded = 1;                // op 5's answer when the word must be re-encoded
 constexpr uint32_t kDeviceAttached = 1;              // bit 0 of the device record's first word
 constexpr uint32_t kDeviceStatusWords = 20;          // the device record's status words, linked from the pad status
 
@@ -22,8 +20,8 @@ constexpr uint32_t kDeviceStatusWords = 20;          // the device record's stat
 // for the device record `device_address`.
 //
 // An attached device (bit 0 of its first word) is asked for its controller info first; when that fails both
-// capability words are cleared and nothing else changes. Then op 5 decides whether the info word is stored as it
-// is or re-encoded. For a device that is not attached the info word is never fetched: the original reads its info
+// capability words are cleared and nothing else changes. The info word is stored as it
+// is. For a device that is not attached the info word is never fetched: the original reads its info
 // buffer (a stack local) uninitialised, so the word stored is whatever an earlier call left in that stack slot -
 // the rewrite reads the same slot at the same depth.
 void pad_query_controller(uint32_t status_address, uint32_t device_address) {
@@ -38,13 +36,7 @@ void pad_query_controller(uint32_t status_address, uint32_t device_address) {
         }
     }
 
-    uint32_t capabilities;
-    if (static_cast<int32_t>(call::pad_op_dispatch(kOpQueryLayout)) == kLayoutEncoded) {
-        capabilities = call::pad_parse_status_button_bits(infoWord);
-    } else {
-        capabilities = infoWord;
-    }
-    status.set_word_4(capabilities);
+    status.set_word_4(infoWord);
     status.set_word_0(load<uint32_t>(status_address + 4));  // the original copies +4 back out of the record
     status.set_tag(device_address + kDeviceStatusWords);
 }

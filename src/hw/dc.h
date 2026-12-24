@@ -69,7 +69,7 @@ bool aica_interrupts();   // the sound hardware may raise one on the SH-4
 void aica_aram_written(uint32_t address);  // before the game writes sound RAM
 void aica_aram_access(uint32_t address);   // before a sound RAM access: mixes the samples that wait if it is in the effects memory
 void aica_write(uint32_t a, uint32_t v, int size);
-void maple_dma(uint32_t table);
+void schedule_device_answers();   // raises the "device answers arrived" interrupt shortly
 uint32_t vram32_to_64(uint32_t off32);
 
 // BIOS / disc --------------------------------------------------------------

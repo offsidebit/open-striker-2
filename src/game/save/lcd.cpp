@@ -11,17 +11,6 @@
 namespace vs2::game::save {
 namespace {
 
-// The decoded info of a port (output of read_port_info): five halfwords' worth of fields.
-class LcdPortInfo : public GuestRecord {
-public:
-    using GuestRecord::GuestRecord;
-    uint32_t field_a() const { return load<uint16_t>(at(0)); }
-    uint32_t field_b() const { return load<uint16_t>(at(2)); }
-    uint32_t field_c() const { return load<uint16_t>(at(4)); }
-    uint32_t byte_6() const { return load<uint8_t>(at(6)); }
-    uint32_t byte_7() const { return load<uint8_t>(at(7)); }
-};
-
 constexpr uint32_t kSlotRecordBase = 0x0C34E548;      // 76-byte records
 constexpr uint32_t kSlotRecordSize = 76;
 constexpr uint32_t kHookTable = 0x0C1B2550;           // 128-byte slot records (see vmu.cpp)
@@ -82,20 +71,15 @@ uint32_t ready_port_mask() {
 // 1 when the slot's device description matches the LCD unit: function word
 // 14, and unpacked fields 1, 192, 1, 0, 0.
 int is_lcd_device(uint32_t slot) {
-    GuestFrame frame(20);  // saved r14 and pr, and 12 bytes of locals (the slot at +0, the info record at +4)
-    store<uint32_t>(frame[0], slot);
     const uint32_t request = call::maple_touch_request_entry(slot);
-    const uint32_t info_address = frame[4];
-    const int32_t status = call::pad_read_port_info_from_kddevgetfd(info_address, request);
+    input::ScreenInfo info;
+    const int32_t status = call::pad_read_port_info_from_kddevgetfd(info, request);
     if (status < 0) return 0;
     if (load<uint32_t>(request) != kLcdFunctionWord) return 0;
-    const LcdPortInfo info(info_address);
-    if (info.field_a() != kLcdFieldA) return 0;
-    if (info.field_b() != kLcdFieldB) return 0;
-    if (info.field_c() != kLcdFieldC) return 0;
-    if (info.byte_6() != 0) return 0;
-    if (info.byte_7() != 0) return 0;
-    return 1;
+    return info.first == kLcdFieldA && info.bytes == kLcdFieldB && info.third == kLcdFieldC && info.fourth == 0 &&
+                   info.fifth == 0
+               ? 1
+               : 0;
 }
 
 // Picks the LCD blit routine for the flip mode (1 horizontal, 2 vertical,

@@ -32,8 +32,7 @@ constexpr uint32_t kLengthOfPort = 0x0C35DEE0; // s32 per port: frames the effec
 constexpr uint32_t kBurstDelay = 0x0C35DEE8;   // u8: phase 9 countdown; the burst runs once it is down to 3
 
 // Joint pairs tested for a contact: a list of four pair numbers, and per pair a mask bit and a reach.
-constexpr uint32_t kPairList = 0x0C17FBD4;     // u8[4], copied to the frame first
-constexpr uint32_t kSecondList = 0x0C17FBD8;   // u8[4], copied to the frame too but never read
+constexpr uint32_t kPairList = 0x0C17FBD4;     // u8[4]: the joint pairs tried
 constexpr uint32_t kListBytes = 4;
 constexpr uint32_t kPairMask = 0x0C192AAC;     // u32 per pair
 constexpr uint32_t kPairReach = 0x0C192958;    // float per pair
@@ -67,10 +66,6 @@ constexpr uint8_t kModeDelayed = 2;
 // Their meaning is not known; they are named after the power they give (kBurst: 7, 7, 2, then nothing).
 enum EffectKind : uint8_t { kNone = 0, kPower5 = 1, kPower7 = 2, kBurst = 3, kPower2 = 4, kPower3 = 5, kPower6 = 6 };
 
-// The vibration parameter block (unit, flag, power, frequency, increment) in the frame at kParamsAt.
-constexpr uint32_t kFrameBytes = 112;  // six saved registers, fr15, pr, MACL and 76 bytes of locals
-constexpr uint32_t kParamsAt = 68, kPairListAt = 64, kSecondListAt = 60;
-constexpr uint32_t kLevelOutA = 36, kLevelOutB = 32, kLevelOutC = 28;  // float outputs of the pair level
 constexpr uint8_t kParamUnit = 1;
 constexpr int32_t kMaxPower = 7;
 constexpr uint8_t kFrequencyOn = 15;
@@ -118,11 +113,12 @@ bool in_motion_set_e(int32_t m) {
 constexpr int32_t kSetFFirst = 276, kSetFLast = 280, kMotionG = 478;
 
 // Whether joint pair `pair` of `player` is in contact and its level lies within the pair's reach (plus `margin`) of
-// the player's data level. `levelOut` is the frame word the pair level is written to.
-bool pair_within_reach(ContextPointer ctx, uint32_t player, uint32_t pair, uint32_t levelOut, bool margin) {
+// the player's data level.
+bool pair_within_reach(ContextPointer ctx, uint32_t player, uint32_t pair, bool margin) {
     if ((word(player_data(ctx, kDataPairMasks, player)) & word(kPairMask + 4 * pair)) == 0) return false;
-    if (call::player_pair_metric(player, pair, guest_ref<float>(levelOut)) == 0) return false;
-    const float difference = load<float>(player_data(ctx, kDataLevel, player)) - load<float>(levelOut);
+    float level = 0.0f;
+    if (call::player_pair_metric(player, pair, level) == 0) return false;
+    const float difference = load<float>(player_data(ctx, kDataLevel, player)) - level;
     float reach = load<float>(kPairReach + 4 * pair);
     if (margin) reach = reach + kReachMargin;
     return reach > std::fabs(difference);
@@ -163,26 +159,24 @@ int32_t step_effect(uint32_t port, uint8_t& frequency) {
     return power;
 }
 
-void send(GuestFrame& frame, uint32_t port, int8_t power, uint8_t frequency) {
-    const uint32_t params = frame[kParamsAt];
-    store<uint8_t>(params + 1, 0);
-    store<int8_t>(params + 2, static_cast<int8_t>(power < 0 ? 0 : power > kMaxPower ? kMaxPower : power));
-    store<uint8_t>(params + 4, 0);
-    store<uint8_t>(params + 0, kParamUnit);
-    store<uint8_t>(params + 3, frequency);
-    call::vibration_start(static_cast<uint32_t>(load<uint8_t>(kUnitOfPort + port)), params);
+void send(uint32_t port, int8_t power, uint8_t frequency) {
+    VibrationParameters parameters;
+    parameters.unit = kParamUnit;
+    parameters.power = static_cast<int8_t>(power < 0 ? 0 : power > kMaxPower ? kMaxPower : power);
+    parameters.frequency = frequency;
+    call::vibration_start(static_cast<uint32_t>(load<uint8_t>(kUnitOfPort + port)), parameters);
 }
 
 // Chooses the port's effect from the followed player's motion and contacts during open play. Returns false when the
 // frame's step is to be skipped altogether (the single pair is in contact but gave no level).
-bool choose_play_effect(ContextPointer ctx, GuestFrame& frame, uint32_t port, uint32_t player, uint32_t rivalSide,
-                        int32_t own, int32_t rival) {
+bool choose_play_effect(ContextPointer ctx, uint32_t port, uint32_t player, uint32_t rivalSide, int32_t own,
+                        int32_t rival) {
     if (in_motion_set_a(own)) {
         if (effect(port) == kPower5) return true;
         if (in_motion_set_b(rival) && effect(port) != kPower5) start_effect(port, kPower5, 7, false);
         for (uint32_t i = 0; i < kListBytes; ++i) {
-            const uint8_t pair = load<uint8_t>(frame[kPairListAt + i]);
-            if (pair_within_reach(ctx, player, pair, frame[kLevelOutA], false)) start_effect(port, kPower5, 7, false);
+            const uint8_t pair = load<uint8_t>(kPairList + i);
+            if (pair_within_reach(ctx, player, pair, false)) start_effect(port, kPower5, 7, false);
         }
         // Any player of the other side touching this one while the rival's motion is in set C.
         const uint32_t firstBit = multiply_32(rivalSide, kPlayersPerSide);
@@ -199,9 +193,9 @@ bool choose_play_effect(ContextPointer ctx, GuestFrame& frame, uint32_t port, ui
         return true;
     }
     if ((word(player_data(ctx, kDataPairMasks, player)) & word(kPairMask + 4 * kSinglePair)) != 0) {
-        const uint32_t levelOut = frame[kLevelOutB];
-        if (call::player_pair_metric(player, kSinglePair, guest_ref<float>(levelOut)) == 0) return false;
-        const float difference = load<float>(player_data(ctx, kDataLevel, player)) - load<float>(levelOut);
+        float level = 0.0f;
+        if (call::player_pair_metric(player, kSinglePair, level) == 0) return false;
+        const float difference = load<float>(player_data(ctx, kDataLevel, player)) - level;
         const float reach = load<float>(kPairReach + 4 * kSinglePair) + kReachMargin;
         if (reach > std::fabs(difference) && in_motion_set_e(own) && effect(port) != kBurst) {
             start_effect(port, kBurst, 4, true);
@@ -211,8 +205,8 @@ bool choose_play_effect(ContextPointer ctx, GuestFrame& frame, uint32_t port, ui
     if (in(own, kSetFFirst, kSetFLast)) {
         if (effect(port) == kPower7) return true;
         for (uint32_t i = 0; i < kListBytes; ++i) {
-            const uint8_t pair = load<uint8_t>(frame[kPairListAt + i]);
-            if (pair_within_reach(ctx, player, pair, frame[kLevelOutC], true)) start_effect(port, kPower7, 9, false);
+            const uint8_t pair = load<uint8_t>(kPairList + i);
+            if (pair_within_reach(ctx, player, pair, true)) start_effect(port, kPower7, 9, false);
         }
         return true;
     }
@@ -266,11 +260,8 @@ bool phase_is(ContextPointer ctx, bool delayedPhase) {
 // frames. The frequency byte starts at 0 and, once an effect turns it on, stays on for the other port too.
 void vibration_frame_step(ContextPointer ctx) {
     const SavedMacl savedMacl;
-    GuestFrame frame(kFrameBytes);
     uint8_t frequency = 0;
     int8_t phasePower = 0;
-    copy_bytes(frame[kPairListAt], kPairList, kListBytes);
-    copy_bytes(frame[kSecondListAt], kSecondList, kListBytes);
     if (load<uint16_t>(kInhibit) != 0) return;
 
     if (phase_is(ctx, false)) {
@@ -281,10 +272,10 @@ void vibration_frame_step(ContextPointer ctx) {
             const uint32_t player = followed_player(ctx, static_cast<uint32_t>(side));
             const int32_t own = motion_of(ctx, player);
             const int32_t rival = motion_of(ctx, followed_player(ctx, rivalSide));
-            if (!choose_play_effect(ctx, frame, port, player, rivalSide, own, rival)) continue;
+            if (!choose_play_effect(ctx, port, player, rivalSide, own, rival)) continue;
             const int8_t power = static_cast<int8_t>(step_effect(port, frequency));
             if (power == 0 && effect(port) != kBurst) continue;
-            send(frame, port, power, frequency);
+            send(port, power, frequency);
         }
         return;
     }
@@ -321,7 +312,7 @@ void vibration_frame_step(ContextPointer ctx) {
             frequency = kFrequencyOn;
             store<int32_t>(frame_slot(port), 0);
         }
-        send(frame, port, phasePower, frequency);
+        send(port, phasePower, frequency);
     }
 }
 

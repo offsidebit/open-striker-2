@@ -10,7 +10,7 @@ src/cpu/        SH-4 context and helpers (sh4ctx.h), CPU services (sh4core.cpp),
                 calls by address and interrupts (rc_runtime.*), the runner for
                 original code (original.cpp, sh4_instructions.inc)
 src/hw/         Dreamcast hardware: memory map (mem.cpp), Holly system bus,
-                video registers, maple, GD-ROM (holly.cpp), tile accelerator
+                video registers, GD-ROM (holly.cpp), memory card (memory_card.cpp), tile accelerator
                 (ta.cpp), sound chip (aica.cpp, aica_dsp.cpp), BIOS (bios.cpp), boot (boot.cpp)
 src/platform/   the host: SDL main loop and pacing (main.cpp), input, diagnostics,
                 display list -> triangles, texture cache,
@@ -222,7 +222,7 @@ Rewritten so far:
 * rounds 2 to 4 (~900 functions, leaf and non-leaf): the per-
   frame player, AI and ball code, match flow, event rings, replays, HUD
   panels, camera follow, texture and tile-accelerator management, sound
-  command rings, memory-card directory, asset groups, maple input.
+  command rings, memory-card directory, asset groups, controller input.
   Non-leaf rewrites called game functions at the original's
   stack depth (`GuestFrame`, no longer needed since 2026-12-23) and make tail jumps with `tail` so
   callees see the original return address (task creation records it).

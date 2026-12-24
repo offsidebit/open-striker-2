@@ -40,6 +40,7 @@ target_compile_options(vs2image PRIVATE -fno-lto)   # its data is assembler
 # Dreamcast hardware and CPU services.
 add_library(vs2hw STATIC
   src/hw/mem.cpp src/hw/holly.cpp src/hw/ta.cpp src/hw/aica.cpp src/hw/aica_dsp.cpp src/hw/bios.cpp src/hw/boot.cpp
+  src/hw/memory_card.cpp
   src/hw/sound_driver.cpp src/hw/sound_driver_voice.cpp src/hw/sound_driver_notes.cpp
   src/hw/sound_driver_seq.cpp src/hw/sound_driver_ics.cpp src/hw/sound_driver_a123.cpp
   src/cpu/sh4core.cpp)

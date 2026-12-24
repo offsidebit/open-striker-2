@@ -1,5 +1,4 @@
-// Controller port bookkeeping on top of the Maple driver: port entry lookups,
-// readiness checks, command senders and the frame DMA kick-off.
+// The controller and memory card slots: what is in them and whether it is ready.
 #include <cstdint>
 
 #include "abi.h"
@@ -11,34 +10,9 @@
 namespace vs2::game::input {
 namespace {
 
-constexpr uint32_t kBusyByteHolder = 0x0C052610;       // word: address of the byte used as a busy lock
 constexpr uint32_t kPortIndexTable = 0x0C12A8D0;       // one word per slot: the Maple port number
 constexpr uint32_t kPortInfoTable = 0x0C362338;        // 40-byte records, one per slot
 constexpr uint32_t kPortInfoStride = 40;
-constexpr uint32_t kBusyMessage = 0x0C12A818;          // string handed to the fatal-error reporter
-
-// Frame DMA kick-off.
-constexpr uint32_t kFrameCount = 0x0C1B1F2C;  // number of frames queued
-constexpr uint32_t kFrameCountCopy = 0x0C1B1F34;
-constexpr uint32_t kFrameStarted = 0x0C1B1F4C;
-constexpr uint32_t kFrameBuffer = 0x0C1B1F54;
-constexpr uint32_t kBufferPhysicalMask = 0x1FFFFFE0;
-constexpr uint32_t kBufferHeader = 32;  // the command words start 32 bytes into the aligned buffer
-constexpr uint32_t kUncachedBase = 0xA0000000;
-constexpr uint32_t kDmaControlWord = 0x80000200;  // low half: constant; high half: frames - 1
-constexpr uint32_t kStartDmaMode = 9;
-
-constexpr int kErrorStopped = -3;
-constexpr int kErrorDmaActive = -1;
-constexpr int kErrorLockBusy = -2;
-
-// Test-and-set on the lock byte: sets bit 7 and reports whether it was clear.
-bool take_lock() {
-    const uint32_t lock = bus::load<uint32_t>(kBusyByteHolder);
-    const uint8_t previous = bus::load<uint8_t>(lock);
-    bus::store<uint8_t>(lock, previous | 0x80);
-    return previous == 0;
-}
 
 }  // namespace
 
@@ -75,79 +49,16 @@ uint32_t port_info_record(uint32_t slot) { return slot * kPortInfoStride + kPort
 // record: halfwords at +0 (byte0 + 1), +2 ((byte1 + 1) * 32), +4 (high nibble
 // of byte2), bytes at +6 (bits 6-7 of byte3) and +7 (bit 5 of byte3).
 // Returns 0, or -1 when the device returns no data.
-int port_read_info(uint32_t output_address, uint32_t port) {
-    const uint32_t data_address = call::kdDevGetFD(port, 4u);
+int port_read_info(ScreenInfo& output, uint32_t info) {
+    const uint32_t data_address = call::kdDevGetFD(info, 4u);
     if (data_address == 0) return -1;
-    const DeviceInfoRecord output(output_address);
     const DeviceInfoBytes data(data_address);
-    output.set_first(static_cast<uint16_t>(data.byte(0) + 1));
-    output.set_second(static_cast<uint16_t>((data.byte(1) + 1) << 5));
-    output.set_third((data.byte(2) >> 4) & 0xF);
-    output.set_fourth((data.byte(3) >> 6) & 0x3);
-    output.set_fifth((data.byte(3) >> 5) & 0x1);
+    output.first = static_cast<uint16_t>(data.byte(0) + 1);
+    output.bytes = static_cast<uint16_t>((data.byte(1) + 1) << 5);
+    output.third = static_cast<uint16_t>((data.byte(2) >> 4) & 0xF);
+    output.fourth = static_cast<uint8_t>((data.byte(3) >> 6) & 0x3);
+    output.fifth = static_cast<uint8_t>((data.byte(3) >> 5) & 0x1);
     return 0;
-}
-
-// Returns -3 when the driver is stopped, -1 when DMA is already active, -2
-// (after reporting a fatal message) when the lock byte was already taken, else 0.
-// The lock stays taken on success.
-int check_ready() {
-    const MapleContext context = MapleContext::current();
-    if (context.stop_flag() != 0) return kErrorStopped;
-    if ((MapleDmaState(context.dma_state()).enable() & 1) != 0) {
-        return kErrorDmaActive;
-    }
-    if (!take_lock()) {
-        call::maple_device_entry_or_null(PrintfWords{kBusyMessage});
-        return kErrorLockBusy;
-    }
-    return 0;
-}
-
-// Sends Maple command 1 with no arguments; returns the sender's result.
-uint32_t send_command_1(uint32_t port) { return call::maple_send_command(port, 1u, 0u, 0, 0u, 0); }
-
-// Sends Maple command 9 with a single argument word (passed by pointer).
-uint32_t send_command_9(uint32_t port, uint32_t argument) {
-    GuestFrame frame(8);  // pr and the argument word
-    bus::store<uint32_t>(frame[0], argument);
-    return call::maple_send_command(port, 9u, frame[0], 1, 0u, 0);
-}
-
-// Builds the command list header for the queued frames in the uncached view
-// of the DMA buffer, marks the DMA as started and hands the frame to the
-// DMA starter. Does nothing when no frames are queued.
-void dma_start_frame() {
-    const uint32_t count = bus::load<uint32_t>(kFrameCount);
-    if (count == 0) return;
-    const uint32_t last = count - 1;
-    const uint32_t buffer = (kFrameBuffer & kBufferPhysicalMask) + kBufferHeader;
-    bus::store<uint32_t>(kUncachedBase | buffer, (last << 16) | kDmaControlWord);
-    bus::store<uint32_t>(kFrameStarted, 1);
-    const MapleContext context = MapleContext::current();
-    MapleDmaState(context.dma_state()).set_command_buffer(buffer);
-    MapleDmaState(context.dma_state()).set_enable(1);
-    GuestFrame frame(16);  // saved r13, r14 and pr, and the word whose address is passed
-    bus::store<uint32_t>(frame[0], 1);
-    call::maple_build_port_frames(last * 6, kStartDmaMode, frame[0], 1, 0u, 0);
-    bus::store<uint32_t>(kFrameCountCopy, bus::load<uint32_t>(kFrameCount));
-}
-
-// The driver's state words by operation code 0-9; -1 for anything else.
-uint32_t pad_operation(uint32_t operation) {
-    switch (operation) {
-        case 0: return call::maple_ctx_load_10e4.tail();
-        case 1: return call::maple_ctx_load_10cc.tail();
-        case 2: return call::maple_ctx_load_10c0.tail();
-        case 3: return call::maple_ctx_load_10d0.tail();
-        case 4: return call::maple_ctx_load_10d8.tail();
-        case 5: return call::maple_ctx_load_10c4.tail();
-        case 6: return call::maple_ctx_load_10c8.tail();
-        case 7: return call::maple_ctx_load_10dc.tail();
-        case 8: return call::maple_get_status_word.tail();
-        case 9: return call::maple_ctx_load_0fbc.tail();
-        default: return static_cast<uint32_t>(-1);
-    }
 }
 
 }  // namespace vs2::game::input
@@ -157,8 +68,3 @@ VS2_GAME_FUNCTION(0x0C03F238, io_port_is_ready, game::input::port_is_ready)
 VS2_GAME_FUNCTION(0x0C03F278, io_port_can_start, game::input::port_can_start)
 VS2_GAME_FUNCTION(0x0C1233B4, pad_port_get, game::input::port_info_record)
 VS2_GAME_FUNCTION(0x0C031522, pad_read_port_info_from_kddevgetfd, game::input::port_read_info)
-VS2_GAME_FUNCTION(0x0C03D682, maple_check_ready, game::input::check_ready)
-VS2_GAME_FUNCTION(0x0C03E8B8, maple_cmd_send_cmd1, game::input::send_command_1)
-VS2_GAME_FUNCTION(0x0C03E856, maple_cmd_send_cmd9, game::input::send_command_9)
-VS2_GAME_FUNCTION(0x0C03096A, maple_dma_start_frame, game::input::dma_start_frame)
-VS2_GAME_FUNCTION(0x0C0316F2, pad_op_dispatch, game::input::pad_operation)

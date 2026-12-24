@@ -1,4 +1,4 @@
-// Controller (pad) status helpers built on the Maple context.
+// Controller (pad) status helpers.
 #include <cstdint>
 
 #include "abi.h"
@@ -18,12 +18,6 @@ constexpr uint8_t kCodeNoDevice = 0xFF;
 constexpr uint8_t kCodeFunctionMissing = 0xFC;
 constexpr uint32_t kResultFunctionMissing = 0xFF0000FC;
 constexpr uint32_t kResultOther = 0xFF000000;
-
-// Maple frame decoding.
-constexpr uint8_t kCommandDeviceInfo = 1;
-constexpr uint8_t kCodeAttached = 5;
-constexpr uint8_t kStatusNone = 0xFF;
-constexpr int32_t kStatusPresentLimit = 0xE0;
 
 constexpr uint32_t kPadSlotTable = 0x0C1B1FAC;  // controller slot records of 52 bytes
 constexpr uint32_t kPadSlotStride = 52;
@@ -73,45 +67,6 @@ uint32_t pad_map_status_code(uint32_t, uint32_t, uint32_t record) {
     if (code == kCodeFunctionMissing) return kResultFunctionMissing;
     if (code == kCodeNoDevice) return 0;
     return kResultOther;
-}
-
-// Sets byte 0 of a frame to 1 when the device answered as attached. Returns 0.
-int decode_status_a(uint32_t frame_address) {
-    const PadFrame frame(frame_address);
-    const uint8_t command = frame.command();
-    const uint8_t code = frame.code();
-    if (command == kCommandDeviceInfo) {
-        frame.set_attached(code == kCodeAttached ? 1 : 0);
-    } else if (code == 0 || code == kStatusNone) {
-        frame.set_attached(0);
-    } else {
-        frame.set_attached(1);
-    }
-    return 0;
-}
-
-// Reads the four-byte word at *source and stores its bytes at +8..+11 of the
-// record, in memory order or reversed depending on the context's byte-order
-// flag; then derives the word at +20 from the first byte (-1 when it is 0xFF,
-// 0 when below 0xE0, otherwise the word following the source). Returns 0.
-int read_status_word(uint32_t record_address, uint32_t source) {
-    const PadDeviceRecord record(record_address);
-    const uint32_t word = load<uint32_t>(source);
-    const uint32_t next_source = source + 4;
-    const uint32_t order = MapleContext::current().byte_order_flag();
-    for (uint32_t i = 0; i < 4; ++i) {
-        const uint8_t byte = static_cast<uint8_t>(word >> (8 * i));
-        record.set_status_byte(order == 1 ? 3 - i : i, byte);
-    }
-    const uint8_t first = record.first_status_byte();
-    if (first == kStatusNone) {
-        record.set_derived_word(0xFFFFFFFF);
-    } else if (static_cast<int32_t>(first) < kStatusPresentLimit) {
-        record.set_derived_word(0);
-    } else {
-        record.set_derived_word(load<uint32_t>(next_source));
-    }
-    return 0;
 }
 
 // Rebuilds the four port summary records (40 bytes from 0x0C362338) from the controller slot records: a
@@ -164,7 +119,5 @@ void refresh_port_summaries() {
 
 VS2_GAME_FUNCTION(0x0C031EC4, maple_fill_pad_status, game::input::pad_fill_status)
 VS2_GAME_FUNCTION(0x0C03210A, maple_map_status_code, game::input::pad_map_status_code)
-VS2_GAME_FUNCTION(0x0C03E40A, maple_decode_attached_status, game::input::decode_status_a)
-VS2_GAME_FUNCTION(0x0C03E450, maple_read_status_word, game::input::read_status_word)
 VS2_GAME_FUNCTION(0x0C032270, pad_get_slot_entry, game::input::pad_slot_entry)
 VS2_GAME_FUNCTION(0x0C1232F2, maple_refresh_port_summaries, game::input::refresh_port_summaries)
