@@ -186,4 +186,17 @@ Environment variables of `build/vs2` :
 | `VS2_VMU=file`, `VS2_MIGRATE_LOG=file` | memory card image, record of functions without a rewrite that ran (default: `~/.local/share/vs2-native/`) |
 | `VS2_WINSIZE=WxH`, `VS2_LANG=n` | window size, game language (also `--lang`) |
 
+The competitions are not reached by the plain random sessions. These presses choose them, with
+`VS2_RANDOM_FROM=2900` (the default start, frame 1500, disturbs the menu) and `VS2_RANDOM_POOL=2,2,2,3,7,5`:
+
+| Mode | `VS2_PRESS` after `1600:3,1800:3,2100:5,2150:5,` | Seed used |
+|---|---|---|
+| Tournament | `2200:2,2500:2` | 411 |
+| League | `2200:2,2400:5,2500:2` | 412 |
+| Ranking | `2200:2,2350:5,2420:5,2500:2` | 413 |
+| PK match | `2200:5,2250:2,2450:5,2550:2` | 414 |
+
+`VS2_CHECK_FROM=2850` up to frame 4300 checks the selection, the roster and the kick-off; with
+`VS2_CHEAT_WIN=1`, frames 8800 to 9650 of the tournament check the stored winner and the next round.
+
 `SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy` run it headless.
