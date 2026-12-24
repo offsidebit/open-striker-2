@@ -59,23 +59,23 @@ int32_t obj_swap_state_block(uint32_t object, uint32_t modeRegister) {
 
 // Copies the three cached floats of an object (starting at `vectorOffset`) to three output addresses; returns 0
 // when the object's state word at `stateOffset` is -2 (the cache is not valid), else 1. The copy is done in both cases.
-int32_t copy_cached_position(uint32_t object, uint32_t outX, uint32_t outY, uint32_t outZ, uint32_t stateOffset,
+int32_t copy_cached_position(uint32_t object, uint32_t& outX, uint32_t& outY, uint32_t& outZ, uint32_t stateOffset,
                              uint32_t vectorOffset) {
     constexpr int32_t kStateInvalid = -2;
     const int32_t state = load<int32_t>(object + stateOffset);
     const gfx::Float3 cached(object + vectorOffset);
-    store<uint32_t>(outX, cached.x_bits());
-    store<uint32_t>(outY, cached.y_bits());
-    store<uint32_t>(outZ, cached.z_bits());
+    outX = cached.x_bits();
+    outY = cached.y_bits();
+    outZ = cached.z_bits();
     return state != kStateInvalid;
 }
 
-int32_t obj_get_cached_pos_3978(uint32_t object, uint32_t outX, uint32_t outY, uint32_t outZ) {
+int32_t obj_get_cached_pos_3978(uint32_t object, uint32_t& outX, uint32_t& outY, uint32_t& outZ) {
     constexpr uint32_t kState = 0x3978, kVector = 0x3980;
     return copy_cached_position(object, outX, outY, outZ, kState, kVector);
 }
 
-int32_t obj_get_cached_pos_39a4(uint32_t object, uint32_t outX, uint32_t outY, uint32_t outZ) {
+int32_t obj_get_cached_pos_39a4(uint32_t object, uint32_t& outX, uint32_t& outY, uint32_t& outZ) {
     constexpr uint32_t kState = 0x39A4, kVector = 0x39A8;
     return copy_cached_position(object, outX, outY, outZ, kState, kVector);
 }

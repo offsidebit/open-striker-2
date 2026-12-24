@@ -71,8 +71,6 @@ float rating(uint32_t action, float t) {
 }  // namespace
 
 void ball_entry_target_update(uint32_t ai, uint32_t other, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 48;  // six registers, pr, MACL and four local words
-    constexpr uint32_t kLocalRow = 0, kLocalRowSecond = 4, kLocalWord = 8, kLocalMirror = 12;
     const float kCode13Scale = float_from_bits(0x3EB851EB);  // 0.36, one ulp below 0.36f
     const float kCode12Scale = float_from_bits(0x3F999999);  // 1.2, one ulp below 1.2f
     const float kEpsilon = float_from_bits(0x33D6BF94);      // 1e-7
@@ -82,7 +80,7 @@ void ball_entry_target_update(uint32_t ai, uint32_t other, ContextPointer contex
 
     // The original saves MACL around its own multiply (whose product its callees see) and its calls.
     const SavedMacl savedMacl;
-    const GuestFrame frame(kFrameBytes);
+    uint32_t row = 0, rowSecond = 0;
     const MatchContext ctx(context);
     const uint32_t entry = ai + multiply_u16(kEntrySize, load<uint8_t>(ai + kEntryIndex));
     const auto code = [entry]() { return load<uint8_t>(entry + kEntryCode); };
@@ -98,7 +96,7 @@ void ball_entry_target_update(uint32_t ai, uint32_t other, ContextPointer contex
     const uint32_t player = ctx.player(load<int8_t>(entry + kEntryPlayer));
     const uint32_t ball = ctx.player(kBallObject);
     const uint32_t playerAi = load<uint32_t>(player + kAiRecord);
-    store<uint32_t>(frame[kLocalWord], descriptor(context, load<uint16_t>(playerAi + kAiAnim)));
+    uint32_t word = descriptor(context, load<uint16_t>(playerAi + kAiAnim));
     const uint32_t playerAnim = descriptor(context, s16_at(player + kAnimId));
     if (anim_class(descriptor(context, s16_at(other + kAnimId))) == 30) return;
     const uint32_t action = load<uint32_t>(ai + kAction);
@@ -117,8 +115,8 @@ void ball_entry_target_update(uint32_t ai, uint32_t other, ContextPointer contex
     const float playerRating = rating(currentAction, load<float>(playerAi + kAiDistance));
     // Replays the player's animation on the probe up to the frame of his table row.
     const auto advance_probe = [&]() {
-        call::ai_find_table_row(player, 1u, frame[kLocalRowSecond], frame[kLocalRow]);
-        call::player_probe_advance(player, static_cast<float>(load<int32_t>(frame[kLocalRow])));
+        call::ai_find_table_row(player, 1u, rowSecond, row);
+        call::player_probe_advance(player, static_cast<float>(static_cast<int32_t>(row)));
     };
     const auto take_ball_position = [&]() {
         store<float>(entry + kEntryX, load<float>(ball + kPositionX));
@@ -126,16 +124,16 @@ void ball_entry_target_update(uint32_t ai, uint32_t other, ContextPointer contex
     };
 
     if (code() == 12) {
-        store<uint32_t>(frame[kLocalWord], load<uint32_t>(playerAi + kAiHeading));
+        word = load<uint32_t>(playerAi + kAiHeading);
         advance_probe();
-        call::ball_store_predicted_pos(ai, load<uint32_t>(frame[kLocalWord]), kCode12Scale,
+        call::ball_store_predicted_pos(ai, word, kCode12Scale,
                         load<float>(ball + kPositionX), load<float>(ball + kPositionZ));
         return;
     }
 
     const bool closeHold =
         anim_class(playerAnim) == 23 || (kNearRating > ballRating && load<uint8_t>(playerAi + kAiFlag836) == 1 &&
-                                         anim_class(load<uint32_t>(frame[kLocalWord])) == 1);
+                                         anim_class(word) == 1);
     if (closeHold) {
         advance_probe();
         take_ball_position();
@@ -144,14 +142,15 @@ void ball_entry_target_update(uint32_t ai, uint32_t other, ContextPointer contex
 
     const uint32_t playerClass = anim_class(playerAnim);
     if (playerClass == 3 || playerClass == 14) {
-        store<uint32_t>(frame[kLocalWord], load<uint32_t>(playerAi + kAiHeading));
+        word = load<uint32_t>(playerAi + kAiHeading);
         advance_probe();
-        const uint32_t anim = call::ball_contact_anim_for_point(player, frame[kLocalMirror],
+        uint32_t mirror = 0;
+        const uint32_t anim = call::ball_contact_anim_for_point(player, mirror,
                                                   load<float>(ball + kPositionX), load<float>(ball + kPositionZ));
         const int32_t length = op_ftrc(load<float>(descriptor(context, anim & 0xFFFF) + kDescLength));
-        store<int32_t>(frame[kLocalRow], length);
+        row = static_cast<uint32_t>( length);
         call::player_probe_advance_unscaled(player, anim & 0xFFFF, load<uint32_t>(player + kFlags),
-                        load<uint32_t>(frame[kLocalWord]) & 0xFFFF, 1.0f, static_cast<float>(length),
+                        word & 0xFFFF, 1.0f, static_cast<float>(length),
                         load<float>(ball + kPositionX), load<float>(ball + kPositionZ));
         take_ball_position();
         return;

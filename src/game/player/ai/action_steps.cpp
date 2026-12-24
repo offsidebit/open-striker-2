@@ -24,7 +24,6 @@ constexpr uint32_t kContextSlotTable = 0x64;     // in the context: words indexe
 constexpr uint32_t kActionMarkerOffset = 1;      // byte in the action record that run_ai_step stamps
 
 constexpr uint32_t kNoResult = 5;                    // low byte the status functions return for "nothing found"
-constexpr uint32_t kStatusLocal = 0;                 // offset of the status byte in the caller's frame
 
 }  // namespace
 
@@ -47,11 +46,11 @@ static int32_t commit_action(uint32_t player, uint32_t owner, uint32_t ownerReco
 
 // Shared tail of the two window variants: status, lookup, then the apply call (phase 3 with the lookup's value, or
 // phase 2 with `fallback` when the lookup found nothing). Returns the phase, or 0 when the action does not apply.
-static uint32_t choose_phase(uint32_t player, uint32_t owner, uint32_t statusAddress, bool fallbackFromStatus) {
-    if ((static_cast<uint32_t>(call::ai_roll_status(player, owner, statusAddress)) & 0xFF) == kNoResult) return 0;
+static uint32_t choose_phase(uint32_t player, uint32_t owner, int8_t& status, bool fallbackFromStatus) {
+    if ((static_cast<uint32_t>(call::ai_roll_status(player, owner, status)) & 0xFF) == kNoResult) return 0;
     const uint32_t found = static_cast<uint32_t>(call::ai_pair_range_result(player, owner));
     if ((found & 0xFF) == kNoResult) {
-        const uint32_t fallback = fallbackFromStatus ? static_cast<uint32_t>(load<int8_t>(statusAddress)) : 0;
+        const uint32_t fallback = fallbackFromStatus ? static_cast<uint32_t>(status) : 0;
         return static_cast<uint32_t>(call::ai_fill_lane_action_record(player, owner, fallback, 0u)) == 0 ? 0 : 2;
     }
     return static_cast<uint32_t>(call::ai_fill_lane_action_record(player, owner, found, 1u)) == 0 ? 0 : 3;
@@ -72,9 +71,8 @@ int32_t action_window_a(uint32_t player, uint32_t owner) {
     constexpr float kHighOffset = 8.0f;
     constexpr float kSlopeScale = 0x1.333332p+0f;   // game value 1.19999993
     constexpr float kSlopeOffset = 0x1.333332p+2f;  // game value 4.79999971
-    GuestFrame frame(40);  // eight saved registers (four of them floats), return address and one local word
     const uint32_t ownerRecord = load<uint32_t>(owner + kPlayerActionOwner);
-    store<uint8_t>(frame[kStatusLocal], 0);
+    int8_t statusLocal = static_cast<int8_t>( 0);
     const float count = static_cast<float>(load<uint8_t>(player + 1));
     const float zero = 0.0f;
     const float low = (count * zero) / kScale + zero;
@@ -86,7 +84,7 @@ int32_t action_window_a(uint32_t player, uint32_t owner) {
     if (call::team_any_in_cone(owner, side, entity, zero, high, slope) == 0) {
         if (call::ai_team15_member_within_radius(owner, low) == 0) return 0;
     }
-    const uint32_t phase = choose_phase(player, owner, frame[kStatusLocal], false);
+    const uint32_t phase = choose_phase(player, owner, statusLocal, false);
     if (phase == 0) return 0;
     return commit_action(player, owner, ownerRecord, phase);
 }
@@ -102,9 +100,8 @@ int32_t action_window_b(uint32_t player, uint32_t owner) {
     constexpr float kSlopeScale = 0x1.333332p+0f;     // game value 1.19999993
     constexpr float kSlopeOffsetD = 0x1.B33332p+2f;   // game value 6.79999971
     constexpr float kSlopeOffsetE = 0x1.333332p+2f;   // game value 4.79999971
-    GuestFrame frame(48);  // eight saved registers, return address and three local words
     const uint32_t ownerRecord = load<uint32_t>(owner + kPlayerActionOwner);
-    store<uint8_t>(frame[kStatusLocal], static_cast<uint8_t>(kNoResult));
+    int8_t statusLocal = static_cast<int8_t>( static_cast<uint8_t>(kNoResult));
     const float count = static_cast<float>(load<uint8_t>(player + 1));
     const float zero = 0.0f;
     const float windowA = (count * 1.0f) / kScale + kOffsetA;
@@ -124,14 +121,14 @@ int32_t action_window_b(uint32_t player, uint32_t owner) {
         const int32_t sideAgain = load<int8_t>(owner + 15);
         const uint32_t entityAgain = load<uint32_t>(player + 12);
         if (call::team_any_in_cone(owner, sideAgain, entityAgain, kScale, windowC, windowE) != 0) {
-            store<uint8_t>(frame[kStatusLocal], 1);
+            statusLocal = static_cast<int8_t>( 1);
         }
     } else {
-        store<uint8_t>(frame[kStatusLocal], 0);
+        statusLocal = static_cast<int8_t>( 0);
     }
     // None of the three tests passed: the action does not apply (and the status roll is not made).
-    if (load<uint8_t>(frame[kStatusLocal]) == kNoResult) return 0;
-    const uint32_t phase = choose_phase(player, owner, frame[kStatusLocal], true);
+    if (static_cast<uint8_t>(statusLocal) == kNoResult) return 0;
+    const uint32_t phase = choose_phase(player, owner, statusLocal, true);
     if (phase == 0) return 0;
     return commit_action(player, owner, ownerRecord, phase);
 }

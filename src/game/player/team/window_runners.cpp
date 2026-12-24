@@ -136,7 +136,7 @@ int32_t team_send_window_runners(uint32_t unused, uint32_t teamIndex, ContextPoi
                 // A marker stays with its attacker; the original then measures the runner's distances to its end and
                 // to the lead point but goes on the same way whichever is smaller.
                 call::player_receiver_lead_point(number_of(end),
-                                load<int32_t>(team + kTeamAttackers + 4 * pairIndex), frame[kLeadX], frame[kLeadZ]);
+                                load<int32_t>(team + kTeamAttackers + 4 * pairIndex), guest_ref<uint32_t>(frame[kLeadX]), guest_ref<uint32_t>(frame[kLeadZ]));
                 continue;
             }
             if (windowBlocked && load<uint32_t>(ctx.state() + kStateCode) == kStateRestart) {
@@ -175,7 +175,7 @@ int32_t team_send_window_runners(uint32_t unused, uint32_t teamIndex, ContextPoi
         if (mode(runnerX > kickPointX) == kModeLine && mode(runnerX > kLineZoneX) == kModeLine) {
             const float endX = load<float>(window_x(nearEnd));
             const int32_t crosses =
-                call::math_segment_intersection(frame[kCutX], frame[kCutZ], kickPointX,
+                call::math_segment_intersection(guest_ref<float>(frame[kCutX]), guest_ref<float>(frame[kCutZ]), kickPointX,
                                    load<float>(kick + kKickPointZ), load<float>(world + kWorldKickX),
                                    load<float>(world + kWorldKickZ), endX, kCutHalfWidth, endX, -kCutHalfWidth);
             if (crosses == 1) {

@@ -119,9 +119,9 @@ int32_t pair_check_b(uint32_t player, uint32_t other) {
     store<uint32_t>(slot(kHeading, m), static_cast<uint16_t>(load<uint32_t>(slot(kHeading, m)) - quarterTurn));
     const float targetX = load<float>(slot(kTargetX, m)), targetZ = load<float>(slot(kTargetZ, m));
     call::math_polar_offset16(static_cast<uint16_t>(load<uint32_t>(slot(kHeading, m)) + kThreeQuarterTurn),
-                    slot(kStartX, m), slot(kStartZ, m), targetX, targetZ, halfWidth);
+                    guest_ref<float>(slot(kStartX, m)), guest_ref<float>(slot(kStartZ, m)), targetX, targetZ, halfWidth);
     call::math_polar_offset16(static_cast<uint16_t>(load<uint32_t>(slot(kHeading, m)) + kQuarterTurn),
-                    slot(kEndX, m), slot(kEndZ, m), load<float>(slot(kTargetX, m)), load<float>(slot(kTargetZ, m)),
+                    guest_ref<float>(slot(kEndX, m)), guest_ref<float>(slot(kEndZ, m)), load<float>(slot(kTargetX, m)), load<float>(slot(kTargetZ, m)),
                     halfWidth);
 
     const int32_t weightM = load<int32_t>(slot(kWeight, m)), weightN = load<int32_t>(slot(kWeight, n));
@@ -135,12 +135,12 @@ int32_t pair_check_b(uint32_t player, uint32_t other) {
     }
     const float reach = ratio * load<float>(slot(kReach, n)) + kReachMargin;
     const uint32_t runner = load<uint32_t>(slot(kPlayer, n));
-    call::math_polar_offset16(load<uint32_t>(slot(kHeading, n)), slot(kStartX, n), slot(kStartZ, n),
+    call::math_polar_offset16(load<uint32_t>(slot(kHeading, n)), guest_ref<float>(slot(kStartX, n)), guest_ref<float>(slot(kStartZ, n)),
                     load<float>(runner + kPlayerX), load<float>(runner + kPlayerZ), reach);
-    call::math_polar_offset16(load<uint32_t>(slot(kHeading, n)), slot(kEndX, n), slot(kEndZ, n),
+    call::math_polar_offset16(load<uint32_t>(slot(kHeading, n)), guest_ref<float>(slot(kEndX, n)), guest_ref<float>(slot(kEndZ, n)),
                     load<float>(slot(kStartX, n)), load<float>(slot(kStartZ, n)), kRunLength);
 
-    const int32_t hit = call::math_segment_intersection(frame[kHitX], frame[kHitZ], load<float>(slot(kStartX, m)),
+    const int32_t hit = call::math_segment_intersection(guest_ref<float>(frame[kHitX]), guest_ref<float>(frame[kHitZ]), load<float>(slot(kStartX, m)),
                                                         load<float>(slot(kStartZ, m)),
         load<float>(slot(kEndX, m)), load<float>(slot(kEndZ, m)), load<float>(slot(kStartX, n)),
         load<float>(slot(kStartZ, n)), load<float>(slot(kEndX, n)), load<float>(slot(kEndZ, n)));
@@ -196,7 +196,7 @@ int32_t pair_check_a(uint32_t player, uint32_t other, ContextPointer context) {
     // The other's spokes.
     const auto spoke = [&](uint32_t turn, uint32_t outX, uint32_t outZ, float length) {
         const uint32_t heading = load<uint32_t>(load<uint32_t>(slot(kPlayer, 1)) + kPlayerHeading);
-        call::math_polar_offset16(static_cast<uint16_t>(heading + turn), frame[outX], frame[outZ],
+        call::math_polar_offset16(static_cast<uint16_t>(heading + turn), guest_ref<float>(frame[outX]), guest_ref<float>(frame[outZ]),
                         load<float>(slot(kTargetX, 1)), load<float>(slot(kTargetZ, 1)), length);
     };
     spoke(kThreeQuarterTurn, kSideBX, kSideBZ, kFarWidth);
@@ -219,11 +219,11 @@ int32_t pair_check_a(uint32_t player, uint32_t other, ContextPointer context) {
                             !(static_cast<int32_t>(load<uint8_t>(frame[kKind + 1])) > 1);
     const uint32_t runner = load<uint32_t>(slot(kPlayer, 0));
     store<uint32_t>(frame[16], runner);
-    call::math_polar_offset16(load<uint32_t>(slot(kHeading, 0)), frame[kRunStartX], frame[kRunStartZ],
+    call::math_polar_offset16(load<uint32_t>(slot(kHeading, 0)), guest_ref<float>(frame[kRunStartX]), guest_ref<float>(frame[kRunStartZ]),
                     load<float>(runner + kPlayerX), load<float>(runner + kPlayerZ), reach);
     const float fromX = fromRunner ? at(kRunStartX) : load<float>(slot(kTargetX, 0));
     const float fromZ = fromRunner ? at(kRunStartZ) : load<float>(slot(kTargetZ, 0));
-    call::math_polar_offset16(load<uint32_t>(slot(kHeading, 0)), frame[kRunEndX], frame[kRunEndZ], fromX, fromZ,
+    call::math_polar_offset16(load<uint32_t>(slot(kHeading, 0)), guest_ref<float>(frame[kRunEndX]), guest_ref<float>(frame[kRunEndZ]), fromX, fromZ,
                     kRunLength);
 
     const int32_t meetsSideB = call::math_segment_hit_bool(at(kRunStartX), at(kRunStartZ), at(kRunEndX),
@@ -232,12 +232,12 @@ int32_t pair_check_a(uint32_t player, uint32_t other, ContextPointer context) {
                                                   at(kRunEndZ), at(kBehindX), at(kBehindZ), at(kSideAX), at(kSideAZ));
     if (meetsSideB == 0 && meetsSideA == 0) return 0;
 
-    if (call::math_segment_intersection(frame[kSideHitX], frame[kSideHitZ], at(kRunStartX), at(kRunStartZ),
+    if (call::math_segment_intersection(guest_ref<float>(frame[kSideHitX]), guest_ref<float>(frame[kSideHitZ]), at(kRunStartX), at(kRunStartZ),
                            at(kRunEndX), at(kRunEndZ), at(kSideBX), at(kSideBZ), at(kSideAX), at(kSideAZ)) == 0) {
         return 1;
     }
     const bool sideB = meetsSideB == 1;
-    call::math_segment_intersection(frame[kNearHitX], frame[kNearHitZ], at(kRunStartX), at(kRunStartZ), at(kRunEndX),
+    call::math_segment_intersection(guest_ref<float>(frame[kNearHitX]), guest_ref<float>(frame[kNearHitZ]), at(kRunStartX), at(kRunStartZ), at(kRunEndX),
                        at(kRunEndZ), at(kBehindX), at(kBehindZ), at(sideB ? kSideBX : kSideAX),
                        at(sideB ? kSideBZ : kSideAZ));
     const float toNear = distance(at(kRunStartX), at(kRunStartZ), at(kNearHitX), at(kNearHitZ));

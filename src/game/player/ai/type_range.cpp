@@ -75,8 +75,6 @@ constexpr float kTargetNear = 1.0f;  // 0x3F800000 (fldi1)
 
 // ai_type_range_flag's frame: r13, r12, pr and 12 bytes of locals; the two limit tests write their (unused) second
 // result to locals +4 and +0, and the second object's address is kept at +8.
-constexpr uint32_t kRangeFrameBytes = 24;
-constexpr uint32_t kLocalSpeedOut = 0, kLocalZoneOut = 4, kLocalSecondObject = 8;
 
 
 uint32_t object_record(ContextPointer context, uint32_t objectIndex) {
@@ -92,7 +90,6 @@ uint32_t object_record(ContextPointer context, uint32_t objectIndex) {
 // object is of kind 23, then only with event entry 7; kinds 1, 26, 24, 71 and five object ids always are; anything
 // else needs AI code 8 and a non-zero flag in its team's side record.
 int32_t type_range_flag(uint32_t player, ContextPointer context) {
-    GuestFrame frame(kRangeFrameBytes);
     const Player record(player);
     const uint16_t objectIndex = record.id();
     const uint8_t kind = load<uint8_t>(object_record(context, objectIndex) + kObjectKind);
@@ -103,8 +100,10 @@ int32_t type_range_flag(uint32_t player, ContextPointer context) {
     set_last_float(distance);
 
     if (load<int8_t>(ai + kAiNeverInRange) == 1) return 0;
-    if (kind == kKindZoneLimit) return call::ai_zone_limit_reached(player, frame[kLocalZoneOut]);
-    if (kind == kKindSpeedLimit) return call::ai_speed_limit_shortfall(player, frame[kLocalSpeedOut]);
+    float zoneOut = 0.0f;
+    if (kind == kKindZoneLimit) return call::ai_zone_limit_reached(player, zoneOut);
+    float speedOut = 0.0f;
+    if (kind == kKindSpeedLimit) return call::ai_speed_limit_shortfall(player, speedOut);
 
     if (objectIndex == kIdBallHolder) {
         const uint32_t owner = load<uint32_t>(load<uint32_t>(context.address + kContextWorld) + kWorldBallOwner);
@@ -122,7 +121,6 @@ int32_t type_range_flag(uint32_t player, ContextPointer context) {
 
     if (kind == kKindTwoObjects) {
         const uint32_t second = object_record(context, load<uint16_t>(ai + kAiSecondObject));
-        store<uint32_t>(frame[kLocalSecondObject], second);
         if (load<uint8_t>(second + kObjectKind) != kKindZoneLimit) return 1;
         const uint32_t number = signed_index(load<int8_t>(player + kPlayerNumber));
         const uint32_t entry = static_cast<uint32_t>(call::player_list_a_first_byte(number));

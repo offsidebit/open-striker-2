@@ -169,8 +169,8 @@ void update_pass_state(uint32_t ai, ContextPointer context) {
 
     // Kind 4: who is nearer to his own intercept point of the event track.
     for (const uint32_t local : {kLocalOtherZ, kLocalOtherX, kLocalOwnZ, kLocalOwnX}) store<float>(frame[local], 0.0f);
-    call::ai_track_intercept_point(ai + kAiInterceptTarget, player, frame[kLocalOwnX], frame[kLocalOwnZ]);
-    call::ai_track_intercept_point(otherAi + kAiInterceptTarget, other, frame[kLocalOtherX], frame[kLocalOtherZ]);
+    call::ai_track_intercept_point(ai + kAiInterceptTarget, player, guest_ref<float>(frame[kLocalOwnX]), guest_ref<float>(frame[kLocalOwnZ]));
+    call::ai_track_intercept_point(otherAi + kAiInterceptTarget, other, guest_ref<float>(frame[kLocalOtherX]), guest_ref<float>(frame[kLocalOtherZ]));
 
     const uint32_t matchState = load<uint32_t>(ctx + kCtxMatchState);
     if (load<int32_t>(matchState + kMatchHolder) == kNoPlayer) {

@@ -66,8 +66,6 @@ constexpr float kMaxSpeed = 0x1.0aaaa8p+4f;              // game value 16.666664
 constexpr float kMinSpeed = 0x1.638e36p+1f;              // game value 2.77777743
 
 // r8..r13, fr12..fr15, pr and 16 bytes of locals: the midpoint (x, z) and the cached midpoint (x, z).
-constexpr uint32_t kFrameBytes = 60;
-constexpr uint32_t kMidX = 0, kMidZ = 4, kCachedX = 8, kCachedZ = 12;
 
 bool is_near_or_far(int32_t pair) { return pair == kPairFar || pair == kPairNear; }
 
@@ -79,7 +77,6 @@ bool is_near_or_far(int32_t pair) { return pair == kPairFar || pair == kPairNear
 // The ball's speed, scaled by a lerp of the turn from the ball's heading, is added for some pairs; the speed is
 // clamped to [2.78, 16.67] and the ring starts at the midpoint offset by the pair's radius along the heading.
 void pair_launch_posture_15_16(uint32_t record, uint32_t player, int32_t pair, ContextPointer context) {
-    GuestFrame frame(kFrameBytes);
     const uint32_t ctx = context.address;
     const auto world = [&] { return load<uint32_t>(ctx + kCtxWorld); };
     const auto ball = [&] { return load<uint32_t>(world() + kWorldBall); };
@@ -95,7 +92,8 @@ void pair_launch_posture_15_16(uint32_t record, uint32_t player, int32_t pair, C
     uint32_t code = 0;
     if (load<int8_t>(world()) == kModeFrozen) return;
 
-    call::ai_pair_midpoint(player, pair, frame[kMidX], frame[kMidZ]);
+    float midX = 0.0f, midZ = 0.0f;
+    call::ai_pair_midpoint(player, pair, midX, midZ);
     if (load<uint32_t>(world() + kWorldSelectedSlot) == slot()) {
         // The selected player keeps the ball's heading and no speed.
     } else if (load<uint8_t>(record + kRecordPosture) == kPostureFacing) {
@@ -108,16 +106,17 @@ void pair_launch_posture_15_16(uint32_t record, uint32_t player, int32_t pair, C
         const float time = load<float>(player + kPlayerAnimTime);
         bool fromMovement = true;
         if (is_near_or_far(pair) && !(time > load<float>(window)) && !(load<float>(window + 4) > time)) {
+            float cachedX = 0.0f, cachedZ = 0.0f;
             const int32_t cached =
                 call::ai_cached_pair_midpoint(load<uint32_t>(ctx + kCtxPairTable), slot(), static_cast<uint32_t>(pair),
-                                              frame[kCachedX], frame[kCachedZ]);
+                                              cachedX, cachedZ);
             if (cached != 0) {
                 // Head from the cached midpoint to this one, at the speed that covers the distance in a second.
-                const float toX = load<float>(frame[kMidX]) - load<float>(frame[kCachedX]);
-                const float toZ = load<float>(frame[kMidZ]) - load<float>(frame[kCachedZ]);
+                const float toX = midX - cachedX;
+                const float toZ = midZ - cachedZ;
                 heading = static_cast<uint16_t>(call::math_atan2_fixed(toX, toZ));
-                const float dx = load<float>(frame[kCachedX]) - load<float>(frame[kMidX]);
-                const float dz = load<float>(frame[kCachedZ]) - load<float>(frame[kMidZ]);
+                const float dx = cachedX - midX;
+                const float dz = cachedZ - midZ;
                 const float dzSquared = dz * dz;
                 const float distanceSquared = dx * dx + dzSquared;
                 speed = kMinDistanceSquared > distanceSquared ? 0.0f : std::sqrt(distanceSquared);
@@ -167,9 +166,9 @@ void pair_launch_posture_15_16(uint32_t record, uint32_t player, int32_t pair, C
         speed = kMinSpeed;
     }
 
-    call::math_polar_offset16(heading, frame[kMidX], frame[kMidZ], load<float>(frame[kMidX]),
-                    load<float>(frame[kMidZ]), load<float>(kPairRadii + 4 * static_cast<uint32_t>(pair)));
-    call::match_ring_begin_at_point(world(), load<float>(frame[kMidX]), height, load<float>(frame[kMidZ]));
+    call::math_polar_offset16(heading, midX, midZ, midX,
+                    midZ, load<float>(kPairRadii + 4 * static_cast<uint32_t>(pair)));
+    call::match_ring_begin_at_point(world(), midX, height, midZ);
     store<uint8_t>(world() + kWorldRingStarted, 1);
     call::ai_mark_pass_candidates(player, pair, 0u);
     call::match_ring_launch(world(), slot(), heading, code, speed, 0.0f, 0.0f);

@@ -121,9 +121,6 @@ const float kHeaderSpeed = 0x1.638e36p+1f;     // 2.7777774 (0x4031C71B)
 // The game meaning of most move codes is not known; the comments name what each one calls.
 int32_t finish_class1_move(uint32_t move, uint32_t player, ContextPointer context) {
     // Saved r8..r13 (24), fr15 (4), pr (4), then 36 bytes of locals.
-    constexpr uint32_t kFrameBytes = 24 + 4 + 4 + 36;
-    constexpr uint32_t kLocalAimHeading = 8, kLocalAimPitch = 12, kLocalAimSpeed = 16;  // ai_pair_launch_aim's results
-    const GuestFrame frame(kFrameBytes);
     const uint32_t ctx = context.address;
 
     auto world = [&] { return context_word(context, kCtxWorld); };
@@ -498,13 +495,15 @@ int32_t finish_class1_move(uint32_t move, uint32_t player, ContextPointer contex
         }
         case 79: {
             const uint32_t controller = load<uint32_t>(ctx + kCtxControllers + 4 * side());
-            call::ai_pair_launch_aim(controller, frame[kLocalAimHeading], frame[kLocalAimPitch],
-                            frame[kLocalAimSpeed]);
+            int16_t aimHeading = 0, aimPitch = 0;
+            float aimSpeed = 0.0f;
+            call::ai_pair_launch_aim(controller, aimHeading, aimPitch,
+                            aimSpeed);
             probe();
             const float first = call::match_queue_a_head_value1(world());
             const float second = call::match_queue_a_head_value2(world());
-            launch(static_cast<uint16_t>(load<int16_t>(frame[kLocalAimHeading])),
-                   static_cast<uint16_t>(load<int16_t>(frame[kLocalAimPitch])), load<float>(frame[kLocalAimSpeed]),
+            launch(static_cast<uint16_t>(aimHeading),
+                   static_cast<uint16_t>(aimPitch), aimSpeed,
                    second, first);
             play_move_sound();
             store<uint32_t>(load<uint32_t>(kSoundState) + 12, 2);

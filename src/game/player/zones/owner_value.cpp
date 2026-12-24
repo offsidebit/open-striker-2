@@ -85,9 +85,6 @@ int32_t free_lane(const MatchContext& match) {
 
 // player_owner_value(player) -> float: see the top of the file.
 float owner_value(uint32_t player, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 60;  // four registers, fr12..fr15, pr and six words of locals
-    const GuestFrame frame(kFrameBytes);
-    constexpr uint32_t kLocalZ = 0, kLocalX = 4, kLocalHalfWidth = 8, kLocalEndX = 12, kLocalEndZ = 16;
     const MatchContext match(context);
 
     const uint32_t state = load<uint32_t>(player + kPlayerState);
@@ -165,21 +162,19 @@ float owner_value(uint32_t player, ContextPointer context) {
     }
 
     x = clamp(x, -kHalfLength, kHalfLength);
-    store<float>(frame[kLocalX], x);
-    store<float>(frame[kLocalHalfWidth], kHalfWidth);
     z = clamp(z, -kHalfWidth, kHalfWidth);
-    store<float>(frame[kLocalZ], z);
 
-    call::math_polar_offset16(load<uint32_t>(state + kStateHeading), frame[kLocalEndX], frame[kLocalEndZ], x, z,
+    float endX = 0.0f, endZ = 0.0f;
+    call::math_polar_offset16(load<uint32_t>(state + kStateHeading), endX, endZ, x, z,
                     reach);
     if (load<uint32_t>(team + kTeamLine) != kNoLine) {
         const float lineX = clamp(kLineScale * load<float>(team + kTeamLineOffset) + load<float>(team + kTeamLineX),
                                   -kHalfLength, kHalfLength);
         const int32_t hit =
-            call::math_segment_intersection(frame[kLocalEndX], frame[kLocalEndZ], x, z, load<float>(frame[kLocalEndX]),
-                               load<float>(frame[kLocalEndZ]), lineX, kHalfWidth, lineX, -kHalfWidth);
+            call::math_segment_intersection(endX, endZ, x, z, endX,
+                               endZ, lineX, kHalfWidth, lineX, -kHalfWidth);
         if (hit == 1) {
-            reach = planar_distance(x - load<float>(frame[kLocalEndX]), z - load<float>(frame[kLocalEndZ]));
+            reach = planar_distance(x - endX, z - endZ);
         }
     }
     if (kMinimum > reach) reach = kMinimum;

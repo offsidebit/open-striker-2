@@ -100,7 +100,7 @@ void face_event(uint32_t player, ContextPointer context, const GuestFrame& frame
 void place_at_event(uint32_t ai, uint32_t player, ContextPointer context, const GuestFrame& frame, uint32_t angle,
                     float radius) {
     const uint32_t event = event_record(context);
-    call::math_polar_offset16(angle, player + kPlayerX, player + kPlayerZ, load<float>(event + kEventX),
+    call::math_polar_offset16(angle, guest_ref<float>(player + kPlayerX), guest_ref<float>(player + kPlayerZ), load<float>(event + kEventX),
                     load<float>(event + kEventZ), radius);
     const uint16_t heading = heading_to_event(player, context, frame);
     store<uint32_t>(player + kPlayerHeading, heading);

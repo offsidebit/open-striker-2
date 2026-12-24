@@ -28,8 +28,6 @@ constexpr uint32_t kPairFlag = 13;  // s8: set drops the rows 1 and 2
 constexpr uint32_t kPairSlot = 12;  // s8: which mask word of the target to mark
 constexpr uint32_t kTargetMasks = 496;  // words
 
-constexpr uint32_t kFrameBytes = 40 + 16;
-constexpr uint32_t kPointX = 0, kPointZ = 4;
 
 // shad: shifts left for a non-negative count (low five bits), right (arithmetic) for a negative one.
 int32_t dynamic_shift(int32_t value, int32_t count) {
@@ -41,7 +39,6 @@ int32_t dynamic_shift(int32_t value, int32_t count) {
 }  // namespace
 
 int32_t pair_mark_rows_near_ball(uint32_t target, uint32_t pair, ContextPointer context) {
-    GuestFrame frame(kFrameBytes);
     const uint32_t ball = load<uint32_t>(load<uint32_t>(context.address + kContextState) + kStateBall);
     const float ballX = load<float>(ball + kBallX);
     const float ballZ = load<float>(ball + kBallZ);
@@ -51,11 +48,12 @@ int32_t pair_mark_rows_near_ball(uint32_t target, uint32_t pair, ContextPointer 
     for (uint32_t row = 0; row < kRowCount; ++row) {
         if (load<int8_t>(pair + kPairFlag) != 0 && (row == 1 || row == 2)) continue;
         const uint32_t code = load<uint32_t>(kRowCodes + 4 * row);
-        if (call::ai_pair_midpoint(pair, code, frame[kPointX], frame[kPointZ]) == 0) continue;
+        float pointX = 0.0f, pointZ = 0.0f;
+        if (call::ai_pair_midpoint(pair, code, pointX, pointZ) == 0) continue;
 
         // Squared distance from the ball against the squared radius, summed as the original's dot product.
-        const float dx = load<float>(frame[kPointX]) - ballX;
-        const float dz = load<float>(frame[kPointZ]) - ballZ;
+        const float dx = pointX - ballX;
+        const float dz = pointZ - ballZ;
         const float distanceSquared = planar_length_squared(dx, dz);
         const float radius = load<float>(kRowRadii + 4 * row) + speedTerm;
         if (!(radius * radius > distanceSquared)) continue;

@@ -47,18 +47,16 @@ uint32_t accept(uint32_t record, uint32_t direction, uint32_t out) {
 // player is within 20 of it, the other side's nearest is at least 12 from that mate, nobody of the other side is
 // in the lane to the mate, and the heading is within a quarter turn of the aim heading.
 uint32_t find_clear_target_heading(uint32_t record, uint32_t out, ContextPointer context, float x, float z) {
-    GuestFrame frame(28);   // three registers, pr; the nearest slot, `out` and the AI record at frame[0..8]
-    store<uint32_t>(frame[4], out);
     const uint32_t ai = load<uint32_t>(record + kRecordAi);
     const uint32_t player = load<uint32_t>(record + kRecordPlayer);
-    store<uint32_t>(frame[8], ai);
     const int32_t side = load<int8_t>(player + kPlayerSide);
-    if (call::team_nearest_outfield_in_half(side, frame[0], x, z) > kMaxOwnDistance) return 0;
+    int32_t index = 0;
+    if (call::team_nearest_outfield_in_half(side, index, x, z) > kMaxOwnDistance) return 0;
 
-    const uint32_t mate = load<uint32_t>(context.address + kContextPlayers + 4 * load<uint32_t>(frame[0]));
+    const uint32_t mate = load<uint32_t>(context.address + kContextPlayers + 4 * static_cast<uint32_t>(index));
     const int32_t otherSide = load<int8_t>(player + kPlayerOtherSide);
     const float mateX = load<float>(mate + kPlayerX), mateZ = load<float>(mate + kPlayerZ);
-    if (kMinOtherDistance > call::team_nearest_outfield_in_half(otherSide, frame[0], mateX, mateZ)) return 0;
+    if (kMinOtherDistance > call::team_nearest_outfield_in_half(otherSide, index, mateX, mateZ)) return 0;
     if (call::player_nearest_in_lane(static_cast<int32_t>(load<int8_t>(player + kPlayerOtherSide)), kLaneFlag,
                            load<float>(player + kPlayerX), load<float>(player + kPlayerZ), load<float>(mate + kPlayerX),
                            load<float>(mate + kPlayerZ), kLaneFrom, kLaneTo) != kNoPlayer) {
@@ -66,20 +64,19 @@ uint32_t find_clear_target_heading(uint32_t record, uint32_t out, ContextPointer
     }
     const uint32_t direction = heading(context, load<float>(mate + kPlayerX) - load<float>(player + kPlayerX),
                                        load<float>(mate + kPlayerZ) - load<float>(player + kPlayerZ));
-    const int32_t difference = aim_difference(load<uint32_t>(frame[8]), direction);
+    const int32_t difference = aim_difference(ai, direction);
     if (static_cast<uint16_t>(difference < 0 ? -difference : difference) > kWideWindow) return 0;
-    return accept(record, direction, load<uint32_t>(frame[4]));
+    return accept(record, direction, out);
 }
 
 // ai_find_clear_target_narrow @0C0A393E: towards (x, z) itself, when the own team's nearest outfield player of it
 // is within 20, the heading is within 12287 of the aim heading and, by match_blend_and_compare_slots, at most 4095
 // past it on one side (result 1: above, else below).
 uint32_t find_clear_target_narrow(uint32_t record, uint32_t out, ContextPointer context, float x, float z) {
-    GuestFrame frame(40);   // five registers, two floats, pr; the nearest slot and `out` at frame[0] / frame[4]
-    store<uint32_t>(frame[4], out);
     const uint32_t player = load<uint32_t>(record + kRecordPlayer);
     const uint32_t ai = load<uint32_t>(record + kRecordAi);
-    if (call::team_nearest_outfield_in_half(static_cast<int32_t>(load<int8_t>(player + kPlayerSide)), frame[0], x, z) >
+    int32_t index = 0;
+    if (call::team_nearest_outfield_in_half(static_cast<int32_t>(load<int8_t>(player + kPlayerSide)), index, x, z) >
         kMaxOwnDistance) {
         return 0;
     }
@@ -92,7 +89,7 @@ uint32_t find_clear_target_narrow(uint32_t record, uint32_t out, ContextPointer 
     } else if (!(difference >= -kFineWindow)) {
         return 0;
     }
-    return accept(record, direction, load<uint32_t>(frame[4]));
+    return accept(record, direction, out);
 }
 
 }  // namespace vs2::game::player

@@ -56,7 +56,7 @@ void ai_update_role_pose_tail(uint32_t ai, uint32_t modeArgument, ContextPointer
         store<int8_t>(ai + kAiLooked, 1);
     }
     if (lookUp) {
-        call::map_cell_lookup_pair(static_cast<int32_t>(static_cast<int16_t>(angle)), ai + kAiPose, ai + kAiPoseWord);
+        call::map_cell_lookup_pair(static_cast<int32_t>(static_cast<int16_t>(angle)), guest_ref<uint8_t>(ai + kAiPose), guest_ref<uint32_t>(ai + kAiPoseWord));
     }
 
     if (load<int8_t>(ai + kAiPose) != load<int8_t>(ai + kAiPrevPose)) {

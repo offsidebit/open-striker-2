@@ -44,13 +44,10 @@ constexpr uint32_t kMaskClassTwelve = 0x04000000, kMaskOther = 0x02000000;
 // ai_build_entry_flag_word @0C06A9F8: the flags live in the original's frame word, which ai_collect_action_flags
 // updates through its pointer.
 uint32_t build_entry_flag_word(uint32_t ai, uint32_t entry, ContextPointer context) {
-    GuestFrame frame(28);   // two registers, two floats, pr; the flags at frame[0], the part mask at frame[4]
-    const uint32_t flags = frame[0];
-    store<uint32_t>(flags, 0);
-    store<uint32_t>(flags, load<uint8_t>(ai + kAiFlagA) == 1 ? kFlagA : 0);
-    store<uint32_t>(flags, load<uint32_t>(flags) | (load<uint8_t>(ai + kAiFlagB) == 1 ? kFlagB : 0));
+    uint32_t flags = load<uint8_t>(ai + kAiFlagA) == 1 ? kFlagA : 0;
+    flags = flags | (load<uint8_t>(ai + kAiFlagB) == 1 ? kFlagB : 0);
     const bool conflict = static_cast<uint32_t>(call::ai_action_field_conflict(ai, entry)) == 1;
-    store<uint32_t>(flags, load<uint32_t>(flags) | (conflict ? kFlagConflict : 0));
+    flags = flags | (conflict ? kFlagConflict : 0);
     call::ai_collect_action_flags(ai, entry, flags);
 
     if (load<int8_t>(entry + kEntryLatched) == 0) {
@@ -58,16 +55,16 @@ uint32_t build_entry_flag_word(uint32_t ai, uint32_t entry, ContextPointer conte
         const uint32_t slot = load<uint32_t>(slots + 4 * load<int8_t>(entry + kEntrySlot));
         store<uint8_t>(slot + kSlotLatch, 0);
         if (load<uint8_t>(load<uint32_t>(ai + kAiMotion) + kMotionKind) == kKindCarried) {
-            store<uint32_t>(flags, load<uint32_t>(flags) | kFlagCarried);
+            flags = flags | kFlagCarried;
         } else {
-            store<uint32_t>(flags, load<uint32_t>(flags) & ~kFlagCarried);
+            flags = flags & ~kFlagCarried;
         }
     }
 
     if (call::ai_entry_type_eligible(entry, load<uint32_t>(ai + kAiMotion)) == 1) {
         const uint32_t motion = load<uint32_t>(ai + kAiMotion);
         const bool classTwelve = load<uint32_t>(motion + kMotionClass) == kClassTwelve;
-        store<uint32_t>(frame[4], classTwelve ? kMaskClassTwelve : kMaskOther);
+        const uint32_t local4 = classTwelve ? kMaskClassTwelve : kMaskOther;
         float end = load<float>(motion + kMotionLength) - load<float>(motion + kMotionRate) * kRateFrames;
         float marker = call::motion_marker_frame(motion);
         if (0.0f > end) end = 0.0f;
@@ -75,17 +72,17 @@ uint32_t build_entry_flag_word(uint32_t ai, uint32_t entry, ContextPointer conte
             marker = load<float>(load<uint32_t>(ai + kAiMotion) + kMotionMarkerLimit);
         }
         const uint32_t length = op_ftrc(load<float>(load<uint32_t>(ai + kAiMotion) + kMotionLength));
-        call::player_set_part_values(entry, load<uint32_t>(frame[4]), op_ftrc(end), length,
+        call::player_set_part_values(entry, local4, op_ftrc(end), length,
                                      load<float>(ai + kAiPartValue), op_ftrc(marker));
-        store<uint32_t>(flags, load<uint32_t>(flags) | kFlagPartsSet);
+        flags = flags | kFlagPartsSet;
     }
 
     const uint32_t table = load<uint32_t>(context.address + kContextSlotTable);
     const uint32_t tableEntry = load<uint32_t>(table + 4 * load<uint16_t>(ai + kAiSlotIndex));
     if (load<uint8_t>(tableEntry + kSlotTableActive) == 1) {
-        store<uint32_t>(flags, load<uint32_t>(flags) | kFlagSlotActive);
+        flags = flags | kFlagSlotActive;
     }
-    return load<uint32_t>(flags);
+    return flags;
 }
 
 }  // namespace vs2::game::player

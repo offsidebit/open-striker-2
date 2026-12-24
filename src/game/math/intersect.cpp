@@ -13,7 +13,7 @@ namespace vs2::game::math {
 // Order and asymmetries follow the original exactly: both slopes are divided out before their segment's dx is
 // tested (so a zero dx divides by zero first), and the range test is lo1 > x, !(hi1 > x), lo2 > x, x > hi2 -
 // strict on the first segment's upper end only, and false for NaN in every comparison.
-int32_t segment_intersection(uint32_t outX, uint32_t outY, float x1, float y1, float x2, float y2, float x3, float y3,
+int32_t segment_intersection(float& outX, float& outY, float x1, float y1, float x2, float y2, float x3, float y3,
                              float x4, float y4) {
     const float dx1 = x1 - x2;
     const float dy1 = y1 - y2;
@@ -52,8 +52,8 @@ int32_t segment_intersection(uint32_t outX, uint32_t outY, float x1, float y1, f
     if (!(hi1 > x)) return 0;
     if (lo2 > x) return 0;
     if (x > hi2) return 0;
-    store<float>(outX, x);
-    store<float>(outY, y);
+    outX = x;
+    outY = y;
     return 1;
 }
 
@@ -89,10 +89,9 @@ int32_t point_in_triangle(float px, float py, float ax, float ay, float bx, floa
 // Calls the segment intersection routine (the eight floats are the segment coordinates it takes) with a scratch
 // pair of outputs; returns 1 when the routine's result is non-zero, else 0.
 int32_t math_segment_hit_bool(float f4, float f5, float f6, float f7, float f8, float f9, float f10, float f11) {
-    constexpr uint32_t kScratchBytes = 8, kSecondOutput = 4;
-    GuestFrame frame(4 + kScratchBytes);  // pr and the two output words
+    float x = 0.0f, secondOutput = 0.0f;
     const int32_t hit =
-        call::math_segment_intersection(frame[0], frame[kSecondOutput], f4, f5, f6, f7, f8, f9, f10, f11);
+        call::math_segment_intersection(x, secondOutput, f4, f5, f6, f7, f8, f9, f10, f11);
     return hit != 0 ? 1 : 0;
 }
 

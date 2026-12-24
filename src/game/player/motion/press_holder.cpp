@@ -80,10 +80,8 @@ uint32_t angle_gap(int32_t a, int32_t b) {
 // cases around the holder's point and the turned-away holder then mark the holder on the 90/30 cycle. Returns 7, or
 // the result of the routine the step handed over to.
 int32_t player_act_press_holder(uint32_t player, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 68;  // r8-r13, fr12-fr15, pr and 24 bytes of locals
-    constexpr uint32_t kLocalX = 0, kLocalZ = 4;  // the point the polar routines fill
     const SavedCalleeSavedFloats savedFloats;
-    const GuestFrame frame(kFrameBytes);
+    float x = 0.0f, z = 0.0f;
     const MatchContext ctx(context);
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     const uint32_t team = ctx.team(load<int8_t>(player + kPlayerTeam));
@@ -94,8 +92,8 @@ int32_t player_act_press_holder(uint32_t player, ContextPointer context) {
     };
     const auto walk = [&] { return call::player_act_walk_to_ai_point(player); };
     const auto outreaches = [&] { return load<float>(ai + kAiReach) > load<float>(holderAi + kAiHolderReach); };
-    const auto pointX = [&] { return load<float>(frame[kLocalX]); };
-    const auto pointZ = [&] { return load<float>(frame[kLocalZ]); };
+    const auto pointX = [&] { return x; };
+    const auto pointZ = [&] { return z; };
     const auto setTarget = [&](int32_t mode) {
         const int32_t heading = static_cast<int32_t>(call::player_ease_heading_to_point(player, 0));
         call::player_set_target_pos(ai, mode, heading, pointX(), pointZ());
@@ -119,9 +117,9 @@ int32_t player_act_press_holder(uint32_t player, ContextPointer context) {
 
     if (angle_gap(load<int16_t>(team + kTeamDirectionAngle), load<int16_t>(holderAi + kAiFacing)) > kWideTurn) {
         const float radius = static_cast<int32_t>(call::player_owner_action_is_special(player)) == 1 ? 1.0f : 2.0f;
-        call::math_polar_offset16(load<uint32_t>(holderAi + kAiAimAngle), frame[kLocalX], frame[kLocalZ],
+        call::math_polar_offset16(load<uint32_t>(holderAi + kAiAimAngle), x, z,
                   load<float>(holder + kPlayerX), load<float>(holder + kPlayerZ), radius);
-        call::math_polar_offset16(load<uint32_t>(holderAi + kAiFacing), frame[kLocalX], frame[kLocalZ], pointX(),
+        call::math_polar_offset16(load<uint32_t>(holderAi + kAiFacing), x, z, pointX(),
                   pointZ(), 1.0f);
         setTarget(kModeEased);
         markHolder();
@@ -147,13 +145,13 @@ int32_t player_act_press_holder(uint32_t player, ContextPointer context) {
             const uint32_t right = (load<int16_t>(holderAi + kAiFacing) + kMinusQuarterTurn) & 0xFFFF;
             const uint32_t left = (load<int16_t>(holderAi + kAiFacing) + kQuarterTurn) & 0xFFFF;
             radius = kFlankRadius;
-            call::math_polar_offset16(right, frame[kLocalX], frame[kLocalZ], baseX, baseZ, kFlankRadius);
+            call::math_polar_offset16(right, x, z, baseX, baseZ, kFlankRadius);
             const float rightDistance = call::player_distance_to_point(team, kProbeSlot, pointX(), pointZ());
-            call::math_polar_offset16(left, frame[kLocalX], frame[kLocalZ], baseX, baseZ, radius);
+            call::math_polar_offset16(left, x, z, baseX, baseZ, radius);
             const float leftDistance = call::player_distance_to_point(team, kProbeSlot, pointX(), pointZ());
             angle = leftDistance > rightDistance ? right : left;
         }
-        call::player_polar_point_extended(player, angle, frame[kLocalX], frame[kLocalZ], baseX, baseZ, radius);
+        call::player_polar_point_extended(player, angle, x, z, baseX, baseZ, radius);
         setTarget(outreaches() ? kModeDirect : kModeEased);
         markHolder();
         return kTargetSet;
@@ -165,9 +163,9 @@ int32_t player_act_press_holder(uint32_t player, ContextPointer context) {
         return eventAction();
     }
     const float ownerValue = call::player_owner_value(holder);
-    call::math_polar_offset16(load<uint32_t>(team + kTeamDirectionAngle), frame[kLocalX], frame[kLocalZ],
+    call::math_polar_offset16(load<uint32_t>(team + kTeamDirectionAngle), x, z,
               load<float>(holder + kPlayerX), load<float>(holder + kPlayerZ), ownerValue);
-    call::math_polar_offset16(load<uint32_t>(holderAi + kAiFacing), frame[kLocalX], frame[kLocalZ], pointX(), pointZ(),
+    call::math_polar_offset16(load<uint32_t>(holderAi + kAiFacing), x, z, pointX(), pointZ(),
               kBehindRadius);
     setTarget(kModeEased);
     return kTargetSet;

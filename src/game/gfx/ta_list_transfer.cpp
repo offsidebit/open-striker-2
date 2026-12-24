@@ -18,7 +18,7 @@ constexpr int32_t kQueueBusy = 256;
 constexpr uint32_t kTaFifo = 0x10000000;
 
 // Sends one block; the queue entry's address is written to the word at `entryOut`.
-int32_t send_block(uint32_t destination, uint32_t source, uint32_t length, uint32_t burst, uint32_t entryOut) {
+int32_t send_block(uint32_t destination, uint32_t source, uint32_t length, uint32_t burst, uint32_t& entryOut) {
     return call::ta_dma_send_block(destination, source, length, burst, entryOut);
 }
 
@@ -38,9 +38,7 @@ void ta_flush_pending_lists_except(uint32_t skippedList) {
     constexpr uint32_t kSharedHeaderLength = 0x0C23AA98;
     constexpr uint32_t kListTypeKeep = 0xF0FFFFFF, kListTypeShift = 24;
     constexpr uint32_t kBurstWords = 16;
-    constexpr uint32_t kFrameBytes = 40;   // seven saved registers, pr, the queue-entry word and the argument
-    GuestFrame frame(kFrameBytes);
-    const uint32_t entryOut = frame[0];
+    uint32_t entryOut = 0;
     const uint32_t slotIndex = 4 * load<uint32_t>(kFillingSlot);
     for (uint32_t list = 0;;) {
         const uint32_t lengthWord = kListLengths + slotIndex + list * kListTableBytes;
@@ -79,9 +77,6 @@ int32_t ta_dma_copy_block(uint32_t destination, uint32_t source, uint32_t bytes)
     constexpr uint32_t kDmaArea = 0x11000000, kStoreQueueArea = 0xA4000000;
     constexpr uint32_t kBlockMask = 31, kBurstWords = 24;
     constexpr uint32_t kLastKey = 0x0C23AA88, kWaitForCopies = 0x0C23AA8C;
-    constexpr uint32_t kFrameBytes = 36;   // seven saved registers, pr and the queue-entry word
-    GuestFrame frame(kFrameBytes);
-    const uint32_t entryOut = frame[0];
     const uint32_t level = interrupt_mask();
     if ((destination & kBlockMask) != 0 || (source & kBlockMask) != 0 || level != 0) {
         call::sq_copy_words(kStoreQueueArea + destination, source, bytes);
@@ -90,10 +85,11 @@ int32_t ta_dma_copy_block(uint32_t destination, uint32_t source, uint32_t bytes)
     call::kmiPurgeMemory(source, bytes);
     const uint32_t wholeBytes = bytes & ~kBlockMask;
     if (wholeBytes != 0) {
+        uint32_t entryOut = 0;
         while (send_block(kDmaArea + destination, source, wholeBytes, kBurstWords, entryOut) == kQueueBusy) {
             loop_back_edge(0x0C058BA8);
         }
-        store<uint32_t>(kLastKey, load<uint32_t>(load<uint32_t>(entryOut)));
+        store<uint32_t>(kLastKey, load<uint32_t>(entryOut));
     } else {
         store<uint32_t>(kLastKey, 0);
     }

@@ -46,10 +46,10 @@ int32_t match_end_counter_bump(ContextPointer context) { return advance_substate
 // group 55 otherwise), its two sounds and track 47, binds asset block 28695, clears the knockout record's +8 and
 // sets bit 9 of the settings field unless the record's +72 is 112. Returns the new sub-state.
 int32_t match_end_clock_play(ContextPointer context) {
-    GuestFrame frame(20);   // r13, pr and three words for the date
     call::screen_fade_reset();
-    call::engine_get_clock_year_month_day(frame[8], frame[0], frame[4]);
-    const bool christmas = load<int32_t>(frame[0]) == 12 && load<int32_t>(frame[4]) >= 24;
+    uint32_t month = 0, day = 0, year = 0;
+    call::engine_get_clock_year_month_day(year, month, day);
+    const bool christmas = static_cast<int32_t>(month) == 12 && static_cast<int32_t>(day) >= 24;
     if (christmas) {
         call::asset_slot_update(kChristmasGroup);
         store<uint8_t>(knockout_record() + kKnockoutChristmas, 1);

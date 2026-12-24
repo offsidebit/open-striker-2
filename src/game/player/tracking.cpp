@@ -23,20 +23,20 @@ uint16_t abs_low16(int32_t value) {
 // Steps a pointer through 0x3C-byte keyframe records: moves it on while the record's time (u16 at +4) is not greater
 // than the animation frame (+0x4A0), at most `count` times. When every record was passed (the pointer ran off the
 // end) it is moved back one record. Does nothing for fewer than two records.
-void player_anim_advance_keys(uint32_t player, uint32_t cursorAddress, int32_t count) {
+void player_anim_advance_keys(uint32_t player, uint32_t& cursor, int32_t count) {
     constexpr uint32_t kFrame = 0x4A0;
     constexpr uint32_t kKeySize = 0x3C, kKeyTime = 4;
     if (count <= 1) return;
     int32_t passed = 0;
     for (;;) {
-        const uint32_t key = load<uint32_t>(cursorAddress);
+        const uint32_t key = cursor;
         const float time = static_cast<float>(load<uint16_t>(key + kKeyTime));
         if (time > load<float>(player + kFrame)) break;
-        store<uint32_t>(cursorAddress, load<uint32_t>(cursorAddress) + kKeySize);
+        cursor = cursor + kKeySize;
         ++passed;
         if (passed >= count) break;
     }
-    if (passed == count) store<uint32_t>(cursorAddress, load<uint32_t>(cursorAddress) - kKeySize);
+    if (passed == count) cursor = cursor - kKeySize;
 }
 
 // Distance and heading from the player's tracked object (record word +0x00) to its two target points (+0x20C/+0x210

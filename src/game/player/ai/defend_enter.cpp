@@ -138,7 +138,7 @@ void open_out(const DefendStep& step, const GuestFrame& frame) {
         const int32_t window = call::ai_heading_in_target_window(step.opponent, load<float>(opponentAi + kAiPointX),
                                                   load<float>(opponentAi + kAiPointZ));
         if (static_cast<int8_t>(window) != 1) return;
-        call::match_track_pos(load<uint32_t>(ctx + kContextWorld), kTrackIndex, frame[kTrackX], frame[kTrackZ]);
+        call::match_track_pos(load<uint32_t>(ctx + kContextWorld), kTrackIndex, guest_ref<float>(frame[kTrackX]), guest_ref<float>(frame[kTrackZ]));
         const float reachSquare = team_flag(actor) == kFlagFar ? kFarSquare : kNearSquare;
         float x = load<float>(frame[kTrackX]);
         float z = load<float>(frame[kTrackZ]);

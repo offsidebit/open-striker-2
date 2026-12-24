@@ -81,7 +81,6 @@ constexpr int32_t kQuarterTurn = 16383;
 constexpr int32_t kWeightMargin = 15;
 constexpr float kMinSquaredDistance = 0x1.ad7f28p-24f;  // 1e-7 (0x33D6BF94)
 
-void copy_word(uint32_t to, uint32_t from) { store<uint32_t>(to, load<uint32_t>(from)); }
 
 uint32_t player_state(const MatchContext& match, uint32_t index) {
     return load<uint32_t>(match.player(static_cast<int32_t>(index)) + kPlayerState);
@@ -103,8 +102,8 @@ struct Output {
 
 // The player's own reference point and weight.
 void choose_reference(uint32_t reference, const Output& out) {
-    copy_word(out.x, reference + kRefX);
-    copy_word(out.z, reference + kRefZ);
+    store<uint32_t>(out.x, load<uint32_t>(reference + kRefX));
+    store<uint32_t>(out.z, load<uint32_t>(reference + kRefZ));
     store<uint32_t>(out.weight, load<uint16_t>(reference + kRefWeight));
 }
 
@@ -147,16 +146,11 @@ uint32_t free_table(const MatchContext& match, uint32_t player) {
 uint32_t choose_target_point(uint32_t player, uint32_t outX, uint32_t outZ, uint32_t outWeight,
                              ContextPointer context) {
     const SavedMacl savedMacl;  // the original saves and restores its caller's MACL
-    constexpr uint32_t kFrameBytes = 56;  // six registers, pr, macl and six words of locals
-    const GuestFrame frame(kFrameBytes);
-    constexpr uint32_t kLocalOutZ = 0, kLocalA = 4, kLocalB = 8, kLocalHeading = 12, kLocalKind = 16, kLocalTable = 20;
     const MatchContext match(context);
     const Output out{outX, outZ, outWeight};
 
     const uint32_t state = load<uint32_t>(player + kPlayerState);
     const uint32_t reference = state + kStateReference;
-    store<uint32_t>(frame[kLocalOutZ], outZ);
-    store<uint32_t>(frame[kLocalTable], kTableDefault);
     uint32_t table = kTableDefault;
 
     const uint32_t matchState = match.state();
@@ -164,21 +158,20 @@ uint32_t choose_target_point(uint32_t player, uint32_t outX, uint32_t outZ, uint
     if (load<uint32_t>(matchState + kMatchStateMarked) != kNoPlayer) {
         markedKind = load<uint8_t>(player_state(match, load<uint32_t>(matchState + kMatchStateMarked)) + kStateKind766);
     }
-    store<uint32_t>(frame[kLocalKind], markedKind);
 
+    float aKept = 0.0f, bKept = 0.0f;
     if (load<uint8_t>(state + kStateFixed) == 1) {
-        copy_word(outX, state + kStateFixedPoint);
-        copy_word(outZ, state + kStateFixedPoint + 4);
-        copy_word(outWeight, state + kStateWeight);
+        store<uint32_t>(outX, load<uint32_t>(state + kStateFixedPoint));
+        store<uint32_t>(outZ, load<uint32_t>(state + kStateFixedPoint + 4));
+        store<uint32_t>(outWeight, load<uint32_t>(state + kStateWeight));
         return static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(state + kStateLevel)));
     }
 
-    call::ai_track_intercept_point(reference, player, frame[kLocalA], frame[kLocalB]);
+    call::ai_track_intercept_point(reference, player, aKept, bKept);
     const uint32_t heading = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(reference + kRefHeading)));
-    store<uint16_t>(frame[kLocalHeading], static_cast<uint16_t>(heading));
-    copy_word(frame[kLocalA], reference + kRefA);
-    copy_word(frame[kLocalB], reference + kRefB);
-    const float a = load<float>(frame[kLocalA]), b = load<float>(frame[kLocalB]);
+    aKept = float_from_bits( load<uint32_t>(reference + kRefA));
+    bKept = float_from_bits( load<uint32_t>(reference + kRefB));
+    const float a = aKept, b = bKept;
 
     // The approach helper; mode 9 falls back to the reference.
     const auto approach = [&]() {
@@ -228,9 +221,9 @@ uint32_t choose_target_point(uint32_t player, uint32_t outX, uint32_t outZ, uint
                             if (load<int8_t>(other + kStateMarking) == 0 || world_object_is_39(match)) {
                                 table = kTableByLevel + kTableRow * static_cast<uint32_t>(static_cast<int32_t>(level));
                             } else {
-                                copy_word(outX, state + kStatePoint);
-                                copy_word(outZ, state + kStatePoint + 4);
-                                copy_word(outWeight, state + kStateWeight);
+                                store<uint32_t>(outX, load<uint32_t>(state + kStatePoint));
+                                store<uint32_t>(outZ, load<uint32_t>(state + kStatePoint + 4));
+                                store<uint32_t>(outWeight, load<uint32_t>(state + kStateWeight));
                                 mode = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(state + kStateLevel)));
                             }
                         }
@@ -247,7 +240,6 @@ uint32_t choose_target_point(uint32_t player, uint32_t outX, uint32_t outZ, uint
             predict = false;
         }
     }
-    store<uint32_t>(frame[kLocalTable], table);
 
     if (predict && static_cast<int8_t>(mode) == kNoLevel) {
         mode = static_cast<uint32_t>(call::ai_choose_drop_point(player, table, heading, outWeight, a, b, outX, outZ));
@@ -273,9 +265,9 @@ uint32_t choose_target_point(uint32_t player, uint32_t outX, uint32_t outZ, uint
     if (weight > load<int32_t>(outWeight)) {
         const int32_t position = load<int8_t>(player + kPlayerTablePosition);
         const uint32_t row = match.world() + kWorldPointTable + kWorldPointRow * static_cast<uint32_t>(position) + 32;
-        copy_word(outX, row);
-        copy_word(outZ, row + 8);
-        copy_word(outWeight, row + 12);
+        store<uint32_t>(outX, load<uint32_t>(row));
+        store<uint32_t>(outZ, load<uint32_t>(row + 8));
+        store<uint32_t>(outWeight, load<uint32_t>(row + 12));
         return kWorldPoint;
     }
     return mode;

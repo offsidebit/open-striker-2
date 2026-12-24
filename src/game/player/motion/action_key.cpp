@@ -17,7 +17,6 @@ namespace vs2::game::player {
 // `mode` 1 and 8 take the descriptor-driven branch; the others only look at the two flag bytes +127/+128.
 uint32_t player_select_action_key(uint32_t player, uint32_t match, uint32_t owner, uint32_t mode_arg,
                                   ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 40;  // six saved registers and 16 bytes of locals
     constexpr uint32_t kOwnerAnims = 4;
     constexpr uint32_t kPlayerAction = 199, kPlayerObject = 68, kPlayerGate = 208, kPlayerAttach = 117;
     constexpr uint32_t kPlayerFlagA = 127, kPlayerFlagB = 128;
@@ -28,11 +27,9 @@ uint32_t player_select_action_key(uint32_t player, uint32_t match, uint32_t owne
     const float kSpeedLimit = float_from_bits(0x4131C71B);  // 11.1111
     const SavedMacl savedMacl;
     const MatchContext ctx(context);
-    const GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[4], owner);
-    store<uint8_t>(frame[12], static_cast<uint8_t>(mode_arg));
-    store<uint32_t>(frame[0], load<uint32_t>(load<uint32_t>(owner + kOwnerAnims)));
-    const uint32_t count = call::ai_type_priority(player, load<uint32_t>(frame[4]), 0u);
+    const uint8_t keptModeArg = static_cast<uint8_t>(mode_arg);
+    uint32_t cursor = load<uint32_t>(load<uint32_t>(owner + kOwnerAnims));
+    const uint32_t count = call::ai_type_priority(player, owner, 0u);
     const uint32_t team = load<uint32_t>(match + kMatchTeam);
 
     const auto set_action = [&](uint8_t action) { store<uint8_t>(player + kPlayerAction, action); };
@@ -48,7 +45,7 @@ uint32_t player_select_action_key(uint32_t player, uint32_t match, uint32_t owne
     const bool kept =
         incoming == 20 || incoming == 21 || incoming == 22 || incoming == 117 || incoming == 118 || incoming == 119;
     if (!kept) {
-        const uint32_t mode = load<uint8_t>(frame[12]);
+        const uint32_t mode = keptModeArg;
         if (mode == 1 || mode == 8) {
             if (load<int32_t>(player + kPlayerObject) != -1 && load<int8_t>(player + kPlayerGate) == 0) {
                 const uint32_t id = load<uint32_t>(player + kPlayerObject);
@@ -106,7 +103,6 @@ uint32_t player_select_action_key(uint32_t player, uint32_t match, uint32_t owne
             if (load<int32_t>(world + kWorldReach) > 20 || load<uint8_t>(team + kTeamMode) == 4) {
                 key_class = kSlow;
             } else if (load<int8_t>(match + kMatchSlot) == load<int32_t>(ctx.state() + kStateSlot)) {
-                store<uint32_t>(frame[8], world);
                 const uint32_t record = load<uint32_t>(world + kWorldRecord);
                 if (load<float>(record + kRecordA) > kSpeedLimit)
                     key_class = kSlow;
@@ -137,9 +133,9 @@ uint32_t player_select_action_key(uint32_t player, uint32_t match, uint32_t owne
         case 20: key_class = 12; break;
         default: key_class = 0; break;
     }
-    store<uint32_t>(frame[0], load<uint32_t>(frame[0]) + kKeySize * (key_class * count));
-    call::player_anim_advance_keys(match, frame[0], count);
-    return load<uint32_t>(frame[0]);
+    cursor = cursor + kKeySize * (key_class * count);
+    call::player_anim_advance_keys(match, cursor, count);
+    return cursor;
 }
 
 // The animation key for the actions 109..116 (and the fallback table lookup for every other action): the key of the
@@ -150,7 +146,6 @@ uint32_t player_select_action_key(uint32_t player, uint32_t match, uint32_t owne
 // record's +84, mirrored by the bit) from the world record's halfword +6; the other actions build the class from
 // the context state's byte +88 and mode word +84 (modes 1 and 2 add one key without stepping and mode 0 steps).
 uint32_t player_select_action_key_entry3(uint32_t player, uint32_t record, uint32_t owner, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 24;  // four saved registers and eight bytes of locals
     constexpr uint32_t kOwnerAnims = 4, kEntryOffset = 12, kKeySize = 60;
     constexpr uint32_t kPlayerAction = 199, kPlayerRecord = 0, kRecordWord = 24, kRecordPosition = 44;
     constexpr uint32_t kPlayerRecordOffset = 84, kCtxWorld = 4, kWorldRecord = 14488, kRecordHalf = 6;
@@ -159,14 +154,13 @@ uint32_t player_select_action_key_entry3(uint32_t player, uint32_t record, uint3
     constexpr uint32_t kSelector = 3;
     const SavedMacl savedMacl;
     const MatchContext ctx(context);
-    const GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[4], owner);
-    store<uint32_t>(frame[0], load<uint32_t>(load<uint32_t>(owner + kOwnerAnims) + kEntryOffset));
-    const uint32_t count = call::ai_type_priority(player, load<uint32_t>(frame[4]), kSelector);
+    uint32_t keptOwner = owner;
+    uint32_t cursor = load<uint32_t>(load<uint32_t>(owner + kOwnerAnims) + kEntryOffset);
+    const uint32_t count = call::ai_type_priority(player, keptOwner, kSelector);
     const auto advance_by = [&](uint32_t key_class) {
-        store<uint32_t>(frame[0], load<uint32_t>(frame[0]) + kKeySize * (key_class * count));
+        cursor = cursor + kKeySize * (key_class * count);
     };
-    const auto step = [&] { call::player_anim_advance_keys(record, frame[0], count); };
+    const auto step = [&] { call::player_anim_advance_keys(record, cursor, count); };
     const auto bit_one = [&] { return (load<uint32_t>(record + kRecordWord) >> 1) & 1u; };
 
     const uint32_t state = load<uint32_t>(context.address + kCtxState);
@@ -198,15 +192,15 @@ uint32_t player_select_action_key_entry3(uint32_t player, uint32_t record, uint3
         case 114:
         case 115: {
             const uint32_t bit = static_cast<uint8_t>(bit_one());
-            store<uint32_t>(frame[4], bit);
+            keptOwner = bit;
             uint32_t flag = bit == 1 ? 1 : 0;
             int32_t offset =
                 static_cast<int32_t>(load<uint32_t>(load<uint32_t>(player + kPlayerRecord) + kPlayerRecordOffset));
-            if (load<uint32_t>(frame[4]) == 1) offset = -offset;
+            if (keptOwner == 1) offset = -offset;
             const uint32_t record_word = load<uint32_t>(load<uint32_t>(context.address + kCtxWorld) + kWorldRecord);
             const int32_t sum = static_cast<int32_t>(load<uint32_t>(record + kRecordPosition)) + offset;
             const int32_t difference = static_cast<int16_t>(load<int16_t>(record_word + kRecordHalf) - sum);
-            if (difference < 0) flag = load<uint32_t>(frame[4]) == 1 ? 0 : 1;
+            if (difference < 0) flag = keptOwner == 1 ? 0 : 1;
             advance_by(14 + static_cast<uint8_t>(flag));
             step();
             break;
@@ -228,14 +222,14 @@ uint32_t player_select_action_key_entry3(uint32_t player, uint32_t record, uint3
             if (mode == 0) {
                 step();
             } else if (mode == 1) {
-                if (bit_one() == 0) store<uint32_t>(frame[0], load<uint32_t>(frame[0]) + kKeySize);
+                if (bit_one() == 0) cursor = cursor + kKeySize;
             } else if (mode == 2) {
-                if (bit_one() == 1) store<uint32_t>(frame[0], load<uint32_t>(frame[0]) + kKeySize);
+                if (bit_one() == 1) cursor = cursor + kKeySize;
             }
             break;
         }
     }
-    return load<uint32_t>(frame[0]);
+    return cursor;
 }
 
 // Chooses between the actions 37 and 38 (when the action is not one of 107, 108, 120..122 already) from the world's
@@ -317,7 +311,7 @@ uint32_t player_select_action_key_entry2_action_37_38(uint32_t player, uint32_t 
         key_class = 10;
     }
     store<uint32_t>(frame[0], load<uint32_t>(frame[0]) + kKeySize * (key_class * count));
-    call::player_anim_advance_keys(record, frame[0], count);
+    call::player_anim_advance_keys(record, guest_ref<uint32_t>(frame[0]), count);
     return load<uint32_t>(frame[0]);
 }
 
@@ -325,25 +319,21 @@ uint32_t player_select_action_key_entry2_action_37_38(uint32_t player, uint32_t 
 // the owner's +12 record and each group spans as many 60-byte keys as the stride table (0C16DC1C) gives for the
 // context's +0x10 record byte +88; the keys are then advanced (player_anim_advance_keys) from there by that count.
 uint32_t player_anim_seek_track(uint32_t /*unused*/, uint32_t player, uint32_t owner, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 16;  // return address, MACL and two local words
-    constexpr uint32_t kLocalKey = 0, kLocalPlayer = 4;
     constexpr uint32_t kOwnerTrack = 4, kOwnerCount = 12, kRecordWord = 12;
     constexpr uint32_t kCtxStrideRecord = 0x10, kStrideSelector = 88;  // byte of that record
     constexpr uint32_t kStrideTable = 0x0C16DC1C;                       // words indexed by the selector
     constexpr int32_t kCountDivisor = 4;
     constexpr uint32_t kKeySize = 60;
     const SavedMacl savedMacl;
-    const GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[kLocalPlayer], player);
-    store<uint32_t>(frame[kLocalKey], load<uint32_t>(load<uint32_t>(owner + kOwnerTrack) + kRecordWord));
+    uint32_t key = load<uint32_t>(load<uint32_t>(owner + kOwnerTrack) + kRecordWord);
     const uint32_t selector = load<uint8_t>(load<uint32_t>(context.address + kCtxStrideRecord) + kStrideSelector);
     const int32_t total = load<int32_t>(load<uint32_t>(owner + kOwnerCount) + kRecordWord);
     const uint32_t stride = load<uint32_t>(kStrideTable + 4 * selector);
     const int32_t count = game_div(total, kCountDivisor);
     const uint32_t keys = multiply_32(multiply_32(static_cast<uint32_t>(count), stride), kKeySize);
-    store<uint32_t>(frame[kLocalKey], load<uint32_t>(frame[kLocalKey]) + keys);
-    call::player_anim_advance_keys(load<uint32_t>(frame[kLocalPlayer]), frame[kLocalKey], count);
-    return load<uint32_t>(frame[kLocalKey]);
+    key = key + keys;
+    call::player_anim_advance_keys(player, key, count);
+    return key;
 }
 
 // Chooses the player's action byte (+0xC7) from the object it interacts with (+0x44, -1 for none: the owner stands
@@ -357,8 +347,6 @@ uint32_t player_anim_seek_track(uint32_t /*unused*/, uint32_t player, uint32_t o
 // 5, 2, 3, 4 or 1 for the actions 25, 8, 7, 10 and 9/5, else 0.
 uint32_t player_select_target_action_key(uint32_t player, uint32_t match, uint32_t owner, uint32_t mode_arg,
                                          ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 60;  // six saved registers, pr, MACL and 28 bytes of locals
-    constexpr uint32_t kLocalCursor = 0;
     constexpr uint32_t kOwnerAnims = 4, kKeySize = 60;
     constexpr uint32_t kPlayerAction = 199, kPlayerObject = 68, kPlayerGate = 208, kPlayerAttach = 117;
     constexpr uint32_t kPlayerFlagA = 127, kPlayerFlagB = 128, kPlayerStance = 130;
@@ -376,8 +364,7 @@ uint32_t player_select_target_action_key(uint32_t player, uint32_t match, uint32
     const int32_t objectId = load<int32_t>(player + kPlayerObject);
     const uint32_t object =
         objectId == kNoObject ? owner : load<uint32_t>(ctx.object_array() + 4 * static_cast<uint32_t>(objectId));
-    const GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[kLocalCursor], load<uint32_t>(load<uint32_t>(owner + kOwnerAnims)));
+    uint32_t cursor = load<uint32_t>(load<uint32_t>(owner + kOwnerAnims));
     const int32_t id = load<int32_t>(player + kPlayerObject);
     const uint8_t attach = load<uint8_t>(player + kPlayerAttach);
     const uint8_t objectType = load<uint8_t>(object + kObjectType);
@@ -463,9 +450,9 @@ uint32_t player_select_target_action_key(uint32_t player, uint32_t match, uint32
         case 5: key_class = 1; break;
         default: key_class = 0; break;
     }
-    store<uint32_t>(frame[kLocalCursor], load<uint32_t>(frame[kLocalCursor]) + kKeySize * (key_class * count));
-    call::player_anim_advance_keys(match, frame[kLocalCursor], count);
-    return load<uint32_t>(frame[kLocalCursor]);
+    cursor = cursor + kKeySize * (key_class * count);
+    call::player_anim_advance_keys(match, cursor, count);
+    return cursor;
 }
 
 }  // namespace vs2::game::player

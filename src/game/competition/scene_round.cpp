@@ -83,7 +83,7 @@ bool is_unattended(uint32_t pair) { return load<int8_t>(pair) == kUnattended; }
 
 // The end screen's assets by the date: the Christmas group 62 (knockout record +7 set) from 24 December, else 55.
 void load_end_screen_group(uint32_t frame) {
-    call::engine_get_clock_year_month_day(frame + 8, frame, frame + 4);
+    call::engine_get_clock_year_month_day(guest_ref<uint32_t>(frame + 8), guest_ref<uint32_t>(frame), guest_ref<uint32_t>(frame + 4));
     if (load<int32_t>(frame) == 12 && load<int32_t>(frame + 4) >= 24) {
         call::asset_slot_update(kChristmasGroup);
         store<uint8_t>(knockout_record() + kKnockoutChristmas, 1);

@@ -38,13 +38,13 @@ constexpr uint32_t kFlagTwo = 0x2, kFlagFour = 0x4;
 //   573: bit 4;   574: bit 2 when the player's flag bit 1 is set;   906, 551: bit 2 when the player's team is 0;
 //   606, 487, 562, 575, 576, 560, 561, 581, 563, 564, 566, 636: bit 4, then bit 2 when the player's team is 1.
 // Other codes and phases change nothing. The result register holds nothing useful (the caller ignores it).
-void ai_action_flags(uint32_t record, uint32_t player, uint32_t flags, ContextPointer context) {
+void ai_action_flags(uint32_t record, uint32_t player, uint32_t& flags, ContextPointer context) {
     constexpr int16_t kPhaseActive = 10;
     constexpr uint8_t kModeTested = 28;
     constexpr int16_t kAnimA = 584, kAnimB = 23;
 
     if (load<int16_t>(load<uint32_t>(context.address + kContextPhase) + kPhaseCode) != kPhaseActive) return;
-    const auto set = [&](uint32_t bit) { store<uint32_t>(flags, load<uint32_t>(flags) | bit); };
+    const auto set = [&](uint32_t bit) { flags = flags | bit; };
     const auto blend_holds = [&]() {
         const uint32_t block = Player(player).team() + kAiSlotBlock;
         return static_cast<uint8_t>(static_cast<uint32_t>(call::match_blend_and_compare_slots(block, player))) != 0;

@@ -85,8 +85,6 @@ constexpr int32_t kTimedOut = -256;
 constexpr int32_t kImageTooSmall = -1;
 constexpr int32_t kBadRamMode = -2;
 
-constexpr uint32_t kUploadFrameBytes = 40;            // r8..r14, the return address and two locals
-constexpr uint32_t kUnloadFrameBytes = 32;            // r9..r14, the return address and one local
 
 // Tries `attempt` up to `limit` times and tells whether it succeeded. The original's loop head is `loopHead`; its
 // back-edge (a safe point) is passed after every failed attempt except the last.
@@ -215,20 +213,18 @@ int32_t driver_boot(uint32_t image, uint32_t ramMode) {
 // handshake completes. Returns 0, the header check's error, the block move's error or -256 on a time-out (the
 // last one leaves the transfer request set).
 int32_t slot_upload(uint32_t bank, uint32_t slot) {
-    GuestFrame frame(kUploadFrameBytes);
-    const uint32_t laterBytesWord = frame[0];   // written by snd_slot_assign
-    store<uint32_t>(frame[4], slot);
     const int32_t check = call::snd_check_slot_header(bank, slot);
     if (check != 0) return check;
 
     const uint32_t bankBytes = load<uint32_t>(bank + kBankBytes);
-    const uint32_t position = static_cast<uint32_t>(call::snd_slot_assign(load<uint32_t>(frame[4]),
+    uint32_t laterBytesWord = 0;
+    const uint32_t position = static_cast<uint32_t>(call::snd_slot_assign(slot,
                                                   load<uint32_t>(bank + kBankValue), bankBytes, laterBytesWord));
     if (!queue_until_accepted(0x0C02E4E4, kTransferCommand)) return kTimedOut;
     if (!word_becomes_nonzero(0x0C02E4FA, kTransferAnswer)) return kTimedOut;
-    if (load<uint32_t>(laterBytesWord) != 0) {
+    if (laterBytesWord != 0) {
         const int32_t moved =
-            call::snd_aica_range_command(position, position + bankBytes, load<uint32_t>(laterBytesWord));
+            call::snd_aica_range_command(position, position + bankBytes, laterBytesWord);
         if (moved != 0) return moved;
         if (!driver_finishes_move(0x0C02E566)) return kTimedOut;
     }
@@ -255,18 +251,17 @@ int32_t slot_upload(uint32_t bank, uint32_t slot) {
 // later banks are moved down in sound RAM when there are any, and the transfer handshake runs (no data to copy).
 // Returns 0, the slot's status error, the block move's error or -256 on a time-out.
 int32_t slot_unload(uint32_t slot) {
-    GuestFrame frame(kUnloadFrameBytes);
-    const uint32_t laterBytesWord = frame[0];   // written by snd_slot_release
     const int32_t status = call::snd_slot_status(slot);
     if (status != 0) return status;
 
     const uint32_t bankBytes = load<uint32_t>(kSlotByteCount + record_offset(slot, kSlotRecordBytes));
+    uint32_t laterBytesWord = 0;
     const uint32_t laterPosition = call::snd_slot_release(slot, bankBytes, laterBytesWord);
     if (!queue_until_accepted(0x0C02E868, kTransferCommand)) return kTimedOut;
     if (!word_becomes_nonzero(0x0C02E87E, kTransferAnswer)) return kTimedOut;
     if (laterPosition != 0) {
         const int32_t moved =
-            call::snd_aica_range_command(laterPosition, laterPosition - bankBytes, load<uint32_t>(laterBytesWord));
+            call::snd_aica_range_command(laterPosition, laterPosition - bankBytes, laterBytesWord);
         if (moved != 0) return moved;
         if (!driver_finishes_move(0x0C02E8AA)) return kTimedOut;
     }

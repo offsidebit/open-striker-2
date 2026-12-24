@@ -116,7 +116,7 @@ int32_t slot_is_active(uint32_t slot, ContextPointer context) {
 
 // Adds the signed score byte of a three-level table to the half-word at `sum_address`. The table is selected by the
 // player's signed byte at +16 and its profile's byte at +176, the cell by `row` and `column`.
-void add_table_score(uint32_t player, uint32_t row, uint32_t column, uint32_t sum_address) {
+void add_table_score(uint32_t player, uint32_t row, uint32_t column, int16_t& sum_address) {
     constexpr uint32_t kProfileOffset = 3328;
     constexpr uint32_t kKindOffset = 16;
     constexpr uint32_t kProfileKind = 176;
@@ -126,8 +126,8 @@ void add_table_score(uint32_t player, uint32_t row, uint32_t column, uint32_t su
     const uint32_t table = load<uint32_t>(kTables + static_cast<uint32_t>(kind) * 4);
     const int32_t group = load<int8_t>(profile + kProfileKind);
     const uint32_t cell = table + static_cast<uint32_t>(group) * 5 + (row & 0xFF) * 20 + (column & 0xFF);
-    const int32_t sum = load<int16_t>(sum_address);
-    store<uint16_t>(sum_address, static_cast<uint16_t>(sum + load<int8_t>(cell)));
+    const int32_t sum = sum_address;
+    sum_address = static_cast<int16_t>(static_cast<uint16_t>(sum + load<int8_t>(cell)));
 }
 
 // Planar distance between the two players the match record names: the first is the one at the match's +80 word (+176

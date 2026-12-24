@@ -108,7 +108,7 @@ int32_t row_for_code(int32_t code) {
 int32_t base_heading(ContextPointer context, const GuestFrame& frame, uint32_t player, uint32_t ai, uint32_t team,
                      uint16_t state) {
     if (state == kStateMidpointA || state == kStateMidpointB) {
-        call::ai_pair_midpoint(player, int32_t{2}, frame[kMidpointX], frame[kMidpointZ]);
+        call::ai_pair_midpoint(player, int32_t{2}, guest_ref<float>(frame[kMidpointX]), guest_ref<float>(frame[kMidpointZ]));
         const float dz = load<float>(frame[kMidpointZ]) - load<float>(player + kPlayerZ);
         const float dx = load<float>(frame[kMidpointX]) - load<float>(player + kPlayerX);
         return direction(context, dx, dz);
@@ -117,7 +117,7 @@ int32_t base_heading(ContextPointer context, const GuestFrame& frame, uint32_t p
         pair_angle_size(ai) >= kQuarterTurn || state == kStateBallA || state == kStateBallB || state == kStateBallC;
     if (!towardBall) {
         const int32_t row = row_for_code(static_cast<int32_t>(load<uint32_t>(ai + kAiRowCode)));
-        if (call::ai_pair_midpoint(player, row, frame[kMidpointX], frame[kMidpointZ]) != 0) {
+        if (call::ai_pair_midpoint(player, row, guest_ref<float>(frame[kMidpointX]), guest_ref<float>(frame[kMidpointZ])) != 0) {
             const float mx = load<float>(frame[kMidpointX]), mz = load<float>(frame[kMidpointZ]);
             const float ahead = load<float>(team + kTeamSign) * (mx - load<float>(ball(context) + kBallX));
             const uint32_t from = ball(context);
@@ -136,7 +136,7 @@ int32_t base_heading(ContextPointer context, const GuestFrame& frame, uint32_t p
 }  // namespace
 
 // ai_pair_launch_aim @0C0A3AC4 (controller, &heading s16, &turn s16, &speed float); called by ai_pair_launch_general.
-void pair_launch_aim(uint32_t controller, uint32_t headingOut, uint32_t turnOut, uint32_t speedOut,
+void pair_launch_aim(uint32_t controller, int16_t& headingOut, int16_t& turnOut, float& speedOut,
                      ContextPointer context) {
     const uint32_t player = load<uint32_t>(controller + kControllerPlayer);
     const uint32_t ai = load<uint32_t>(controller + kControllerAi);
@@ -146,17 +146,17 @@ void pair_launch_aim(uint32_t controller, uint32_t headingOut, uint32_t turnOut,
     const GuestFrame frame(kFrameBytes);
 
     if (load<float>(ball(context) + kBallHeight) > kHighBall) {
-        store<int16_t>(turnOut, kTurnHigh);
-        store<float>(speedOut, kSpeedHigh);
+        turnOut = kTurnHigh;
+        speedOut = kSpeedHigh;
     } else if (load<float>(ball(context) + kBallHeight) > kMidBall) {
-        store<int16_t>(turnOut, kTurnHigh);
-        store<float>(speedOut, kSpeedMid);
+        turnOut = kTurnHigh;
+        speedOut = kSpeedMid;
     } else if (load<float>(ball(context) + kBallHeight) > kLowBall) {
-        store<int16_t>(turnOut, kTurnLow);
-        store<float>(speedOut, kSpeedLow);
+        turnOut = kTurnLow;
+        speedOut = kSpeedLow;
     } else {
-        store<int16_t>(turnOut, kTurnGround);
-        store<float>(speedOut, kSpeedGround);
+        turnOut = kTurnGround;
+        speedOut = kSpeedGround;
     }
 
     // Near a goal line, with the pair record's angle a quarter turn or more away, the ball's own heading is kept
@@ -167,15 +167,15 @@ void pair_launch_aim(uint32_t controller, uint32_t headingOut, uint32_t turnOut,
         const int16_t ballHeading = load<int16_t>(from + kBallHeading);
         const int32_t turn =
             direction(context, std::fabs(load<float>(from + kBallTermB)), load<float>(from + kBallTermA));
-        if (load<uint16_t>(turnOut) < static_cast<uint16_t>(turn)) {
-            store<int16_t>(turnOut, static_cast<int16_t>(turn));
-            if (load<uint16_t>(turnOut) > kTurnCap) store<int16_t>(turnOut, kTurnCap);
+        if (static_cast<uint16_t>(turnOut) < static_cast<uint16_t>(turn)) {
+            turnOut = static_cast<int16_t>(turn);
+            if (static_cast<uint16_t>(turnOut) > kTurnCap) turnOut = kTurnCap;
         }
-        const float current = load<float>(speedOut);
+        const float current = speedOut;
         from = ball(context);
         const float speed = load<float>(from + kBallTermA) * kSpeedFactor;
-        if (speed > current) store<float>(speedOut, speed);
-        store<int16_t>(headingOut, ballHeading);
+        if (speed > current) speedOut = speed;
+        headingOut = ballHeading;
         return;
     }
 
@@ -226,7 +226,7 @@ void pair_launch_aim(uint32_t controller, uint32_t headingOut, uint32_t turnOut,
         const float dx = lineX - load<float>(player + kPlayerX);
         heading = direction(context, dx, dz);
     }
-    store<int16_t>(headingOut, static_cast<int16_t>(heading));
+    headingOut = static_cast<int16_t>(heading);
 }
 
 }  // namespace vs2::game::player

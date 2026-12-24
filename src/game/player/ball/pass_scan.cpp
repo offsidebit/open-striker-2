@@ -60,8 +60,6 @@ void scale_field(uint32_t address, float factor) { store<float>(address, load<fl
 }  // namespace
 
 void ball_pass_scan(uint32_t ai, uint32_t player, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 56;  // five registers, fr13..fr15, pr, MACL and four local words
-    constexpr uint32_t kLocalBest = 0, kLocalBestValue = 4, kLocalX = 8, kLocalZ = 12;
     constexpr float kValueStep = 4.0f;
     const float kMinValue = float_from_bits(0x3C23D70A);       // 0.01
     constexpr float kCloseScale = 1.4f;                       // 0x3FB33333
@@ -77,11 +75,11 @@ void ball_pass_scan(uint32_t ai, uint32_t player, ContextPointer context) {
 
     // The original saves MACL around its own multiply (whose product its callees see) and its calls.
     const SavedMacl savedMacl;
-    const GuestFrame frame(kFrameBytes);
     const MatchContext ctx(context);
     const uint32_t entry = ai + multiply_u16(kEntrySize, load<uint8_t>(ai + kEntryIndex));
     const uint32_t team = ctx.team(load<int8_t>(player + kTeamIndex));
 
+    float x = 0.0f, z = 0.0f;
     // Every value beyond the first narrows the value window by 4, down to 0.01.
     if (load<uint8_t>(ai + kValueCount) > 1) {
         const float step = static_cast<float>(static_cast<int32_t>(load<uint8_t>(ai + kValueCount) - 1u)) * kValueStep;
@@ -91,10 +89,10 @@ void ball_pass_scan(uint32_t ai, uint32_t player, ContextPointer context) {
         if (kMinValue > load<float>(ai + kFarValue)) store<float>(ai + kFarValue, kMinValue);
     }
 
-    call::math_polar_offset16(load<uint32_t>(ai + kAngle), frame[kLocalX], frame[kLocalZ],
+    call::math_polar_offset16(load<uint32_t>(ai + kAngle), x, z,
                     load<float>(player + kPositionX), load<float>(player + kPositionZ), load<float>(ai + kRadius));
-    const float pointX = load<float>(frame[kLocalX]);
-    const float pointZ = load<float>(frame[kLocalZ]);
+    const float pointX = x;
+    const float pointZ = z;
 
     float scale = 0.0f;
     bool scaled = false;
@@ -135,8 +133,8 @@ void ball_pass_scan(uint32_t ai, uint32_t player, ContextPointer context) {
 
     const float slope = (load<float>(ai + kFarValue) - load<float>(ai + kNearValue)) /
                         (load<float>(ai + kFarDistance) - load<float>(ai + kNearDistance));
-    store<float>(frame[kLocalBestValue], kNoBestValue);
-    store<int32_t>(frame[kLocalBest], kNoBest);
+    float bestValue = kNoBestValue;
+    int32_t best = kNoBest;
     for (int32_t index = load<int32_t>(team + kFirstPlayer); index <= load<int32_t>(team + kLastPlayer); ++index) {
         const uint32_t mate = ctx.player(index);
         const uint32_t mateAi = load<uint32_t>(mate + kAiRecord);
@@ -145,8 +143,8 @@ void ball_pass_scan(uint32_t ai, uint32_t player, ContextPointer context) {
         if (mateDistance > load<float>(ai + kFarDistance) * kReachMargin) continue;
         // The team-mate must face back along the play: his heading within 60 degrees of the reverse direction.
         if (heading_gap(s16_at(mateAi + kMateHeading) + kHalfTurn, s16_at(ai + kAngle)) >= kFacingTurn) continue;
-        call::ball_pass_scan_evaluate_mate(ai, player, mate, frame[kLocalBestValue], slope,
-                                           load<float>(mateAi + kMateDistance), pointX, pointZ, frame[kLocalBest]);
+        call::ball_pass_scan_evaluate_mate(ai, player, mate, bestValue, slope,
+                                           load<float>(mateAi + kMateDistance), pointX, pointZ, best);
     }
 }
 
@@ -173,8 +171,8 @@ void ball_pass_scan(uint32_t ai, uint32_t player, ContextPointer context) {
 //    22.5). Records without the descriptor flag +92 keep the smallest turn; with it, the smallest value (the distance
 //    off +196 plus the distance to P, plus a lerp of the turn to 20). The mate's number, the target and the distance
 //    then go into the current entry.
-void ball_pass_scan_evaluate_mate(uint32_t ai, uint32_t player, uint32_t mate, uint32_t bestValue, float slope,
-                                  float distance, float x, float z, uint32_t bestTurn, ContextPointer context) {
+void ball_pass_scan_evaluate_mate(uint32_t ai, uint32_t player, uint32_t mate, float& bestValue, float slope,
+                                  float distance, float x, float z, int32_t& bestTurn, ContextPointer context) {
     constexpr uint32_t kProfileTable = 0x0C135AE4;    // action descriptors, 96 bytes each
     constexpr int32_t kProfileBytes = 96;
     constexpr uint32_t kFrameBytes = 124;  // r8-r13, fr12-fr15, pr, MACL and 76 bytes of locals
@@ -277,7 +275,7 @@ void ball_pass_scan_evaluate_mate(uint32_t ai, uint32_t player, uint32_t mate, u
             }
         } else if (load<float>(ai + kLeadWeight) > kLeadMinimum &&
                    (kind == 2 || kind == 14 || kind == 13 || kind == 30) && (code == 0 || code == 10)) {
-            call::math_polar_offset16(mateAngle, frame[kLocalLeadX], frame[kLocalLeadZ], 0.0f, 0.0f, kLeadStep);
+            call::math_polar_offset16(mateAngle, guest_ref<float>(frame[kLocalLeadX]), guest_ref<float>(frame[kLocalLeadZ]), 0.0f, 0.0f, kLeadStep);
             store<float>(ai + kLeadWeight, kLeadAimed);
             if (kind == 14 || kind == 30) bonus = -6.0f;
         } else {
@@ -306,7 +304,7 @@ void ball_pass_scan_evaluate_mate(uint32_t ai, uint32_t player, uint32_t mate, u
                 } else {
                     store<float>(ai + kLeadWeight, kLeadOblique);
                 }
-                call::math_polar_offset16(quarter & 0xFFFF, frame[kLocalLeadX], frame[kLocalLeadZ], 0.0f, 0.0f,
+                call::math_polar_offset16(quarter & 0xFFFF, guest_ref<float>(frame[kLocalLeadX]), guest_ref<float>(frame[kLocalLeadZ]), 0.0f, 0.0f,
                           kLeadStep);
             }
         }
@@ -356,7 +354,7 @@ void ball_pass_scan_evaluate_mate(uint32_t ai, uint32_t player, uint32_t mate, u
     }
 
     const uint32_t from = load<uint32_t>(ctx.world() + kWorldReference);
-    call::math_polar_offset16(load<uint32_t>(ai + kAngle), frame[kLocalPointX], frame[kLocalPointZ],
+    call::math_polar_offset16(load<uint32_t>(ai + kAngle), guest_ref<float>(frame[kLocalPointX]), guest_ref<float>(frame[kLocalPointZ]),
               load<float>(from + 8), load<float>(from + 16), distance);
     const float limit = (distance - load<float>(ai + kNearDistance)) * slope + load<float>(ai + kNearValue);
     const float pointX = load<float>(frame[kLocalPointX]), pointZ = load<float>(frame[kLocalPointZ]);
@@ -395,19 +393,19 @@ void ball_pass_scan_evaluate_mate(uint32_t ai, uint32_t player, uint32_t mate, u
     if (static_cast<int32_t>(turnSize) >= static_cast<int32_t>(op_ftrc(toleranceDegrees * kDegree))) return;
 
     if (load<int8_t>(load<uint32_t>(ai + kAction) + kActionKeepsValue) == 0) {
-        const int32_t best = load<int32_t>(bestTurn);
+        const int32_t best = bestTurn;
         const uint32_t bestSize = (best >= 0 ? static_cast<uint32_t>(best) : 0u - static_cast<uint32_t>(best)) & 0xFFFF;
         if (turnSize >= bestSize) return;
-        store<int32_t>(bestTurn, turn);
-        store<float>(bestValue, distance);
+        bestTurn = turn;
+        bestValue = distance;
     } else {
         const float turnValue = call::math_lerp_frac16(static_cast<int32_t>(turn), 0.0f, 20.0f);
         const float viaMate = std::fabs(offIdeal) + pointToMate + turnValue;
         const float viaTarget = std::fabs(offIdeal) + pointToTarget + turnValue;
-        const float best = load<float>(bestValue);
+        const float best = bestValue;
         if (!(best > viaMate) && !(best > viaTarget)) return;
-        store<int32_t>(bestTurn, turn);
-        store<float>(bestValue, viaTarget);
+        bestTurn = turn;
+        bestValue = viaTarget;
     }
     store<uint8_t>(entry + kEntryPlayer, static_cast<uint8_t>(load<int8_t>(mate + kSlot)));
     store<float>(entry + kEntryX, targetX);

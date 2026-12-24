@@ -78,11 +78,9 @@ int32_t free_lane(uint32_t player) {
 
 // player_receiver_lead_point(passer, receiver, out x, out z): the lead point of a pass from player `passer` to
 // player `receiver` (indices into MatchContext::player); see the top of the file.
-void receiver_lead_point(uint32_t passerIndex, uint32_t receiverIndex, uint32_t outX, uint32_t outZ,
+void receiver_lead_point(uint32_t passerIndex, uint32_t receiverIndex, uint32_t& outX, uint32_t& outZ,
                          ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 84;  // six registers, fr12..fr15, pr and ten words of locals
-    const GuestFrame frame(kFrameBytes);
-    constexpr uint32_t kLocalLeadX = 0, kLocalLeadZ = 4, kLocalHitX = 8, kLocalHitZ = 12, kLocalLineX = 20;
+    float leadX = 0.0f, leadZ = 0.0f;
     const MatchContext match(context);
 
     const uint32_t passer = match.player(static_cast<int32_t>(passerIndex));
@@ -181,10 +179,8 @@ void receiver_lead_point(uint32_t passerIndex, uint32_t receiverIndex, uint32_t 
                 load<int8_t>(team + (load<float>(receiver + kPlayerZ) > 0.0f ? kTeamZoneUpper : kTeamZoneLower));
             const float laneX = load<float>(team + kTeamZoneZ + 12) * kLaneDepth;
             const float laneZ = load<float>(team + kTeamZoneZ + 4 * static_cast<uint32_t>(zone)) * kZoneWidth;
-            store<float>(frame[28], laneX);
-            store<float>(frame[24], laneZ);
             dz = laneZ - aimZ;
-            dx = load<float>(frame[28]) - aimX;
+            dx = laneX - aimX;
         }
         heading = static_cast<uint16_t>(static_cast<uint32_t>(call::math_atan2_fixed(dx, dz)));
     }
@@ -192,7 +188,6 @@ void receiver_lead_point(uint32_t passerIndex, uint32_t receiverIndex, uint32_t 
     // While the receiver is marked into a tight spot, turn towards its aim heading and keep the run short.
     if (load<int8_t>(team + kTeamFlag192) == 1 && (load<uint32_t>(receiverState + kStateRequest) & 0xC) != 0) {
         const uint32_t matchState = match.state();
-        store<uint32_t>(frame[16], matchState);
         const uint32_t namedPlayer = match.player(load<int32_t>(matchState + kMatchStatePlayer));
         const uint32_t named = load<uint32_t>(namedPlayer + kPlayerState);
         if (load<uint32_t>(matchState + kMatchStateFlag216) == 1 ||
@@ -212,22 +207,22 @@ void receiver_lead_point(uint32_t passerIndex, uint32_t receiverIndex, uint32_t 
         load<uint32_t>(matchState + kMatchStateOther) != receiver_slot() &&
         side_code(team, load<float>(passer + kPlayerX) > load<float>(receiver + kPlayerX)) == kSpecialSideCode) {
         const float lineX = load<float>(team + kTeamLineX);
-        store<float>(frame[kLocalLineX], lineX);
-        call::math_polar_offset16(heading, frame[kLocalLeadX], frame[kLocalLeadZ], aimX, aimZ, reach);
+        call::math_polar_offset16(heading, leadX, leadZ, aimX, aimZ, reach);
+        float hitX = 0.0f, hitZ = 0.0f;
         const int32_t hit =
-            call::math_segment_intersection(frame[kLocalHitX], frame[kLocalHitZ], lineX, kHalfWidth, lineX, -kHalfWidth,
+            call::math_segment_intersection(hitX, hitZ, lineX, kHalfWidth, lineX, -kHalfWidth,
                                load<float>(receiver + kPlayerX), load<float>(receiver + kPlayerZ),
-                               load<float>(frame[kLocalLeadX]), load<float>(frame[kLocalLeadZ]));
+                               leadX, leadZ);
         if (hit == 1) {
-            const float toLine = planar_distance(load<float>(receiver + kPlayerX) - load<float>(frame[kLocalHitX]),
-                                                 load<float>(receiver + kPlayerZ) - load<float>(frame[kLocalHitZ]));
+            const float toLine = planar_distance(load<float>(receiver + kPlayerX) - hitX,
+                                                 load<float>(receiver + kPlayerZ) - hitZ);
             if (toLine > bonus && reach > toLine) reach = toLine;
         }
     }
 
-    call::player_polar_point_extended(passer, heading, frame[kLocalLeadX], frame[kLocalLeadZ], aimX, aimZ, reach);
-    store<uint32_t>(outX, load<uint32_t>(frame[kLocalLeadX]));
-    store<uint32_t>(outZ, load<uint32_t>(frame[kLocalLeadZ]));
+    call::player_polar_point_extended(passer, heading, leadX, leadZ, aimX, aimZ, reach);
+    outX = float_bits(leadX);
+    outZ = float_bits(leadZ);
 }
 
 }  // namespace vs2::game::player

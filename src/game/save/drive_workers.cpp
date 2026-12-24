@@ -62,7 +62,6 @@ constexpr int32_t kErrorWriteFailed = -192;
 constexpr int32_t kErrorFailed = -65536;
 
 constexpr uint32_t kMediaInfoFrameBytes = 48;      // r8..r14, the return address and 16 bytes of locals
-constexpr uint32_t kReadFrameBytes = 44;           // r8..r14, the return address and three locals
 constexpr uint32_t kWriteFrameBytes = 64;          // r8..r14, the return address and eight locals
 
 void yield() { call::task_yield_thunk(); }
@@ -149,10 +148,7 @@ int32_t read_media_info(uint32_t slot, uint32_t header) {
 // header's phase count, so many bytes each). A phase the card asks to send again is requested again. Returns 0,
 // -208 when the card went away, -65536 on a file error or -255 when the card cannot be used.
 int32_t read_blocks(uint32_t slot, uint32_t firstBlock, uint32_t buffer) {
-    GuestFrame frame(kReadFrameBytes);
-    const uint32_t blockWord = frame[8], phasesDoneWord = frame[0], answerWord = frame[4];
-    store<uint32_t>(blockWord, firstBlock);
-    store<uint32_t>(phasesDoneWord, buffer);
+    uint32_t phasesDoneWord = buffer;
     const DriveRecord drive(kDriveRecords + multiply_32(slot, kDriveRecordBytes));
     if (static_cast<uint32_t>(call::io_port_can_start(slot)) == 0) {
         yield();
@@ -160,29 +156,29 @@ int32_t read_blocks(uint32_t slot, uint32_t firstBlock, uint32_t buffer) {
     }
     const uint32_t unit = slot_unit(slot);
     call::maple_get_port_entry(unit);
-    uint32_t destination = load<uint32_t>(phasesDoneWord);
-    store<uint32_t>(phasesDoneWord, 0);   // the buffer word now counts the phases read
+    uint32_t destination = phasesDoneWord;
+    phasesDoneWord = 0;   // the buffer word now counts the phases read
     uint32_t phase = 0;
 
     for (;;) {
         const int32_t phases = load<int32_t>(drive.header() + kHeaderReadPhases);
-        if (load<int32_t>(phasesDoneWord) >= phases) return kOk;
+        if (static_cast<int32_t>(phasesDoneWord) >= phases) return kOk;
         loop_back_edge(0x0C03EFA0);
         uint32_t data = 0;
         for (;;) {
             loop_back_edge(0x0C03EF7C);
             if (card_removed(unit)) return kErrorRemoved;
             const int32_t request = static_cast<int32_t>(
-                call::maple_block_read_and_poll(unit, kStorageFunction, kPartition, phase, load<uint32_t>(blockWord)));
+                call::maple_block_read_and_poll(unit, kStorageFunction, kPartition, phase, firstBlock));
             if (request < 0) {
                 yield();
                 continue;
             }
             await_answer(0x0C03EFA6, unit, request);
-            store<uint32_t>(answerWord, call::maple_get_port_entry(unit));
+            const uint32_t answerWord = call::maple_get_port_entry(unit);
             if (card_removed(unit)) return kErrorRemoved;
-            const uint32_t code = load<uint8_t>(load<uint32_t>(answerWord) + kAnswerCode);
-            data = load<uint32_t>(load<uint32_t>(answerWord) + kAnswerFrame);
+            const uint32_t code = load<uint8_t>(answerWord + kAnswerCode);
+            data = load<uint32_t>(answerWord + kAnswerFrame);
             if (code == kData) break;
             if (code == kFileError) return kErrorFailed;
             if (code != kSendAgain) return kErrorNoDrive;
@@ -192,7 +188,7 @@ int32_t read_blocks(uint32_t slot, uint32_t firstBlock, uint32_t buffer) {
                   load<uint32_t>(drive.header() + kHeaderReadPhaseBytes));
         ++phase;
         destination += load<uint32_t>(drive.header() + kHeaderReadPhaseBytes);
-        store<uint32_t>(phasesDoneWord, load<uint32_t>(phasesDoneWord) + 1);
+        phasesDoneWord = phasesDoneWord + 1;
     }
 }
 

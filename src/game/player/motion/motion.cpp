@@ -212,7 +212,7 @@ void player_set_speed(uint32_t player, uint32_t mode, uint32_t index, ContextPoi
 // A fixed ground-plane point for a record given by pointer: x = 5 * b + b * n, z = -34, where b is a float of the
 // player's team (+0x4C, or +0x48 while the context's +0x34 record has its word +0x54 set) and n the record's signed
 // byte at +0x0D.
-void player_ground_pos(uint32_t recordAddress, uint32_t outX, uint32_t outZ, ContextPointer context) {
+void player_ground_pos(uint32_t recordAddress, float& outX, float& outZ, ContextPointer context) {
     constexpr uint32_t kRecordTeamByte = 0x0E, kRecordCount = 0x0D;
     constexpr uint32_t kContextRecord = 0x34, kContextRecordGate = 0x54;
     constexpr uint32_t kTeamFloatA = 0x4C, kTeamFloatB = 0x48;
@@ -223,8 +223,8 @@ void player_ground_pos(uint32_t recordAddress, uint32_t outX, uint32_t outZ, Con
     const uint32_t gated = load<uint32_t>(load<uint32_t>(context.address + kContextRecord) + kContextRecordGate);
     const float base = load<float>(team + (gated == 0 ? kTeamFloatA : kTeamFloatB));
     const float count = static_cast<float>(load<int8_t>(record + kRecordCount));
-    store<float>(outX, kMultiple * base + base * count);
-    store<float>(outZ, kDepth);
+    outX = kMultiple * base + base * count;
+    outZ = kDepth;
 }
 
 // Advances the animation frame (+0x4A0) by its increment (+0x4A8) towards the end value (+0x4A4) unless the flag word

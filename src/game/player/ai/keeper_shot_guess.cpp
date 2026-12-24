@@ -117,7 +117,7 @@ int32_t random_third() {
 void read_event(ContextPointer context, uint32_t state, int32_t sequence) {
     store<int32_t>(state + kStateEvent, sequence);
     call::match_event_get_xyz(load<uint32_t>(context.address + kContextWorld), load<uint32_t>(state + kStateEvent),
-                              state + kStateTargetX, state + kStateTargetY, state + kStateTargetZ);
+                              guest_ref<float>(state + kStateTargetX), guest_ref<float>(state + kStateTargetY), guest_ref<float>(state + kStateTargetZ));
 }
 
 // The row of the guess: random, but with three or more shots counted the most frequent side (the integer share of
@@ -249,7 +249,7 @@ void decide(uint32_t state, uint32_t subject, uint32_t player, uint32_t cell, Co
                     load<float>(state + kStateTargetX), load<float>(state + kStateTargetZ));
     call::ai_store_speed_level(state);
     const uint32_t aheadX = frame[8], aheadZ = frame[12];
-    call::math_offset_point_by_angle(state, aheadX, aheadZ, load<float>(subject + kSubjectX),
+    call::math_offset_point_by_angle(state, guest_ref<float>(aheadX), guest_ref<float>(aheadZ), load<float>(subject + kSubjectX),
                     load<float>(subject + kSubjectZ), kAheadDistance);
     const float dx = load<float>(aheadX) - load<float>(state + kStateTargetX);
     const float dz = load<float>(aheadZ) - load<float>(state + kStateTargetZ);

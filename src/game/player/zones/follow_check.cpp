@@ -20,31 +20,29 @@ int32_t ai_follow_needs_retarget(uint32_t record, ContextPointer context) {
     constexpr uint32_t kPlayerSideA = 14, kPlayerSideB = 15, kPlayerTeam = 12;
     constexpr uint32_t kWorldTeamWord = 14504, kStateClock = 96;
     constexpr int32_t kClockLimit = 540, kTurnLimit = 5461;
-    constexpr uint32_t kFrameBytes = 28;  // three saved registers, the return address and 12 bytes of locals
-    constexpr uint32_t kOutFirst = 0, kOutSecond = 4, kSavedRecord = 8;
     const float kFar = float_from_bits(0x40E00000);   // 7
     const float kNear = float_from_bits(0x40400000);  // 3
-    const GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[kSavedRecord], record);
     const uint32_t player = load<uint32_t>(record);
     const float x = load<float>(player + kPlayerX), z = load<float>(player + kPlayerZ);
+    int32_t outFirst = 0;
     float nearest = call::team_nearest_outfield_in_half(static_cast<uint32_t>(load<int8_t>(player + kPlayerSideA)),
-                                     frame[kOutFirst], x, z);
+                                     outFirst, x, z);
+    int32_t outSecond = 0;
     const float second =
         call::team_nearest_outfield_in_half(static_cast<uint32_t>(load<int8_t>(player + kPlayerSideB)),
-                                            frame[kOutSecond],
+                                            outSecond,
                          load<float>(player + kPlayerX), load<float>(player + kPlayerZ));
     if (nearest > second) {
-        store<uint32_t>(frame[kOutFirst], load<uint32_t>(frame[kOutSecond]));
+        outFirst = static_cast<int32_t>( static_cast<uint32_t>(outSecond));
         nearest = second;
     }
     if (nearest > kFar) return 1;
     if (nearest > kNear) {
-        const uint32_t other = load<uint32_t>(context.address + kCtxPlayers + 4 * load<uint32_t>(frame[kOutFirst]));
+        const uint32_t other = load<uint32_t>(context.address + kCtxPlayers + 4 * static_cast<uint32_t>(outFirst));
         const float dx = load<float>(other + kPlayerX) - load<float>(player + kPlayerX);
         const float dz = load<float>(other + kPlayerZ) - load<float>(player + kPlayerZ);
         const int32_t angle = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
-        const int32_t heading = load<int16_t>(load<uint32_t>(frame[kSavedRecord]) + kRecordHeading);
+        const int32_t heading = load<int16_t>(record + kRecordHeading);
         const int32_t turn = static_cast<int16_t>(angle - heading);
         if (static_cast<uint16_t>(turn >= 0 ? turn : -turn) > kTurnLimit) return 1;
     }

@@ -272,9 +272,8 @@ void scene_0_opening(ContextPointer context) {
     constexpr int32_t kAreaWidth = 80, kAreaHeight = 60, kOffsetB = 4;
     constexpr uint32_t kAttractCount = 0x0C25B758;
     constexpr int32_t kNextFrames = 130;
-    GuestFrame frame(24);    // r13, pr and 16 bytes of locals: flag at +0, engine word at +4, pair at +8/+12
-    const uint32_t flag = frame[0];
-    store<uint32_t>(flag, 0);
+    int8_t first = 0, second = 0;
+    const uint32_t flag = 0;
     if (step_card_flow()) return;
 
     call::match_reset_vars(0);
@@ -292,9 +291,9 @@ void scene_0_opening(ContextPointer context) {
             break;
         }
         case 119:
-            call::rand_pick_team_pair(frame[8], frame[12]);
-            call::match_set_slot_value(0, static_cast<int32_t>(load<int8_t>(frame[8])));
-            call::match_set_slot_value(1, static_cast<int32_t>(load<int8_t>(frame[12])));
+            call::rand_pick_team_pair(first, second);
+            call::match_set_slot_value(0, static_cast<int32_t>(first));
+            call::match_set_slot_value(1, static_cast<int32_t>(second));
             call::match_update_slot_roles(0);
             call::match_update_slot_roles(1);
             break;
@@ -320,7 +319,7 @@ void scene_0_opening(ContextPointer context) {
         }
         default: break;
     }
-    if (load<uint32_t>(flag) == 1) return;
+    if (flag == 1) return;
     const uint32_t frames = scene_state(context).address() + SceneState::kFrames;
     const int32_t left = load<int32_t>(frames);
     store<int32_t>(frames, static_cast<int32_t>(static_cast<uint32_t>(left) - 1));
@@ -418,9 +417,8 @@ void scene_6_title(ContextPointer context) {
 // see, so it stays 0; it is read back from the frame all the same.
 void scene_8_lineup(ContextPointer context) {
     constexpr uint32_t kLayer = 5, kGroupFirst = 23, kGroupAgain = 14;
-    GuestFrame frame(16);    // pr and 12 bytes of locals: the flag at +0, the pair at +4 and +8
-    const uint32_t flag = frame[0];
-    store<uint32_t>(flag, 0);
+    int8_t first = 0, second = 0;
+    const uint32_t flag = 0;
     call::match_scene_step_hook_noop();
     switch (scene_state(context).frames()) {
         case 16: {
@@ -430,9 +428,9 @@ void scene_8_lineup(ContextPointer context) {
             break;
         }
         case 15:
-            call::rand_pick_team_pair(frame[4], frame[8]);
-            call::match_set_slot_value(0, static_cast<int32_t>(load<int8_t>(frame[4])));
-            call::match_set_slot_value(1, static_cast<int32_t>(load<int8_t>(frame[8])));
+            call::rand_pick_team_pair(first, second);
+            call::match_set_slot_value(0, static_cast<int32_t>(first));
+            call::match_set_slot_value(1, static_cast<int32_t>(second));
             if (load<uint32_t>(kResultsBuilt) == 0) {
                 call::sprite_layer_set_handler(kLayer, 2);
                 call::asset_slot_update(kGroupFirst);
@@ -442,11 +440,11 @@ void scene_8_lineup(ContextPointer context) {
             }
             break;
         case 14:
-            if (load<uint32_t>(flag) == 0) call::match_update_slot_roles(0);
+            if (flag == 0) call::match_update_slot_roles(0);
             break;
         default: break;
     }
-    if (load<uint32_t>(flag) == 1) return;
+    if (flag == 1) return;
     const uint32_t frames = scene_state(context).address() + SceneState::kFrames;
     const int32_t left = load<int32_t>(frames);
     store<int32_t>(frames, static_cast<int32_t>(static_cast<uint32_t>(left) - 1));

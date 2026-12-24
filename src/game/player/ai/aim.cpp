@@ -90,7 +90,7 @@ int32_t clamp_aim_offset(uint32_t player, ContextPointer context) {
 // bits 2..4 in the team record's word at +0xB4. It then rolls a random 0..100 (low byte) and succeeds when that
 // exceeds 20 - 5 * the byte at `progress`. On success writes 4 (team byte +0xB2 is 3) or 3 (it is 1 or 2) to `out` and
 // returns 1; every other case returns 0.
-int32_t roll_action(uint32_t progress, uint32_t player, uint32_t out, ContextPointer context) {
+int32_t roll_action(uint32_t progress, uint32_t player, uint8_t& out, ContextPointer context) {
     constexpr float kScale = 100.0f;
     const uint32_t team = load<uint32_t>(player + kTeamPointer);
     if (load<uint8_t>(load<uint32_t>(context.address + 4) + 14680) == 0) return 0;
@@ -100,9 +100,9 @@ int32_t roll_action(uint32_t progress, uint32_t player, uint32_t out, ContextPoi
     const int32_t roll = static_cast<int32_t>(op_ftrc(random * kScale) & 0xFF);
     if (!(roll > threshold)) return 0;
     switch (load<int8_t>(team + 178)) {
-        case 3: store<uint8_t>(out, 4); return 1;
+        case 3: (out = 4); return 1;
         case 2:
-        case 1: store<uint8_t>(out, 3); return 1;
+        case 1: (out = 3); return 1;
         default: return 0;
     }
 }

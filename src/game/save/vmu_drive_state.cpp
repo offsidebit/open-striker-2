@@ -27,12 +27,12 @@ DriveRecord drive_record(uint32_t drive) {
 }
 
 // Counts one progress step and reports it to the slot's hook (the slot record's address kept in `recordWord`).
-void report_step(uint32_t drive_index, const DriveRecord& drive, uint32_t recordWord) {
-    store<uint32_t>(recordWord, kSlotRecords + (drive_index << kSlotRecordShift));
+void report_step(uint32_t drive_index, const DriveRecord& drive, uint32_t& recordWord) {
+    recordWord = kSlotRecords + (drive_index << kSlotRecordShift);
     const uint32_t done = drive.steps_done();
     const uint32_t total = drive.steps_total();
     drive.set_steps_done(done + 1);
-    call::vmu_invoke_slot_hook(drive_index, load<uint32_t>(load<uint32_t>(recordWord) + kSlotWordB), done,
+    call::vmu_invoke_slot_hook(drive_index, load<uint32_t>(recordWord + kSlotWordB), done,
                         total);
 }
 
@@ -58,14 +58,14 @@ int32_t vmu_reset_drive_state(uint32_t drive_index) {
 // 15, 33, 65 or 122 for kinds 0..3, -125 for any other.
 int32_t vmu_identify_card(uint32_t drive_index) {
     constexpr uint32_t kBlockZeroBuffer = 0x0C1BAA74;
-    GuestFrame frame(20);  // three saved registers, pr and the hook record address
     const DriveRecord drive = drive_record(drive_index);
     const int32_t headerOffset = static_cast<int16_t>(multiply_s16(kDriveHeaderBytes, drive_index));
     drive.set_header(kDriveHeaders + static_cast<uint32_t>(headerOffset));
     drive.set_steps_done(1);
     const int32_t kindOffset = static_cast<int16_t>(drive.kind() * kKindEntryBytes);
     drive.set_steps_total(load<uint32_t>(kKindTable + kKindProbeSteps + static_cast<uint32_t>(kindOffset)));
-    report_step(drive_index, drive, frame[0]);
+    uint32_t recordWord = 0;
+    report_step(drive_index, drive, recordWord);
     if (call::vmu_entry_get_media_info(drive_index, drive.header()) < 0) {
         drive.set_state_byte(9, 0);
         drive.set_mounted(0);
@@ -94,12 +94,12 @@ int32_t vmu_identify_card(uint32_t drive_index) {
 int32_t vmu_mount_alternate(uint32_t drive_index) {
     const DriveRecord drive = drive_record(drive_index);
     {
-        GuestFrame frame(16);  // two saved registers, pr and the hook record address
         if (drive.enabled() == 0) return kErrorNoDrive;
         drive.set_steps_done(1);
         const int32_t kindOffset = static_cast<int16_t>(drive.kind() * kKindEntryBytes);
         drive.set_steps_total(load<uint32_t>(kKindTable + kKindMountSteps + static_cast<uint32_t>(kindOffset)));
-        report_step(drive_index, drive, frame[0]);
+        uint32_t recordWord = 0;
+        report_step(drive_index, drive, recordWord);
     }
     return call::vmu_read_drive_blocks_dispatch.tail(drive_index);
 }

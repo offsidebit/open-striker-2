@@ -235,37 +235,33 @@ int32_t tex_bank_free_block(uint32_t bank_index, uint32_t block_address) {
 int32_t tex_free_block(uint32_t address) {
     constexpr uint32_t kBankDistance = 0x0C18AE10;  // distance between the mirrored addresses of the two banks
     constexpr int32_t kNotFound = 7;
-    constexpr uint32_t kFrameBytes = 20;  // two saved registers, pr and two bank-index locals
-    GuestFrame frame(kFrameBytes);
-    const uint32_t bank = frame[0], twin_bank = frame[4];  // written by tex_find_bank_block (16-bit)
+    int16_t bank = 0;
     const uint32_t found = call::tex_find_bank_block(address, bank);
     if (found == 0) return kNotFound;
     const Block block(found);
     if ((block.flags() & kBlockPaired) == 0) {
-        return call::tex_bank_free_block(static_cast<int32_t>(load<int16_t>(bank)), found);
+        return call::tex_bank_free_block(static_cast<int32_t>(bank), found);
     }
     const uint32_t distance = load<uint32_t>(kBankDistance);
-    const uint32_t twin_address = load<int16_t>(bank) == 0 ? distance + address : address - distance;
-    const uint32_t twin = call::tex_find_bank_block(twin_address, twin_bank);
+    const uint32_t twin_address = bank == 0 ? distance + address : address - distance;
+    int16_t twinBank = 0;
+    const uint32_t twin = call::tex_find_bank_block(twin_address, twinBank);
     if (twin == 0) {
-        call::tex_bank_free_block(static_cast<int32_t>(load<int16_t>(bank)), found);
+        call::tex_bank_free_block(static_cast<int32_t>(bank), found);
         return 0;
     }
     if (Block(twin).flags() & kBlockAllocated) {
         block.set_flags(block.flags() & static_cast<uint16_t>(~kBlockAllocated));
         return 0;
     }
-    call::tex_bank_free_block(static_cast<int32_t>(load<int16_t>(bank)), found);
-    return call::tex_bank_free_block(static_cast<int32_t>(load<int16_t>(twin_bank)), twin);
+    call::tex_bank_free_block(static_cast<int32_t>(bank), found);
+    return call::tex_bank_free_block(static_cast<int32_t>(twinBank), twin);
 }
 
 // Sorts the block list `head`/`tail` (pointers to its head and tail words) by block start, lowest first: a
 // selection sort that moves the highest block of the still unsorted front part after its last node, pass by pass.
 // The pass counter lives in the frame, as in the original.
 void tex_block_list_sort(uint32_t head, uint32_t tail) {
-    constexpr uint32_t kFrameBytes = 36;  // seven saved registers, pr and the pass counter
-    GuestFrame frame(kFrameBytes);
-    const uint32_t pass = frame[0];
     if (load<uint32_t>(head) == 0) return;
     uint32_t highest = load<uint32_t>(head);
     int32_t count = 0;
@@ -279,7 +275,7 @@ void tex_block_list_sort(uint32_t head, uint32_t tail) {
     }
     const int32_t passes = count - 2;
     int32_t unsorted = passes;
-    store<int32_t>(pass, 0);
+    int32_t pass = 0;
     if (passes <= 0) return;
     do {
         uint32_t node = load<uint32_t>(head), highest_here = node;
@@ -295,8 +291,8 @@ void tex_block_list_sort(uint32_t head, uint32_t tail) {
             call::util_list_insert_after(tail, highest_here, node);
         }
         --unsorted;
-        store<int32_t>(pass, load<int32_t>(pass) + 1);
-    } while (load<int32_t>(pass) < passes);
+        pass = pass + 1;
+    } while (pass < passes);
 }
 
 // Empties both banks: releases every block record of their free and allocated lists, clears the whole block

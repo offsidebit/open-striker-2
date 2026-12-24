@@ -38,8 +38,6 @@ constexpr uint32_t kPositionX = 1136, kPositionZ = 1144;
 
 // Returns 1 when the option exists, 0 otherwise (`ai` is the AI record, `player` its player record).
 int32_t player_wide_mate_option(uint32_t ai, uint32_t player, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 64;  // three registers, fr12..fr15, pr, MACL and seven local words
-    constexpr uint32_t kLocalX = 0, kLocalZ = 4, kLocalInArc = 8, kLocalEntry = 12;
     const float kArc = -22.5f;
     const float kMaxExtraDistance = 6.0f;
     const float kPlayerMaxWidth = 27.0f, kMateMinWidth = 26.0f;
@@ -47,30 +45,29 @@ int32_t player_wide_mate_option(uint32_t ai, uint32_t player, ContextPointer con
 
     // The original saves MACL around its own multiply (whose product its callees see) and its calls.
     const SavedMacl savedMacl;
-    const GuestFrame frame(kFrameBytes);
     const MatchContext ctx(context);
     const uint32_t entry = ai + multiply_u16(kEntrySize, load<uint8_t>(ai + kEntryIndex));
-    store<uint32_t>(frame[kLocalEntry], entry);
     const uint32_t action = load<uint32_t>(ai + kAction);
 
     const uint32_t team = ctx.team(load<int8_t>(player + kTeamIndex));
-    store<uint32_t>(frame[kLocalInArc],
+    const uint32_t inArc = 
                     static_cast<uint32_t>(call::player_angle_inside_arc(team, load<uint32_t>(ai + kHeading),
-                                                            load<float>(player + kPositionZ), kArc)));
-    call::math_polar_offset16(load<uint32_t>(ai + kOffsetAngle), frame[kLocalX], frame[kLocalZ],
+                                                            load<float>(player + kPositionZ), kArc));
+    float x = 0.0f, z = 0.0f;
+    call::math_polar_offset16(load<uint32_t>(ai + kOffsetAngle), x, z,
                     load<float>(player + kPositionX), load<float>(player + kPositionZ),
                     load<float>(ai + kOffsetRadius));
     const int32_t nearest = call::team_find_nearest_excl1(static_cast<int32_t>(load<int8_t>(player + kTeamIndex)),
                                                static_cast<int32_t>(load<int8_t>(player + kSlot)), 1,
-                                               load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]));
+                                               x, z);
 
     if (static_cast<int8_t>(nearest) == kNoPlayer) return 0;
-    if (load<uint32_t>(frame[kLocalInArc]) == 0) return 0;
-    if (load<int8_t>(load<uint32_t>(frame[kLocalEntry]) + kEntryBusy) != 0) return 0;
+    if (inArc == 0) return 0;
+    if (load<int8_t>(entry + kEntryBusy) != 0) return 0;
     if (action == kExcludedActionA || action == kExcludedActionB) return 0;
 
     const uint32_t mate = ctx.player(static_cast<int8_t>(nearest));
-    const float pointX = load<float>(frame[kLocalX]), pointZ = load<float>(frame[kLocalZ]);
+    const float pointX = x, pointZ = z;
     const float mateDistance =
         planar_distance(load<float>(mate + kPositionX) - pointX, load<float>(mate + kPositionZ) - pointZ);
     const float ownDistance =

@@ -141,13 +141,9 @@ void player_step_cover_correction(uint32_t ai, uint32_t outX, uint32_t outZ, Con
     constexpr float kBallZoneX = 33.37f;   // 0x42057AE1
     constexpr float kGoalLineX = 41.5f;
     constexpr float kPullScale = 4.0f;
-    constexpr uint32_t kFrameBytes = 72;   // r8-r13, fr12-fr15, pr and 28 bytes of locals
 
     const MatchContext ctx(context);
-    const GuestFrame frame(kFrameBytes);
-    const uint32_t hitX = frame[4], hitZ = frame[8];
-    store<uint32_t>(frame[12], outX);
-    store<uint32_t>(frame[24], outZ);
+    float hitX = 0.0f, hitZ = 0.0f;
     const auto mode = [](uint32_t record, bool beyond) {
         return load<int8_t>(record + (beyond ? kTeamModeBeyond : kTeamModeWithin));
     };
@@ -156,7 +152,6 @@ void player_step_cover_correction(uint32_t ai, uint32_t outX, uint32_t outZ, Con
     const uint32_t player = load<uint32_t>(ai);
     if (load<int32_t>(ctx.team(load<int8_t>(team + kTeamOtherIndex)) + kTeamBlocked) == 1) return;
     const uint32_t state = ctx.state();
-    store<uint32_t>(frame[0], state);
     if (load<int32_t>(state + kStateControlledTeam) == load<int8_t>(ai + kAiTeamIndex)) return;
     if (load<uint32_t>(state + kStateHold) != 0) return;  // any non-zero word skips the correction
     if (call::player_kind_flag_test(static_cast<int32_t>(load<int8_t>(team + kTeamKind)), kKindFlags) == 0) {
@@ -172,7 +167,6 @@ void player_step_cover_correction(uint32_t ai, uint32_t outX, uint32_t outZ, Con
     const uint32_t owner = ctx.player(load<int32_t>(state + kStateOwner));
     const uint32_t marker = ctx.player(load<int32_t>(otherTeam + kTeamMarker));
     const uint32_t markerAi = load<uint32_t>(marker + kPlayerAi);
-    store<uint32_t>(frame[0], markerAi);
     float stepX = load<float>(outX);
     call::player_ai_pick_target_point(owner);
     const int32_t markerCell = call::player_probe_cell(team, kProbeSlot, load<float>(markerAi + kAiTargetX),
@@ -189,7 +183,6 @@ void player_step_cover_correction(uint32_t ai, uint32_t outX, uint32_t outZ, Con
         }
         const uint32_t world = ctx.world();
         const float pull = std::fabs(load<float>(world + kWorldBallZ)) / kHalfWidth * kPullScale;
-        store<uint32_t>(frame[16], world);
         const float ballZ = load<float>(world + kWorldBallZ);
         const int8_t ballSlot = load<int8_t>(team + (ballZ > 0.0f ? kTeamSlotAbove : kTeamSlotBelow));
         const bool playerAbove = load<float>(player + kPlayerZ) > ballZ;
@@ -204,19 +197,17 @@ void player_step_cover_correction(uint32_t ai, uint32_t outX, uint32_t outZ, Con
     if (load<int32_t>(team + kTeamCoverA) == number || load<int32_t>(team + kTeamCoverB) == number) {
         const float lineLimit =
             load<float>(team + (mode(team, ball_beyond()) == kModeLine ? kTeamLineFar : kTeamLineNear));
-        store<float>(frame[20], lineLimit);
         if (chaser == kNoPlayer) {
             // Nobody chases: the line starts at this player's own target point.
             call::player_ai_pick_target_point(player);
             lineX = load<float>(ai + kAiTargetX);
             lineZ = load<float>(ai + kAiTargetZ);
-            if (mode(team, lineX > load<float>(frame[20])) == kModeLine) {
+            if (mode(team, lineX > lineLimit) == kModeLine) {
                 stepX = 0.5f * load<float>(team + kTeamSideScale) + lineX;
             }
         } else {
             // The line starts at the opponent nearest to the team's point, or at its target point.
             const uint32_t keeper = ctx.player(load<int32_t>(team + kTeamCoverB));
-            store<uint32_t>(frame[0], keeper);
             const int32_t nearest =
                 call::team_find_nearest_member(static_cast<int32_t>(load<int8_t>(otherTeam)), 1,
                                    load<float>(team + kTeamPointX), load<float>(team + kTeamPointZ));
@@ -276,8 +267,8 @@ void player_step_cover_correction(uint32_t ai, uint32_t outX, uint32_t outZ, Con
                                      load<float>(team + kTeamPointZ), stepX, kHalfWidth, stepX, -kHalfWidth);
     }
     if (crossed != 1) return;
-    store<uint32_t>(load<uint32_t>(frame[12]), load<uint32_t>(hitX));
-    store<uint32_t>(load<uint32_t>(frame[24]), load<uint32_t>(hitZ));
+    store<uint32_t>(outX, float_bits(hitX));
+    store<uint32_t>(outZ, float_bits(hitZ));
 }
 
 }  // namespace vs2::game::player

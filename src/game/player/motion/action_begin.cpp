@@ -77,19 +77,17 @@ void place_player_for_action(uint32_t action, uint32_t player, ContextPointer co
     constexpr uint32_t kTeamActiveSlot = 792;  // word
     constexpr uint32_t kCtxAiRecords = 84;  // inline array of AI record pointers, by side
     constexpr uint16_t kSixtyDegrees = 10922, kMinusSixtyDegrees = 54614;
-    constexpr uint32_t kFrameBytes = 28;  // r11..r13, fr15, pr and two local floats
-    constexpr uint32_t kLocalX = 0, kLocalZ = 4;
-    const GuestFrame frame(kFrameBytes);
+    float xKept = 0.0f, zKept = 0.0f;
     const MatchContext ctx(context);
 
     const uint32_t owner = load<uint32_t>(player + kPlayerOwner);
     const auto polar = [&](uint32_t angle, float radius) {
-        call::math_polar_offset16(angle & 0xFFFF, frame[kLocalX], frame[kLocalZ],
+        call::math_polar_offset16(angle & 0xFFFF, xKept, zKept,
                         load<float>(action + kActionCentreX), load<float>(action + kActionCentreZ), radius);
     };
     const auto store_point = [&](uint32_t x, uint32_t z) {
-        store<float>(owner + x, load<float>(frame[kLocalX]));
-        store<float>(owner + z, load<float>(frame[kLocalZ]));
+        store<float>(owner + x, xKept);
+        store<float>(owner + z, zKept);
     };
     const auto apply_hit = [&] {
         call::player_set_step_target(action, player, load<float>(action + kActionCentreX),

@@ -104,9 +104,6 @@ int32_t vmu_write_next_chain_block(uint32_t handle_address, uint32_t source) {
 // closed - also after a failed block. Returns 0 or the error.
 int32_t vmu_write_file(uint32_t drive, uint32_t name, uint32_t data, uint32_t blocks, uint32_t dateSource,
                        uint32_t flags) {
-    GuestFrame frame(32);  // five saved registers, the return address, the handle word and the spilled data address
-    const uint32_t handleWord = frame[0];
-    store<uint32_t>(frame[4], data);
 
     int32_t room = call::vmu_count_free_blocks(drive, 0u);
     const int32_t replaced = call::vmu_slot_next_entry(drive, name);
@@ -114,26 +111,27 @@ int32_t vmu_write_file(uint32_t drive, uint32_t name, uint32_t data, uint32_t bl
     if (room < 0) return room;
     if (static_cast<uint32_t>(room) < blocks) return kErrorNoSpace;
 
+    uint32_t handleWord = 0;
     if ((flags & kVerifiedWrite) != 0) {
-        return call::vmu_write_file_verified(drive, name, load<uint32_t>(frame[4]), blocks, dateSource, flags);
+        return call::vmu_write_file_verified(drive, name, data, blocks, dateSource, flags);
     }
 
     int32_t status = call::vmu_create_file(drive, name, dateSource, handleWord);
     if (status < 0) return status;
-    FileHandle(load<uint32_t>(handleWord)).set_copy_protect(static_cast<uint8_t>(flags));
+    FileHandle(handleWord).set_copy_protect(static_cast<uint8_t>(flags));
     const DriveRecord record = drive_record(drive);
-    uint32_t source = load<uint32_t>(frame[4]);
+    uint32_t source = data;
     record.set_steps_done(1);
     const int32_t kindOffset = static_cast<int16_t>(record.kind() * kKindEntryBytes);
     record.set_steps_total(load<uint32_t>(kKindTable + kKindWriteSteps + static_cast<uint32_t>(kindOffset)) + blocks);
 
     status = 0;
     for (uint32_t written = 0; written < blocks; ++written, source += kBlockBytes) {
-        status = call::vmu_write_next_chain_block(load<uint32_t>(handleWord), source);
+        status = call::vmu_write_next_chain_block(handleWord, source);
         if (status < 0) break;
     }
     if (status >= 0) status = 0;
-    call::vmu_write_dir_entry(load<uint32_t>(handleWord), 0u);
+    call::vmu_write_dir_entry(handleWord, 0u);
     return status;
 }
 

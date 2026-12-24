@@ -120,7 +120,7 @@ constexpr uint32_t kNearTrackOffset = 15, kFarTrackOffset = 20;
 // Squared distance from the subject's position to the track point at `index`, written by match_track_pos into the
 // two words of `out`.
 float track_distance_squared(uint32_t world, uint32_t index, uint32_t out, uint32_t subject) {
-    call::match_track_pos(world, index, out, out + 4);
+    call::match_track_pos(world, index, guest_ref<float>(out), guest_ref<float>(out + 4));
     const float dx = load<float>(out) - load<float>(subject + kPlayerX);
     const float dz = load<float>(out + 4) - load<float>(subject + kPlayerZ);
     return dx * dx + dz * dz;

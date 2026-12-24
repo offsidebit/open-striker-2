@@ -129,13 +129,11 @@ void mode_substate_announce(ContextPointer context) {
 void mode_substate_digit_row(ContextPointer context) {
     constexpr uint32_t kDigitValue = 0x0C2CB0E8;
     constexpr int32_t kFlagSkip = 1, kWaitFrames = 45;
-    GuestFrame frame(12);  // saved register, pr and the flag
-    const uint32_t flag = frame[0];
-    store<uint32_t>(flag, 0);
+    const uint32_t flag = 0;
     call::camera_reset_defaults();
     call::match_scene_step_hook_noop();
     call::hud_draw_state_row(load<uint32_t>(kHudRecordPointer), load<uint32_t>(kDigitValue));
-    if (load<int32_t>(flag) != kFlagSkip) {
+    if (static_cast<int32_t>(flag) != kFlagSkip) {
         call::scene_fade_hook_noop();
         call::hud_meter_select_step(load<uint32_t>(kHudRecordPointer));
     }

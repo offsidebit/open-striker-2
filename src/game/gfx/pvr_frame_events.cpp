@@ -203,10 +203,8 @@ int32_t ta_start_slot_lists() {
     constexpr uint32_t kListHeaderBytes = 32;  // skipped at the start of each queued block
     constexpr uint32_t kSharedHeaderEnabled = 0x0C23AA90, kSharedHeader = 0x0C23AA94, kSharedHeaderLength = 0x0C23AA98;
     constexpr uint32_t kListTypeKeep = 0xF0FFFFFF, kListTypeModifierA = 0x01000000, kListTypeModifierB = 0x03000000;
-    constexpr uint32_t kFrameBytes = 40;  // seven saved registers, pr, the send status and the parity
-    GuestFrame frame(kFrameBytes);
-    const uint32_t status = frame[0], parity_local = frame[4];
-    const auto send = [status](uint32_t source, uint32_t length) {
+    uint32_t status = 0;
+    const auto send = [&](uint32_t source, uint32_t length) {
         return call::ta_dma_send_block(kTaFifo, source, length, kSendBurst, status) != kSendFailed;
     };
     for (uint32_t slot = 0; slot < kSlotCount; ++slot) {
@@ -215,11 +213,11 @@ int32_t ta_start_slot_lists() {
         store<uint32_t>(kListEndPending, 1);
         store<int32_t>(slot_state_address(slot), kFilling);
         store<uint32_t>(kCurrentSlot, slot);
-        store<uint32_t>(parity_local, slot & 1);
+        const uint32_t parity = slot & 1;
         store<uint32_t>(kTimeStart, load<uint32_t>(kTimerCount));
         store<uint32_t>(kSoftReset, kSoftResetTa);
         store<uint32_t>(kSoftReset, 0);
-        const TaBuffers buffers(kSlotLists + load<uint32_t>(parity_local) * kSlotListBytes);
+        const TaBuffers buffers(kSlotLists + parity * kSlotListBytes);
         store<uint32_t>(kTaListBase, buffers.list_base());
         store<uint32_t>(kTaListLimit, buffers.list_limit());
         store<uint32_t>(kTaIspBase, buffers.isp_base());

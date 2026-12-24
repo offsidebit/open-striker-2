@@ -244,7 +244,7 @@ void place_at_event(ContextPointer context, const GuestFrame& frame, uint32_t re
     if (load<int8_t>(record + kRecordLeadSeen) == 0 &&
         load<int16_t>(kSideTimers + 2 * load<int8_t>(player + kPlayerSide)) == 0) {
         const int32_t distance = call::match_queue_a_lead(load<uint32_t>(context.address + kCtxWorld), int32_t{0},
-                                                    frame[kLeadX], frame[kLeadZ]);
+                                                    guest_ref<float>(frame[kLeadX]), guest_ref<float>(frame[kLeadZ]));
         if (distance > 0 && std::fabs(load<float>(frame[kLeadX])) > kHalfLength) {
             call::team_stat_inc_02(int32_t{load<int8_t>(player + kPlayerOtherSide)});
             store<uint8_t>(record + kRecordLeadSeen, 1);
@@ -289,7 +289,7 @@ void step_placed(const GuestFrame& frame, ContextPointer context, uint32_t recor
     } else if (load<int8_t>(record + kRecordDelay) != 0) {
         store<int8_t>(record + kRecordDelay, static_cast<int8_t>(load<int8_t>(record + kRecordDelay) - 1));
     } else if (load<int8_t>(record + kRecordOffsetArmed) != 0) {
-        call::math_offset_point_by_angle(record, frame[kOffsetX], frame[kOffsetZ], load<float>(record + kRecordPointX),
+        call::math_offset_point_by_angle(record, guest_ref<float>(frame[kOffsetX]), guest_ref<float>(frame[kOffsetZ]), load<float>(record + kRecordPointX),
                         load<float>(record + kRecordPointZ), kOffsetDistance);
         call::player_set_target_pos(ai, int32_t{kTargetMode}, load<uint32_t>(ai + kAiHeading),
                         load<float>(frame[kOffsetX]), load<float>(frame[kOffsetZ]));

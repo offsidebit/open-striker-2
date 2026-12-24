@@ -98,7 +98,7 @@ void ai_update_pose(uint32_t ai, uint32_t modeArgument, ContextPointer context) 
     }();
 
     if (lookup) {
-        call::map_cell_lookup_pair(angle, ai + kAiPose, ai + 84);
+        call::map_cell_lookup_pair(angle, guest_ref<uint8_t>(ai + kAiPose), guest_ref<uint32_t>(ai + 84));
     } else {
         store<uint8_t>(ai + kAiPose, 0);
         store<uint32_t>(ai + 84, 0);

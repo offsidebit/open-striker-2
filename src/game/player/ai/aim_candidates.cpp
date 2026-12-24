@@ -44,13 +44,11 @@ uint32_t ai_record(const MatchContext& match, int32_t number) {
 // (along that player's angle), skipping players flagged in their AI record, the named player himself and the two
 // players at +0x50/+0x51. Returns kNoPlayer (-2) when nobody is within 500 units.
 int32_t pick_first_candidate(uint32_t record, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 32;   // r10..r13, fr15, pr and the two floats of the ahead point
 
-    const GuestFrame frame(kFrameBytes);
     const MatchContext match(context);
     const uint32_t team = match.team(load<uint8_t>(record + kRecordTeam));
     const uint32_t named = match.player(static_cast<int32_t>(load<uint32_t>(team + kTeamFirstNamed)));
-    const uint32_t aheadX = frame[0], aheadZ = frame[4];
+    float aheadX = 0.0f, aheadZ = 0.0f;
     call::math_polar_offset16(load<uint32_t>(named + kPlayerAngle), aheadX, aheadZ, load<float>(named + kPlayerX),
                     load<float>(named + kPlayerZ), kAheadDistance);
 
@@ -60,7 +58,7 @@ int32_t pick_first_candidate(uint32_t record, ContextPointer context) {
          number <= static_cast<int32_t>(load<uint32_t>(team + kTeamLastPlayer)); ++number) {
         const uint32_t ai = ai_record(match, number);
         const float distance =
-            planar_distance(load<float>(aheadX) - load<float>(ai + kAiX), load<float>(aheadZ) - load<float>(ai + kAiZ));
+            planar_distance(aheadX - load<float>(ai + kAiX), aheadZ - load<float>(ai + kAiZ));
         if (load<int8_t>(ai + kAiExcluded) == 1) continue;
         if (static_cast<uint32_t>(number) == load<uint32_t>(team + kTeamFirstNamed)) continue;
         if (static_cast<uint32_t>(number) == load<uint8_t>(record + kRecordExcludedA)) continue;

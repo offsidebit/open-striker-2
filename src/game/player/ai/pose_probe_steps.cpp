@@ -49,12 +49,12 @@ void mark_slot(uint32_t player, ContextPointer context) {
 }
 
 // The sine and cosine of `angle` (fsca), each scaled by `scale` in its frame slot.
-void scaled_sin_cos(uint32_t angle, float scale, uint32_t sinSlot, uint32_t cosSlot) {
+void scaled_sin_cos(uint32_t angle, float scale, float& sinSlot, float& cosSlot) {
     const math::SineCosine sc = math::fsca_sin_cos(angle);
-    store<float>(sinSlot, sc.sin);
-    store<float>(cosSlot, sc.cos);
-    store<float>(sinSlot, load<float>(sinSlot) * scale);
-    store<float>(cosSlot, load<float>(cosSlot) * scale);
+    sinSlot = sc.sin;
+    cosSlot = sc.cos;
+    sinSlot = sinSlot * scale;
+    cosSlot = cosSlot * scale;
 }
 
 }  // namespace
@@ -91,8 +91,6 @@ void pose_step_bounded(uint32_t player, ContextPointer context) {
     constexpr float kNegativeZ = 0x1.0deb84p+5f;   // 33.74 (0x4206F5C2)
     constexpr float kPositiveZ = 0x1.0d9998p+5f;   // 33.7 (0x4206CCCC)
     constexpr float kBack = -0x1.999998p-2f;       // -0.4 (0xBECCCCCC)
-    // r13, fr14, fr15, pr and 12 bytes of locals: sine, cosine and the AI record.
-    const GuestFrame frame(28);
     const int16_t pose = load<int16_t>(player + kPlayerPose);
     if (pose == 906 && load<float>(player + kPlayerAnimTime) > 60.0f && load<uint8_t>(kPoseFlagByte) != 2) {
         store<uint8_t>(kPoseFlagByte, 1);
@@ -100,15 +98,16 @@ void pose_step_bounded(uint32_t player, ContextPointer context) {
     }
     if (pose != 33) return;
     const MatchContext ctx(context);
-    store<uint32_t>(frame[8], ai_of(player));
+    const uint32_t ai = ai_of(player);
     float x = load<float>(ctx.team(load<int8_t>(player + kPlayerTeam)) + kTeamDepth) * kDepthScale;
     float z = 0.0f > x ? kNegativeZ : kPositiveZ;
     const int16_t angle = static_cast<int16_t>(
         call::math_atan2_fixed(x - load<float>(player + kPlayerX), z - load<float>(player + kPlayerZ)));
-    scaled_sin_cos(static_cast<uint16_t>(angle), kBack, frame[0], frame[4]);
-    x = x + load<float>(frame[0]);
-    z = z + load<float>(frame[4]);
-    call::player_probe_advance_to_anim_limit(load<uint32_t>(frame[8]) + kAiProbe, player, static_cast<int32_t>(angle),
+    float sinSlot = 0.0f, cosSlot = 0.0f;
+    scaled_sin_cos(static_cast<uint16_t>(angle), kBack, sinSlot, cosSlot);
+    x = x + sinSlot;
+    z = z + cosSlot;
+    call::player_probe_advance_to_anim_limit(ai + kAiProbe, player, static_cast<int32_t>(angle),
               load<float>(player + kPlayerAnimLimit), x, z);
 }
 
@@ -190,8 +189,7 @@ void pose_step_code(uint32_t player, ContextPointer context) {
     constexpr float kTeam0Step = 0x1.999998p-1f;   // 0.8 (0x3F4CCCCC)
     constexpr float kTeam1Step = 0x1.333332p+0f;   // 1.2 (0x3F999999)
     constexpr float kSettledBlend = 0x1.666666p-1f;  // 0.7 (0x3F333333)
-    // r9..r13, fr14, fr15, pr and 12 bytes of locals: two scaled trig values and the partner number.
-    const GuestFrame frame(44);
+    float cosSlot = 0.0f, sinSlot = 0.0f;
     const MatchContext ctx(context);
     const uint32_t ai = ai_of(player);
     const uint32_t focus = ctx.player(load<int32_t>(ctx.state() + kStateFocus));
@@ -200,7 +198,7 @@ void pose_step_code(uint32_t player, ContextPointer context) {
     const uint32_t pose =
         load<uint32_t>(context_word(context, kCtxPoseObjects) + 4 * static_cast<uint32_t>(
                                                                        load<int16_t>(player + kPlayerPose)));
-    store<uint32_t>(frame[8], load<uint32_t>(focusAi + kAiPartner));
+    const uint32_t partner = load<uint32_t>(focusAi + kAiPartner);
     const uint8_t code = load<uint8_t>(context_word(context, kCtxActionRecord) + kActionCode);
     const float time = load<float>(player + kPlayerAnimTime);
     mark_slot(player, context);
@@ -238,7 +236,7 @@ void pose_step_code(uint32_t player, ContextPointer context) {
             call::player_probe_advance_to_anim_limit(probe, player, 0, kLimit, 0.0f, 0.0f);
             return;
         }
-        const float back = static_cast<int32_t>(load<int8_t>(player + kPlayerNumber)) == load<int32_t>(frame[8])
+        const float back = static_cast<int32_t>(load<int8_t>(player + kPlayerNumber)) == static_cast<int32_t>(partner)
                                ? kNearBack
                                : kFarBack;
         if (kLimit > time) store<float>(player + kPlayerBlend, kBlendStep * (time + -60.0f) + 1.0f);
@@ -246,9 +244,9 @@ void pose_step_code(uint32_t player, ContextPointer context) {
             call::math_atan2_fixed(load<float>(focus + kPlayerX) - load<float>(player + kPlayerX),
                           load<float>(focus + kPlayerZ) - load<float>(player + kPlayerZ)));
         // The sine goes to the second slot and the cosine to the first here.
-        scaled_sin_cos(static_cast<uint16_t>(angle), -back, frame[4], frame[0]);
-        const float x = load<float>(focus + kPlayerX) + load<float>(frame[4]);
-        const float z = load<float>(focus + kPlayerZ) + load<float>(frame[0]);
+        scaled_sin_cos(static_cast<uint16_t>(angle), -back, sinSlot, cosSlot);
+        const float x = load<float>(focus + kPlayerX) + sinSlot;
+        const float z = load<float>(focus + kPlayerZ) + cosSlot;
         call::player_probe_advance_to_anim_limit(probe, player, static_cast<int32_t>(angle), kLimit, x, z);
         return;
     }
@@ -261,9 +259,9 @@ void pose_step_code(uint32_t player, ContextPointer context) {
     const int32_t heading = side == 1 ? 36408 : 29127;
     const uint32_t facing = static_cast<uint16_t>(heading);
     if (load<int32_t>(pose) == 552) {
-        scaled_sin_cos(facing, kTurnBack, frame[4], frame[0]);
-        x = x + (-(load<float>(team + kTeamDepth) * kDepthScale) + load<float>(frame[4]));
-        const float back = (load<int8_t>(player + kPlayerTeam) == 0 ? kTeam0Back : kTurnBack) - load<float>(frame[0]);
+        scaled_sin_cos(facing, kTurnBack, sinSlot, cosSlot);
+        x = x + (-(load<float>(team + kTeamDepth) * kDepthScale) + sinSlot);
+        const float back = (load<int8_t>(player + kPlayerTeam) == 0 ? kTeam0Back : kTurnBack) - cosSlot;
         z = z - back;
         call::player_probe_advance_to_anim_limit(probe, player, heading, load<float>(pose + 96), x, z);
         return;

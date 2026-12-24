@@ -61,8 +61,6 @@ uint16_t angle_magnitude(int32_t difference) {
 // position) and the heading of `other`'s team, by the class of `other`'s team type; -1 for class 0, 6 and 7. On the
 // way it refreshes the claim decision byte (+136 of the context's +8 record) unless no slot is claimed.
 int32_t pick_action_code_by_angle(uint32_t player, uint32_t other, ContextPointer context) {
-    // r8..r13, fr15, pr and 16 bytes of locals: the two collision radii at +0 and +4.
-    GuestFrame frame(48);
     const uint32_t ctx = context.address;
     const uint32_t playerTeam = load<uint32_t>(player + Player::kTeamPointer);
     const uint32_t otherTeam = load<uint32_t>(other + Player::kTeamPointer);
@@ -131,8 +129,9 @@ int32_t pick_action_code_by_angle(uint32_t player, uint32_t other, ContextPointe
             if (angle > kSixthTurn && counter_even() && decided()) return 101;
             // Compare the player's reach with the mean of his two collision radii.
             const float reach = load<float>(player + kPlayerReach);
-            call::player_get_collision_radii(player, frame[0], frame[4]);
-            const float meanRadius = (load<float>(frame[0]) + load<float>(frame[4])) / 2.0f;
+            float first = 0.0f, second = 0.0f;
+            call::player_get_collision_radii(player, first, second);
+            const float meanRadius = (first + second) / 2.0f;
             return reach > meanRadius ? 95 : 94;
         }
         default: return kNoCode;

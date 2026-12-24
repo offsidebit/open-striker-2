@@ -86,10 +86,10 @@ uint32_t tex_encode_addr(uint32_t address) {
 
 // Selects the bank by comparing `size` with the threshold (written to *bankOut as a halfword), then returns the
 // block of that bank's list whose size field equals `size`, or 0.
-uint32_t tex_find_bank_block(int32_t size, uint32_t bankOut) {
+uint32_t tex_find_bank_block(int32_t size, int16_t& bankOut) {
     const uint16_t bank = size >= load<int32_t>(kBankSizeThreshold) ? 1 : 0;
-    store<uint16_t>(bankOut, bank);
-    const int16_t selected = load<int16_t>(bankOut);
+    bankOut = static_cast<int16_t>(bank);
+    const int16_t selected = bankOut;
     uint32_t block = load<uint32_t>(kBankLists + kBankListStride * selected);
     while (block != 0) {
         if (load<uint32_t>(block + kBlockSize) == static_cast<uint32_t>(size)) return block;

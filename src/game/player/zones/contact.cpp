@@ -49,13 +49,11 @@ int32_t player_distance_to_target(uint32_t /*unused*/, uint32_t player, ContextP
 // candidate (+780) wins when in range; otherwise the in-range player with the smallest AI float +148 other than those
 // two. Returns the number (+12) of the chosen player.
 int32_t player_find_contact_slot(uint32_t record, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 48;  // six saved registers, pr and 20 bytes of locals
     constexpr uint32_t kFirstIndex = 776, kSecondIndex = 780;
     constexpr uint32_t kListStart = 4, kListEnd = 48;
     constexpr uint32_t kStateByte = 765, kState = 5, kRank = 148, kNumber = 12;
     constexpr uint32_t kNone = 0xFFFFFFFE;
     const MatchContext ctx(context);
-    const GuestFrame frame(kFrameBytes);
     const uint32_t first = ctx.player(static_cast<int32_t>(load<uint32_t>(record + kFirstIndex)));
     bool found = false;
     for (uint32_t entry = record + kListStart; entry < record + kListEnd; entry += 4) {
@@ -67,31 +65,32 @@ int32_t player_find_contact_slot(uint32_t record, ContextPointer context) {
         }
     }
     if (!found) return load<int8_t>(first + kNumber);
-    if (call::player_get_collision_radii(first, frame[0], frame[4]) == 1) return load<int8_t>(first + kNumber);
+    float firstKept = 0.0f, secondKept = 0.0f;
+    if (call::player_get_collision_radii(first, firstKept, secondKept) == 1) return load<int8_t>(first + kNumber);
     const uint32_t second = load<uint32_t>(record + kSecondIndex) == kNone
                                 ? 0
                                 : ctx.player(static_cast<int32_t>(load<uint32_t>(record + kSecondIndex)));
-    if (second != 0 && call::player_get_collision_radii(second, frame[0], frame[4]) != 0) {
+    if (second != 0 && call::player_get_collision_radii(second, firstKept, secondKept) != 0) {
         return load<int8_t>(second + kNumber);
     }
     uint32_t best = first;
-    store<uint32_t>(frame[16], load<uint32_t>(first + Player::kTeamPointer));
-    store<uint32_t>(frame[12], 0);
-    store<uint32_t>(frame[8], second == 0 ? 0u : 1u);
+    uint32_t pointer = load<uint32_t>(first + Player::kTeamPointer);
+    uint32_t keptInRange = 0;
+    const uint32_t local8 = second == 0 ? 0u : 1u;
     for (uint32_t entry = record + kListStart; entry < record + kListEnd; entry += 4) {
         const uint32_t candidate = ctx.player(static_cast<int32_t>(load<uint32_t>(entry)));
         const int32_t number = load<int8_t>(candidate + kNumber);
         if (number == load<int8_t>(first + kNumber)) continue;
-        if (load<uint32_t>(frame[8]) != 0 && number == load<int8_t>(second + kNumber)) continue;
-        const int32_t inRange = call::player_get_collision_radii(candidate, frame[0], frame[4]);
+        if (local8 != 0 && number == load<int8_t>(second + kNumber)) continue;
+        const int32_t inRange = call::player_get_collision_radii(candidate, firstKept, secondKept);
         if (inRange != 1) continue;
         const uint32_t ai = load<uint32_t>(candidate + Player::kTeamPointer);
-        if (load<uint32_t>(frame[12]) != 0) {
-            if (!(load<float>(load<uint32_t>(frame[16]) + kRank) > load<float>(ai + kRank))) continue;
+        if (keptInRange != 0) {
+            if (!(load<float>(pointer + kRank) > load<float>(ai + kRank))) continue;
         }
-        store<uint32_t>(frame[16], ai);
+        pointer = ai;
         best = candidate;
-        store<uint32_t>(frame[12], static_cast<uint32_t>(inRange));
+        keptInRange = static_cast<uint32_t>(inRange);
     }
     return load<int8_t>(best + kNumber);
 }

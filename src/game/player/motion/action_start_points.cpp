@@ -60,16 +60,13 @@ uint32_t find_role(uint32_t row, int32_t role) {
 // (mode byte 2) is pulled back to the team's depth (+76) times a factor, and a player outside the action team's
 // named pair whose point is within 9.55 of the centre is moved out to 9.55 times the depth.
 void set_action_start_points(uint32_t actionPlayer, uint32_t player, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 56;  // r8..r13, fr12..fr15, pr and 12 bytes of locals
-    constexpr uint32_t kLocalX = 0, kLocalZ = 4;
-    const GuestFrame frame(kFrameBytes);
+    float pointX = 0.0f, pointZ = 0.0f;
     const MatchContext match(context);
     const uint32_t team = match.team(load<int8_t>(player + kPlayerTeam));
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     const int32_t formation = load<int8_t>(team + kTeamFormation);
     const bool fixedRoles = load<int8_t>(team + kTeamFixedRoles) != 0;
     const int32_t role = load<int8_t>(ai + (fixedRoles ? kAiRoleFixed : kAiRoleDefault));
-    const uint32_t pointX = frame[kLocalX], pointZ = frame[kLocalZ];  // the point being built
     const auto table_float = [&](int32_t kind, int32_t row, int32_t column) {
         return load<float>(team + kTeamScale) * call::player_table_byte_as_float(kind, row, column);
     };
@@ -80,27 +77,27 @@ void set_action_start_points(uint32_t actionPlayer, uint32_t player, ContextPoin
     // x limited to factor * depth when the team's mode byte for that side says so (the original's 0 + f * d).
     const auto limit_x = [&](float factor) {
         const float limit = factor * load<float>(team + kTeamDepth) + 0.0f;
-        const bool ahead = load<float>(pointX) > limit;
+        const bool ahead = pointX > limit;
         if (load<int8_t>(team + (ahead ? kTeamModeAhead : kTeamModeBehind)) == kModeLimit) {
-            store<float>(pointX, factor * load<float>(team + kTeamDepth) + 0.0f);
+            pointX = factor * load<float>(team + kTeamDepth) + 0.0f;
         }
     };
     const auto table_point = [&](uint32_t points, uint32_t entry) {
         const uint32_t pair = points + 2 * entry;
-        store<float>(pointX, load<float>(team + kTeamScale) * static_cast<float>(load<int8_t>(pair + 1)));
-        store<float>(pointZ, load<float>(team + kTeamScale) * static_cast<float>(load<int8_t>(pair)));
+        pointX = load<float>(team + kTeamScale) * static_cast<float>(load<int8_t>(pair + 1));
+        pointZ = load<float>(team + kTeamScale) * static_cast<float>(load<int8_t>(pair));
     };
 
     float radius;
     const int32_t number = load<int8_t>(player + kPlayerNumber);
     if (load<int8_t>(player + kPlayerTeam) == static_cast<int32_t>(load<uint8_t>(actionPlayer + 8))) {
         if (load<uint32_t>(team + kTeamFirstNamed) == static_cast<uint32_t>(number)) {
-            store<float>(pointX, load<float>(team + kTeamDepth) * kNamedDepthFactor);
-            store<float>(pointZ, load<float>(team + kTeamLineA) * 0.25f);
+            pointX = load<float>(team + kTeamDepth) * kNamedDepthFactor;
+            pointZ = load<float>(team + kTeamLineA) * 0.25f;
             radius = 12.0f;
         } else if (load<uint32_t>(team + kTeamSecondNamed) == static_cast<uint32_t>(number)) {
-            store<float>(pointX, load<float>(team + kTeamDepth) * kNamedDepthFactor);
-            store<float>(pointZ, load<float>(team + kTeamLineB) * 2.5f);
+            pointX = load<float>(team + kTeamDepth) * kNamedDepthFactor;
+            pointZ = load<float>(team + kTeamLineB) * 2.5f;
             radius = 8.0f;
         } else {
             const uint32_t entry = find_role(kOwnRoles + kOwnRoleRowBytes * formation, role);
@@ -133,8 +130,8 @@ void set_action_start_points(uint32_t actionPlayer, uint32_t player, ContextPoin
                     default: radius = 2.0f; break;
                 }
             } else {
-                store<float>(pointX, table_float(0, firstRow, swappedRow ? 4 : 3));
-                store<float>(pointZ, table_float(1, role, 3));
+                pointX = table_float(0, firstRow, swappedRow ? 4 : 3);
+                pointZ = table_float(1, role, 3);
                 limit_x(1.0f);
             }
         }
@@ -152,11 +149,11 @@ void set_action_start_points(uint32_t actionPlayer, uint32_t player, ContextPoin
                 radius = 4.0f;
             }
         } else {
-            store<float>(pointX, table_float(2, firstRow, 3));
+            pointX = table_float(2, firstRow, 3);
             const float tableZ = table_float(3, role, 3);
-            store<float>(pointZ, tableZ);
-            const float offset = call::player_clamp_offset(ai, load<float>(pointX), tableZ);
-            store<float>(pointZ, load<float>(pointZ) - offset);
+            pointZ = tableZ;
+            const float offset = call::player_clamp_offset(ai, pointX, tableZ);
+            pointZ = pointZ - offset;
             radius = 4.0f;
             limit_x(4.0f);
         }
@@ -166,18 +163,18 @@ void set_action_start_points(uint32_t actionPlayer, uint32_t player, ContextPoin
     const uint32_t numberNow = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerNumber)));
     if (load<uint32_t>(actionTeam + kTeamFirstNamed) != numberNow &&
         load<uint32_t>(actionTeam + kTeamSecondNamed) != numberNow) {
-        const float dx = 0.0f - load<float>(pointX);
-        const float dz = 0.0f - load<float>(pointZ);
+        const float dx = 0.0f - pointX;
+        const float dz = 0.0f - pointZ;
         const float squared = dx * dx + dz * dz;
         const float distance = kMinDistanceSquared > squared ? 0.0f : std::sqrt(squared);
-        if (kNearCentre > distance) store<float>(pointX, kNearCentre * load<float>(team + kTeamDepth) + 0.0f);
+        if (kNearCentre > distance) pointX = kNearCentre * load<float>(team + kTeamDepth) + 0.0f;
     }
-    store<float>(ai + kAiMainX, load<float>(pointX));
-    store<float>(ai + kAiMainZ, load<float>(pointZ));
-    call::math_polar_offset16(load<uint32_t>(team + kTeamHeading), pointX, pointZ, load<float>(pointX),
-              load<float>(pointZ), radius);
-    store<float>(ai + kAiSecondX, load<float>(pointX));
-    store<float>(ai + kAiSecondZ, load<float>(pointZ));
+    store<float>(ai + kAiMainX, pointX);
+    store<float>(ai + kAiMainZ, pointZ);
+    call::math_polar_offset16(load<uint32_t>(team + kTeamHeading), pointX, pointZ, pointX,
+              pointZ, radius);
+    store<float>(ai + kAiSecondX, pointX);
+    store<float>(ai + kAiSecondZ, pointZ);
 }
 
 }  // namespace vs2::game::player

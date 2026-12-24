@@ -121,7 +121,7 @@ constexpr int32_t kSetFFirst = 276, kSetFLast = 280, kMotionG = 478;
 // the player's data level. `levelOut` is the frame word the pair level is written to.
 bool pair_within_reach(ContextPointer ctx, uint32_t player, uint32_t pair, uint32_t levelOut, bool margin) {
     if ((word(player_data(ctx, kDataPairMasks, player)) & word(kPairMask + 4 * pair)) == 0) return false;
-    if (call::player_pair_metric(player, pair, levelOut) == 0) return false;
+    if (call::player_pair_metric(player, pair, guest_ref<float>(levelOut)) == 0) return false;
     const float difference = load<float>(player_data(ctx, kDataLevel, player)) - load<float>(levelOut);
     float reach = load<float>(kPairReach + 4 * pair);
     if (margin) reach = reach + kReachMargin;
@@ -200,7 +200,7 @@ bool choose_play_effect(ContextPointer ctx, GuestFrame& frame, uint32_t port, ui
     }
     if ((word(player_data(ctx, kDataPairMasks, player)) & word(kPairMask + 4 * kSinglePair)) != 0) {
         const uint32_t levelOut = frame[kLevelOutB];
-        if (call::player_pair_metric(player, kSinglePair, levelOut) == 0) return false;
+        if (call::player_pair_metric(player, kSinglePair, guest_ref<float>(levelOut)) == 0) return false;
         const float difference = load<float>(player_data(ctx, kDataLevel, player)) - load<float>(levelOut);
         const float reach = load<float>(kPairReach + 4 * kSinglePair) + kReachMargin;
         if (reach > std::fabs(difference) && in_motion_set_e(own) && effect(port) != kBurst) {

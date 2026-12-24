@@ -19,7 +19,7 @@ constexpr uint32_t kCtxFlags = 64;  // word: match-wide pose flags
 // row masks that the flags both hit gives a result code 1..8 (0 when none) and a limit word stored at `out` (nothing
 // is stored for 0). Combinations tried in order: (+32 and +40) 2, (+32 and +36) 8, (+28 and +40) 4,
 // (+28 and +36) 6, +32 alone 1, +28 alone 5, +40 alone 3, +36 alone 7.
-int32_t classify_pose_flags(uint32_t slot, uint32_t out, ContextPointer context) {
+int32_t classify_pose_flags(uint32_t slot, uint32_t& out, ContextPointer context) {
     constexpr uint32_t kMaskA = 28, kMaskB = 32, kMaskC = 36, kMaskD = 40;
     const uint32_t slotIndex = static_cast<uint32_t>(static_cast<int8_t>(slot));
     const uint32_t entryAddress = context.address + kCtxTeamTable + 4 * slotIndex;
@@ -31,7 +31,7 @@ int32_t classify_pose_flags(uint32_t slot, uint32_t out, ContextPointer context)
         return (load<uint32_t>(row + offset) & flags) != 0;
     };
     const auto finish = [&](uint32_t value, int32_t code) {
-        store<uint32_t>(out, value);
+        out = value;
         return code;
     };
 

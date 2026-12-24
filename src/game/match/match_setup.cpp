@@ -109,10 +109,8 @@ void bind_and_reset(uint32_t controller, uint32_t field, uint32_t block, uint32_
 // exit as the original pops it, and its own products (mul.l, mulu.w) are left there as it does.
 void match_setup(ContextPointer context) {
     SavedMacl savedMacl;
-    GuestFrame frame(76);
     const uint32_t controller = context.address;
     const auto match_state = [controller] { return load<uint32_t>(controller + kMatchState); };
-    const uint32_t firstSide = frame[12], secondSide = frame[16];
 
     bool goalPlayback = false;
     uint32_t goalRecord = 0;
@@ -226,6 +224,7 @@ void match_setup(ContextPointer context) {
             }
         }
     } else {
+        int8_t firstSide = 0, secondSide = 0;
         call::rand_pick_team_pair(firstSide, secondSide);
         bool startPlayback = false;
         int32_t playbackGoal = 0;
@@ -240,9 +239,9 @@ void match_setup(ContextPointer context) {
             // The sides come from the goal record being played instead.
             call::replay_start_goal_playback(1, playbackGoal, 0);
             goalRecord = kGoalRecords + multiply_u16(kGoalRecordSize, load<uint8_t>(kGoalIndex));
-            store<uint8_t>(firstSide,
+            firstSide = static_cast<int8_t>(
                            static_cast<uint8_t>(bitfield_extract_u32(goalRecord + kGoalSides, kFirstSideField)));
-            store<uint8_t>(secondSide,
+            secondSide = static_cast<int8_t>(
                            static_cast<uint8_t>(bitfield_extract_u32(goalRecord + kGoalSides, kSecondSideField)));
             goalPlayback = true;
         }
@@ -254,8 +253,8 @@ void match_setup(ContextPointer context) {
                 store<uint32_t>(address, load<uint32_t>(address) & ~kSideBit);
             }
         } else {
-            call::match_set_slot_value(0, static_cast<int32_t>(load<int8_t>(firstSide)));
-            call::match_set_slot_value(1, static_cast<int32_t>(load<int8_t>(secondSide)));
+            call::match_set_slot_value(0, static_cast<int32_t>(firstSide));
+            call::match_set_slot_value(1, static_cast<int32_t>(secondSide));
             store<uint32_t>(load<uint32_t>(matchRecord) + kRecordSideWordA, 0);
             store<uint32_t>(load<uint32_t>(matchRecord) + kRecordSideWordB, 0);
         }

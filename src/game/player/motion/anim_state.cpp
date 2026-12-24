@@ -103,9 +103,6 @@ constexpr uint32_t kPartnerAnimTurn = 567;
 //    its table (or the one chosen this frame) is applied, the animation time set, and its value, state and
 //    argument copied into the AI record.
 void player_anim_state_update(uint32_t player, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 68;  // r8-r13, pr and 40 bytes of locals
-    constexpr uint32_t kLocalKey = 4;     // the current animation key, advanced in place
-    const GuestFrame frame(kFrameBytes);
     const MatchContext ctx(context);
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     const auto clock = [&] { return load<uint32_t>(context.address + kCtxClock); };
@@ -132,8 +129,8 @@ void player_anim_state_update(uint32_t player, ContextPointer context) {
     }
     call::player_answer_handover(player);
     const uint32_t firstKey = actionCode == 29 ? kPresetKeys : load<uint32_t>(load<uint32_t>(animRecord + kAnimKeys));
-    store<uint32_t>(frame[kLocalKey], firstKey);
-    call::player_anim_advance_keys(player, frame[kLocalKey], 0);
+    uint32_t key = firstKey;
+    call::player_anim_advance_keys(player, key, 0);
     if (load<uint32_t>(ai + kAiAnimFlags) == 0) return;
 
     if (load<int16_t>(player + kPlayerAnim) == kAnimHandoverA && isFocus()) {
@@ -165,7 +162,7 @@ void player_anim_state_update(uint32_t player, ContextPointer context) {
     const uint32_t partnerAnim = static_cast<uint16_t>(partnerAnimId);
     const auto reached = [&] { return ((load<uint32_t>(player + kPlayerFlags) >> kFlagReachedShift) & 1) != 0; };
     const auto applyAction = [&](uint32_t table) {
-        call::ai_pipeline_apply_action(ai + kAiPipeline, player, load<uint32_t>(frame[kLocalKey]), table, 1, 0, 0, 1);
+        call::ai_pipeline_apply_action(ai + kAiPipeline, player, key, table, 1, 0, 0, 1);
     };
     const auto setAnimTime = [&] {
         call::player_set_value_4a4_clear_flag_100(player, load<float>(player + kPlayerAnimTime));

@@ -277,7 +277,7 @@ void formation_step(uint32_t slot, uint32_t player, uint32_t animationArgument, 
             const uint32_t kick = context_word(kContextKick);
             const uint32_t direction = direction_to(load<float>(kick + kKickX), load<float>(kick + kKickZ));
             call::player_turn_limits(player, entry(), frame[32], frame[36], side, 0u);
-            if (static_cast<int32_t>(call::player_heading_within_goal_posts(player, base, frame[28], 0u)) == 0) base = load<uint32_t>(frame[28]);
+            if (static_cast<int32_t>(call::player_heading_within_goal_posts(player, base, guest_ref<uint32_t>(frame[28]), 0u)) == 0) base = load<uint32_t>(frame[28]);
             set_turn(signed16(direction - base));
             set_turn(static_cast<uint32_t>(call::player_clamp_turn(player, turn(), load<uint32_t>(frame[32]),
                                                                    load<uint32_t>(frame[36]), side)));

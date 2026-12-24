@@ -129,7 +129,7 @@ inline constexpr GameFunction<0x0C113272, game::player::player_record_phase_valu
 
 // point_extend.cpp
 namespace vs2::game::player {
-void player_polar_point_extended(uint32_t player, uint32_t angle, uint32_t out_x, uint32_t out_z, float base_x,
+void player_polar_point_extended(uint32_t player, uint32_t angle, float& out_x, float& out_z, float base_x,
                                  float base_z, float radius, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {

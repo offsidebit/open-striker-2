@@ -145,7 +145,7 @@ void judge(uint32_t record, uint32_t world, float ringValue) {
 }
 
 void track_target(uint32_t record, uint32_t player, MatchContext ctx, const GuestFrame& frame) {
-    call::math_offset_point_by_angle(record, frame[kLocalX], frame[kLocalZ], load<float>(player + kPlayerX),
+    call::math_offset_point_by_angle(record, guest_ref<float>(frame[kLocalX]), guest_ref<float>(frame[kLocalZ]), load<float>(player + kPlayerX),
               load<float>(player + kPlayerZ), kAheadDistance);
     const float dx = load<float>(frame[kLocalX]) - load<float>(record + kRecordTargetX);
     const float dz = load<float>(frame[kLocalZ]) - load<float>(record + kRecordTargetZ);

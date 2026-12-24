@@ -122,26 +122,26 @@ int32_t queue_a_entry(EventRing ring, int32_t offset) {
 }  // namespace
 
 // match_event_get_xz: x and z of the entry with sequence number `sequence`.
-void event_get_xz(uint32_t ringAddress, uint32_t sequence, uint32_t outX, uint32_t outZ) {
+void event_get_xz(uint32_t ringAddress, uint32_t sequence, float& outX, float& outZ) {
     const RingEntry entry = EventRing(ringAddress).slot(sequence);
-    store<float>(outX, load<float>(entry.x_address()));
-    store<float>(outZ, load<float>(entry.z_address()));
+    outX = load<float>(entry.x_address());
+    outZ = load<float>(entry.z_address());
 }
 
 // match_event_get_xyz: x, y and z of the entry with sequence number `sequence`. Each coordinate is stored before
 // the next one is read.
-void event_get_xyz(uint32_t ringAddress, uint32_t sequence, uint32_t outX, uint32_t outY, uint32_t outZ) {
+void event_get_xyz(uint32_t ringAddress, uint32_t sequence, float& outX, float& outY, float& outZ) {
     const RingEntry entry = EventRing(ringAddress).slot(sequence);
-    store<float>(outX, load<float>(entry.x_address()));
-    store<float>(outY, load<float>(entry.y_address()));
-    store<float>(outZ, load<float>(entry.z_address()));
+    outX = load<float>(entry.x_address());
+    outY = load<float>(entry.y_address());
+    outZ = load<float>(entry.z_address());
 }
 
 // match_track_sample_at: the position of the sample `offset` entries past the ring's counter (x, y and z through
 // the three pointers). When that sample lies beyond the track's end, the track is first run
 // forward by the missing samples (match_queue_extend, not in mode 15) and the end sample is read instead. Returns
 // 1, or 0 when the extension failed and the ring is still not in mode 15 afterwards.
-int32_t track_sample_at(uint32_t ringAddress, int32_t offset, uint32_t outX, uint32_t outY, uint32_t outZ) {
+int32_t track_sample_at(uint32_t ringAddress, int32_t offset, float& outX, float& outY, float& outZ) {
     constexpr uint32_t kMode = 0x14;
     constexpr int32_t kModeReplay = 15;
     const EventRing ring(ringAddress);
@@ -182,34 +182,34 @@ int32_t queue_a_peek(uint32_t ringAddress, int32_t offset) { return queue_a_entr
 // refers to and returns its sequence number. When the queue has no such entry
 // (past the last index, or already behind the counter) the height of the current entry
 // is stored instead and -1 returned.
-int32_t queue_b_peek(uint32_t ringAddress, int32_t offset, uint32_t outHeight) {
+int32_t queue_b_peek(uint32_t ringAddress, int32_t offset, float& outHeight) {
     const EventRing ring(ringAddress);
     const int32_t index = wrap_add(ring.b_head(), offset);
     if (index <= ring.b_last()) {
         const int32_t entry = ring.b_entry(index);
         if (entry >= ring.sequence()) {
-            store<float>(outHeight, load<float>(ring.slot(static_cast<uint32_t>(entry)).y_address()));
+            outHeight = load<float>(ring.slot(static_cast<uint32_t>(entry)).y_address());
             return ring.b_entry(index);    // re-read after the store, as the original does
         }
     }
-    store<float>(outHeight, load<float>(ring.current().y_address()));
+    outHeight = load<float>(ring.current().y_address());
     return -1;
 }
 
 // Like queue_b_peek, but the index is capped at the queue's last slot and the
 // result is the distance in sequence numbers from the next entry to be
 // written (-1 when there is no entry).
-int32_t queue_b_lead(uint32_t ringAddress, int32_t offset, uint32_t outHeight) {
+int32_t queue_b_lead(uint32_t ringAddress, int32_t offset, float& outHeight) {
     const EventRing ring(ringAddress);
     int32_t index = wrap_add(ring.b_head(), offset);
     if (index > EventRing::kQueueLast) index = EventRing::kQueueLast;
     // The original reads the entry before checking the index against the last one.
     const int32_t entry = ring.b_entry(index);
     if (index <= ring.b_last() && entry >= ring.sequence()) {
-        store<float>(outHeight, load<float>(ring.slot(static_cast<uint32_t>(entry)).y_address()));
+        outHeight = load<float>(ring.slot(static_cast<uint32_t>(entry)).y_address());
         return wrap_sub(entry, ring.sequence());    // the counter is re-read after the store
     }
-    store<float>(outHeight, load<float>(ring.current().y_address()));
+    outHeight = load<float>(ring.current().y_address());
     return -1;
 }
 
@@ -233,7 +233,7 @@ void clear_timers(uint32_t ringAddress) {
 // as outputs. The index is capped at the queue's last slot; when there is an
 // entry the result is its distance from the ring's counter, otherwise the
 // current entry's x and z are stored and -1 returned.
-int32_t queue_a_lead(uint32_t ringAddress, int32_t offset, uint32_t outX, uint32_t outZ) {
+int32_t queue_a_lead(uint32_t ringAddress, int32_t offset, float& outX, float& outZ) {
     const EventRing ring(ringAddress);
     int32_t index = wrap_add(ring.a_head(), offset);
     if (index > EventRing::kQueueLast) index = EventRing::kQueueLast;
@@ -243,8 +243,8 @@ int32_t queue_a_lead(uint32_t ringAddress, int32_t offset, uint32_t outX, uint32
         call::match_event_get_xz(ringAddress, static_cast<uint32_t>(entry), outX, outZ);
         return wrap_sub(entry, ring.sequence());
     }
-    store<float>(outX, load<float>(ring.current().x_address()));
-    store<float>(outZ, load<float>(ring.current().z_address()));
+    outX = load<float>(ring.current().x_address());
+    outZ = load<float>(ring.current().z_address());
     return -1;
 }
 
@@ -269,7 +269,7 @@ int32_t queue_a_find(uint32_t ringAddress, int32_t offset, uint32_t outX, uint32
             }
         }
         if (!searching) {
-            call::match_event_get_xz(ringAddress, static_cast<uint32_t>(entry), outX, outZ);
+            call::match_event_get_xz(ringAddress, static_cast<uint32_t>(entry), guest_ref<float>(outX), guest_ref<float>(outZ));
             return wrap_sub(entry, ring.sequence());
         }
     }
@@ -361,7 +361,7 @@ void pick_target(uint32_t ringAddress) {
     static constexpr int32_t kMinimumCounts[] = {21, 21, 11};
     const EventRing ring(ringAddress);
 
-    call::match_queue_a_lead(ringAddress, 0u, ringAddress + kLeadX, ringAddress + kLeadZ);
+    call::match_queue_a_lead(ringAddress, 0u, guest_ref<float>(ringAddress + kLeadX), guest_ref<float>(ringAddress + kLeadZ));
 
     const bool firstHigh = load<int8_t>(ring.first_high_flag_address()) != 0;
     for (uint32_t i = firstHigh ? 0 : 5; i < 7; ++i) {
@@ -391,7 +391,6 @@ void ring_step(ContextPointer context, uint32_t ringAddress) {
     constexpr float kHighThreshold = 0x1.333330p+0f;   // 1.2, stored as 0x3F999998
     constexpr uint32_t kAHead = 0x392C, kALast = 0x3928, kBHead = 0x3954, kBLast = 0x3950;
     const EventRing ring(ringAddress);
-    GuestFrame frame(16);   // two saved registers, pr and a local height
 
     store<uint32_t>(ring.sequence_address(), static_cast<uint32_t>(ring.sequence()) + 1);
     call::match_decay_timers(ringAddress);
@@ -405,8 +404,9 @@ void ring_step(ContextPointer context, uint32_t ringAddress) {
     if (aHead <= EventRing::kQueueLast && ring.sequence() > ring.a_entry(aHead)) {
         if (ring.a_head() == 0) store<uint8_t>(load<uint32_t>(context.address + kHeadRecord) + kHeadFlag, 0);
         advance_head(ringAddress + kAHead, ringAddress + kALast);
-        if (call::match_queue_b_lead(ringAddress, 0u, frame[0]) > 0) {
-            store<uint8_t>(ring.first_high_flag_address(), kHighThreshold > load<float>(frame[0]) ? 0 : 1);
+        float height = 0.0f;
+        if (call::match_queue_b_lead(ringAddress, 0u, height) > 0) {
+            store<uint8_t>(ring.first_high_flag_address(), kHighThreshold > height ? 0 : 1);
         }
         call::match_ring_mark_drops(ringAddress);
     }
@@ -991,11 +991,9 @@ void mark_drops(ContextPointer context, uint32_t ringAddress) {
     constexpr uint32_t kThresholds = 0x0C1927AC;    // floats, 7 per group
     constexpr uint32_t kRecords = 0x3B24, kRecordSize = 16, kRecordSequence = 12;
     constexpr uint32_t kGroups = 3, kPerGroup = 7;
-    constexpr uint32_t kLocalHeight = 12;
     const EventRing ring(ringAddress);
     const SavedMacl savedMacl;
-    // Six saved registers, pr, MACL and 16 bytes of locals.
-    GuestFrame frame(48);
+    float heightKept = 0.0f;
 
     const int32_t last = call::match_queue_a_peek(ringAddress, 0u);
     constexpr uint32_t kCurrentPointer = 0x3898;   // EventRing::current_pointer_address
@@ -1005,9 +1003,9 @@ void mark_drops(ContextPointer context, uint32_t ringAddress) {
     int32_t first;
     if (0.0f > load<float>(world_current() + kEntryValue)) {
         first = ring.sequence();
-        store<float>(frame[kLocalHeight], load<float>(world_current() + kEntryHeight));
+        heightKept = load<float>(world_current() + kEntryHeight);
     } else {
-        first = call::match_queue_b_peek(ringAddress, 0u, frame[kLocalHeight]);
+        first = call::match_queue_b_peek(ringAddress, 0u, heightKept);
     }
     if (first < 0 || last < 0 || first > last) return;
 
@@ -1026,7 +1024,7 @@ void mark_drops(ContextPointer context, uint32_t ringAddress) {
                 }
             }
             if (!found) continue;
-            call::match_event_get_xyz(ringAddress, static_cast<uint32_t>(sequence), record, record + 4, record + 8);
+            call::match_event_get_xyz(ringAddress, static_cast<uint32_t>(sequence), guest_ref<float>(record), guest_ref<float>(record + 4), guest_ref<float>(record + 8));
             store<int32_t>(record + kRecordSequence, sequence);
         }
     }

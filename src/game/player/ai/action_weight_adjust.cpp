@@ -27,7 +27,6 @@ constexpr int32_t kWeightPerStep = 16;
 // whose limit is not reached, plus trunc(excess / ai_action_weight). The far case leaves distance / 2.084 in the
 // distance register, as the original does: ai_action_weight reads that register on some paths.
 int32_t action_weight_adjust(uint32_t player, float distance, ContextPointer context) {
-    GuestFrame frame(20);   // three registers, pr and the excess written by ai_zone_limit_reached at frame[0]
     const int32_t index = load<int16_t>(player + kPlayerSlotIndex);
     const uint32_t slot = load<uint32_t>(load<uint32_t>(context.address + kContextSlotTable) + 4 * index);
     if (distance > kFarDistance) {
@@ -36,9 +35,10 @@ int32_t action_weight_adjust(uint32_t player, float distance, ContextPointer con
         return kBaseWeight + static_cast<int32_t>(op_ftrc(steps)) * kWeightPerStep + kFarBonus;
     }
     int32_t weight = kBaseWeight;
-    if (load<uint8_t>(slot + kSlotKind) == kKindZone && static_cast<uint32_t>(call::ai_zone_limit_reached(player, frame[0])) == 0) {
+    float out = 0.0f;
+    if (load<uint8_t>(slot + kSlotKind) == kKindZone && static_cast<uint32_t>(call::ai_zone_limit_reached(player, out)) == 0) {
         const float actionWeight = call::ai_action_weight(load<uint32_t>(player + kPlayerAi), slot, 0.0f);
-        weight += static_cast<int32_t>(op_ftrc(load<float>(frame[0]) / actionWeight));
+        weight += static_cast<int32_t>(op_ftrc(out / actionWeight));
     }
     return weight;
 }

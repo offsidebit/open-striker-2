@@ -86,7 +86,7 @@ void pair_prepare_heading_distances(uint32_t pair, ContextPointer context) {
 
     // ai_pair_midpoint3 of `player`'s `part` into the point at `point`.
     const auto part_point = [&](uint32_t player, uint32_t part, uint32_t point) {
-        return call::ai_pair_midpoint3(player, part, frame[point], frame[point + 4], frame[point + 8]) != 0;
+        return call::ai_pair_midpoint3(player, part, guest_ref<float>(frame[point]), guest_ref<float>(frame[point + 4]), guest_ref<float>(frame[point + 8])) != 0;
     };
 
     for (int32_t groupA = 0; groupA < kGroupCount; ++groupA) {

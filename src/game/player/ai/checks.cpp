@@ -22,17 +22,17 @@ constexpr uint32_t kTimeOffset = 0x4A0;    // float: current time / progress (11
 
 // Fills radii[0] (always) and radii[1] (side dependent) from the table row of the player's slot; returns 1 when the
 // player's float at +0x4A0 lies between them (inclusive), else 0. The row index comes from the id at +0x44.
-int32_t collision_radii(uint32_t player, uint32_t outFirst, uint32_t outSecond) {
+int32_t collision_radii(uint32_t player, float& outFirst, float& outSecond) {
     const uint32_t team = Player(player).team();
     const float value = Player(player).float_0x4a0();
     const uint32_t id = static_cast<uint32_t>(load<int16_t>(player + kIdOffset));
     const uint32_t slot = static_cast<uint32_t>(call::player_slot_from_id(id)) & 0xFF;
     const uint32_t row = kRadiusTable + slot * 12;
-    store<float>(outFirst, load<float>(row));
+    outFirst = load<float>(row);
     const uint32_t offset = load<uint8_t>(team + 761) == 0 ? 8 : 4;
-    store<float>(outSecond, load<float>(row + offset));
-    if (load<float>(outFirst) > value) return 0;
-    if (value > load<float>(outSecond)) return 0;
+    outSecond = load<float>(row + offset);
+    if (outFirst > value) return 0;
+    if (value > outSecond) return 0;
     return 1;
 }
 
@@ -118,11 +118,11 @@ int32_t action_allowed(uint32_t player, uint32_t owner, uint32_t candidate, uint
 // player's id (a fixed table of floats 10..26 for ids 33..41 and 370..375, in game units) is compared with the
 // player's float at +0x4A0. Writes now-limit when the limit is still ahead and returns 0; writes 0 and returns 1
 // when it has been reached. Not a type-23 object, or an id without a limit: returns 0 with -1 stored.
-int32_t zone_limit_reached(uint32_t player, uint32_t out, ContextPointer context) {
+int32_t zone_limit_reached(uint32_t player, float& out, ContextPointer context) {
     const uint32_t id = load<uint16_t>(player + kIdOffset);
     const uint32_t entry = load<uint32_t>(load<uint32_t>(context.address + 56) + 4 * id);
     const float now = load<float>(player + kTimeOffset);
-    store<float>(out, -1.0f);
+    out = -1.0f;
     if (load<uint8_t>(entry + kObjectTypeOffset) != 23) return 0;
     float limit;
     switch (id) {
@@ -143,10 +143,10 @@ int32_t zone_limit_reached(uint32_t player, uint32_t out, ContextPointer context
         default: return 0;
     }
     if (limit > now) {
-        store<float>(out, now - limit);
+        out = now - limit;
         return 0;
     }
-    store<float>(out, 0.0f);
+    out = 0.0f;
     return 1;
 }
 
@@ -217,11 +217,11 @@ void collect_pair_midpoints(uint32_t player) {
     constexpr uint32_t kSecondBase = kFirstBase + 144;
     for (uint32_t i = 0; i < 17; ++i) {
         const uint32_t first = player + kFirstBase + 4 + 8 * i;
-        if (call::ai_pair_midpoint(load<uint32_t>(player + 8), i, first, first + 4) == 0) {
+        if (call::ai_pair_midpoint(load<uint32_t>(player + 8), i, guest_ref<float>(first), guest_ref<float>(first + 4)) == 0) {
             store<float>(first, kNone);
         }
         const uint32_t second = player + kSecondBase + 8 * i;
-        if (call::ai_pair_midpoint(load<uint32_t>(player + 12), i, second, second + 4) == 0) {
+        if (call::ai_pair_midpoint(load<uint32_t>(player + 12), i, guest_ref<float>(second), guest_ref<float>(second + 4)) == 0) {
             store<float>(second, kNone);
         }
     }
@@ -233,7 +233,7 @@ void collect_pair_midpoints(uint32_t player) {
 // the copy at +0x2F8, else the second table when it equals both +4 and the copy at +0x384. The (x, z) entry for
 // `pair` is written to `outX` and to the fifth (stack) argument and 1 is returned; 0 when no table matches or the
 // entry holds the 1000.0 "none" mark.
-int32_t cached_pair_midpoint(uint32_t record, uint32_t key, uint32_t pair, uint32_t outX, uint32_t outZ) {
+int32_t cached_pair_midpoint(uint32_t record, uint32_t key, uint32_t pair, float& outX, float& outZ) {
     constexpr float kNone = 1000.0f;
     constexpr uint32_t kFirstKey = 0, kFirstCopy = 760, kFirstTable = 764;
     constexpr uint32_t kSecondKey = 4, kSecondCopy = 900, kSecondTable = 904;
@@ -247,8 +247,8 @@ int32_t cached_pair_midpoint(uint32_t record, uint32_t key, uint32_t pair, uint3
     }
     const uint32_t entry = record + table + 8 * pair;
     if (load<float>(entry) == kNone) return 0;
-    store<float>(outX, load<float>(entry));
-    store<float>(outZ, load<float>(entry + 4));
+    outX = load<float>(entry);
+    outZ = load<float>(entry + 4);
     return 1;
 }
 

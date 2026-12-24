@@ -57,7 +57,7 @@ inline constexpr GameFunction<0x0C05D2BC, game::player::anim_state_dispatch> pla
 
 // anim_step_offsets.cpp
 namespace vs2::game::player {
-void anim_step_helper(uint32_t holder, uint32_t first, uint32_t second, ContextPointer context);
+void anim_step_helper(uint32_t holder, float& first, float& second, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0CA338, game::player::anim_step_helper> player_anim_step_helper{};
@@ -191,7 +191,7 @@ inline constexpr GameFunction<0x0C104CB8, game::player::player_event_queue2_clea
 
 // masks.cpp
 namespace vs2::game::player {
-int32_t classify_pose_flags(uint32_t slot, uint32_t out, ContextPointer context);
+int32_t classify_pose_flags(uint32_t slot, uint32_t& out, ContextPointer context);
 void update_pose_limit(uint32_t record, ContextPointer context);
 void step_pose_state(uint32_t record, ContextPointer context);
 }  // namespace vs2::game::player
@@ -602,7 +602,7 @@ inline constexpr GameFunction<0x0C0F755C, game::player::player_update_timer_stat
 namespace vs2::game::player {
 void player_update_move_delta(uint32_t player, ContextPointer context);
 void player_update_facing_latch(uint32_t player, ContextPointer context);
-void player_anim_advance_keys(uint32_t player, uint32_t cursorAddress, int32_t count);
+void player_anim_advance_keys(uint32_t player, uint32_t& cursor, int32_t count);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0E6494, game::player::player_update_move_delta> player_update_move_delta{};

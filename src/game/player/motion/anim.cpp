@@ -78,15 +78,10 @@ uint32_t player_anim_ptr_actions_62_127(uint32_t player, uint32_t /*unused*/, ui
 // player (actions 23, 91, 24, 80 -> 0 keys, 20 -> 2, 126 -> 3, others 1), then stepped on for the second player
 // argument by player_anim_advance_keys. Returns the resulting key.
 uint32_t player_anim_seek_entry4_by_class(uint32_t player, uint32_t stepped, uint32_t owner) {
-    constexpr uint32_t kFrameBytes = 24;  // pr, macl and 16 bytes of locals
     constexpr uint32_t kOwnerAnims = 4, kEntryOffset = 16;
-    const GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[4], player);
-    store<uint32_t>(frame[12], stepped);
-    store<uint32_t>(frame[8], owner);
-    store<uint32_t>(frame[0], load<uint32_t>(load<uint32_t>(owner + kOwnerAnims) + kEntryOffset));
-    const uint32_t count = call::ai_type_priority(load<uint32_t>(frame[4]), load<uint32_t>(frame[8]), 4u);
-    const uint32_t action = load<uint8_t>(load<uint32_t>(frame[4]) + kActionCode);
+    uint32_t cursor = load<uint32_t>(load<uint32_t>(owner + kOwnerAnims) + kEntryOffset);
+    const uint32_t count = call::ai_type_priority(player, owner, 4u);
+    const uint32_t action = load<uint8_t>(player + kActionCode);
     uint32_t classes;
     if (action == 23 || action == 91 || action == 24 || action == 80) {
         classes = 0;
@@ -99,23 +94,19 @@ uint32_t player_anim_seek_entry4_by_class(uint32_t player, uint32_t stepped, uin
     } else {
         classes = 1;
     }
-    store<uint32_t>(frame[0], load<uint32_t>(frame[0]) + kKeySize * (classes * count));
-    call::player_anim_advance_keys(load<uint32_t>(frame[12]), frame[0], count);
-    return load<uint32_t>(frame[0]);
+    cursor = cursor + kKeySize * (classes * count);
+    call::player_anim_advance_keys(stepped, cursor, count);
+    return cursor;
 }
 
 // The current key of the record's second animation (entry 1, mode 1): starts from entry 1 of the owner's key table,
 // lets ai_type_priority say how many keys there are and steps forward with player_anim_advance_keys for `player`.
 uint32_t player_anim_key_1(uint32_t passthrough, uint32_t player, uint32_t record) {
-    constexpr uint32_t kFrameBytes = 16;  // pr and 12 bytes of locals
     constexpr uint32_t kKeyTable = 4, kEntry = 1, kMode = 1;
-    const GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[8], player);
-    store<uint32_t>(frame[4], record);
-    store<uint32_t>(frame[0], load<uint32_t>(load<uint32_t>(record + kKeyTable) + 4 * kEntry));
-    const int32_t count = call::ai_type_priority(passthrough, load<uint32_t>(frame[4]), kMode);
-    call::player_anim_advance_keys(load<uint32_t>(frame[8]), frame[0], count);
-    return load<uint32_t>(frame[0]);
+    uint32_t cursor = load<uint32_t>(load<uint32_t>(record + kKeyTable) + 4 * kEntry);
+    const int32_t count = call::ai_type_priority(passthrough, record, kMode);
+    call::player_anim_advance_keys(player, cursor, count);
+    return cursor;
 }
 
 // Sets the player's action to 87 and picks one of the owner's animation keys at random: a roll scaled by the action

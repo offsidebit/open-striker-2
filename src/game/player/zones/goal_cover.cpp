@@ -92,10 +92,10 @@ bool cross_cover_line(ContextPointer context, const GuestFrame& frame, uint32_t 
                       uint32_t pointZ, uint32_t out) {
     const float lineX = load<float>(team + kTeamSign) * kCoverLine;
     uint32_t from = ball(context);
-    call::math_polar_offset16(angle, frame[pointX], frame[pointZ], load<float>(from + kBallX),
+    call::math_polar_offset16(angle, guest_ref<float>(frame[pointX]), guest_ref<float>(frame[pointZ]), load<float>(from + kBallX),
                     load<float>(from + kBallZ), kRayLength);
     from = ball(context);
-    const int32_t hit = call::math_segment_intersection(frame[pointX], frame[pointZ], load<float>(from + kBallX),
+    const int32_t hit = call::math_segment_intersection(guest_ref<float>(frame[pointX]), guest_ref<float>(frame[pointZ]), load<float>(from + kBallX),
                                            load<float>(from + kBallZ), load<float>(frame[pointX]),
                                            load<float>(frame[pointZ]), lineX, 0.0f, lineX, -0.0f);
     if (hit == 0) return false;
@@ -134,7 +134,7 @@ int32_t defend_target_point(uint32_t record, uint32_t out, ContextPointer contex
 
     {
         const uint32_t from = ball(context);
-        call::math_polar_offset16(load<uint32_t>(team + kTeamHeading), frame[kAheadX], frame[kAheadZ],
+        call::math_polar_offset16(load<uint32_t>(team + kTeamHeading), guest_ref<float>(frame[kAheadX]), guest_ref<float>(frame[kAheadZ]),
                         load<float>(from + kBallX), load<float>(from + kBallZ), kAheadDistance);
     }
     int32_t candidates[2];
@@ -157,9 +157,9 @@ int32_t defend_target_point(uint32_t record, uint32_t out, ContextPointer contex
 
         const uint32_t rightAngle = (mateDirection + kQuarterRight) & 0xFFFF;
         const uint32_t leftAngle = (mateDirection + kQuarterLeft) & 0xFFFF;
-        call::math_polar_offset16(rightAngle, frame[kSideAX], frame[kSideAZ], load<float>(mate + kPlayerX),
+        call::math_polar_offset16(rightAngle, guest_ref<float>(frame[kSideAX]), guest_ref<float>(frame[kSideAZ]), load<float>(mate + kPlayerX),
                         load<float>(mate + kPlayerZ), kSideOffset);
-        call::math_polar_offset16(leftAngle, frame[kSideBX], frame[kSideBZ], load<float>(mate + kPlayerX),
+        call::math_polar_offset16(leftAngle, guest_ref<float>(frame[kSideBX]), guest_ref<float>(frame[kSideBZ]), load<float>(mate + kPlayerX),
                         load<float>(mate + kPlayerZ), kSideOffset);
         const uint32_t sideA = direction_from_ball(context, load<float>(frame[kSideAX]), load<float>(frame[kSideAZ]));
         const uint32_t sideB = direction_from_ball(context, load<float>(frame[kSideBX]), load<float>(frame[kSideBZ]));

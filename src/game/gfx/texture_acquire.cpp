@@ -140,7 +140,7 @@ int32_t tex_slot_acquire_ref(uint32_t table, uint32_t palettes, uint32_t index, 
 // descriptor words come from the slot (or the defaults); palettised parts get their palette bank as in
 // tex_slot_acquire_ref, from the palette number at +60. After a part that loaded a texture the walk stops and
 // *`resume` receives the next part, to continue from there; at the end of the chain *`resume` is 0.
-int32_t tex_load_part_textures(uint32_t model, uint32_t table, uint32_t first, uint32_t resume, int32_t mode) {
+int32_t tex_load_part_textures(uint32_t model, uint32_t table, uint32_t first, uint32_t& resume, int32_t mode) {
     constexpr uint32_t kModelFlags = 0, kModelParts = 24;
     constexpr uint32_t kPartHeader = 0, kPartWord4 = 4, kPartTexture = 32, kPartPalette = 60, kPartExtraBytes = 76;
     constexpr uint32_t kPartBytes = 80;
@@ -159,7 +159,7 @@ int32_t tex_load_part_textures(uint32_t model, uint32_t table, uint32_t first, u
 
     bool loadedOne = false;
     int32_t result = 0;
-    store<uint32_t>(resume, 0);
+    resume = 0;
     uint32_t next = first;
     if (first == 0) {
         if (load<int32_t>(model + kModelFlags) < 0 || load<uint32_t>(model + kModelParts) == 0) return 0;
@@ -252,11 +252,11 @@ int32_t tex_load_part_textures(uint32_t model, uint32_t table, uint32_t first, u
 
         next += load<uint32_t>(part + kPartExtraBytes);
         if (load<uint32_t>(next) == 0) {
-            store<uint32_t>(resume, 0);
+            resume = 0;
             break;
         }
         if (loadedOne) {
-            store<uint32_t>(resume, next);
+            resume = next;
             break;
         }
     }

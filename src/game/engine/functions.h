@@ -252,7 +252,7 @@ int set_context_word_30(uint32_t value);
 uint32_t file_req_init(uint32_t request, uint32_t buffer, uint32_t second, int32_t byte_size);
 uint32_t file_req_setup(uint32_t request, uint32_t buffer, uint32_t second, int32_t byte_size);
 uint32_t file_node_init(uint32_t node, uint32_t value);
-int file_get_buf(uint32_t request, uint32_t out);
+int file_get_buf(uint32_t request, uint32_t& out);
 int file_get_status(uint32_t request);
 int file_get_count(uint32_t request);
 }  // namespace vs2::game::engine
@@ -942,7 +942,7 @@ inline constexpr GameFunction<0x0C1259A0, game::engine::frame_flush_and_finish> 
 namespace vs2::game::engine {
 uint32_t combined_drive_status();
 void hardware_init();
-void get_clock_year_month_day(uint32_t year_out, uint32_t month_out, uint32_t day_out);
+void get_clock_year_month_day(uint32_t& year_out, uint32_t& month_out, uint32_t& day_out);
 uint32_t ta_guarded_pair(uint32_t first, uint32_t second);
 uint32_t slot_is_not_busy(uint32_t slot);
 void reset_timers();
@@ -1014,7 +1014,7 @@ inline constexpr GameFunction<0x0C04997A, game::engine::boot_init_stage> engine_
 
 // team_pair.cpp
 namespace vs2::game::engine {
-void pick_team_pair(uint32_t first, uint32_t second, ContextPointer context);
+void pick_team_pair(int8_t& first, int8_t& second, ContextPointer context);
 }  // namespace vs2::game::engine
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0A515C, game::engine::pick_team_pair> rand_pick_team_pair{};

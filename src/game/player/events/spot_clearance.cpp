@@ -15,8 +15,6 @@ namespace vs2::game::player {
 namespace {
 
 // Saved r8..r13 (24), fr12..fr15 (16) and pr (4), then 28 bytes of locals.
-constexpr uint32_t kFrameBytes = 24 + 16 + 4 + 28;
-constexpr uint32_t kLocalX = 0, kLocalZ = 4;      // the direct point being adjusted
 
 // The event record.
 constexpr uint32_t kEventTeam = 8;                // u8: the event team's index
@@ -82,7 +80,6 @@ bool exempt(uint32_t event, uint32_t eventTeam, int32_t side, uint32_t player, u
 }  // namespace
 
 void set_piece_clear_spot_area(uint32_t event, ContextPointer context) {
-    const GuestFrame frame(kFrameBytes);
     const uint32_t eventTeam = load<uint32_t>(context.address + kCtxTeams + 4 * load<uint8_t>(event + kEventTeam));
     for (int32_t side = 0; side < kTeamCount; ++side) {
         const uint32_t team = load<uint32_t>(context.address + kCtxTeams + 4 * static_cast<uint32_t>(side));
@@ -92,19 +89,19 @@ void set_piece_clear_spot_area(uint32_t event, ContextPointer context) {
             const uint32_t ai = load<uint32_t>(player + kPlayerAi);
             if (exempt(event, eventTeam, side, player, ai)) continue;
 
-            store<float>(frame[kLocalX], clamp(load<float>(ai + kAiDirectX), -kHalfLength, kHalfLength));
-            store<float>(frame[kLocalZ], clamp(load<float>(ai + kAiDirectZ), -kHalfWidth, kHalfWidth));
+            float x = clamp(load<float>(ai + kAiDirectX), -kHalfLength, kHalfLength);
+            float zKept = clamp(load<float>(ai + kAiDirectZ), -kHalfWidth, kHalfWidth);
             const float heldX = clamp(load<float>(ai + kAiHeldX), -kHalfLength, kHalfLength);
             const float heldZ = clamp(load<float>(ai + kAiHeldZ), -kHalfWidth, kHalfWidth);
             if (load<uint8_t>(event + kEventMode) == kModeNarrow) {
-                const float z = load<float>(frame[kLocalZ]);
+                const float z = zKept;
                 if (kNarrowBand > (0.0f > z ? -z : z))
-                    store<float>(frame[kLocalX],
-                                 clamp(load<float>(frame[kLocalX]), -kNarrowHalfLength, kNarrowHalfLength));
+                    x = 
+                                 clamp(x, -kNarrowHalfLength, kNarrowHalfLength);
             }
 
-            const float dx = load<float>(event + kEventSpotX) - load<float>(frame[kLocalX]);
-            const float dz = load<float>(event + kEventSpotZ) - load<float>(frame[kLocalZ]);
+            const float dx = load<float>(event + kEventSpotX) - x;
+            const float dz = load<float>(event + kEventSpotZ) - zKept;
             const float squared = dz * dz + dx * dx;
             const float distance = kMinSquared > squared ? 0.0f : std::sqrt(squared);
             if (kClearance > distance) {
@@ -112,25 +109,25 @@ void set_piece_clear_spot_area(uint32_t event, ContextPointer context) {
                     // The next fixed position of the player's side; both tables advance.
                     const uint32_t position =
                         side == static_cast<int32_t>(load<uint8_t>(event + kEventTeam)) ? eventPosition : otherPosition;
-                    store<float>(frame[kLocalX], load<float>(position) * load<float>(eventTeam + kTeamSign));
-                    store<float>(frame[kLocalZ], load<float>(position + 4) * load<float>(eventTeam + kTeamSign));
+                    x = load<float>(position) * load<float>(eventTeam + kTeamSign);
+                    zKept = load<float>(position + 4) * load<float>(eventTeam + kTeamSign);
                     otherPosition += kPositionSize;
                     eventPosition += kPositionSize;
                 } else {
                     // Out along the line from the spot to 11.15, kept on the pitch.
-                    const float awayX = load<float>(frame[kLocalX]) - load<float>(event + kEventSpotX);
-                    const float awayZ = load<float>(frame[kLocalZ]) - load<float>(event + kEventSpotZ);
+                    const float awayX = x - load<float>(event + kEventSpotX);
+                    const float awayZ = zKept - load<float>(event + kEventSpotZ);
                     const int32_t heading = call::math_atan2_fixed(awayX, awayZ);
-                    call::math_polar_offset16(static_cast<uint32_t>(static_cast<uint16_t>(heading)), frame[kLocalX],
-                              frame[kLocalZ], load<float>(event + kEventSpotX), load<float>(event + kEventSpotZ),
+                    call::math_polar_offset16(static_cast<uint32_t>(static_cast<uint16_t>(heading)), x,
+                              zKept, load<float>(event + kEventSpotX), load<float>(event + kEventSpotZ),
                               kClearance);
-                    store<float>(frame[kLocalX], clamp(load<float>(frame[kLocalX]), -kHalfLength, kHalfLength));
-                    store<float>(frame[kLocalZ], clamp(load<float>(frame[kLocalZ]), -kHalfWidth, kHalfWidth));
+                    x = clamp(x, -kHalfLength, kHalfLength);
+                    zKept = clamp(zKept, -kHalfWidth, kHalfWidth);
                 }
             }
 
-            store<float>(ai + kAiDirectX, load<float>(frame[kLocalX]));
-            store<float>(ai + kAiDirectZ, load<float>(frame[kLocalZ]));
+            store<float>(ai + kAiDirectX, x);
+            store<float>(ai + kAiDirectZ, zKept);
             store<float>(ai + kAiHeldX, heldX);
             store<float>(ai + kAiHeldZ, heldZ);
         }

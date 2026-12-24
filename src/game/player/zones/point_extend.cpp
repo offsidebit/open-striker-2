@@ -15,7 +15,7 @@ namespace vs2::game::player {
 // difference between the directions from that point to the team's reference point (+0x2E8, +0x2EC) and to the player:
 // when it is below a quarter turn, the length half the point's distance to the player / |cos(turn)| (kept within
 // 0..105) replaces the radius if it is larger, and the point is written again with it.
-void player_polar_point_extended(uint32_t player, uint32_t angle, uint32_t out_x, uint32_t out_z, float base_x,
+void player_polar_point_extended(uint32_t player, uint32_t angle, float& out_x, float& out_z, float base_x,
                                  float base_z, float radius, ContextPointer context) {
     constexpr uint32_t kPlayerSide = 0x0E;         // s8
     constexpr uint32_t kPlayerX = 0x470, kPlayerZ = 0x478;
@@ -27,19 +27,19 @@ void player_polar_point_extended(uint32_t player, uint32_t angle, uint32_t out_x
     const uint32_t team = MatchContext(context).team(load<int8_t>(player + kPlayerSide));
     call::math_polar_offset16(angle, out_x, out_z, base_x, base_z, radius);
 
-    const float toTeamZ = load<float>(team + kTeamPointZ) - load<float>(out_z);
-    const float toTeamX = load<float>(team + kTeamPointX) - load<float>(out_x);
+    const float toTeamZ = load<float>(team + kTeamPointZ) - out_z;
+    const float toTeamX = load<float>(team + kTeamPointX) - out_x;
     const uint32_t toTeam = static_cast<uint16_t>(call::math_atan2_fixed(toTeamX, toTeamZ));
-    const float toPlayerZ = load<float>(player + kPlayerZ) - load<float>(out_z);
-    const float toPlayerX = load<float>(player + kPlayerX) - load<float>(out_x);
+    const float toPlayerZ = load<float>(player + kPlayerZ) - out_z;
+    const float toPlayerX = load<float>(player + kPlayerX) - out_x;
     const uint32_t toPlayer = static_cast<uint16_t>(call::math_atan2_fixed(toPlayerX, toPlayerZ));
     const int32_t difference = static_cast<int16_t>(toTeam - toPlayer);
     const uint32_t turn = static_cast<uint32_t>(difference >= 0 ? difference : -difference) & 0xFFFF;
     if (turn >= kQuarterTurn) return;
 
     const float cosine = math::fsca_sin_cos(turn).cos;
-    const float dz = load<float>(player + kPlayerZ) - load<float>(out_z);
-    const float dx = load<float>(player + kPlayerX) - load<float>(out_x);
+    const float dz = load<float>(player + kPlayerZ) - out_z;
+    const float dx = load<float>(player + kPlayerX) - out_x;
     const float dzSquared = dz * dz;
     const float squared = dx * dx + dzSquared;
     const float distance = float_from_bits(kCoincidentSquaredBits) > squared ? 0.0f : std::sqrt(squared);

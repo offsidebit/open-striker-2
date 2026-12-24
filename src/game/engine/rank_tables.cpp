@@ -74,10 +74,9 @@ constexpr float kPercent = 100.0f;
 // four result categories (0 when the divisor is 0), best first, ties in default order; the previous ranking is kept
 // for compare_orderings. The first call ever only sets the tables up.
 void update_daily_ranking() {
-    GuestFrame frame(340);  // five saved registers, the return address, the date words and two 37-entry tables
-    const uint32_t year = frame[4], month = frame[8], day = frame[12];
+    uint32_t year = 0, month = 0, day = 0;
     call::engine_get_clock_year_month_day(year, month, day);
-    const uint32_t today = (load<uint32_t>(year) << 16) | (load<uint32_t>(month) << 8) | load<uint32_t>(day);
+    const uint32_t today = (year << 16) | (month << 8) | day;
     const uint32_t last_update = load<uint32_t>(kRankingDate);
     if (last_update == 0) {
         call::engine_store_clock_record();

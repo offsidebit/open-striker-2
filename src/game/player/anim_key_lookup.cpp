@@ -20,15 +20,10 @@ constexpr uint32_t kKeyTable = 4;    // word in an animation owner record: addre
 // key table ([record+4]), lets ai_type_priority (with `mode`) say how many keys there are, and steps forward with
 // player_anim_advance_keys. `passthrough` is only handed on to ai_type_priority.
 static uint32_t find_key(uint32_t passthrough, uint32_t player, uint32_t record, uint32_t entry, uint32_t mode) {
-    constexpr uint32_t kFrameBytes = 16;  // pr and 12 bytes of locals
-    const GuestFrame frame(kFrameBytes);
-    const uint32_t cursor = frame[0];
-    store<uint32_t>(frame[8], player);
-    store<uint32_t>(frame[4], record);
-    store<uint32_t>(cursor, load<uint32_t>(load<uint32_t>(record + kKeyTable) + 4 * entry));
-    const int32_t count = call::ai_type_priority(passthrough, load<uint32_t>(frame[4]), mode);
-    call::player_anim_advance_keys(load<uint32_t>(frame[8]), cursor, count);
-    return load<uint32_t>(cursor);
+    uint32_t cursor = load<uint32_t>(load<uint32_t>(record + kKeyTable) + 4 * entry);
+    const int32_t count = call::ai_type_priority(passthrough, record, mode);
+    call::player_anim_advance_keys(player, cursor, count);
+    return cursor;
 }
 
 // The current key of the record's first animation (entry 0, mode 0).
@@ -68,19 +63,13 @@ uint32_t player_anim_seek_entry1_mode1(uint32_t ai, uint32_t player, uint32_t re
     constexpr uint32_t kAiAction = 0xC7;  // u8
     constexpr uint8_t kActionOne = 105, kActionTwo = 106;
     constexpr uint32_t kKeySize = 0x3C;
-    constexpr uint32_t kFrameBytes = 24;  // pr, macl and 16 bytes of locals
-    const GuestFrame frame(kFrameBytes);
-    const uint32_t cursor = frame[0];
-    store<uint32_t>(frame[4], ai);
-    store<uint32_t>(frame[12], player);
-    store<uint32_t>(frame[8], record);
-    store<uint32_t>(cursor, load<uint32_t>(load<uint32_t>(record + kKeyTable) + 4));
-    const uint32_t count = call::ai_type_priority(load<uint32_t>(frame[4]), load<uint32_t>(frame[8]), 1u);
-    const uint8_t action = load<uint8_t>(load<uint32_t>(frame[4]) + kAiAction);
+    uint32_t cursor = load<uint32_t>(load<uint32_t>(record + kKeyTable) + 4);
+    const uint32_t count = call::ai_type_priority(ai, record, 1u);
+    const uint8_t action = load<uint8_t>(ai + kAiAction);
     const uint32_t skipped = action == kActionOne ? 1u : action == kActionTwo ? 2u : 0u;
-    store<uint32_t>(cursor, load<uint32_t>(cursor) + kKeySize * (skipped * count));
-    call::player_anim_advance_keys(load<uint32_t>(frame[12]), cursor, count);
-    return load<uint32_t>(cursor);
+    cursor = cursor + kKeySize * (skipped * count);
+    call::player_anim_advance_keys(player, cursor, count);
+    return cursor;
 }
 
 // The first key of the record's first animation, or one of the two following key records picked at random (one in

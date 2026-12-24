@@ -16,7 +16,7 @@ namespace vs2::game::player {
 
 // player_compute_aim_point(record, &x, &z): `record` is an AI record (+0 the body record, +12 its team, +13 the
 // other team, +280 eleven floats indexed by the team's level).
-void compute_aim_point(uint32_t record, uint32_t xOut, uint32_t zOut, ContextPointer context) {
+void compute_aim_point(uint32_t record, float& xOut, float& zOut, ContextPointer context) {
     constexpr uint32_t kFrameBytes = 60;   // r9..r13, fr15, pr and 32 bytes of locals
     constexpr uint32_t kLocalX = 0, kLocalCrossZ = 4, kLocalZ = 8, kLocalCrossX = 12;
 
@@ -83,8 +83,8 @@ void compute_aim_point(uint32_t record, uint32_t xOut, uint32_t zOut, ContextPoi
     if (static_cast<uint32_t>(side) == load<uint32_t>(team + kTeamLane)) {
         const bool bodyAhead = load<float>(body + kPlayerX) > load<float>(active + kPlayerX);
         if (load<int8_t>(team + (bodyAhead ? kTeamModeAhead : kTeamModeBehind)) == kModeLimit) {
-            call::player_limit_target_point(record, frame[kLocalX], frame[kLocalZ], kLimitKind);
-            const int32_t crossed = call::math_segment_intersection(frame[kLocalCrossX], frame[kLocalCrossZ],
+            call::player_limit_target_point(record, guest_ref<float>(frame[kLocalX]), guest_ref<float>(frame[kLocalZ]), kLimitKind);
+            const int32_t crossed = call::math_segment_intersection(guest_ref<float>(frame[kLocalCrossX]), guest_ref<float>(frame[kLocalCrossZ]),
                                                                     load<float>(body + kPlayerX),
                 load<float>(body + kPlayerZ), load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]),
                 load<float>(active + kPlayerX), load<float>(active + kPlayerZ), load<float>(activeAi + kAiLineX),
@@ -102,8 +102,8 @@ void compute_aim_point(uint32_t record, uint32_t xOut, uint32_t zOut, ContextPoi
             }
         }
     }
-    store<float>(xOut, load<float>(frame[kLocalX]));
-    store<float>(zOut, load<float>(frame[kLocalZ]));
+    xOut = load<float>(frame[kLocalX]);
+    zOut = load<float>(frame[kLocalZ]);
 }
 
 }  // namespace vs2::game::player

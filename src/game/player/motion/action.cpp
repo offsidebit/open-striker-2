@@ -53,7 +53,7 @@ int32_t player_angle_inside_arc(uint32_t record, uint32_t angle, float side, flo
 
 // The x and z offsets of an action's event point for a record: a row of the offset table scaled by the facing sign
 // and by the team's size (actions 7 and 8 add half of the record's +52 value first).
-void player_action_event_offset(uint32_t record, int32_t code, uint32_t outX, uint32_t outZ, ContextPointer context) {
+void player_action_event_offset(uint32_t record, int32_t code, float& outX, float& outZ, ContextPointer context) {
     constexpr uint32_t kFacing = 32, kTeamByte = 9, kHalfWidth = 52, kTeamSize = 76;
     const MatchContext ctx(context);
     const float sign = load<float>(record + kFacing) > 0.0f ? 1.0f : -1.0f;
@@ -67,28 +67,26 @@ void player_action_event_offset(uint32_t record, int32_t code, uint32_t outX, ui
         const float scale = load<float>(row + 4);
         x = load<float>(ctx.team(load<uint8_t>(record + kTeamByte)) + kTeamSize) * scale;
     }
-    store<float>(outX, x);
-    store<float>(outZ, load<float>(row) * sign);
+    outX = x;
+    outZ = load<float>(row) * sign;
 }
 
 // Computes the event offset of an action for the record and stores it in the player's team record (+464/+468 and
 // +456/+460), together with a latch byte (+185: 1 for actions 1 and 3, 0 for 0, 2 and 4..6).
 void player_action_record_event(uint32_t record, uint32_t player, int32_t code) {
-    constexpr uint32_t kFrameBytes = 20;  // r13, pr and 12 bytes of locals
-    const GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[8], static_cast<uint32_t>(code));
     const uint32_t team = load<uint32_t>(player + Player::kTeamPointer);
-    call::player_action_event_offset(record, static_cast<uint32_t>(code), frame[0], frame[4]);
-    const int32_t stored = static_cast<int32_t>(load<uint32_t>(frame[8]));
+    float x = 0.0f, z = 0.0f;
+    call::player_action_event_offset(record, static_cast<uint32_t>(code), x, z);
+    const int32_t stored = static_cast<int32_t>(static_cast<uint32_t>(code));
     if (stored == 1 || stored == 3) {
         store<uint8_t>(team + kTeamLatch, 1);
     } else if (stored == 0 || stored == 2 || stored == 4 || stored == 5 || stored == 6) {
         store<uint8_t>(team + kTeamLatch, 0);
     }
-    store<float>(team + kTeamStoredX, load<float>(frame[0]));
-    store<float>(team + kTeamStoredY, load<float>(frame[4]));
-    store<float>(team + kTeamStoredX2, load<float>(frame[0]));
-    store<float>(team + kTeamStoredY2, load<float>(frame[4]));
+    store<float>(team + kTeamStoredX, x);
+    store<float>(team + kTeamStoredY, z);
+    store<float>(team + kTeamStoredX2, x);
+    store<float>(team + kTeamStoredY2, z);
 }
 
 // Speed factor of a player: the team's +252 value times (random + 2 when the value is under 20, else random + 1.5),

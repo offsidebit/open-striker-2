@@ -54,12 +54,12 @@ void report_busy() { call::maple_device_entry_or_null(PrintfWords{kBusyMessage})
 void release_busy_lock() { store<uint8_t>(load<uint32_t>(kBusyByteHolder), 0); }
 
 // Runs the service poll when one is pending; `result` is the command's result, kept in the caller's frame word.
-uint32_t poll_if_pending(uint32_t frameWord, uint32_t result) {
-    store<uint32_t>(frameWord, result);
+uint32_t poll_if_pending(uint32_t& frameWord, uint32_t result) {
+    frameWord = result;
     if (MapleContext::current().poll_pending() != 0) {
         static_cast<uint32_t>(call::maple_service_poll());
     }
-    return load<uint32_t>(frameWord);
+    return frameWord;
 }
 
 }  // namespace
@@ -147,25 +147,25 @@ int32_t get_last_error_locked(uint32_t port, uint32_t function, uint32_t partiti
 
 // The locked block commands followed by a service poll when one is pending; each returns the command's result.
 uint32_t block_read_and_poll(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase, uint32_t block) {
-    GuestFrame frame(8);
     const uint32_t result = static_cast<uint32_t>(call::maple_block_read_locked(port, function, partition, phase,
                                                                                 block));
-    return poll_if_pending(frame[0], result);
+    uint32_t frameWord = 0;
+    return poll_if_pending(frameWord, result);
 }
 
 uint32_t block_write_and_poll(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase, uint32_t block,
                               uint32_t data, uint32_t dataWords) {
-    GuestFrame frame(8);
     const uint32_t result = static_cast<uint32_t>(call::maple_block_write_locked(port, function, partition, phase,
                                                                                  block, data, dataWords));
-    return poll_if_pending(frame[0], result);
+    uint32_t frameWord = 0;
+    return poll_if_pending(frameWord, result);
 }
 
 uint32_t get_last_error_and_poll(uint32_t port, uint32_t function, uint32_t partition, uint32_t phase, uint32_t block) {
-    GuestFrame frame(8);
     const uint32_t result = static_cast<uint32_t>(call::maple_get_last_error_locked(port, function, partition, phase,
                                                                                     block));
-    return poll_if_pending(frame[0], result);
+    uint32_t frameWord = 0;
+    return poll_if_pending(frameWord, result);
 }
 
 }  // namespace vs2::game::input

@@ -109,8 +109,8 @@ int32_t ai_action_list_gate(uint32_t out, uint32_t player, uint32_t parameter, C
         const float entry_time = call::ai_entry_time_float(ai + kAiBlock, player);
         const float lead = entry_time + kTrackLead;
         const uint32_t frame_index = op_ftrc(lead);
-        if (call::match_track_pos(load<uint32_t>(context.address + kContextWorld), frame_index, frame[0],
-                               frame[4]) != 0) {
+        if (call::match_track_pos(load<uint32_t>(context.address + kContextWorld), frame_index, guest_ref<float>(frame[0]),
+                               guest_ref<float>(frame[4])) != 0) {
             if (!slot_two(load<float>(frame[0]), load<float>(frame[4]))) return 0;
         } else {
             call::ai_copy_context_point(frame[12], ai + kAiBlock, player);

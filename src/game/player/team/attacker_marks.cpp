@@ -219,7 +219,7 @@ void team_assign_attacker_marks(uint32_t team, ContextPointer context) {
         const uint32_t attacker = ctx.player(load<int32_t>(team + kTeamFirstAttacker));
         const uint32_t attackerAi = load<uint32_t>(attacker + kPlayerAi);
         const int32_t firstBand = band[0];
-        call::math_polar_offset16(load<uint32_t>(attackerAi + kAiHeading), leadX, leadZ,
+        call::math_polar_offset16(load<uint32_t>(attackerAi + kAiHeading), guest_ref<float>(leadX), guest_ref<float>(leadZ),
                         load<float>(attacker + kPlayerX), load<float>(attacker + kPlayerZ), kLeadDistance);
         const auto lead_distance = [&](uint32_t player) {
             return planar_distance(load<float>(player + kPlayerX) - load<float>(leadX),

@@ -29,12 +29,7 @@ int32_t polar_candidate_scan(uint32_t player, uint32_t x, uint32_t z, ContextPoi
     constexpr float kLineScale = 26.25f, kPointScale = 51.875f, kHalf = 0.5f;
     const float kEdge = 0x1.a47ae0p+1f;   // 3.285 (0x40523D70)
     // Locals: z at +0, x at +4, the AI record (later the angle) at +8, cosine +12, sine +16, the two out pointers.
-    constexpr uint32_t kLocalZ = 0, kLocalX = 4, kLocalAi = 8, kLocalCos = 12, kLocalSin = 16;
-    constexpr uint32_t kLocalOutZ = 20, kLocalOutX = 24;
-    const GuestFrame frame(40);   // r13, fr15, pr and 28 bytes of locals
-    store<uint32_t>(frame[kLocalOutX], x);
-    store<uint32_t>(frame[kLocalOutZ], z);
-    store<uint32_t>(frame[kLocalAi], load<uint32_t>(player + kPlayerAi));
+    uint32_t ai = load<uint32_t>(player + kPlayerAi);
     const auto teamAt = [&](uint32_t indexField) {
         return load<uint32_t>(context.address + kCtxTeams +
                               4 * static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + indexField))));
@@ -45,20 +40,20 @@ int32_t polar_candidate_scan(uint32_t player, uint32_t x, uint32_t z, ContextPoi
     const uint32_t holder = playerAt(load<uint32_t>(load<uint32_t>(context.address + kCtxState) + kStateHolder));
     const float holderX = load<float>(holder + kPlayerX);
     const float worldValue = load<float>(world + kWorldValueA);
-    store<float>(frame[kLocalX], 0.0f);
-    store<float>(frame[kLocalZ], 0.0f);
+    float xKept = 0.0f;
+    float zKept = 0.0f;
     const auto modeAt = [&](float position, float line) {
         return load<int8_t>(team + (position > line ? kTeamModeBeyond : kTeamModeWithin));
     };
     // The point one unit from `target` in the AI record's direction.
     const auto offsetFrom = [&](uint32_t target) {
-        const uint32_t direction = load<uint32_t>(load<uint32_t>(frame[kLocalAi]) + kAiDirection);
-        call::math_polar_offset16(direction, frame[kLocalX], frame[kLocalZ], load<float>(target + kPlayerX),
+        const uint32_t direction = load<uint32_t>(ai + kAiDirection);
+        call::math_polar_offset16(direction, xKept, zKept, load<float>(target + kPlayerX),
                   load<float>(target + kPlayerZ), 1.0f);
     };
     const auto finish = [&] {
-        store<float>(load<uint32_t>(frame[kLocalOutX]), load<float>(frame[kLocalX]));
-        store<float>(load<uint32_t>(frame[kLocalOutZ]), load<float>(frame[kLocalZ]));
+        store<float>(x, xKept);
+        store<float>(z, zKept);
         return 1;
     };
 
@@ -77,17 +72,16 @@ int32_t polar_candidate_scan(uint32_t player, uint32_t x, uint32_t z, ContextPoi
             ballZ = kEdge;
         else
             ballZ = load<float>(world + kWorldValueB);
-        store<float>(frame[kLocalZ], load<float>(team + kTeamRows + 4 * static_cast<uint8_t>(row)) * kEdge);
-        store<float>(frame[kLocalX], load<float>(team + kTeamLine3) * kPointScale);
+        zKept = load<float>(team + kTeamRows + 4 * static_cast<uint8_t>(row)) * kEdge;
+        xKept = load<float>(team + kTeamLine3) * kPointScale;
         const uint32_t ball = load<uint32_t>(world + kWorldBall);
-        const float dz = ballZ - load<float>(frame[kLocalZ]);
-        const float dx = load<float>(ball + kBallX) - load<float>(frame[kLocalX]);
+        const float dz = ballZ - zKept;
+        const float dx = load<float>(ball + kBallX) - xKept;
         const uint32_t angle = static_cast<uint16_t>(call::math_atan2_fixed(dx, dz));
-        store<uint32_t>(frame[kLocalAi], angle);
+        ai = angle;
         const math::SineCosine toward = math::fsca_sin_cos(angle);
-        store<float>(frame[kLocalSin], toward.sin);
-        store<float>(frame[kLocalCos], toward.cos);
-        store<float>(frame[kLocalZ], kHalf * load<float>(frame[kLocalCos]) + load<float>(frame[kLocalZ]));
+        const float cosKept = toward.cos;
+        zKept = kHalf * cosKept + zKept;
         return finish();
     }
     if (load<int8_t>(holder + kPlayerTeam) == load<int8_t>(player + kPlayerTeam)) return 0;

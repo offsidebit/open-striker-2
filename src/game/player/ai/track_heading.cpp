@@ -27,18 +27,17 @@ constexpr int32_t kMaxStep = 8191;
 // ai_step_heading_to_track
 uint32_t step_heading_to_track(uint32_t player, ContextPointer context) {
     const SavedMacl savedMacl;
-    GuestFrame frame(36);  // four saved registers, a saved float, return address, MACL and the track point x/z
-    const uint32_t pointX = frame[0], pointZ = frame[4];
+    float pointX = 0.0f, pointZ = 0.0f;
     for (int32_t entry = kFirstEntry; entry < kEntryLimit; ++entry) {
         call::match_track_pos(load<uint32_t>(context.address + kContextWorld), entry, pointX, pointZ);
-        const float dx = load<float>(pointX) - load<float>(player + kPlayerX);
-        const float dz = load<float>(pointZ) - load<float>(player + kPlayerZ);
+        const float dx = pointX - load<float>(player + kPlayerX);
+        const float dz = pointZ - load<float>(player + kPlayerZ);
         const uint32_t entrySquared = multiply_32(entry, entry);
         const float distanceSquared = dx * dx + dz * dz;
         if (!(distanceSquared * kReachScale > static_cast<float>(static_cast<int32_t>(entrySquared)))) break;
     }
-    const float dz = load<float>(pointZ) - load<float>(player + kPlayerZ);
-    const float dx = load<float>(pointX) - load<float>(player + kPlayerX);
+    const float dz = pointZ - load<float>(player + kPlayerZ);
+    const float dx = pointX - load<float>(player + kPlayerX);
     const int16_t angle = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
     return call::s16_step_toward_masked(load<uint32_t>(player + kPlayerHeading),
                                static_cast<uint32_t>(static_cast<uint16_t>(angle)), kMaxStep);

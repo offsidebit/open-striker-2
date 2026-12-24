@@ -132,7 +132,7 @@ uint32_t angle_step_to_snap(uint32_t player, uint32_t match) {
 // Writes the average of two slots' metrics (or the single metric when both indices of a pair table row agree) to
 // `out` and returns 1, provided the player's mask word has a bit in common with the second slot's mask; otherwise
 // returns 0 and writes nothing.
-int32_t pair_metric(uint32_t player, uint32_t pairIndex, uint32_t out) {
+int32_t pair_metric(uint32_t player, uint32_t pairIndex, float& out) {
     const uint32_t entry = kPairTable + pairIndex * 8;
     const uint32_t second = load<uint32_t>(entry + 4);
     const uint32_t mask = load<uint32_t>(kSlotMaskTable + second * 4);
@@ -144,7 +144,7 @@ int32_t pair_metric(uint32_t player, uint32_t pairIndex, uint32_t out) {
         const float sum = metric + other;
         metric = sum * kHalf;
     }
-    store<float>(out, metric);
+    out = metric;
     return 1;
 }
 

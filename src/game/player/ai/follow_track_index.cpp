@@ -54,7 +54,7 @@ int32_t follow_track_index_for_allowance(uint32_t step, float allowance, Context
     const float playerZ = load<float>(player + kPlayerZ);
     const auto point_distance = [&](int32_t index, uint32_t x, uint32_t z) {
         const uint32_t current = load<uint32_t>(context.address + kContextTrack);
-        call::match_event_get_xz(current, static_cast<uint32_t>(index), x, z);
+        call::match_event_get_xz(current, static_cast<uint32_t>(index), guest_ref<float>(x), guest_ref<float>(z));
         return distance_squared(playerX, playerZ, load<float>(x), load<float>(z));
     };
 

@@ -138,9 +138,6 @@ void place_heading_target(uint32_t targets, uint32_t player, ContextPointer cont
 //    and negative), the part of |team angle - direction| beyond 24575 is turned toward the team angle, keeping the
 //    point's distance from the object.
 void place_first_target(uint32_t targets, uint32_t player, ContextPointer context) {
-    // Six saved registers, fr13..fr15, pr, macl and 48 bytes of locals (the polar offset writes two of them).
-    const GuestFrame frame(92);
-    constexpr uint32_t kOutX = 4, kOutZ = 8;
     const uint32_t target = targets + kTargetSize * (static_cast<uint32_t>(load<int8_t>(player + kPlayerTeam)) & 0xFF);
     const float side = load<float>(player + kPlayerLateral) > 0.0f ? 1.0f : -1.0f;
     const uint32_t world = load<uint32_t>(context.address + kContextWorld);
@@ -208,10 +205,11 @@ void place_first_target(uint32_t targets, uint32_t player, ContextPointer contex
     // An unsigned 16-bit product, so a negative sense subtracts the excess.
     const uint32_t angle = ((excess & 0xFFFF) * (static_cast<uint32_t>(sense) & 0xFFFF) + direction) & 0xFFFF;
     const uint32_t origin = load<uint32_t>(load<uint32_t>(context.address + kContextWorld) + kWorldObject);
-    call::math_polar_offset16(angle, frame[kOutX], frame[kOutZ], load<float>(origin + kObjectX),
+    float outX = 0.0f, outZ = 0.0f;
+    call::math_polar_offset16(angle, outX, outZ, load<float>(origin + kObjectX),
                     load<float>(origin + kObjectZ), radius);
-    store<float>(target + kFirstDepth, load<float>(frame[kOutX]));
-    store<float>(target + kFirstLateral, load<float>(frame[kOutZ]));
+    store<float>(target + kFirstDepth, outX);
+    store<float>(target + kFirstLateral, outZ);
 }
 
 }  // namespace vs2::game::player

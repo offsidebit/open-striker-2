@@ -42,8 +42,7 @@ constexpr uint16_t kAimNudge = 109;                  // the offset is nudged by 
 // check against that target's record.
 void resolve_target(uint32_t player, ContextPointer context) {
     const uint32_t ctx = context.address;
-    GuestFrame frame(20);  // three saved registers, return address and two local words
-    store<int32_t>(frame[0], kNoSlot);
+    uint32_t index = static_cast<uint32_t>( kNoSlot);
 
     const uint32_t recordB = load<uint32_t>(ctx + kContextTeamB);
     const bool bHasSlot = load<int8_t>(recordB + kTeamBByte) != kNoSlot;
@@ -52,7 +51,6 @@ void resolve_target(uint32_t player, ContextPointer context) {
         if (load<int32_t>(recordA + kTeamASlotWord) == kNoSlot) return;
     }
     const uint32_t nested = load<uint32_t>(ctx + kContextTeamB) + kTeamBNested;
-    store<uint32_t>(frame[4], nested);
     const int32_t nestedSlot = load<int8_t>(nested + kNestedSlotByte);
     const auto slotRecordMatches = [&](uint32_t slot) {
         const uint32_t record = load<uint32_t>(ctx + kContextSlotRecords + 4 * slot);
@@ -66,8 +64,8 @@ void resolve_target(uint32_t player, ContextPointer context) {
     }
     const uint32_t timer = load<uint32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldTimerRecord);
     if (!(kTimerLimit > load<float>(timer + kTimerValue))) return;
-    if (call::ai_get_current_target(frame[0]) == 0) return;
-    const uint32_t record = load<uint32_t>(ctx + kContextSlotRecords + 4 * load<uint32_t>(frame[0]));
+    if (call::ai_get_current_target(index) == 0) return;
+    const uint32_t record = load<uint32_t>(ctx + kContextSlotRecords + 4 * index);
     call::ai_check_facing(player, record);
 }
 
@@ -75,7 +73,6 @@ void resolve_target(uint32_t player, ContextPointer context) {
 // owner's mode implies (down for modes 6..8, up for 2..4), clamps it, copies it into the player and moves the player
 // by the difference between the polar point the offset describes and the player's current position.
 void adjust_aim_offset(uint32_t first, uint32_t player, ContextPointer context) {
-    GuestFrame frame(20);  // two saved registers, return address and two local words
     const uint32_t ctx = context.address;
     const uint32_t owner = load<uint32_t>(player + kOwnerOffset);
     switch (load<int8_t>(owner + kOwnerMode)) {
@@ -104,9 +101,10 @@ void adjust_aim_offset(uint32_t first, uint32_t player, ContextPointer context) 
     const float radius = load<float>(aim + kAimRadius);
     const float baseZ = load<float>(aim + kAimBaseZ);
     const float baseX = load<float>(aim + kAimAngle);
-    call::math_polar_offset16(angle, frame[0], frame[4], baseX, baseZ, radius);
-    const float dx = load<float>(frame[0]) - load<float>(player + kPlayerPositionX);
-    const float dz = load<float>(frame[4]) - load<float>(player + kPlayerPositionZ);
+    float a = 0.0f, b = 0.0f;
+    call::math_polar_offset16(angle, a, b, baseX, baseZ, radius);
+    const float dx = a - load<float>(player + kPlayerPositionX);
+    const float dz = b - load<float>(player + kPlayerPositionZ);
     call::player_shift_position(player, dx, dz);
 }
 

@@ -16,7 +16,7 @@ inline constexpr GameFunction<0x0C0DBC1E, game::player::player_act_walk_to_ai_po
 // action.cpp
 namespace vs2::game::player {
 void player_action_record_event(uint32_t record, uint32_t player, int32_t code);
-void player_action_event_offset(uint32_t record, int32_t code, uint32_t outX, uint32_t outZ, ContextPointer context);
+void player_action_event_offset(uint32_t record, int32_t code, float& outX, float& outZ, ContextPointer context);
 float player_speed_factor(uint32_t player);
 int32_t player_angle_inside_arc(uint32_t record, uint32_t angle, float side, float degrees);
 }  // namespace vs2::game::player
@@ -184,7 +184,7 @@ inline constexpr GameFunction<0x0C078904, game::player::phase17_look_target> pla
 
 // goal_post_heading.cpp
 namespace vs2::game::player {
-uint32_t heading_within_goal_posts(uint32_t player, uint32_t heading, uint32_t out, uint32_t margin,
+uint32_t heading_within_goal_posts(uint32_t player, uint32_t heading, uint32_t& out, uint32_t margin,
                                    ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
@@ -259,7 +259,7 @@ inline constexpr GameFunction<0x0C0F8DD8, game::player::kick_steering> kick_stee
 
 // line_aim_point.cpp
 namespace vs2::game::player {
-void compute_aim_point(uint32_t record, uint32_t xOut, uint32_t zOut, ContextPointer context);
+void compute_aim_point(uint32_t record, float& xOut, float& zOut, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0CA0EA, game::player::compute_aim_point> player_compute_aim_point{};
@@ -303,7 +303,7 @@ float player_move_axis(uint32_t player, uint32_t axis, uint32_t valueOut, uint32
 float player_step_axis(uint32_t player, uint32_t axis, ContextPointer context);
 float player_clamp_offset(uint32_t player, float x, float y, ContextPointer context);
 int32_t player_get_axis_value(uint32_t player, ContextPointer context);
-void player_ground_pos(uint32_t recordAddress, uint32_t outX, uint32_t outZ, ContextPointer context);
+void player_ground_pos(uint32_t recordAddress, float& outX, float& outZ, ContextPointer context);
 void advance_animation(uint32_t player);
 void player_anim_set_frame(uint32_t player, float frame);
 void player_shift_position(uint32_t player, float dx, float dz);
@@ -348,7 +348,7 @@ inline constexpr GameFunction<0x0C0959B8, game::player::step_feet_and_particles>
 
 // partner_point.cpp
 namespace vs2::game::player {
-void player_partner_point(uint32_t player, uint32_t partner, uint32_t outX, uint32_t outZ, int8_t extended,
+void player_partner_point(uint32_t player, uint32_t partner, float& outX, uint32_t& outZ, int8_t extended,
                           ContextPointer context);
 int32_t player_choose_partner(uint32_t player, ContextPointer context);
 }  // namespace vs2::game::player
@@ -378,7 +378,7 @@ inline constexpr GameFunction<0x0C0F84AC, game::player::shot_side_by_angle> play
 
 // pitch_limits.cpp
 namespace vs2::game::player {
-int32_t limit_target_point(uint32_t record, uint32_t xAddress, uint32_t zAddress, uint32_t kindArgument,
+int32_t limit_target_point(uint32_t record, float& xAddress, float& zAddress, uint32_t kindArgument,
                            ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {

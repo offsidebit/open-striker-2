@@ -148,10 +148,7 @@ const float kTwoThirds = 0x1.555554p-1f;      // 0.6666666 (0x3F2AAAAA)
 // follow the record defends (phase 7) or chases. The AI record's state code becomes 7 in every case.
 void slot4_step(uint32_t record, ContextPointer context) {
     // Saved r8..r13 (24), fr15 and fr12 (8), pr (4), then 28 bytes of locals.
-    constexpr uint32_t kFrameBytes = 24 + 8 + 4 + 28;
-    constexpr uint32_t kLocalLaneX = 8, kLocalLaneZ = 12;     // math_offset_point_by_angle's results
-    constexpr uint32_t kLocalFollowX = 16, kLocalFollowZ = 20;
-    const GuestFrame frame(kFrameBytes);
+    float followX = 0.0f, followZ = 0.0f;
     const uint32_t ctx = context.address;
 
     auto world = [&] { return context_word(context, kCtxWorld); };
@@ -206,11 +203,11 @@ void slot4_step(uint32_t record, ContextPointer context) {
             }
             if (following()) {
                 // Follow a point 0.6 behind the target.
-                call::math_offset_point_by_angle(record, frame[kLocalFollowX], frame[kLocalFollowZ],
+                call::math_offset_point_by_angle(record, followX, followZ,
                                 load<float>(record + kRecordTargetX), load<float>(record + kRecordTargetZ),
                                 kBehindDistance);
                 call::player_set_target_pos(ai, 4u, load<uint32_t>(ai + kAiTargetWord),
-                                load<float>(frame[kLocalFollowX]), load<float>(frame[kLocalFollowZ]));
+                                followX, followZ);
                 call::ai_update_follow(record);
                 if (load<int8_t>(record + kRecordMode) == 0) store<uint8_t>(ai + kAiFlag675, 1);
                 call::player_update_airborne_flags(record);
@@ -288,11 +285,12 @@ void slot4_step(uint32_t record, ContextPointer context) {
                 } else if (static_cast<uint32_t>(call::ai_follow_event_offset_try(record)) != 0) {
                     const int32_t framesLeft = static_cast<int32_t>(load<uint32_t>(record + kRecordDueTime) -
                                                                     load<uint32_t>(world() + kWorldClock));
-                    call::math_offset_point_by_angle(record, frame[kLocalLaneX], frame[kLocalLaneZ],
+                    float laneX = 0.0f, laneZ = 0.0f;
+                    call::math_offset_point_by_angle(record, laneX, laneZ,
                                     load<float>(record + kRecordTargetX), load<float>(record + kRecordTargetZ),
                                     kBehindDistance);
                     call::player_set_target_pos(ai, 3u, load<uint32_t>(ai + kAiTargetWord),
-                                    load<float>(frame[kLocalLaneX]), load<float>(frame[kLocalLaneZ]));
+                                    laneX, laneZ);
                     const bool late = load<uint32_t>(record + kRecordDueTime) == 0 || framesLeft > kLateFlagFrames;
                     store<uint8_t>(record + kRecordFlag16, kLowHeight > load<float>(ai + kAiHeight) && late ? 1 : 0);
                     store<uint32_t>(record + kRecordWord52, 1);
@@ -334,11 +332,7 @@ void slot4_step(uint32_t record, ContextPointer context) {
 // code becomes 7.
 void slot1_step(uint32_t record, ContextPointer context) {
     // Saved r9..r13 (20), fr12..fr15 (16), pr (4), then 36 bytes of locals.
-    constexpr uint32_t kFrameBytes = 20 + 16 + 4 + 36;
-    constexpr uint32_t kLocalTargetZ = 0, kLocalTargetX = 4;  // math_offset_point_by_angle's results (behind)
-    constexpr uint32_t kLocalAheadX = 16, kLocalAheadZ = 20;  // math_offset_point_by_angle's results (ahead)
-    constexpr uint32_t kLocalLeadX = 24, kLocalLeadZ = 28;    // match_queue_a_lead's point
-    const GuestFrame frame(kFrameBytes);
+    float aheadX = 0.0f, aheadZ = 0.0f;
     const uint32_t ctx = context.address;
 
     auto world = [&] { return context_word(context, kCtxWorld); };
@@ -367,10 +361,10 @@ void slot1_step(uint32_t record, ContextPointer context) {
         const uint32_t ball = load<uint32_t>(worldRecord + kWorldBall);
         const uint32_t pointClass =
             static_cast<uint32_t>(call::player_classify_point(team(), load<float>(ball + 8), load<float>(ball + 16)));
-        call::math_offset_point_by_angle(record, frame[kLocalAheadX], frame[kLocalAheadZ],
+        call::math_offset_point_by_angle(record, aheadX, aheadZ,
                         load<float>(player + kPlayerX), load<float>(player + kPlayerZ), kAheadDistance);
-        const float distance = planar_distance(load<float>(frame[kLocalAheadX]) - load<float>(record + kRecordTargetX),
-                                               load<float>(frame[kLocalAheadZ]) - load<float>(record + kRecordTargetZ));
+        const float distance = planar_distance(aheadX - load<float>(record + kRecordTargetX),
+                                               aheadZ - load<float>(record + kRecordTargetZ));
         float closeness = clamp([&] { return distance + kDistanceBase; }, kDistanceBase, kDistanceMax);
         closeness = closeness * closeness;
 
@@ -428,9 +422,10 @@ void slot1_step(uint32_t record, ContextPointer context) {
             load<uint32_t>(context_word(context, kCtxPairRecord) + kPairShooter) == kNone) {
             bool count = true;
             if (load<int8_t>(context_word(context, kBallAction) + kBallActionPlayer) != -2) {
+                float leadX = 0.0f, leadZ = 0.0f;
                 const int32_t frames =
-                    call::match_queue_a_lead(world(), 0u, frame[kLocalLeadX], frame[kLocalLeadZ]);
-                count = frames > 0 && std::fabs(load<float>(frame[kLocalLeadX])) > kWideLead;
+                    call::match_queue_a_lead(world(), 0u, leadX, leadZ);
+                count = frames > 0 && std::fabs(leadX) > kWideLead;
             }
             if (count) {
                 call::team_stat_inc_02(static_cast<uint32_t>(load<int8_t>(player + kPlayerOtherSide)));
@@ -446,20 +441,20 @@ void slot1_step(uint32_t record, ContextPointer context) {
                 call::player_set_action_slot(record, kSlot4);
             }
         } else {
-            store<float>(frame[kLocalTargetX], 0.0f);
-            store<float>(frame[kLocalTargetZ], 0.0f);
-            call::math_offset_point_by_angle(record, frame[kLocalTargetX], frame[kLocalTargetZ],
+            float targetXKept = 0.0f;
+            float targetZKept = 0.0f;
+            call::math_offset_point_by_angle(record, targetXKept, targetZKept,
                             load<float>(record + kRecordTargetX), load<float>(record + kRecordTargetZ),
                             kBehindDistance);
             call::player_set_target_pos(ai, 4u, load<uint32_t>(ai + kAiTargetWord),
-                            load<float>(frame[kLocalTargetX]), load<float>(frame[kLocalTargetZ]));
-            const float targetX = load<float>(frame[kLocalTargetX]);
-            const float targetZ = load<float>(frame[kLocalTargetZ]);
+                            targetXKept, targetZKept);
+            const float targetX = targetXKept;
+            const float targetZ = targetZKept;
             store<float>(ai + kAiDistance, planar_distance(load<float>(player + kPlayerX) - targetX,
                                                            load<float>(player + kPlayerZ) - targetZ));
             const int32_t heading =
-                call::math_atan2_fixed(load<float>(frame[kLocalTargetX]) - load<float>(player + kPlayerX),
-                              load<float>(frame[kLocalTargetZ]) - load<float>(player + kPlayerZ));
+                call::math_atan2_fixed(targetXKept - load<float>(player + kPlayerX),
+                              targetZKept - load<float>(player + kPlayerZ));
             store<uint32_t>(ai + kAiHeadingToTarget, static_cast<uint16_t>(static_cast<int16_t>(heading)));
             store<uint8_t>(record + kRecordFollowing, 1);
             store<uint8_t>(record + kRecordMode, 2);
@@ -499,17 +494,14 @@ void slot1_step(uint32_t record, ContextPointer context) {
 // player's height. The AI record's state code becomes 7.
 void slot3_step(uint32_t record, ContextPointer context) {
     // Saved r8..r13 (24), fr15 (4), pr (4), then 32 bytes of locals.
-    constexpr uint32_t kFrameBytes = 24 + 4 + 4 + 32;
-    constexpr uint32_t kLocalLeadX = 0, kLocalLeadZ = 4;  // match_queue_a_lead's point
-    constexpr uint32_t kLocalNearest = 8;                // team_nearest_outfield_in_half's player number
-    constexpr uint32_t kLocalFollowX = 16, kLocalFollowZ = 20;
-    const GuestFrame frame(kFrameBytes);
+    float leadX = 0.0f, leadZ = 0.0f, followX = 0.0f, followZ = 0.0f;
+    int32_t nearestKept = 0;
     const uint32_t ctx = context.address;
 
     auto world = [&] { return context_word(context, kCtxWorld); };
     auto following = [&] { return load<int8_t>(record + kRecordFollowing) != 0; };
-    auto lead_x = [&] { return load<float>(frame[kLocalLeadX]); };
-    auto lead_z = [&] { return load<float>(frame[kLocalLeadZ]); };
+    auto lead_x = [&] { return leadX; };
+    auto lead_z = [&] { return leadZ; };
 
     const uint32_t player = load<uint32_t>(record + kRecordPlayer);
     const uint32_t ai = load<uint32_t>(record + kRecordAi);
@@ -533,7 +525,7 @@ void slot3_step(uint32_t record, ContextPointer context) {
             int32_t lead = 0;
             while (lead < kLeadCount && !following()) {
                 const int32_t frames =
-                    call::match_queue_a_lead(world(), lead, frame[kLocalLeadX], frame[kLocalLeadZ]);
+                    call::match_queue_a_lead(world(), lead, leadX, leadZ);
                 if (frames < 0) break;
                 const int32_t heading = call::math_atan2_fixed(lead_x() - load<float>(player + kPlayerX),
                                                       lead_z() - load<float>(player + kPlayerZ));
@@ -588,13 +580,13 @@ void slot3_step(uint32_t record, ContextPointer context) {
             // only) must not get there first.
             uint32_t seen[2] = {0, 0};
             for (int32_t earlier = lead; earlier >= 0 && following(); --earlier) {
-                call::match_queue_a_lead(world(), earlier, frame[kLocalLeadX], frame[kLocalLeadZ]);
+                call::match_queue_a_lead(world(), earlier, leadX, leadZ);
                 for (uint32_t half = 0; half < 2 && following(); ++half) {
-                    call::team_nearest_outfield_in_half(half, frame[kLocalNearest], lead_x(), lead_z());
-                    if (load<uint32_t>(frame[kLocalNearest]) == seen[half]) continue;
-                    seen[half] = load<uint32_t>(frame[kLocalNearest]);
+                    call::team_nearest_outfield_in_half(half, nearestKept, lead_x(), lead_z());
+                    if (static_cast<uint32_t>(nearestKept) == seen[half]) continue;
+                    seen[half] = static_cast<uint32_t>(nearestKept);
                     const uint32_t nearest =
-                        load<uint32_t>(ctx + kCtxPlayers + 4 * load<uint32_t>(frame[kLocalNearest]));
+                        load<uint32_t>(ctx + kCtxPlayers + 4 * static_cast<uint32_t>(nearestKept));
                     if (static_cast<uint32_t>(call::ai_target_wins_race(record, nearest, 0u)) != 0) {
                         store<uint8_t>(record + kRecordFollowing, 0);
                     }
@@ -613,10 +605,10 @@ void slot3_step(uint32_t record, ContextPointer context) {
             call::player_set_action_slot(record, kSlot7);
             return true;
         }
-        call::math_offset_point_by_angle(record, frame[kLocalFollowX], frame[kLocalFollowZ],
+        call::math_offset_point_by_angle(record, followX, followZ,
                         load<float>(record + kRecordTargetX), load<float>(record + kRecordTargetZ), kBehindDistance);
-        call::player_set_target_pos(ai, 4u, load<uint32_t>(ai + kAiTargetWord), load<float>(frame[kLocalFollowX]),
-                        load<float>(frame[kLocalFollowZ]));
+        call::player_set_target_pos(ai, 4u, load<uint32_t>(ai + kAiTargetWord), followX,
+                        followZ);
         call::ai_store_speed_level(record);
         call::ai_update_follow(record);
         store<uint8_t>(record + kRecordFlag16, 0);

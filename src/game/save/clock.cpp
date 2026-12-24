@@ -82,7 +82,7 @@ uint32_t rtc_read_stable(uint32_t fallback) {
     store<uint32_t>(frame[0], buffer);
     for (int i = 0; i < kReadAttempts; ++i) {
         const uint32_t slot = buffer + 4 * static_cast<uint32_t>(i);
-        if (static_cast<uint32_t>(call::rtc_read_raw(slot)) != 0) store<uint32_t>(slot, fallback);
+        if (static_cast<uint32_t>(call::rtc_read_raw(guest_ref<uint32_t>(slot))) != 0) store<uint32_t>(slot, fallback);
     }
     if (load<uint32_t>(buffer) != load<uint32_t>(buffer + 4)) return fallback;
     return load<uint32_t>(buffer);
@@ -154,17 +154,17 @@ void rtc_decode_date(uint32_t output, uint32_t input) {
 }
 
 // Reads the clock counter: the high half from the first register, the low half from the second. Always 0.
-int32_t rtc_read_raw(uint32_t seconds_out) {
+int32_t rtc_read_raw(uint32_t& seconds_out) {
     const uint32_t high = load<uint32_t>(kRtcCounterHigh);
     const uint32_t low = load<uint32_t>(kRtcCounterLow);
-    store<uint32_t>(seconds_out, (high << 16) | (low & 0xFFFF));
+    seconds_out = (high << 16) | (low & 0xFFFF);
     return 0;
 }
 
 // Seconds since the clock's epoch of a date record, stored to `seconds_out`. Leap years are every fourth year from
 // 1952 (no century rule). The month table is indexed in a stack copy, as the game's struct assignment made it; the
 // word above the copy is the saved return address.
-void rtc_date_to_seconds(uint32_t date_address, uint32_t seconds_out) {
+void rtc_date_to_seconds(uint32_t date_address, uint32_t& seconds_out) {
     const ClockDate date(date_address);
     GuestFrame frame(4 + kDaysBeforeMonthBytes);
     copy_struct_words(frame[0], kDaysBeforeMonth, kDaysBeforeMonthBytes);
@@ -181,7 +181,7 @@ void rtc_date_to_seconds(uint32_t date_address, uint32_t seconds_out) {
     const uint32_t hours = days * 24 + date.hour();
     const uint32_t minutes = multiply_32(hours, kMinutesPerHour) + date.minute();
     const uint32_t seconds = multiply_32(minutes, kSecondsPerMinute) + date.second();
-    store<uint32_t>(seconds_out, seconds);
+    seconds_out = seconds;
 }
 
 // Starts the clock service: takes a confirmed reading as the last clock value, clears the read flags, runs one tick
@@ -263,9 +263,9 @@ void rtc_seconds_to_date(uint32_t seconds, uint32_t date_address) {
 // The moon's age in whole days (0..29) on a date: the time since the reference new moon, folded into one synodic
 // month (counted backwards for dates before it).
 uint32_t rtc_moon_age_days(uint32_t date) {
-    GuestFrame frame(8);  // return address and the seconds word
-    call::rtc_date_to_seconds(date, frame[0]);
-    const uint32_t seconds = load<uint32_t>(frame[0]);
+    uint32_t secondsKept = 0;
+    call::rtc_date_to_seconds(date, secondsKept);
+    const uint32_t seconds = secondsKept;
     uint32_t age;
     if (seconds >= kReferenceNewMoon) {
         age = game_umod(seconds - kReferenceNewMoon, kSynodicMonth);

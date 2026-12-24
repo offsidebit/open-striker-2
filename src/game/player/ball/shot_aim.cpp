@@ -133,9 +133,7 @@ constexpr uint32_t kAimRecord = 36;                   // float: the lateral aim
 // the 8-byte row of the kind at 0C16E810 (entry cell - 1) gives per cell which post (by the side bytes +58/+59 and the distances
 // 41.07, 47.56 and 3.66), a fixed value (0.3, 0.4, 0.45, 0) or a post side times 3.118 is written; other codes
 // write nothing.
-int32_t shot_post_aim(uint32_t player, uint32_t kind, uint32_t out, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 32;  // r9..r13, fr15, pr and the limit
-    constexpr uint32_t kLocalLimit = 0;
+int32_t shot_post_aim(uint32_t player, uint32_t kind, float& out, ContextPointer context) {
     constexpr uint32_t kKindMasks = 0x0C16E848;  // byte per kind: allowed cells
     constexpr uint32_t kAimCodes = 0x0C16E810;  // 8 bytes per kind: aim code per cell
     constexpr uint32_t kKindNoLookup = 6;
@@ -158,13 +156,13 @@ int32_t shot_post_aim(uint32_t player, uint32_t kind, uint32_t out, ContextPoint
     const MatchContext ctx(context);
     const uint32_t team = ctx.team(load<int8_t>(player + kAimPlayerTeam));
     const uint32_t kindIndex = kind & 0xFF;
-    const GuestFrame frame(kFrameBytes);
+    uint32_t limit = 0;
     uint32_t cell = static_cast<uint32_t>(call::player_classify_pose_flags(static_cast<int32_t>(load<int8_t>(player + kAimPlayerTeam)),
-                                        frame[kLocalLimit]));
+                                        limit));
     if ((cell & 0xFF) == 0) return 0;
     if (kindIndex != kKindNoLookup) {
         const uint32_t relative =
-            load<uint32_t>(frame[kLocalLimit]) - static_cast<uint32_t>(load<int16_t>(team + kAimTeamHeading));
+            limit - static_cast<uint32_t>(load<int16_t>(team + kAimTeamHeading));
         cell = call::map_cell_lookup_value(static_cast<int32_t>(static_cast<int16_t>(relative)));
     }
     const uint32_t entry = (cell - 1) & 0xFF;  // cells 1..8 are entries 0..7
@@ -217,10 +215,10 @@ int32_t shot_post_aim(uint32_t player, uint32_t kind, uint32_t out, ContextPoint
     };
 
     switch (load<uint8_t>(kAimCodes + 8 * kindIndex + entry)) {
-        case 1: store<float>(out, side_byte() != 0 ? secondAim : abs_x() > kBoxX ? firstAim : secondAim); break;
-        case 2: store<float>(out, side_byte() != 1 ? firstAim : !(abs_x() > kBoxX) ? firstAim : secondAim); break;
-        case 5: store<float>(out, firstAim); break;
-        case 6: store<float>(out, secondAim); break;
+        case 1: (out = side_byte() != 0 ? secondAim : abs_x() > kBoxX ? firstAim : secondAim); break;
+        case 2: (out = side_byte() != 1 ? firstAim : !(abs_x() > kBoxX) ? firstAim : secondAim); break;
+        case 5: (out = firstAim); break;
+        case 6: (out = secondAim); break;
         case 7: {
             float aim;
             if (side_byte() != 0)
@@ -233,7 +231,7 @@ int32_t shot_post_aim(uint32_t player, uint32_t kind, uint32_t out, ContextPoint
                 aim = secondAim;
             else
                 aim = firstAim;
-            store<float>(out, aim);
+            out = aim;
             break;
         }
         case 8: {
@@ -248,15 +246,15 @@ int32_t shot_post_aim(uint32_t player, uint32_t kind, uint32_t out, ContextPoint
                 aim = firstAim;
             else
                 aim = secondAim;
-            store<float>(out, aim);
+            out = aim;
             break;
         }
-        case 9: store<float>(out, kFixedA); break;
-        case 10: store<float>(out, kFixedB); break;
-        case 11: store<float>(out, kFixedC); break;
-        case 13: store<float>(out, post_side(kAimTeamSecondPost)); break;
-        case 12: store<float>(out, post_side(kAimTeamFirstPost)); break;
-        case 14: store<float>(out, 0.0f); break;
+        case 9: (out = kFixedA); break;
+        case 10: (out = kFixedB); break;
+        case 11: (out = kFixedC); break;
+        case 13: (out = post_side(kAimTeamSecondPost)); break;
+        case 12: (out = post_side(kAimTeamFirstPost)); break;
+        case 14: (out = 0.0f); break;
         default: break;
     }
     return 1;
@@ -271,8 +269,6 @@ int32_t shot_post_aim(uint32_t player, uint32_t kind, uint32_t out, ContextPoint
 // is shot_post_aim's kind 5 or the player's z clamped to +-3.018. Finally a drift of the team's direction times 0.2
 // times the sine of the facing relative to the AI's +244 (to the team's heading in the flagged case) is taken off.
 void shot_adjust_aim(uint32_t record, uint32_t player, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 52;  // r9..r13, fr14, fr15, pr and 20 bytes of locals
-    constexpr uint32_t kLocalAim = 0;
     constexpr uint32_t kAiTarget = 632;  // word: a record whose word +136 is an angle
     constexpr uint32_t kTargetAngle = 136;
     constexpr uint32_t kAiMirror = 849;  // s8
@@ -301,10 +297,9 @@ void shot_adjust_aim(uint32_t record, uint32_t player, ContextPointer context) {
     const uint32_t ai = load<uint32_t>(player + kAimPlayerAi);
     const uint32_t team = ctx.team(load<int8_t>(player + kAimPlayerTeam));
     const uint32_t target = load<uint32_t>(ai + kAiTarget);
-    const GuestFrame frame(kFrameBytes);
-    store<float>(frame[kLocalAim], 0.0f);
+    float aimKept = 0.0f;
     const auto post_aim = [&](uint32_t kind) {
-        return call::shot_post_aim(player, kind, frame[kLocalAim]) == 1;
+        return call::shot_post_aim(player, kind, aimKept) == 1;
     };
     const auto aim = [record] { return load<float>(record + kAimRecord); };
     const auto set_aim = [record](float value) { store<float>(record + kAimRecord, value); };
@@ -319,7 +314,7 @@ void shot_adjust_aim(uint32_t record, uint32_t player, ContextPointer context) {
     if (load<int8_t>(ctx.world() + kWorldFlag) != 0) {
         float value;
         if (post_aim(kKindFlagged)) {
-            value = load<float>(frame[kLocalAim]);
+            value = aimKept;
         } else if (kClampZNeg > load<float>(player + kAimPlayerZ)) {
             value = kClampZNeg;
         } else if (load<float>(player + kAimPlayerZ) > kClampZ) {
@@ -359,8 +354,8 @@ void shot_adjust_aim(uint32_t record, uint32_t player, ContextPointer context) {
     const uint32_t turnSize = static_cast<uint16_t>(turn < 0 ? -turn : turn);
     if (kPostOffset > std::fabs(aim())) {
         const uint32_t kind = !(turnSize >= kTurnNarrow) ? kKindInside : turn >= 0 ? kKindLeft : kKindRight;
-        store<float>(frame[kLocalAim], aim());
-        if (post_aim(kind)) set_aim(load<float>(frame[kLocalAim]));
+        aimKept = aim();
+        if (post_aim(kind)) set_aim(aimKept);
     } else {
         float factor;
         const bool towardsCentre = (turn < 0 && load<float>(player + kAimPlayerZ) > 0.0f) ||
@@ -374,7 +369,7 @@ void shot_adjust_aim(uint32_t record, uint32_t player, ContextPointer context) {
         else
             factor = kScaleFar;
         if (turnSize > kTurnWide && post_aim(turn >= 0 ? kKindTurnLeft : kKindTurnRight)) {
-            factor = load<float>(frame[kLocalAim]);
+            factor = aimKept;
         }
         set_aim(aim() * factor);
     }

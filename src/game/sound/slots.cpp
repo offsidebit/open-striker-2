@@ -91,7 +91,7 @@ int check_slot_header(uint32_t name, int32_t index) {
 // byte count), or starts at the default position. Writes the summed byte
 // count of the later assigned slots (after they were moved on by
 // `byte_count`) to *later_total and returns the new slot's position.
-int32_t slot_assign(int32_t index, uint32_t value, int32_t byte_count, uint32_t later_total) {
+int32_t slot_assign(int32_t index, uint32_t value, int32_t byte_count, uint32_t& later_total) {
     store<uint32_t>(kTotalBytes, load<uint32_t>(kTotalBytes) + static_cast<uint32_t>(byte_count));
     const SoundSlot slot(slot_address(index));
     slot.set_value(value);
@@ -115,7 +115,7 @@ int32_t slot_assign(int32_t index, uint32_t value, int32_t byte_count, uint32_t 
         later.set_position(later.position() + static_cast<uint32_t>(byte_count));
         moved += later.byte_count();
     }
-    store<uint32_t>(later_total, moved);
+    later_total = moved;
     return static_cast<int32_t>(position);
 }
 
@@ -131,7 +131,7 @@ int slot_status(int32_t index) {
 // assigned slot's position back by that amount. Stores the later slots'
 // summed byte count at `later_total` and returns the first later slot's
 // previous position (0 if none).
-uint32_t slot_release(int32_t index, uint32_t byte_count, uint32_t later_total) {
+uint32_t slot_release(int32_t index, uint32_t byte_count, uint32_t& later_total) {
     store<uint32_t>(kTotalBytes, load<uint32_t>(kTotalBytes) - byte_count);
     SoundSlot(slot_address(index)).set_value(kFreeSlot);
     store<uint32_t>(mirror_address(index), kFreeSlot);
@@ -145,7 +145,7 @@ uint32_t slot_release(int32_t index, uint32_t byte_count, uint32_t later_total) 
         later.set_position(later.position() - byte_count);
         sum += later.byte_count();
     }
-    store<uint32_t>(later_total, sum);
+    later_total = sum;
     return first_position;
 }
 

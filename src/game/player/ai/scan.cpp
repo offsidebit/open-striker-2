@@ -49,14 +49,14 @@ int32_t scan_players_in_zone(uint32_t object, float positionLimit, float playerL
 // Picks the player index (stored to *outIndex): the byte +0x7E of the context's +0x14 record, or the word +0x1C of its
 // +0x10 record when that byte is -2. Returns 1 when that player's float +0x4A0 does not exceed its entry's float +0x74
 // by more than 4 plus a margin (5 or 3 depending on bit 0x10 of the entry type's trait byte), else 0.
-int32_t limit_check_current(uint32_t outIndex, ContextPointer context) {
+int32_t limit_check_current(uint32_t& outIndex, ContextPointer context) {
     constexpr float kBase = 4.0f;
     constexpr float kWide = 5.0f;
     constexpr float kNarrow = 3.0f;
     const uint32_t record = load<uint32_t>(context.address + 20);
     int32_t index = load<int8_t>(record + 126);
     if (index == -2) index = static_cast<int32_t>(load<uint32_t>(load<uint32_t>(context.address + 16) + 28));
-    store<uint32_t>(outIndex, static_cast<uint32_t>(index));
+    outIndex = static_cast<uint32_t>(index);
     const uint32_t player = player_at(context, static_cast<uint32_t>(index));
     const uint32_t team = Player(player).team();
     const uint32_t entry = load<uint32_t>(load<uint32_t>(context.address + 56) +
@@ -74,7 +74,7 @@ int32_t limit_check_current(uint32_t outIndex, ContextPointer context) {
 // at +0xC of the +4 record's +0x3898 record is not above 0.8; otherwise stores the index to *outIndex and returns 1
 // when the player's team byte +0x77 is set, its float +0x94 is at most 3, and its float +0x4A0 does not exceed the
 // entry's float +0x74 plus 4 plus 3.
-int32_t limit_check_candidate(uint32_t outIndex, ContextPointer context) {
+int32_t limit_check_candidate(uint32_t& outIndex, ContextPointer context) {
     constexpr float kLow = 0x1.999998p-1f;  // game value 0.79999995
     constexpr float kBase = 4.0f;
     constexpr float kMargin = 3.0f;
@@ -83,7 +83,7 @@ int32_t limit_check_candidate(uint32_t outIndex, ContextPointer context) {
     const uint32_t world = load<uint32_t>(context.address + 4);
     if (!(kLow > load<float>(load<uint32_t>(world + 14488) + 12))) return 0;
     const uint32_t index = load<uint32_t>(load<uint32_t>(context.address + 16) + 28);
-    store<uint32_t>(outIndex, index);
+    outIndex = index;
     const uint32_t player = player_at(context, index);
     const uint32_t team = Player(player).team();
     const uint32_t entry = load<uint32_t>(load<uint32_t>(context.address + 56) +
@@ -100,14 +100,14 @@ int32_t limit_check_candidate(uint32_t outIndex, ContextPointer context) {
 // helper for `other`; otherwise, when limit_check_candidate accepts, sets byte +0x341 to 3 in the chosen player's team
 // record.
 void mark_target(uint32_t player, uint32_t other, ContextPointer context) {
-    GuestFrame frame(12);  // saved pr and two locals; the index found below is at the first
+    uint32_t index = 0;
     switch (load<uint8_t>(player + 138)) {
         case 2:
         case 13: call::ai_resolve_target(other); return;
         default: break;
     }
-    if (limit_check_candidate(frame[0], context) == 0) return;
-    const uint32_t chosen = player_at(context, load<uint32_t>(frame[0]));
+    if (limit_check_candidate(index, context) == 0) return;
+    const uint32_t chosen = player_at(context, index);
     store<uint8_t>(Player(chosen).team() + 833, 3);
 }
 
@@ -152,8 +152,8 @@ int32_t angle_gate(uint32_t player, uint32_t other, uint32_t record, uint32_t fl
     if (load<uint32_t>(control + 92) == 1) {
         return std::fabs(load<float>(control + 36)) > kLimit ? 0 : 1;
     }
-    GuestFrame frame(16);
-    return call::player_heading_within_goal_posts(other, angle, frame[4], 5u) != 0 ? 1 : 0;
+    uint32_t out = 0;
+    return call::player_heading_within_goal_posts(other, angle, out, 5u) != 0 ? 1 : 0;
 }
 
 // Both pair-field checks must pass: with the context's +0x28 table, key = `other`'s byte +0x0C and mask 0x1FE00, and

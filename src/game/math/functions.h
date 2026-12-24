@@ -26,8 +26,8 @@ inline constexpr GameFunction<0x0C0AA456, game::math::fold_angle_triplets> math_
 namespace vs2::game::math {
 int32_t asin_u16(float x);
 int32_t atan_u16(float x);
-void offset_point_by_angle(uint32_t object, uint32_t outX, uint32_t outY, float x, float y, float distance);
-void polar_offset16(uint32_t angle, uint32_t outA, uint32_t outB, float baseA, float baseB, float radius);
+void offset_point_by_angle(uint32_t object, float& outX, float& outY, float x, float y, float distance);
+void polar_offset16(uint32_t angle, float& outA, float& outB, float baseA, float baseB, float radius);
 float math_tan_half_angle(uint32_t angle);
 int32_t math_read_angle_signed(ContextPointer object, float x, float y);
 void vec_rotate2_angle(uint32_t out, uint32_t in, uint32_t angle);
@@ -66,7 +66,7 @@ inline constexpr GameFunction<0x0C0A9E8A, game::math::aim_at_point> mtx_aim_at_p
 
 // direction_angles.cpp
 namespace vs2::game::math {
-void direction_angles(ContextPointer context, uint32_t pair, uint32_t outPitch, uint32_t outHeading, uint32_t outZero);
+void direction_angles(ContextPointer context, uint32_t pair, int32_t& outPitch, int32_t& outHeading, int32_t& outZero);
 }  // namespace vs2::game::math
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C07A384, game::math::direction_angles> math_pos_delta_yaw_pitch{};
@@ -76,7 +76,7 @@ inline constexpr GameFunction<0x0C07A384, game::math::direction_angles> math_pos
 namespace vs2::game::math {
 int32_t point_in_triangle(float px, float py, float ax, float ay, float bx, float by, float cx, float cy);
 int32_t math_segment_hit_bool(float f4, float f5, float f6, float f7, float f8, float f9, float f10, float f11);
-int32_t segment_intersection(uint32_t outX, uint32_t outY, float x1, float y1, float x2, float y2, float x3, float y3,
+int32_t segment_intersection(float& outX, float& outY, float x1, float y1, float x2, float y2, float x3, float y3,
                              float x4, float y4);
 }  // namespace vs2::game::math
 namespace vs2::game::call {
@@ -96,8 +96,8 @@ inline constexpr GameFunction<0x0C0A8E62, game::math::build_head_matrix> model_b
 // math_geom.cpp
 namespace vs2::game::math {
 int32_t obj_swap_state_block(uint32_t object, uint32_t modeRegister);
-int32_t obj_get_cached_pos_3978(uint32_t object, uint32_t outX, uint32_t outY, uint32_t outZ);
-int32_t obj_get_cached_pos_39a4(uint32_t object, uint32_t outX, uint32_t outY, uint32_t outZ);
+int32_t obj_get_cached_pos_3978(uint32_t object, uint32_t& outX, uint32_t& outY, uint32_t& outZ);
+int32_t obj_get_cached_pos_39a4(uint32_t object, uint32_t& outX, uint32_t& outY, uint32_t& outZ);
 int32_t approach_angle16(int32_t from, int32_t to, int32_t step);
 int32_t obj_pair_get_field(uint32_t pair, int32_t key, uint32_t mask);
 void project_point_on_line(uint32_t outX, uint32_t outY, float px, float py, float ax, float ay, float bx, float by);

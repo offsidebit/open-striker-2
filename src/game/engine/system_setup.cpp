@@ -134,13 +134,13 @@ void install_timer_hooks() {
 
 // Reads the clock into a local date record and returns the year (16 bits)
 // and the two bytes at +2 and +3 (month and day) through three pointers.
-void get_clock_year_month_day(uint32_t year_out, uint32_t month_out, uint32_t day_out) {
+void get_clock_year_month_day(uint32_t& year_out, uint32_t& month_out, uint32_t& day_out) {
     GuestFrame frame(28);
     const uint32_t date = frame[12];
     call::rtc_get_datetime(date);
-    store<uint32_t>(year_out, load<uint16_t>(date + kDateYear));
-    store<uint32_t>(month_out, load<uint8_t>(date + kDateMonth));
-    store<uint32_t>(day_out, load<uint8_t>(date + kDateDay));
+    year_out = load<uint16_t>(date + kDateYear);
+    month_out = load<uint8_t>(date + kDateMonth);
+    day_out = load<uint8_t>(date + kDateDay);
 }
 
 // Two chained TA-guarded calls: the first one's result becomes the fourth

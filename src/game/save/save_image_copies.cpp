@@ -43,7 +43,7 @@ void stamp_and_back_up() {
 uint32_t encode_image() { return call::util_copy_words_shift16(kImage, 0, kEncodedHalfwords); }
 
 // Keeps a CRC halfword in the frame word the original uses for it and compares it with a computed CRC.
-bool crc_matches(uint32_t slot, uint32_t computed) { return load<uint16_t>(slot) == static_cast<uint16_t>(computed); }
+bool crc_matches(uint16_t& slot, uint32_t computed) { return slot == static_cast<uint16_t>(computed); }
 
 }  // namespace
 
@@ -55,10 +55,10 @@ void validate_image() {
     call::util_copy_words_shr16(kImage, 0, kEncodedHalfwords);
     store<int16_t>(frame[0], load<int16_t>(kImageCrc));
     const uint32_t imageCrc = crc_of(kImage);
-    if (!(load<uint32_t>(kImage) == kImageMagic && crc_matches(frame[0], imageCrc))) {
+    if (!(load<uint32_t>(kImage) == kImageMagic && crc_matches(guest_ref<uint16_t>(frame[0]), imageCrc))) {
         store<int16_t>(frame[0], load<int16_t>(kBackupCrc));
         const uint32_t backupCrc = crc_of(kBackup);
-        if (load<uint32_t>(kBackup) == kImageMagic && crc_matches(frame[0], backupCrc)) {
+        if (load<uint32_t>(kBackup) == kImageMagic && crc_matches(guest_ref<uint16_t>(frame[0]), backupCrc)) {
             copy_words_unrolled(kImage, kBackup, kImageBytes);
         } else {
             call::save_reset_block();
@@ -80,13 +80,12 @@ void validate_image() {
 // save_recover_block @0C076A24: like the validation, on the decoded image and without the magic check; returns
 // what the encoder leaves in the result register.
 uint32_t recover_image() {
-    GuestFrame frame(16);   // two registers, pr and a CRC halfword
-    store<int16_t>(frame[0], load<int16_t>(kImageCrc));
-    if (crc_matches(frame[0], crc_of(kImage))) {
+    uint16_t slot = static_cast<uint16_t>( load<int16_t>(kImageCrc));
+    if (crc_matches(slot, crc_of(kImage))) {
         copy_words_unrolled(kBackup, kImage, kImageBytes);
     } else {
-        store<int16_t>(frame[0], load<int16_t>(kBackupCrc));
-        if (crc_matches(frame[0], crc_of(kBackup))) {
+        slot = static_cast<uint16_t>( load<int16_t>(kBackupCrc));
+        if (crc_matches(slot, crc_of(kBackup))) {
             copy_words_unrolled(kImage, kBackup, kImageBytes);
         } else {
             call::save_reset_block();

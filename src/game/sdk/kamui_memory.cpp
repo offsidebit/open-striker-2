@@ -91,20 +91,18 @@ int32_t kmi_fb_alloc(int32_t size, uint32_t surface) {
 // kmiTXalloc: `size` bytes of texture memory for `surface` (tex_bank_alloc_block). With two banks in use the bank
 // with the larger free block gets it (bank 0 on a tie); otherwise bank 1. Returns the allocator's status.
 int32_t kmi_tx_alloc(uint32_t size, uint32_t surface) {
-    constexpr uint32_t kFrameBytes = 20;               // r13, r14, pr and the two results
-    constexpr uint32_t kLargestFirst = 0, kLargestSecond = 4;
-    GuestFrame frame(kFrameBytes);
     uint32_t bank = 1;
     if ((load<uint32_t>(kLibraryFlags) & kFlagTwoBanks) != 0) {
-        call::kmiFBgetfreememEx(frame[kLargestFirst], frame[kLargestSecond]);
-        bank = load<int32_t>(frame[kLargestFirst]) >= load<int32_t>(frame[kLargestSecond]) ? 0 : 1;
+        int32_t largestFirst = 0, largestSecond = 0;
+        call::kmiFBgetfreememEx(largestFirst, largestSecond);
+        bank = largestFirst >= largestSecond ? 0 : 1;
     }
     return call::tex_bank_alloc_block(bank, size, surface);
 }
 
 // kmiFBgetfreememEx: the size of the largest reclaimable block of each texture bank - any free block, or an
 // allocated one without the held flag - stored at `largestFirst` (bank 0) and `largestSecond` (bank 1). Returns 0.
-int32_t kmi_fb_get_free_mem_ex(uint32_t largestFirst, uint32_t largestSecond) {
+int32_t kmi_fb_get_free_mem_ex(int32_t& largestFirst, int32_t& largestSecond) {
     int32_t largest[kBanks] = {0, 0};
     for (uint32_t bank = 0; bank < kBanks; ++bank) {
         const uint32_t lists = kBankLists + kBankListsBytes * bank;
@@ -115,8 +113,8 @@ int32_t kmi_fb_get_free_mem_ex(uint32_t largestFirst, uint32_t largestSecond) {
             if ((block.flags() & kBlockHeld) == 0 && block.size() > largest[bank]) largest[bank] = block.size();
         }
     }
-    store<int32_t>(largestFirst, largest[0]);
-    store<int32_t>(largestSecond, largest[1]);
+    largestFirst = largest[0];
+    largestSecond = largest[1];
     return 0;
 }
 

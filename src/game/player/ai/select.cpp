@@ -62,14 +62,9 @@ int32_t ai_point_is_free_lane(uint32_t player, uint32_t zoneMask, ContextPointer
     constexpr uint32_t kFlaggedClasses = 0x1C;
     constexpr int32_t kNotBlocked = -2;
     const float kLaneMargin = float_from_bits(0xBECCCCCC);  // -0.4, one ulp below -0.4f in magnitude
-    constexpr uint32_t kSavedBytes = 44;  // six registers, fr12..fr15 and the return address
-    constexpr uint32_t kLocalBytes = 12;  // the zone mask and the probe point
-    constexpr uint32_t kLocalMask = 0, kLocalX = 4, kLocalZ = 8;
 
     const PlayerRecord self(player);
     const MatchContext ctx(context);
-    const GuestFrame frame(kSavedBytes + kLocalBytes);
-    store<uint32_t>(frame[kLocalMask], zoneMask);
     const uint32_t team = ctx.team(self.side());
     const uint32_t ai = self.ai();
     call::player_ai_pick_target_point(player);
@@ -79,7 +74,7 @@ int32_t ai_point_is_free_lane(uint32_t player, uint32_t zoneMask, ContextPointer
     const uint32_t zone = static_cast<uint32_t>(call::player_combined_zone(team, x, z));
     if (zone > 3) return 0;
     const ZoneRule& rule = kZoneRules[zone];
-    if ((load<uint32_t>(frame[kLocalMask]) & rule.maskBit) == 0) return 0;
+    if ((zoneMask & rule.maskBit) == 0) return 0;
 
     if (heading_distance(load<int16_t>(ai + kAiAimHeading), load<int16_t>(ai + kAiFacing)) > kMaxFacingTurn) return 0;
     if (heading_distance(load<int16_t>(team + kTeamHeading), load<int16_t>(ai + kAiFacing)) > rule.maxTurn) return 0;
@@ -87,11 +82,12 @@ int32_t ai_point_is_free_lane(uint32_t player, uint32_t zoneMask, ContextPointer
     const uint32_t pointClass = static_cast<uint32_t>(call::player_classify_point(team, x, z));
     if (load<uint32_t>(ctx.state() + kStateFlagged) == 1 && (pointClass & kFlaggedClasses) != 0) return 1;
 
-    call::math_polar_offset16(load<uint32_t>(team + kTeamHeading), frame[kLocalX], frame[kLocalZ], x, z,
+    float xKept = 0.0f, zKept = 0.0f;
+    call::math_polar_offset16(load<uint32_t>(team + kTeamHeading), xKept, zKept, x, z,
                     rule.distance);
     const int32_t blocker =
         call::player_nearest_in_lane(static_cast<int32_t>(load<int8_t>(player + 0x0F)), 1u, x, z,
-                           load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]), kLaneMargin, rule.factor);
+                           xKept, zKept, kLaneMargin, rule.factor);
     return blocker == kNotBlocked ? 1 : 0;
 }
 

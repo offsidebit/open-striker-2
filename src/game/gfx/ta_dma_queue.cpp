@@ -44,7 +44,7 @@ QueueEntry queue_entry(uint32_t bank, uint32_t index) {
 // the next sequence number as its key, the options with the ready state, and its address goes to *`entryOut`.
 // When no transfer is running the new entry is started at once, as
 // ta_dma_start_next would. Returns 0, 256 when the bank's next entry is still in use, 259 for an empty transfer.
-int32_t ta_dma_send_block(uint32_t destination, uint32_t source, uint32_t length, uint32_t options, uint32_t entryOut) {
+int32_t ta_dma_send_block(uint32_t destination, uint32_t source, uint32_t length, uint32_t options, uint32_t& entryOut) {
     constexpr uint32_t kWriteCursors = 0x0C20F63C;   // next entry to fill, one word per bank
     constexpr uint32_t kSequence = 0x0C20F644;       // key of the next queued transfer
     constexpr uint32_t kOptionBank = 8, kBankShift = 3;
@@ -77,7 +77,7 @@ int32_t ta_dma_send_block(uint32_t destination, uint32_t source, uint32_t length
         entry.set_destination(destination);
         entry.set_length(length);
         entry.set_state(options | kStateReady);
-        store<uint32_t>(entryOut, entry.address());
+        entryOut = entry.address();
         result = kQueued;
         const uint32_t writeCursor = kWriteCursors + 4 * bank;
         store<uint32_t>(writeCursor, (load<uint32_t>(writeCursor) + 1) & (kEntriesPerBank - 1));

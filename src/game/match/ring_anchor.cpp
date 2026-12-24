@@ -71,7 +71,7 @@ void restart_ring_weighted(ContextPointer context, uint32_t record, uint32_t obj
     float z = (local(frame, 8) + local(frame, 20)) * kHalf;
     if (weight > 0.0f) {
         if (weight > 1.0f) weight = 1.0f;
-        call::ai_pair_midpoint3(object, kPair, frame[12], frame[16], frame[20]);
+        call::ai_pair_midpoint3(object, kPair, guest_ref<float>(frame[12]), guest_ref<float>(frame[16]), guest_ref<float>(frame[20]));
         const float targetX = (x + local(frame, 12)) * kHalf;
         const float targetY = (y + local(frame, 16)) * kHalf;
         const float targetZ = (z + local(frame, 20)) * kHalf;

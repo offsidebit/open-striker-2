@@ -39,13 +39,8 @@ float root_or_zero(float square) { return kMinSquare > square ? 0.0f : std::sqrt
 }  // namespace
 
 // ai_guard_arc_point @0C0A2ED6: writes the guarded point to *outX, *outZ.
-void ai_guard_arc_point(uint32_t actor, uint32_t outX, uint32_t outZ, ContextPointer context) {
+void ai_guard_arc_point(uint32_t actor, float& outX, float& outZ, ContextPointer context) {
     const uint32_t ctx = context.address;
-    // Three saved registers, four saved floats, the return address and 20 bytes of locals: the distance (+0), the
-    // turned offset (+4, +8), its angle (+12) and the post offset (+16).
-    GuestFrame frame(52);
-    const uint32_t distanceSlot = frame[0], offsetX = frame[4], offsetZ = frame[8], angleSlot = frame[12];
-    const uint32_t postSlot = frame[16];
 
     const uint32_t player = load<uint32_t>(actor + kActorPlayer);
     const int32_t side = load<int8_t>(player + kPlayerSide);
@@ -59,8 +54,8 @@ void ai_guard_arc_point(uint32_t actor, uint32_t outX, uint32_t outZ, ContextPoi
     const float half = kCacheTolerance;
     if (half > std::fabs(load<float>(actor + kActorCachedX) - load<float>(actor + kActorX)) &&
         half > std::fabs(load<float>(actor + kActorCachedZ) - load<float>(actor + kActorZ))) {
-        store<float>(outX, load<float>(actor + kActorPointX));
-        store<float>(outZ, load<float>(actor + kActorPointZ));
+        outX = load<float>(actor + kActorPointX);
+        outZ = load<float>(actor + kActorPointZ);
         return;
     }
     store<float>(actor + kActorCachedX, load<float>(actor + kActorX));
@@ -73,24 +68,21 @@ void ai_guard_arc_point(uint32_t actor, uint32_t outX, uint32_t outZ, ContextPoi
     const float post = z > 0.0f ? kPostZ : -kPostZ;
     const float postOffset = -(post * 1.0f);
     const float fromPostZ = z - postOffset;
-    store<float>(postSlot, postOffset);
     const float fromLineX = load<float>(actor + kActorX) - lineX;
     const float zz = fromLineX * fromLineX;
     const float distance = root_or_zero(fromPostZ * fromPostZ + zz);
-    store<float>(distanceSlot, distance);
 
     const float dz = post - load<float>(actor + kActorZ);
     const float dx = lineX - load<float>(actor + kActorX);
     const int16_t angle = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
-    store<uint32_t>(angleSlot, static_cast<uint16_t>(angle));
     const math::SineCosine unit = math::fsca_sin_cos(static_cast<uint16_t>(angle));
-    store<float>(offsetX, unit.sin);
-    store<float>(offsetZ, unit.cos);
-    store<float>(offsetX, load<float>(offsetX) * load<float>(distanceSlot));
-    store<float>(offsetZ, load<float>(offsetZ) * load<float>(distanceSlot));
+    float offsetX = unit.sin;
+    float offsetZ = unit.cos;
+    offsetX = offsetX * distance;
+    offsetZ = offsetZ * distance;
 
-    const float midX = ((lineX + load<float>(actor + kActorX)) + load<float>(offsetX)) * half;
-    const float midZ = ((load<float>(postSlot) + load<float>(actor + kActorZ)) + load<float>(offsetZ)) * half;
+    const float midX = ((lineX + load<float>(actor + kActorX)) + offsetX) * half;
+    const float midZ = ((postOffset + load<float>(actor + kActorZ)) + offsetZ) * half;
     const float radius = call::ai_scaled_reach_distance(actor, load<float>(actor + kActorX));
 
     // The line z = slope * x + intercept through the reference point and the middle point (flat when they share x).
@@ -124,10 +116,10 @@ void ai_guard_arc_point(uint32_t actor, uint32_t outX, uint32_t outZ, ContextPoi
         x = std::fabs(first) > std::fabs(second) ? second : first;
         resultZ = x * slope + intercept;
     }
-    store<float>(outX, x);
-    store<float>(outZ, resultZ);
-    store<float>(actor + kActorPointX, load<float>(outX));
-    store<float>(actor + kActorPointZ, load<float>(outZ));
+    outX = x;
+    outZ = resultZ;
+    store<float>(actor + kActorPointX, outX);
+    store<float>(actor + kActorPointZ, outZ);
 }
 
 namespace {
@@ -173,13 +165,9 @@ uint32_t opponent_of(uint32_t ctx, uint32_t player, uint32_t sideField) {
 // The result is the original's r0: the chase step's or ai_update_follow's result, or 1 after a direct move.
 int32_t ai_guard_step(uint32_t actor, uint32_t kind, ContextPointer context) {
     const uint32_t ctx = context.address;
-    // Six saved registers, a saved float, the return address and 16 bytes of locals: the guarded point (+0, +4), an
-    // AI record (+8) and the direct-move flag (+12).
-    GuestFrame frame(48);
-    const uint32_t guardX = frame[0], guardZ = frame[4], aiSlot = frame[8], directSlot = frame[12];
     const uint32_t movement = load<uint32_t>(actor + kActorMovement);
     const uint32_t player = load<uint32_t>(actor + kActorPlayer);
-    store<uint32_t>(directSlot, 0);
+    uint32_t directSlot = 0;
     bool far = false;
 
     if (kind == 0 || kind == 1) {
@@ -192,7 +180,7 @@ int32_t ai_guard_step(uint32_t actor, uint32_t kind, ContextPointer context) {
         } else {
             store<float>(actor + kActorX, load<float>(load<uint32_t>(ctx + kContextFocus) + kFocusX));
             store<float>(actor + kActorZ, load<float>(load<uint32_t>(ctx + kContextFocus) + kFocusZ));
-            store<uint32_t>(directSlot, 1);
+            directSlot = 1;
         }
         store<uint32_t>(movement + kMoveTimer, kMoveTimerValue);
     } else if (kind == 3) {
@@ -209,16 +197,16 @@ int32_t ai_guard_step(uint32_t actor, uint32_t kind, ContextPointer context) {
             return !(std::fabs(z) > kPointHalfWidth);
         };
         const uint32_t first = opponent_of(ctx, player, kPlayerOtherSide);
-        store<uint32_t>(aiSlot, load<uint32_t>(first + kPlayerAi));
+        uint32_t aiSlot = load<uint32_t>(first + kPlayerAi);
         call::player_ai_pick_target_point(first);
-        float x = load<float>(load<uint32_t>(aiSlot) + kAiPointX);
-        float z = load<float>(load<uint32_t>(aiSlot) + kAiPointZ);
+        float x = load<float>(aiSlot + kAiPointX);
+        float z = load<float>(aiSlot + kAiPointZ);
         if (!usable(x, z)) {
             const uint32_t second = opponent_of(ctx, player, kPlayerSide);
-            store<uint32_t>(aiSlot, load<uint32_t>(second + kPlayerAi));
+            aiSlot = load<uint32_t>(second + kPlayerAi);
             call::player_ai_pick_target_point(second);
-            x = load<float>(load<uint32_t>(aiSlot) + kAiPointX);
-            z = load<float>(load<uint32_t>(aiSlot) + kAiPointZ);
+            x = load<float>(aiSlot + kAiPointX);
+            z = load<float>(aiSlot + kAiPointZ);
             if (!usable(x, z)) {
                 far = true;
                 x = load<float>(first + kPlayerX);
@@ -234,17 +222,18 @@ int32_t ai_guard_step(uint32_t actor, uint32_t kind, ContextPointer context) {
 
     if (load<int8_t>(actor + kActorChase) != 0 && far) return call::ai_chase_world_point(actor);
 
+    float guardX = 0.0f, guardZ = 0.0f;
     call::ai_guard_arc_point(actor, guardX, guardZ);
-    const float dz = load<float>(actor + kActorZ) - load<float>(guardZ);
-    const float dx = load<float>(actor + kActorX) - load<float>(guardX);
+    const float dz = load<float>(actor + kActorZ) - guardZ;
+    const float dx = load<float>(actor + kActorX) - guardX;
     const uint32_t heading = static_cast<uint16_t>(static_cast<int16_t>(call::math_atan2_fixed(dx, dz)));
-    if (load<uint32_t>(directSlot) != 0) {
+    if (directSlot != 0) {
         store<uint32_t>(movement + kMoveTimer, kMoveTimerValue);
-        call::player_set_target_pos(movement, kSteerMode, heading, load<float>(guardX), load<float>(guardZ));
+        call::player_set_target_pos(movement, kSteerMode, heading, guardX, guardZ);
         store<uint8_t>(actor + kActorLatch, 1);
         return 1;
     }
-    call::ai_steer_to_point(actor, kSteerMode, heading, load<float>(guardX), load<float>(guardZ));
+    call::ai_steer_to_point(actor, kSteerMode, heading, guardX, guardZ);
     return call::ai_update_follow(actor);
 }
 

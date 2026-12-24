@@ -61,14 +61,13 @@ int32_t set_target_pos_checked(uint32_t player, ContextPointer context) {
 // player_set_target_pos_nudge @0C0DC3E4: targets (kind 1, the team's word +92) the point the animation step helper
 // gives for the player's AI.
 int32_t set_target_from_anim_step(uint32_t player, ContextPointer context) {
-    // r13, pr and 12 bytes of locals: the point (x, z) and the team record.
-    const GuestFrame frame(20);
     const MatchContext ctx(context);
-    store<uint32_t>(frame[8], ctx.team(load<int8_t>(player + kPlayerTeam)));
+    const uint32_t local8 = ctx.team(load<int8_t>(player + kPlayerTeam));
     const uint32_t ai = load<uint32_t>(player + Player::kTeamPointer);
-    call::player_anim_step_helper(ai, frame[0], frame[4]);
-    const uint32_t word = load<uint32_t>(load<uint32_t>(frame[8]) + kTeamWord92);
-    call::player_set_target_pos(ai, 1, word, load<float>(frame[0]), load<float>(frame[4]));
+    float first = 0.0f, second = 0.0f;
+    call::player_anim_step_helper(ai, first, second);
+    const uint32_t word = load<uint32_t>(local8 + kTeamWord92);
+    call::player_set_target_pos(ai, 1, word, first, second);
     return kSubmitted;
 }
 

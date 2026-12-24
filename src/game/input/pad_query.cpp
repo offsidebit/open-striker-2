@@ -27,8 +27,7 @@ constexpr uint32_t kDeviceStatusWords = 20;          // the device record's stat
 // buffer (a stack local) uninitialised, so the word stored is whatever an earlier call left in that stack slot -
 // the rewrite reads the same slot at the same depth.
 void pad_query_controller(uint32_t status_address, uint32_t device_address) {
-    GuestFrame frame(16);  // saved r14, r13, pr and the info word
-    const uint32_t infoWord = frame[0];
+    uint32_t infoWord = 0;
     const PadStatus status(status_address);
 
     if (load<uint32_t>(device_address) & kDeviceAttached) {
@@ -41,9 +40,9 @@ void pad_query_controller(uint32_t status_address, uint32_t device_address) {
 
     uint32_t capabilities;
     if (static_cast<int32_t>(call::pad_op_dispatch(kOpQueryLayout)) == kLayoutEncoded) {
-        capabilities = call::pad_parse_status_button_bits(load<uint32_t>(infoWord));
+        capabilities = call::pad_parse_status_button_bits(infoWord);
     } else {
-        capabilities = load<uint32_t>(infoWord);
+        capabilities = infoWord;
     }
     status.set_word_4(capabilities);
     status.set_word_0(load<uint32_t>(status_address + 4));  // the original copies +4 back out of the record

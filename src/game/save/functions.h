@@ -40,10 +40,10 @@ namespace vs2::game::save {
 int32_t rtc_init();
 void rtc_tick();
 uint32_t rtc_get_datetime(uint32_t date);
-void rtc_date_to_seconds(uint32_t date_address, uint32_t seconds_out);
+void rtc_date_to_seconds(uint32_t date_address, uint32_t& seconds_out);
 void rtc_seconds_to_date(uint32_t seconds, uint32_t date_address);
 uint32_t rtc_read_stable(uint32_t fallback);
-int32_t rtc_read_raw(uint32_t seconds_out);
+int32_t rtc_read_raw(uint32_t& seconds_out);
 uint32_t rtc_weekday_formula(uint32_t year, uint32_t month, uint32_t day);
 uint32_t rtc_moon_age_days(uint32_t date);
 void rtc_read_date_bcd(uint32_t output, uint32_t date_address);
@@ -554,7 +554,7 @@ inline constexpr GameFunction<0x0C036DAA, game::save::vmu_write_game_file_blocks
 
 // vmu_file_create.cpp
 namespace vs2::game::save {
-int32_t vmu_create_file(uint32_t drive, uint32_t name, uint32_t date_source, uint32_t handle_out);
+int32_t vmu_create_file(uint32_t drive, uint32_t name, uint32_t date_source, uint32_t& handle_out);
 int32_t vmu_write_file_verified(uint32_t drive, uint32_t name, uint32_t data, uint32_t blocks, uint32_t dateSource,
                                 uint32_t handleByte);
 }  // namespace vs2::game::save
@@ -795,7 +795,7 @@ inline constexpr GameFunction<0x0C11DA0E, game::save::mark_usable_slots> vmu_mar
 
 // vmu_slots.cpp
 namespace vs2::game::save {
-void build_present_mask(uint32_t mask);
+void build_present_mask(uint8_t& mask);
 void get_slot_status(uint32_t file, uint32_t slot, uint32_t out, uint32_t mayCreate, uint32_t blocksNeeded);
 void update_present_bits();
 }  // namespace vs2::game::save

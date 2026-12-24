@@ -27,11 +27,11 @@ uint32_t grid_entry(int16_t coordinate) {
 
 // map_cell_lookup_pair: stores the low byte of the cell value in `outValue`
 // and the coordinate relative to the start of its cell in `outOffset`.
-void cell_lookup_pair(int16_t coordinate, uint32_t outValue, uint32_t outOffset) {
+void cell_lookup_pair(int16_t coordinate, uint8_t& outValue, uint32_t& outOffset) {
     const uint32_t entry = grid_entry(coordinate);
-    store<uint8_t>(outValue, static_cast<uint8_t>(load<uint32_t>(entry)));
+    outValue = static_cast<uint8_t>(load<uint32_t>(entry));
     const uint32_t cellStart = load<uint32_t>(entry + 4);    // read after the store, like the original
-    store<uint32_t>(outOffset, static_cast<uint32_t>(static_cast<int32_t>(coordinate)) - cellStart);
+    outOffset = static_cast<uint32_t>(static_cast<int32_t>(coordinate)) - cellStart;
 }
 
 // map_cell_lookup_value: the cell value at `coordinate`.

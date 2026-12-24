@@ -41,10 +41,10 @@ uint32_t part(uint32_t player, uint32_t index) { return player + kPlayerParts + 
 
 // player_store_pose_pair_3488 @0C0E03A0.
 void set_plain_appearance(uint32_t player, ContextPointer context) {
-    const GuestFrame frame(20);  // r13, the return address and three local words (year +8, month +0, day +4)
     uint32_t body = load<uint32_t>(kBodyRecords);
     store<uint32_t>(player + kPlayerScale, load<uint32_t>(body + kBodyScale));
     store<uint8_t>(player + kPlayerFlags, static_cast<uint8_t>(load<int8_t>(player + kPlayerFlags) | kFlagPlain));
+    uint32_t month = 0, day = 0, year = 0;
     for (uint32_t offset = 0;;) {
         for (uint32_t k = 0; k < 12; k += 4, body += 4) {
             store<uint32_t>(player + kPlayerTriples + offset + k, load<uint32_t>(body));
@@ -66,8 +66,8 @@ void set_plain_appearance(uint32_t player, ContextPointer context) {
         for (uint32_t index = 4; index-- > 0;) store<uint16_t>(part(player, index) + slot, kSlotUnused);
     }
 
-    call::engine_get_clock_year_month_day(frame[8], frame[0], frame[4]);
-    if (load<uint32_t>(frame[0]) != 2 || load<uint32_t>(frame[4]) != 20) return;
+    call::engine_get_clock_year_month_day(year, month, day);
+    if (month != 2 || day != 20) return;
     if (load<int32_t>(load<uint32_t>(context.address + kCtxClock) + kClockTicks) >= kFestiveTicks) return;
     store<uint16_t>(part(player, 1) + kSlotId, kFestiveIdA);
     store<uint16_t>(part(player, 0) + kSlotId, kFestiveIdA);

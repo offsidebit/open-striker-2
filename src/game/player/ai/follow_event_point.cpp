@@ -95,7 +95,7 @@ int32_t follow_event_point_step(uint32_t step, ContextPointer context) {
         static_cast<int32_t>(call::player_in_corner_zone(load<float>(ball + kBallX), load<float>(ball + kBallZ))) != 0;
     bool found = false;
     if (inCornerZone) {
-        call::match_event_get_xz(ctx.world(), static_cast<uint32_t>(index), frame[kEventX], frame[kEventZ]);
+        call::match_event_get_xz(ctx.world(), static_cast<uint32_t>(index), guest_ref<float>(frame[kEventX]), guest_ref<float>(frame[kEventZ]));
         if (kCornerCentreBand > std::fabs(load<float>(frame[kEventZ]))) {
             index = planned() - kCornerStepBack;
             found = true;
@@ -114,8 +114,8 @@ int32_t follow_event_point_step(uint32_t step, ContextPointer context) {
     if (!found) return 0;
 
     const auto read_event = [&](int32_t at) {
-        call::match_event_get_xyz(ctx.world(), static_cast<uint32_t>(at), frame[kEventX], frame[kEventY],
-                                  frame[kEventZ]);
+        call::match_event_get_xyz(ctx.world(), static_cast<uint32_t>(at), guest_ref<float>(frame[kEventX]), guest_ref<float>(frame[kEventY]),
+                                  guest_ref<float>(frame[kEventZ]));
     };
     const auto raised = [&] { return load<float>(frame[kEventY]) > kRaisedHeight; };
     read_event(index);
@@ -134,7 +134,7 @@ int32_t follow_event_point_step(uint32_t step, ContextPointer context) {
             fromX = load<float>(frame[kContextX]);
             fromZ = load<float>(frame[kContextZ]);
         }
-        call::math_offset_point_by_angle(step, frame[kAheadX], frame[kAheadZ], fromX, fromZ, kAheadDistance);
+        call::math_offset_point_by_angle(step, guest_ref<float>(frame[kAheadX]), guest_ref<float>(frame[kAheadZ]), fromX, fromZ, kAheadDistance);
         const auto distance_squared = [&] {
             const float dx = load<float>(frame[kAheadX]) - load<float>(frame[kEventX]);
             const float dz = load<float>(frame[kAheadZ]) - load<float>(frame[kEventZ]);

@@ -27,13 +27,13 @@ uint32_t kd_dev_get_fd(uint32_t info, uint32_t function) {
 
 // kdDevGetControllerInfo: stores the controller function-data word of the device `info` (the buttons and axes it
 // has) in `result`, its four bytes read in big-endian order. Returns 0, or -1 when the device is not a controller.
-int32_t kd_dev_get_controller_info(uint32_t result, uint32_t info) {
+int32_t kd_dev_get_controller_info(uint32_t& result, uint32_t info) {
     constexpr uint32_t kControllerFunction = 1;
     const uint32_t data = call::kdDevGetFD(info, kControllerFunction);
     if (data == 0) return -1;
     uint32_t value = 0;
     for (uint32_t i = 0; i < 4; ++i) value = value << 8 | load<uint8_t>(data + i);
-    store<uint32_t>(result, value);
+    result = value;
     return 0;
 }
 

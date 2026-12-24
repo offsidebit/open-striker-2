@@ -188,7 +188,7 @@ namespace vs2::game::sdk {
 int32_t km_load_texture(uint32_t surface, uint32_t texels, uint32_t optionA, uint32_t optionB);
 int32_t kmi_fb_alloc(int32_t size, uint32_t surface);
 int32_t kmi_tx_alloc(uint32_t size, uint32_t surface);
-int32_t kmi_fb_get_free_mem_ex(uint32_t largestFirst, uint32_t largestSecond);
+int32_t kmi_fb_get_free_mem_ex(int32_t& largestFirst, int32_t& largestSecond);
 int32_t kmi_fb_sort_queue();
 void kmi_purge_memory(uint32_t address, uint32_t size);
 int32_t kmi_copy_from_frame_buffer(uint32_t destination, uint32_t source, uint32_t bytes);
@@ -278,7 +278,7 @@ inline constexpr GameFunction<0x0C055500, game::sdk::tex_free_memory_list> tex_g
 // peripheral.cpp
 namespace vs2::game::sdk {
 uint32_t kd_dev_get_fd(uint32_t info, uint32_t function);
-int32_t kd_dev_get_controller_info(uint32_t result, uint32_t info);
+int32_t kd_dev_get_controller_info(uint32_t& result, uint32_t info);
 }  // namespace vs2::game::sdk
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0313DA, game::sdk::kd_dev_get_fd> kdDevGetFD{};

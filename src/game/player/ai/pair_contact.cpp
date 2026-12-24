@@ -192,7 +192,7 @@ int32_t ai_test_option_contact(uint32_t player, uint32_t entry, uint32_t /*unuse
     }
     const int32_t sampled =
         call::match_track_sample_at(load<uint32_t>(ctx + kContextWorld), static_cast<int32_t>(op_ftrc(steps)),
-                                    track + kPointX, track + kPointY, track + kPointZ);
+                                    guest_ref<float>(track + kPointX), guest_ref<float>(track + kPointY), guest_ref<float>(track + kPointZ));
     if (sampled == 0) {
         store<uint8_t>(candidate + kCandidateUsable, 0);
         return 9;
@@ -457,9 +457,6 @@ int32_t ai_contact_height_ok(uint32_t player, uint32_t object, uint32_t other, u
                              uint32_t candidate, ContextPointer context) {
     set_last_float(height);
     // Three saved registers, a saved float, the return address and the pair number kept at +0.
-    GuestFrame frame(24);
-    const uint32_t savedPair = frame[0];
-    store<uint32_t>(savedPair, pair);
     if (pair == 0) return 1;
 
     if (load<int8_t>(player + kPlayerFlag13) == 0 && load<uint8_t>(object + kObjectKind) >= kKindLowFirst &&
@@ -515,7 +512,7 @@ int32_t ai_contact_height_ok(uint32_t player, uint32_t object, uint32_t other, u
     }
     const uint32_t reachIndex = static_cast<uint32_t>(load<int8_t>(player + kPlayerReachIndex));
     const float offset = height - reach_height(object, reachIndex);
-    const float tolerance = load<float>(kPairTolerance + 4 * load<uint32_t>(savedPair));
+    const float tolerance = load<float>(kPairTolerance + 4 * pair);
     const float limit = ((tolerance * tolerance) * factor) * factor;
     return offset * offset > limit ? 0 : 1;
 }

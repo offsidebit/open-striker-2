@@ -41,17 +41,15 @@ constexpr uint32_t kCtxTeams = 76;                  // context: inline array of 
 }  // namespace
 
 void player_set_piece_points(uint32_t piece, uint32_t player, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 32;  // four registers, fr15, the return address and the point
-    constexpr uint32_t kLocalX = 0, kLocalZ = 4;
     constexpr float kHeldDistance = 2.0f, kSecondDistance = 15.0f;
     const float kDegree = float_from_bits(0x43360B60);  // 182.044434: binary-angle units per degree
     constexpr int32_t kSecondAngleDegrees = 5;
 
-    const GuestFrame frame(kFrameBytes);
+    float xKept = 0.0f, zKept = 0.0f;
     const MatchContext ctx(context);
     const uint32_t ai = load<uint32_t>(player + kAiRecord);
     const auto point_along = [&](uint32_t angle, float x, float z, float radius) {
-        call::math_polar_offset16(angle, frame[kLocalX], frame[kLocalZ], x, z, radius);
+        call::math_polar_offset16(angle, xKept, zKept, x, z, radius);
     };
     const auto piece_team = [&]() { return ctx.team(load<uint8_t>(piece + kTeam)); };
 
@@ -78,12 +76,12 @@ void player_set_piece_points(uint32_t piece, uint32_t player, ContextPointer con
     if (load<uint32_t>(piece_team() + kFirstTaker) == slot_word()) {
         point_along(load<uint16_t>(piece + kDirection), load<float>(piece + kSpotX), load<float>(piece + kSpotZ),
                     load<float>(piece + kDistance));
-        store<float>(ai + kDirectX, load<float>(frame[kLocalX]));
-        store<float>(ai + kDirectZ, load<float>(frame[kLocalZ]));
+        store<float>(ai + kDirectX, xKept);
+        store<float>(ai + kDirectZ, zKept);
         point_along(load<uint16_t>(piece + kDirection), load<float>(piece + kSpotX), load<float>(piece + kSpotZ),
                     kHeldDistance);
-        store<float>(ai + kHeldX, load<float>(frame[kLocalX]));
-        store<float>(ai + kHeldZ, load<float>(frame[kLocalZ]));
+        store<float>(ai + kHeldX, xKept);
+        store<float>(ai + kHeldZ, zKept);
         return;
     }
 
@@ -97,9 +95,9 @@ void player_set_piece_points(uint32_t piece, uint32_t player, ContextPointer con
     const int32_t degrees = 0.0f > x * z ? -kSecondAngleDegrees : kSecondAngleDegrees;
     const int32_t offset = op_ftrc(static_cast<float>(degrees) * kDegree);
     point_along((direction + static_cast<uint32_t>(offset)) & 0xFFFF, x, z, kSecondDistance);
-    store<float>(ai + kHeldX, load<float>(frame[kLocalX]));
-    store<float>(ai + kHeldZ, load<float>(frame[kLocalZ]));
-    store<float>(ai + kDirectX, (load<float>(ai + kDirectX) + load<float>(frame[kLocalX])) / 2.0f);
+    store<float>(ai + kHeldX, xKept);
+    store<float>(ai + kHeldZ, zKept);
+    store<float>(ai + kDirectX, (load<float>(ai + kDirectX) + xKept) / 2.0f);
 }
 
 // Sets up the event: the kind byte (+72) is 1 when the team flag +120 is set, the team's rank phase is 0 and a
@@ -108,8 +106,6 @@ void player_set_piece_points(uint32_t piece, uint32_t player, ContextPointer con
 // (+752/+756) and, with team flag +120, kinds 3 and 4 turn it by a random -20..+20 degrees. Then every player of both
 // teams gets his points (player_set_piece_points) and the follow-up updates run.
 void player_set_piece_setup(uint32_t piece, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 56;  // six registers, fr13..fr15, the return address and four local words
-    constexpr uint32_t kLocalPosX = 0, kLocalTeamOffset = 4, kLocalPosZ = 8, kLocalPosY = 12;
     // Event record fields beyond those above.
     constexpr uint32_t kPieceTeamRecord = 0;          // word: the team record
     constexpr uint32_t kPieceState = 10;             // byte
@@ -128,7 +124,6 @@ void player_set_piece_setup(uint32_t piece, ContextPointer context) {
     const float kDegree = float_from_bits(0x43360B60);  // 182.044434
     constexpr float kTurnDegrees = 20.0f;
 
-    const GuestFrame frame(kFrameBytes);
     const MatchContext ctx(context);
     const uint32_t team = load<uint32_t>(piece + kPieceTeamRecord);
     store<uint8_t>(piece + kPieceState, 3);
@@ -142,9 +137,10 @@ void player_set_piece_setup(uint32_t piece, ContextPointer context) {
     }
     store<uint8_t>(piece + kPieceKind, ranked ? 1 : 4);
 
-    call::obj_get_cached_pos_39a4(ctx.world(), frame[kLocalPosX], frame[kLocalPosY], frame[kLocalPosZ]);
-    const float spotZ = 0.0f > load<float>(frame[kLocalPosZ]) ? -kCornerZ : kCornerZ;
-    const float spotX = 0.0f > load<float>(frame[kLocalPosX]) ? -kCornerX : kCornerX;
+    uint32_t posX = 0, posZ = 0, posY = 0;
+    call::obj_get_cached_pos_39a4(ctx.world(), posX, posY, posZ);
+    const float spotZ = 0.0f > float_from_bits(posZ) ? -kCornerZ : kCornerZ;
+    const float spotX = 0.0f > float_from_bits(posX) ? -kCornerX : kCornerX;
     call::player_store_pos_xy(piece, spotX, spotZ);
 
     const float dz = load<float>(team + kTeamTargetZ) - load<float>(piece + kSpotZ);
@@ -166,9 +162,9 @@ void player_set_piece_setup(uint32_t piece, ContextPointer context) {
     call::util_set_fixed_pair_40_degrees(piece);
     call::team_sync_slot_refs(piece);
     for (int32_t side = 0; side < kTeams; ++side) {
-        store<uint32_t>(frame[kLocalTeamOffset], 4 * static_cast<uint32_t>(side));
+        const uint32_t teamKept = 4 * static_cast<uint32_t>(side);
         for (uint32_t slot = 0; slot < kTeamSlotBytes; slot += 4) {
-            const uint32_t teamOffset = load<uint32_t>(frame[kLocalTeamOffset]);
+            const uint32_t teamOffset = teamKept;
             const uint32_t sideTeam = load<uint32_t>(context.address + kCtxTeams + teamOffset);
             const uint32_t player = ctx.player(load<int32_t>(sideTeam + kTeamSlots + slot));
             call::player_set_piece_points(piece, player);
@@ -186,19 +182,17 @@ void player_set_piece_setup(uint32_t piece, ContextPointer context) {
 // event (+236 + 4 * controller byte) through player_action_record_event, or 0C0F263C with the event's point when the
 // entry is -2.
 void player_set_piece_points_second_kind(uint32_t piece, uint32_t player, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 28;  // four registers, the return address and the point
-    constexpr uint32_t kLocalX = 0, kLocalZ = 4;
     constexpr uint32_t kPieceEntries = 236;             // words by controller byte; -2 = none
     constexpr uint32_t kController = 13;                // player s8
     constexpr float kHeldDistance = 2.0f, kSecondDistance = 8.0f;
 
-    const GuestFrame frame(kFrameBytes);
+    float x = 0.0f, z = 0.0f;
     const MatchContext ctx(context);
     const uint32_t ai = load<uint32_t>(player + kAiRecord);
     const int32_t teamIndex = load<int8_t>(player + kTeamIndex);
     const uint32_t team = ctx.team(teamIndex);
     const auto point_along = [&](uint32_t angle, float radius) {
-        call::math_polar_offset16(angle, frame[kLocalX], frame[kLocalZ], load<float>(piece + kSpotX),
+        call::math_polar_offset16(angle, x, z, load<float>(piece + kSpotX),
                         load<float>(piece + kSpotZ), radius);
     };
     const auto copy_direct_to_held = [ai]() {
@@ -210,16 +204,16 @@ void player_set_piece_points_second_kind(uint32_t piece, uint32_t player, Contex
         const uint32_t slot = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kSlot)));
         if (load<uint32_t>(team + kFirstTaker) == slot) {
             point_along(load<uint16_t>(piece + kDirection), load<float>(piece + kDistance));
-            store<float>(ai + kDirectX, load<float>(frame[kLocalX]));
-            store<float>(ai + kDirectZ, load<float>(frame[kLocalZ]));
+            store<float>(ai + kDirectX, x);
+            store<float>(ai + kDirectZ, z);
             point_along(load<uint16_t>(piece + kDirection), kHeldDistance);
-            store<float>(ai + kHeldX, load<float>(frame[kLocalX]));
-            store<float>(ai + kHeldZ, load<float>(frame[kLocalZ]));
+            store<float>(ai + kHeldX, x);
+            store<float>(ai + kHeldZ, z);
         } else if (load<uint32_t>(team + kSecondTaker) == slot) {
             const uint32_t angle = static_cast<uint32_t>(call::player_clamp_angle_idx(piece)) & 0xFFFF;
             point_along(angle, kSecondDistance);
-            store<float>(ai + kDirectX, load<float>(frame[kLocalX]));
-            store<float>(ai + kDirectZ, load<float>(frame[kLocalZ]));
+            store<float>(ai + kDirectX, x);
+            store<float>(ai + kDirectZ, z);
             copy_direct_to_held();
         } else {
             call::player_compute_motion_scales(piece, player);
@@ -270,8 +264,6 @@ float clamp_between(float value, float low, float high) {
 // 5 units along the team's +76. Every player of both teams then runs 0C0EF95C twice, around the bookkeeping that
 // fills the player bytes +13 (0C0F1194) and +14 (player_action_find_target).
 void player_set_piece_setup_second_kind(uint32_t piece, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 44;  // six registers, the return address and four local words
-    constexpr uint32_t kLocalPosX = 0, kLocalTeamOffset = 4, kLocalPosZ = 8, kLocalPosY = 12;
     constexpr uint32_t kPieceTeamRecord = 0;
     constexpr uint32_t kPieceState = 10;             // byte
     constexpr uint32_t kPieceByte11 = 11, kPiecePlayerA = 12, kPiecePlayerB = 13, kPiecePlayerC = 14;
@@ -290,7 +282,6 @@ void player_set_piece_setup_second_kind(uint32_t piece, ContextPointer context) 
     constexpr float kMaxX = 52.0f, kPushScale = 5.0f;
     constexpr uint16_t kFacingPositive = 32767, kFacingNegative = 0;
 
-    const GuestFrame frame(kFrameBytes);
     const MatchContext ctx(context);
     const uint32_t team = load<uint32_t>(piece + kPieceTeamRecord);
     store<uint8_t>(piece + kPieceState, 2);
@@ -303,11 +294,12 @@ void player_set_piece_setup_second_kind(uint32_t piece, ContextPointer context) 
     store<int8_t>(piece + kPiecePlayerA, kNoPlayer);
     store<int8_t>(piece + kPiecePlayerB, kNoPlayer);
     store<int8_t>(piece + kPieceByte11, kNoPlayer);
-    call::obj_get_cached_pos_39a4(ctx.world(), frame[kLocalPosX], frame[kLocalPosY], frame[kLocalPosZ]);
-    const float spotX = clamp_between(load<float>(frame[kLocalPosX]), -kMaxX, kMaxX);
-    const float spotZ = 0.0f > load<float>(frame[kLocalPosZ]) ? -kTouchlineZ : kTouchlineZ;
+    uint32_t posX = 0, posZ = 0, posY = 0;
+    call::obj_get_cached_pos_39a4(ctx.world(), posX, posY, posZ);
+    const float spotX = clamp_between(float_from_bits(posX), -kMaxX, kMaxX);
+    const float spotZ = 0.0f > float_from_bits(posZ) ? -kTouchlineZ : kTouchlineZ;
     call::player_store_pos_xy(piece, spotX, spotZ);
-    store<uint16_t>(piece + kPieceFacing, 0.0f > load<float>(frame[kLocalPosZ]) ? kFacingNegative : kFacingPositive);
+    store<uint16_t>(piece + kPieceFacing, 0.0f > float_from_bits(posZ) ? kFacingNegative : kFacingPositive);
 
     const float dz = load<float>(team + kTeamTargetZ) - load<float>(piece + kSpotZ);
     const float targetX = kPushScale * load<float>(team + kTeamPush) + load<float>(team + kTeamTargetX);
@@ -317,9 +309,9 @@ void player_set_piece_setup_second_kind(uint32_t piece, ContextPointer context) 
 
     const auto for_every_player = [&]() {
         for (int32_t side = 0; side < kTeams; ++side) {
-            store<uint32_t>(frame[kLocalTeamOffset], 4 * static_cast<uint32_t>(side));
+            const uint32_t teamKept = 4 * static_cast<uint32_t>(side);
             for (uint32_t slot = 0; slot < kTeamSlotBytes; slot += 4) {
-                const uint32_t teamOffset = load<uint32_t>(frame[kLocalTeamOffset]);
+                const uint32_t teamOffset = teamKept;
                 const uint32_t sideTeam = load<uint32_t>(context.address + kCtxTeams + teamOffset);
                 call::player_place_for_action(piece, ctx.player(load<int32_t>(sideTeam + kTeamSlots + slot)));
             }

@@ -37,7 +37,6 @@ float clamp_coordinate(float value, uint32_t team, uint32_t above, uint32_t belo
 // player_pick_first_candidate and player_action_find_target give new values for the bytes +0x0D and +0x0E; a changed byte moves its
 // old value to +0x0C or +0x0F. Returns player_action_find_target's result (one caller passes it on).
 int32_t team_update_aim_point(uint32_t record, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 24;  // r11..r13, pr and the two output floats
     constexpr uint32_t kRecordTeam = 0x08;  // u8
     constexpr uint32_t kRecordAngle = 0x3C;  // s16
     constexpr uint32_t kRecordPointX = 0x10, kRecordPointZ = 0x14;
@@ -47,17 +46,16 @@ int32_t team_update_aim_point(uint32_t record, ContextPointer context) {
     constexpr uint32_t kPlayerX = 0x470, kPlayerZ = 0x478;
     constexpr float kReach = 21.0f;
 
-    const GuestFrame frame(kFrameBytes);
     const MatchContext match(context);
     const uint32_t team = match.team(load<uint8_t>(record + kRecordTeam));
     const uint32_t named = match.player(static_cast<int32_t>(load<uint32_t>(team + kTeamNamed)));
-    const uint32_t pointX = frame[0], pointZ = frame[4];
+    float pointX = 0.0f, pointZ = 0.0f;
     call::math_polar_offset16(static_cast<uint32_t>(load<uint16_t>(record + kRecordAngle)), pointX, pointZ,
                     load<float>(named + kPlayerX), load<float>(named + kPlayerZ), kReach);
-    store<float>(pointX, clamp_coordinate(load<float>(pointX), team, kTeamXAbove, kTeamXBelow, kHalfLength));
-    store<float>(pointZ, clamp_coordinate(load<float>(pointZ), team, kTeamZAbove, kTeamZBelow, kHalfWidth));
-    store<float>(record + kRecordPointX, load<float>(pointX));
-    store<float>(record + kRecordPointZ, load<float>(pointZ));
+    pointX = clamp_coordinate(pointX, team, kTeamXAbove, kTeamXBelow, kHalfLength);
+    pointZ = clamp_coordinate(pointZ, team, kTeamZAbove, kTeamZBelow, kHalfWidth);
+    store<float>(record + kRecordPointX, pointX);
+    store<float>(record + kRecordPointZ, pointZ);
 
     const int32_t first = load<int8_t>(record + kRecordFirst);
     const int32_t newFirst = call::player_pick_first_candidate(record);

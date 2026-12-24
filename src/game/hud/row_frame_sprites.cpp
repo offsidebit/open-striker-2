@@ -12,7 +12,6 @@
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kFrameBytes = 44;  // three registers, fr12..fr15, pr and three local floats
 constexpr float kRowHeight = 8.0f;
 constexpr float kLeftX = 36.0f, kMiddleX = 42.0f, kRightX = 592.0f;
 constexpr float kMiddleWidth = 69.0f, kSideHeight = 4.0f, kOne = 1.0f;
@@ -35,18 +34,18 @@ void draw(uint32_t asset, float x, float y, float width, float height, float sca
 
 // The frame's three rows (assets: top left, middle, right; side left, right; bottom left, middle, right). The y of
 // each row is kept in a frame word (`top`, `side`, `bottom`) as the originals do.
-void draw_frame(uint32_t row, uint32_t top, uint32_t side, uint32_t bottom, const uint32_t (&assets)[8], float alpha) {
-    store<float>(top, unsigned_to_float(row) * kRowHeight);
-    draw(assets[0], kLeftX, load<float>(top), kOne, kOne, kDepthScale, alpha);
-    draw(assets[1], kMiddleX, load<float>(top), kMiddleWidth, kOne, kDepthScale, alpha);
-    draw(assets[2], kRightX, load<float>(top), kOne, kOne, kDepthScale, alpha);
-    store<float>(side, unsigned_to_float(row + 1) * kRowHeight);
-    draw(assets[3], kLeftX, load<float>(side), kOne, kSideHeight, kDepthScale, alpha);
-    draw(assets[4], kRightX, load<float>(side), kOne, kSideHeight, kDepthScale, alpha);
-    store<float>(bottom, unsigned_to_float(row + 5) * kRowHeight);
-    draw(assets[5], kLeftX, load<float>(bottom), kOne, kOne, kDepthScale, alpha);
-    draw(assets[6], kMiddleX, load<float>(bottom), kMiddleWidth, kOne, kDepthScale, alpha);
-    draw(assets[7], kRightX, load<float>(bottom), kOne, kOne, kDepthScale, alpha);
+void draw_frame(uint32_t row, float& top, float& side, float& bottom, const uint32_t (&assets)[8], float alpha) {
+    top = unsigned_to_float(row) * kRowHeight;
+    draw(assets[0], kLeftX, top, kOne, kOne, kDepthScale, alpha);
+    draw(assets[1], kMiddleX, top, kMiddleWidth, kOne, kDepthScale, alpha);
+    draw(assets[2], kRightX, top, kOne, kOne, kDepthScale, alpha);
+    side = unsigned_to_float(row + 1) * kRowHeight;
+    draw(assets[3], kLeftX, side, kOne, kSideHeight, kDepthScale, alpha);
+    draw(assets[4], kRightX, side, kOne, kSideHeight, kDepthScale, alpha);
+    bottom = unsigned_to_float(row + 5) * kRowHeight;
+    draw(assets[5], kLeftX, bottom, kOne, kOne, kDepthScale, alpha);
+    draw(assets[6], kMiddleX, bottom, kMiddleWidth, kOne, kDepthScale, alpha);
+    draw(assets[7], kRightX, bottom, kOne, kOne, kDepthScale, alpha);
 }
 
 }  // namespace
@@ -56,8 +55,8 @@ void draw_frame(uint32_t row, uint32_t top, uint32_t side, uint32_t bottom, cons
 void match_draw_sprite_scaled(uint32_t row) {
     constexpr uint32_t kAssets[8] = {20531, 20536, 20533, 20534, 20535, 20530, 20529, 20532};
     const float kAlpha = 0x1.666666p-1f;  // 0.7 (0x3F333333)
-    const GuestFrame frame(kFrameBytes);
-    draw_frame(row, frame[4], frame[8], frame[0], kAssets, kAlpha);
+    float bottom = 0.0f, top = 0.0f, side = 0.0f;
+    draw_frame(row, top, side, bottom, kAssets, kAlpha);
 }
 
 // match_draw_sprite_160 (row): computes the phase of the frame counter 0C349F38 modulo 160 (rt_unsigned_mod; the
@@ -70,12 +69,12 @@ void match_draw_sprite_160(uint32_t row) {
     constexpr uint32_t kAssets[8] = {20543, 20548, 20545, 20546, 20547, 20542, 20541, 20544};
     constexpr float kBackingX = 40.0f, kBackingWidth = 70.0f, kBackingHeight = 6.0f, kBackingAlpha = 0.5f;
     const float kBackingDepth = 0x1.a3d70ap-1f;  // 0.82 (0x3F51EB85)
-    const GuestFrame frame(kFrameBytes);
     // The division still leaves SR's M/Q bits as the original's call does.
     static_cast<void>(game_umod(load<uint32_t>(kFrameCounter), kBlinkPeriod));
     draw(kBacking, kBackingX, unsigned_to_float(row) * kRowHeight, kBackingWidth, kBackingHeight, kBackingDepth,
          kBackingAlpha);
-    draw_frame(row, frame[0], frame[8], frame[4], kAssets, kOne);
+    float top = 0.0f, bottom = 0.0f, side = 0.0f;
+    draw_frame(row, top, side, bottom, kAssets, kOne);
 }
 
 }  // namespace vs2::game::hud

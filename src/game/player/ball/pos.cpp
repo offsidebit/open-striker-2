@@ -12,7 +12,6 @@ namespace {
 
 constexpr uint32_t kBallEntry = 132;             // u8 in the ball record: index of its 44-byte entry
 constexpr uint32_t kBallEntrySize = 44;
-constexpr uint32_t kFrameBytes = 36;             // saved register, return address, MACL and six local words
 
 // The entry of the ball record: 44-byte entries follow the record, the byte at +132 selects one.
 uint32_t entry_of(uint32_t ball) { return ball + kBallEntrySize * load<uint8_t>(ball + kBallEntry); }
@@ -23,16 +22,12 @@ uint32_t entry_of(uint32_t ball) { return ball + kBallEntrySize * load<uint8_t>(
 // entry.
 void ball_store_predicted_pos(uint32_t ball, uint32_t angle, float radius, float baseA, float baseB) {
     const SavedMacl savedMacl;
-    const GuestFrame frame(kFrameBytes);
-    store<float>(frame[8], radius);
-    store<float>(frame[12], baseA);
-    store<float>(frame[16], baseB);
-    store<uint32_t>(frame[20], angle);
     const uint32_t entry = entry_of(ball);
-    call::math_polar_offset16(load<uint32_t>(frame[20]), frame[0], frame[4], load<float>(frame[12]),
-                    load<float>(frame[16]), load<float>(frame[8]));
-    store<float>(entry, load<float>(frame[0]));
-    store<float>(entry + 4, load<float>(frame[4]));
+    float a = 0.0f, b = 0.0f;
+    call::math_polar_offset16(angle, a, b, baseA,
+                    baseB, radius);
+    store<float>(entry, a);
+    store<float>(entry + 4, b);
 }
 
 // The same, centred on the world's reference point (the position record the world keeps at +14488: floats +8 and +16).
@@ -41,19 +36,15 @@ void polar_point_around_world_ref(uint32_t ball, uint32_t angle, float radius, C
     constexpr uint32_t kRecordX = 8, kRecordZ = 16;
     const SavedMacl savedMacl;
     const MatchContext ctx(context);
-    const GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[16], angle);
-    store<float>(frame[12], radius);
     const uint32_t entry = entry_of(ball);
     const uint32_t world = ctx.world();
-    store<uint32_t>(frame[8], world);
     const uint32_t record = load<uint32_t>(world + kWorldRecord);
-    store<uint32_t>(frame[20], record);
     const float baseA = load<float>(record + kRecordX);
     const float baseB = load<float>(record + kRecordZ);
-    call::math_polar_offset16(load<uint32_t>(frame[16]), frame[0], frame[4], baseA, baseB, radius);
-    store<float>(entry, load<float>(frame[0]));
-    store<float>(entry + 4, load<float>(frame[4]));
+    float a = 0.0f, b = 0.0f;
+    call::math_polar_offset16(angle, a, b, baseA, baseB, radius);
+    store<float>(entry, a);
+    store<float>(entry + 4, b);
 }
 
 // True when the ball's entry float at +8 reaches 8 and the ball's owner pointer (+136) is one of six known game

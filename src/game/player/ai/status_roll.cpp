@@ -24,7 +24,7 @@ constexpr uint32_t kControlTuning = 72;
 // (below -20.1, -9.1, 9.1, 20.1, above); the band selects a base score from kBandTable, together with the average of
 // the two signed bytes at +176/+177 of the other's team record. Players with kind byte 0 or 1 lose points, a tuning
 // value above 100 - 10 * kind adds some more unless bit 0x80 of the other's byte +83 is set.
-int32_t roll_status(uint32_t player, uint32_t other, uint32_t status_address, ContextPointer context) {
+int32_t roll_status(uint32_t player, uint32_t other, int8_t& status_address, ContextPointer context) {
     constexpr float kRollScale = 100.0f;
     constexpr float kBandEdge1 = 0x1.4199980p+4f;   // game value 20.0999985
     constexpr float kBandEdge2 = 0x1.2333320p+3f;   // game value 9.09999943
@@ -40,14 +40,11 @@ int32_t roll_status(uint32_t player, uint32_t other, uint32_t status_address, Co
     constexpr int32_t kBonusBase = 156;
     constexpr uint8_t kFlagNoBonus = 0x80;
 
-    GuestFrame frame(24);  // three saved registers, the return address, then the score halfword and the roll byte
-    const uint32_t score_address = frame[0];
-    const uint32_t roll_address = frame[4];
 
     const float random = call::rand_float_abs();
-    store<uint8_t>(roll_address, static_cast<uint8_t>(op_ftrc(random * kRollScale)));
+    const uint8_t rollKept = static_cast<uint8_t>(op_ftrc(random * kRollScale));
 
-    const int32_t status = load<int8_t>(status_address);
+    const int32_t status = status_address;
     const uint32_t team = load<uint32_t>(other + kOtherTeam);
     const uint32_t slot = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(other + kOtherSlot)));
     const uint32_t profile = load<uint32_t>(context.address + kContextProfiles + 4 * slot);
@@ -71,13 +68,13 @@ int32_t roll_status(uint32_t player, uint32_t other, uint32_t status_address, Co
         band = 4;
     }
 
-    store<int16_t>(score_address, static_cast<int16_t>(load<int8_t>(kBandTable + (power_term & 0xFF) + band)));
-    call::ai_add_table_score(other, static_cast<uint32_t>(load<int8_t>(status_address)), band, score_address);
+    int16_t score = static_cast<int16_t>(load<int8_t>(kBandTable + (power_term & 0xFF) + band));
+    call::ai_add_table_score(other, static_cast<uint32_t>(status_address), band, score);
 
     const uint32_t kind = load<uint8_t>(player + kPlayerKind);
     if (!(kind > 1)) {
         const int32_t penalty = (kKindPenaltyBase - 2 * static_cast<int32_t>(kind)) * 8;
-        store<int16_t>(score_address, static_cast<int16_t>(load<int16_t>(score_address) - penalty));
+        score = static_cast<int16_t>(score - penalty);
     }
 
     const uint32_t control = load<uint32_t>(context.address + kContextControl);
@@ -86,16 +83,16 @@ int32_t roll_status(uint32_t player, uint32_t other, uint32_t status_address, Co
     if (tuning > kScoreMax - kind_steps && (load<uint8_t>(other + kOtherFlags) & kFlagNoBonus) == 0) {
         const int32_t tuning_byte = load<int8_t>(load<uint32_t>(context.address + kContextControl) + kControlTuning);
         const int32_t bonus = ((tuning_byte + kind_steps + kBonusBase) * 2) & 0xFF;
-        store<int16_t>(score_address, static_cast<int16_t>(load<int16_t>(score_address) + bonus));
+        score = static_cast<int16_t>(score + bonus);
     }
 
-    const int32_t raw = load<int16_t>(score_address);
+    const int32_t raw = score;
     const int32_t clamped = raw < 0 ? 0 : (raw > kScoreMax ? kScoreMax : raw);
-    store<int16_t>(score_address, static_cast<int16_t>(clamped));
+    score = static_cast<int16_t>(clamped);
 
-    const int32_t roll = load<uint8_t>(roll_address);
-    if (roll >= static_cast<int32_t>(load<int16_t>(score_address))) return kNone;
-    return load<int8_t>(status_address);
+    const int32_t roll = rollKept;
+    if (roll >= static_cast<int32_t>(score)) return kNone;
+    return status_address;
 }
 
 }  // namespace vs2::game::player

@@ -114,8 +114,8 @@ void effect_table_frame_step(ContextPointer context) {
 
 // effect_frame_draw_all @0C0929E4
 void effect_frame_draw_all(ContextPointer context) {
-    GuestFrame frame(32);   // four registers, pr and three result words of the camera angles
-    call::math_pos_delta_yaw_pitch(load<uint32_t>(context.address + kContextCamera), frame[0], frame[4], frame[8]);
+    int32_t pitch = 0, heading = 0, zero = 0;
+    call::math_pos_delta_yaw_pitch(load<uint32_t>(context.address + kContextCamera), pitch, heading, zero);
 
     uint8_t slowFrame = 0;
     if (load<int32_t>(kFrameStep) != 0 && load<int32_t>(kFrameStep) + load<int32_t>(kFrameRemainder) >= kWholeFrame) {

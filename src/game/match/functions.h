@@ -130,8 +130,8 @@ inline constexpr GameFunction<0x0C072084, game::match::init_event_entry> match_e
 namespace vs2::game::match {
 void event_log_init(ContextPointer context, uint32_t ringAddress, float x, float y, float z);
 void begin_track(ContextPointer context, uint32_t ringAddress, float x, float y, float z);
-void event_get_xz(uint32_t ringAddress, uint32_t sequence, uint32_t outX, uint32_t outZ);
-void event_get_xyz(uint32_t ringAddress, uint32_t sequence, uint32_t outX, uint32_t outY, uint32_t outZ);
+void event_get_xz(uint32_t ringAddress, uint32_t sequence, float& outX, float& outZ);
+void event_get_xyz(uint32_t ringAddress, uint32_t sequence, float& outX, float& outY, float& outZ);
 void launch(ContextPointer context, uint32_t ringAddress, int32_t owner, uint32_t word, uint32_t angle, float speed,
             float spinA, float spinB);
 void event_clear(uint32_t ringAddress, int32_t owner);
@@ -141,11 +141,11 @@ void set_owner(uint32_t ringAddress, int32_t owner);
 void ring_frame(uint32_t ringAddress);
 void queue_a_push(uint32_t ringAddress, uint32_t sequence);
 int32_t queue_a_peek(uint32_t ringAddress, int32_t offset);
-int32_t queue_a_lead(uint32_t ringAddress, int32_t offset, uint32_t outX, uint32_t outZ);
+int32_t queue_a_lead(uint32_t ringAddress, int32_t offset, float& outX, float& outZ);
 int32_t queue_a_find(uint32_t ringAddress, int32_t offset, uint32_t outX, uint32_t outZ);
-int32_t queue_b_peek(uint32_t ringAddress, int32_t offset, uint32_t outHeight);
-int32_t queue_b_lead(uint32_t ringAddress, int32_t offset, uint32_t outHeight);
-int32_t track_sample_at(uint32_t ringAddress, int32_t offset, uint32_t outX, uint32_t outY, uint32_t outZ);
+int32_t queue_b_peek(uint32_t ringAddress, int32_t offset, float& outHeight);
+int32_t queue_b_lead(uint32_t ringAddress, int32_t offset, float& outHeight);
+int32_t track_sample_at(uint32_t ringAddress, int32_t offset, float& outX, float& outY, float& outZ);
 void decay_timers(uint32_t ringAddress);
 void clear_timers(uint32_t ringAddress);
 void mark_drops(ContextPointer context, uint32_t ringAddress);
@@ -203,7 +203,7 @@ inline constexpr GameFunction<0x0C073494, game::match::reset_events> match_ring_
 
 // field_grid.cpp
 namespace vs2::game::match {
-void cell_lookup_pair(int16_t coordinate, uint32_t outValue, uint32_t outOffset);
+void cell_lookup_pair(int16_t coordinate, uint8_t& outValue, uint32_t& outOffset);
 uint32_t cell_lookup_value(int16_t coordinate);
 }  // namespace vs2::game::match
 namespace vs2::game::call {
@@ -454,7 +454,7 @@ inline constexpr GameFunction<0x0C084876, game::match::release_assets_and_switch
 
 // match_players.cpp
 namespace vs2::game::match {
-int32_t track_position(uint32_t track, uint32_t index, uint32_t outputA, uint32_t outputB);
+int32_t track_position(uint32_t track, uint32_t index, float& outputA, float& outputB);
 int32_t track_point(uint32_t track, uint32_t index, uint32_t output);
 int32_t position_outside_window(ContextPointer context, uint32_t world, uint32_t team);
 void add_score_situation(ContextPointer context, uint32_t team);
@@ -748,7 +748,7 @@ inline constexpr GameFunction<0x0C08D21E, game::match::update_players_frame> mat
 
 // record_ops.cpp
 namespace vs2::game::match {
-void side_pair(ContextPointer context, uint32_t value, uint32_t firstOut, uint32_t secondOut);
+void side_pair(ContextPointer context, uint32_t value, uint32_t& firstOut, uint32_t& secondOut);
 void init_state_block(ContextPointer context);
 void update_side_rating(ContextPointer context, uint32_t sideArgument);
 float slot_ratio_16(ContextPointer context, uint32_t slotIndex);

@@ -201,7 +201,7 @@ bool job_over(uint32_t player, uint32_t ai, MatchContext ctx, const GuestFrame& 
     if (load<uint8_t>(ai + kAiMoveKind) == 2) {
         if (load<uint32_t>(ctx.state() + kStateTaker) == player_id(player)) return false;
         if (load<int8_t>(ctx.world() + kWorldEventFlag) != 0) return false;
-        call::match_track_pos(ctx.world(), kTrackEntry, frame[kLocalTrackX], frame[kLocalTrackZ]);
+        call::match_track_pos(ctx.world(), kTrackEntry, guest_ref<float>(frame[kLocalTrackX]), guest_ref<float>(frame[kLocalTrackZ]));
         const float trackZ = load<float>(frame[kLocalTrackZ]), trackX = load<float>(frame[kLocalTrackX]);
         const float dz = load<float>(player + kPlayerZ) - trackZ;
         const float dx = load<float>(player + kPlayerX) - trackX;

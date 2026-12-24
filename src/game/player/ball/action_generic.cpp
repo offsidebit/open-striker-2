@@ -145,8 +145,8 @@ void start_action_generic(uint32_t record, uint32_t player, uint32_t mode, Conte
             aimed = run_entry(record, player, entry, false);
             if (!limits_target(entry, aimed)) return;
         }
-        call::player_limit_target_point.tail(ai_of_player(context, load<int8_t>(entry + kEntryTarget)), entry,
-                             entry + kEntryLimitedZ, kLimitMode);
+        call::player_limit_target_point.tail(ai_of_player(context, load<int8_t>(entry + kEntryTarget)), guest_ref<float>(entry),
+                             guest_ref<float>(entry + kEntryLimitedZ), kLimitMode);
         return;
     }
 
@@ -167,8 +167,8 @@ void start_action_generic(uint32_t record, uint32_t player, uint32_t mode, Conte
 
     const uint32_t aimed = run_entry(record, player, entry, true);
     if (limits_target(entry, aimed)) {
-        call::player_limit_target_point(ai_of_player(context, load<int8_t>(entry + kEntryTarget)), entry,
-                        entry + kEntryLimitedZ, kLimitMode);
+        call::player_limit_target_point(ai_of_player(context, load<int8_t>(entry + kEntryTarget)), guest_ref<float>(entry),
+                        guest_ref<float>(entry + kEntryLimitedZ), kLimitMode);
     }
     store<uint32_t>(entry + kEntryX, load<uint32_t>(player + kPlayerX));
     store<uint32_t>(entry + kEntryZ, load<uint32_t>(player + kPlayerZ));

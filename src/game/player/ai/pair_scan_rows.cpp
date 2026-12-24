@@ -27,10 +27,7 @@ constexpr uint32_t kPairMasks = 320, kPairHeadings = 408;   // a word per player
 constexpr uint32_t kHalfTurn = 0x8000;
 constexpr float kNearSquared = 0x1.70a3d4p-2f;       // 0.36
 
-constexpr uint32_t kFrameBytes = 32 + 28;            // registers and return address the original pushed, plus locals
 // The two midpoints are written into these locals: x, y and z of the first player, then of the second.
-constexpr uint32_t kFirstX = 8, kFirstY = 24, kFirstZ = 12;
-constexpr uint32_t kSecondX = 0, kSecondY = 20, kSecondZ = 4;
 
 bool in_play(uint32_t player) {
     return load<uint32_t>(player) != 0 && ((load<uint32_t>(player + kPlayerFlags) >> kFlagInPlayShift) & 1) != 0;
@@ -39,7 +36,6 @@ bool in_play(uint32_t player) {
 }  // namespace
 
 void pair_scan_team_rows(uint32_t pair, ContextPointer context) {
-    GuestFrame frame(kFrameBytes);
     const auto player_at = [&](uint32_t index) {
         return load<uint32_t>(context.address + kContextPlayers + 4 * index);
     };
@@ -57,11 +53,13 @@ void pair_scan_team_rows(uint32_t pair, ContextPointer context) {
             const float apartX = load<float>(first + kPlayerX) - load<float>(second + kPlayerX);
             if (!(kNearSquared > planar_length_squared(apartZ, apartX))) continue;
 
-            if (call::ai_pair_midpoint3(first, 0u, frame[kFirstX], frame[kFirstY], frame[kFirstZ]) == 0) continue;
-            if (call::ai_pair_midpoint3(second, 0u, frame[kSecondX], frame[kSecondY], frame[kSecondZ]) == 0) continue;
+            float firstX = 0.0f, firstZ = 0.0f, firstY = 0.0f;
+            if (call::ai_pair_midpoint3(first, 0u, firstX, firstY, firstZ) == 0) continue;
+            float secondX = 0.0f, secondZ = 0.0f, secondY = 0.0f;
+            if (call::ai_pair_midpoint3(second, 0u, secondX, secondY, secondZ) == 0) continue;
 
-            const float dx = load<float>(frame[kFirstX]) - load<float>(frame[kSecondX]);
-            const float dz = load<float>(frame[kFirstZ]) - load<float>(frame[kSecondZ]);
+            const float dx = firstX - secondX;
+            const float dz = firstZ - secondZ;
             const uint32_t heading = static_cast<uint16_t>(call::math_atan2_fixed(dx, dz));
 
             const uint32_t firstMask = pair + kPairMasks + 4 * i;

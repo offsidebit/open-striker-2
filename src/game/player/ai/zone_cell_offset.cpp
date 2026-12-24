@@ -38,33 +38,31 @@ constexpr float kNearSquared = 0x1.70a3d4p-2f;     // 0.36: the offset point cou
 constexpr uint8_t kLow = 3, kMid = 5, kHigh = 7, kClassLow = 4, kClassHigh = 6;
 constexpr uint8_t kLowLimit = 3, kHighLimit = 7;
 
-constexpr uint32_t kFrameBytes = 16 + 12;      // saved registers and the two offset-point floats
-constexpr uint32_t kPointZ = 0, kPointX = 4;
 
 }  // namespace
 
 void zone_cell_pair_offset(uint32_t player, uint32_t out, uint32_t mode, ContextPointer context) {
-    GuestFrame frame(kFrameBytes);
+    float pointZ = 0.0f, pointX = 0.0f;
     mode &= 0xFF;
     const uint32_t entry =
         load<uint32_t>(context.address + kContextEntries + 4 * signed_index(load<int8_t>(player + kPlayerSide)));
     if (load<int8_t>(entry + kEntryDirect) != 0) {
-        store<float>(frame[kPointX], load<float>(player + kPlayerX));
-        store<float>(frame[kPointZ], load<float>(player + kPlayerZ));
+        pointX = load<float>(player + kPlayerX);
+        pointZ = load<float>(player + kPlayerZ);
     } else {
-        call::math_offset_point_by_angle(entry, frame[kPointX], frame[kPointZ], load<float>(player + kPlayerX),
+        call::math_offset_point_by_angle(entry, pointX, pointZ, load<float>(player + kPlayerX),
                         load<float>(player + kPlayerZ), kOffsetDistance);
     }
 
     // Squared distance from the entry point, summed as the original's dot product.
-    const float fromEntryX = load<float>(frame[kPointX]) - load<float>(entry + kEntryX);
-    const float fromEntryZ = load<float>(frame[kPointZ]) - load<float>(entry + kEntryZ);
+    const float fromEntryX = pointX - load<float>(entry + kEntryX);
+    const float fromEntryZ = pointZ - load<float>(entry + kEntryZ);
     const float squared = planar_length_squared(fromEntryX, fromEntryZ);
 
     int32_t coordinate = 0;
     if (!(kNearSquared > squared)) {
-        const float dz = load<float>(entry + kEntryZ) - load<float>(frame[kPointZ]);
-        const float dx = load<float>(entry + kEntryX) - load<float>(frame[kPointX]);
+        const float dz = load<float>(entry + kEntryZ) - pointZ;
+        const float dx = load<float>(entry + kEntryX) - pointX;
         const int32_t heading = call::math_atan2_fixed(dx, dz);
         const uint32_t angle = static_cast<uint16_t>(static_cast<int16_t>(heading));
         coordinate = static_cast<int16_t>(angle - load<uint32_t>(player + kPlayerBaseAngle));

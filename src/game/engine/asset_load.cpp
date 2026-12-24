@@ -50,8 +50,6 @@ constexpr uint32_t kReturnAfterQuery = 0x0C123096;
 // attempt is never returned: it is retried, silently five times, then with two fatal_error reports before every
 // further retry.
 uint32_t asset_load(int32_t id, uint32_t destination) {
-    GuestFrame frame(32);              // five saved registers, the return address and three local words
-    const uint32_t size_slot = frame[0];  // the file size, then the size rounded up to whole sectors
     const int32_t mode = load<int32_t>(kWaitMode);
     if (id >= load<int32_t>(kAssetCount)) return kBadAssetId;
     const uint32_t name = load<uint32_t>(load<uint32_t>(kAssetNameTable) + 4 * static_cast<uint32_t>(id));
@@ -62,27 +60,28 @@ uint32_t asset_load(int32_t id, uint32_t destination) {
         if (handle == 0) {
             error = kErrorOpen;
         } else {
+            uint32_t sizeSlot = 0;
             // The size slot is only written when the request is ready; otherwise the stale word is tested.
-            static_cast<uint32_t>(call::file_get_buf(handle, size_slot));
-            if (load<uint32_t>(size_slot) == 0) {
+            static_cast<uint32_t>(call::file_get_buf(handle, sizeSlot));
+            if (sizeSlot == 0) {
                 error = kErrorNoSize;
             } else {
-                call::mem_cache_purge((load<uint32_t>(size_slot) + destination + 31) & kCacheLineMask,
+                call::mem_cache_purge((sizeSlot + destination + 31) & kCacheLineMask,
                                 kPurgeBlocks);
-                const uint32_t rounded = (load<uint32_t>(size_slot) + kSectorBytes - 1) & ~(kSectorBytes - 1);
-                store<uint32_t>(size_slot, rounded);
+                const uint32_t rounded = (sizeSlot + kSectorBytes - 1) & ~(kSectorBytes - 1);
+                sizeSlot = rounded;
                 call::mem_cache_invalidate(destination, rounded >> kCacheLineShift);
-                const uint32_t sectors = load<uint32_t>(size_slot) >> kSectorShift;
+                const uint32_t sectors = sizeSlot >> kSectorShift;
                 if (static_cast<uint32_t>(call::file_read_start_aligned(handle, sectors, destination)) != sectors) {
                     error = kErrorShortRead;
                 } else {
                     bool plain = mode == kWaitPlain;
-                    if (mode == kWaitAnimateLargeFiles) plain = load<uint32_t>(size_slot) <= kLargeFileBytes;
+                    if (mode == kWaitAnimateLargeFiles) plain = sizeSlot <= kLargeFileBytes;
                     const uint32_t result = plain ? static_cast<uint32_t>(call::gdFsWaitCompleteReq(handle))
                                                   : static_cast<uint32_t>(call::asset_wait_with_loading_anim(handle, mode));
                     if (result == 0) {
                         call::gdFsClose(handle);
-                        call::mem_cache_invalidate(destination, load<uint32_t>(size_slot) >> kCacheLineShift);
+                        call::mem_cache_invalidate(destination, sizeSlot >> kCacheLineShift);
                         return result;
                     }
                     error = kErrorWait;

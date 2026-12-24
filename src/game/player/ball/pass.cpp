@@ -122,18 +122,16 @@ int32_t player_run_event_action(uint32_t player, uint32_t number, ContextPointer
     constexpr uint32_t kSideMode = 2;
     constexpr uint32_t kMoveMode = 3, kMoveFlag = 1;
     constexpr int32_t kMoved = 7;
-    constexpr uint32_t kFrameBytes = 24;         // r11-r13, pr and 8 bytes of locals
     const MatchContext ctx(context);
-    const GuestFrame frame(kFrameBytes);
     const uint32_t ai = load<uint32_t>(player + Player::kTeamPointer);
     call::player_ai_mark_player_on_cycle(player, number, kGateLimit, kGateWindow);
     const uint32_t otherAi = load<uint32_t>(ctx.player(static_cast<int32_t>(number)) + Player::kTeamPointer);
     call::player_set_target_if_free(otherAi, static_cast<int32_t>(load<int8_t>(player + kAiTeamByte)));
     if (call::player_try_switch_state(ai, kSwitchIndex) == 1) return load<int8_t>(ai + kAiSwitchResult);
-    const uint32_t x = frame[0], z = frame[4];
+    uint32_t x = 0, z = 0;
     call::player_receiver_lead_point(static_cast<int32_t>(load<int8_t>(player + kAiTeamByte)), number, x, z);
     const uint32_t value = call::player_ease_heading_to_point(player, kSideMode);
-    call::player_move_to(ai, kMoveMode, value, kMoveFlag, load<float>(x), load<float>(z));
+    call::player_move_to(ai, kMoveMode, value, kMoveFlag, float_from_bits(x), float_from_bits(z));
     return kMoved;
 }
 
@@ -146,16 +144,14 @@ int32_t player_act_timed_submit_list_a_steering(uint32_t player, uint32_t entry)
     constexpr uint32_t kSideMode = 2;
     constexpr uint32_t kMoveMode = 4, kMoveFlag = 1;
     constexpr int32_t kMoved = 7;
-    constexpr uint32_t kFrameBytes = 24;  // r12, r13, pr and 12 bytes of locals
-    const GuestFrame frame(kFrameBytes);
-    const uint32_t x = frame[0], z = frame[4];
-    store<uint32_t>(frame[8], load<uint32_t>(player + Player::kTeamPointer));
+    const uint32_t pointer = load<uint32_t>(player + Player::kTeamPointer);
     const uint32_t number =
         load<uint32_t>(kEventListA + kEventListEntries + kEventEntrySize * (entry & 0xFF) + kEntryWord);
     call::player_ai_mark_player_on_cycle(player, number, kGateLimit, kGateWindow);
+    uint32_t x = 0, z = 0;
     call::player_receiver_lead_point(static_cast<int32_t>(load<int8_t>(player + kAiTeamByte)), number, x, z);
     const uint32_t value = call::player_ease_heading_to_point(player, kSideMode);
-    call::player_move_to(load<uint32_t>(frame[8]), kMoveMode, value, kMoveFlag, load<float>(x), load<float>(z));
+    call::player_move_to(pointer, kMoveMode, value, kMoveFlag, float_from_bits(x), float_from_bits(z));
     return kMoved;
 }
 

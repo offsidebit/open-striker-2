@@ -97,7 +97,7 @@ void vmu_match_screen(ContextPointer context, uint32_t screen) {
             const uint32_t masks = load<uint32_t>(load<uint32_t>(ctx + 40) + 496 + side);
             if ((masks & load<uint32_t>(kFlagMasks + 4 * load<uint8_t>(flag))) == 0) continue;
             if (call::player_pair_metric(player, static_cast<uint32_t>(load<uint8_t>(flag)),
-                                   frame[kLocalMetric]) == 0) {
+                                   guest_ref<float>(frame[kLocalMetric])) == 0) {
                 continue;
             }
             const uint32_t sideValue = load<uint32_t>(ctx + 40) + 672 + 4 * signed_index(load<int8_t>(player + 12));

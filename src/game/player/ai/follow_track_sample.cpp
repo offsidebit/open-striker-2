@@ -44,8 +44,6 @@ constexpr float kNearSquared = 0x1.35c28ap+2f;        // 4.84
 constexpr int32_t kHeadingWindow = 4095;
 constexpr int32_t kStepWindow = 24575;
 
-constexpr uint32_t kFrameBytes = 36 + 16;             // saved registers plus the sample outputs
-constexpr uint32_t kSampleX = 0, kSampleZ = 4, kSampleY = 8;
 
 // |a| of a 16-bit difference, as a 16-bit value.
 int32_t absolute_16(int32_t difference) {
@@ -56,7 +54,6 @@ int32_t absolute_16(int32_t difference) {
 }  // namespace
 
 int32_t follow_track_sample_try(uint32_t step, ContextPointer context) {
-    GuestFrame frame(kFrameBytes);
     const uint32_t player = load<uint32_t>(step + kStepPlayer);
     const uint32_t second = load<uint32_t>(step + kStepSecond);
     if (load<int8_t>(step + kStepEnabled) == 0) return 0;
@@ -67,24 +64,25 @@ int32_t follow_track_sample_try(uint32_t step, ContextPointer context) {
         const uint32_t table = sideSelected ? kTableForSide730 : kTableDefault;
         const uint32_t entry = table + kEntrySize * candidate;
         const uint32_t track = load<uint32_t>(context.address + kContextTrack);
-        if (call::match_track_sample_at(track, load<uint16_t>(entry + kEntryIndex), frame[kSampleX], frame[kSampleY],
-                                        frame[kSampleZ]) == 0) {
+        float sampleX = 0.0f, sampleZ = 0.0f, sampleY = 0.0f;
+        if (call::match_track_sample_at(track, load<uint16_t>(entry + kEntryIndex), sampleX, sampleY,
+                                        sampleZ) == 0) {
             continue;
         }
-        if (!(kLowLimit > load<float>(frame[kSampleY]))) continue;
+        if (!(kLowLimit > sampleY)) continue;
 
         // Squared distance from the player to the sample, summed as the original's dot product.
-        const float fromSampleX = load<float>(player + kPlayerX) - load<float>(frame[kSampleX]);
-        const float fromSampleZ = load<float>(player + kPlayerZ) - load<float>(frame[kSampleZ]);
+        const float fromSampleX = load<float>(player + kPlayerX) - sampleX;
+        const float fromSampleZ = load<float>(player + kPlayerZ) - sampleZ;
         if (planar_length_squared(fromSampleX, fromSampleZ) > kNearSquared) continue;
 
         const uint32_t inside =
-            static_cast<uint32_t>(call::player_in_side_rectangle(load<float>(frame[kSampleX]),
-                                                                 load<float>(frame[kSampleZ]))) & 0xFF;
+            static_cast<uint32_t>(call::player_in_side_rectangle(sampleX,
+                                                                 sampleZ)) & 0xFF;
         if (inside != 1) continue;
 
-        const float dx = load<float>(frame[kSampleX]) - load<float>(player + kPlayerX);
-        const float dz = load<float>(frame[kSampleZ]) - load<float>(player + kPlayerZ);
+        const float dx = sampleX - load<float>(player + kPlayerX);
+        const float dz = sampleZ - load<float>(player + kPlayerZ);
         const int32_t heading = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
 
         uint32_t offset = load<uint16_t>(entry + kEntryHeading);

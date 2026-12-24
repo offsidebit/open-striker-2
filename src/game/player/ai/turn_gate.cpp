@@ -42,17 +42,16 @@ constexpr float kDegreesKind2 = 112.5f;
 // word at +4 receives the slot record's value first and the owner's heading word at the end (only for stages
 // below 19).
 void turn_gate(uint32_t first, uint32_t second, ContextPointer context) {
-    GuestFrame frame(20);  // three saved registers, return address and one local word
     const uint32_t ctx = context.address;
     const uint32_t owner = load<uint32_t>(second + kOwnerOffset);
     const int32_t slot = load<int8_t>(second + kSlotByte);
     const uint32_t slotRecord = load<uint32_t>(ctx + kContextSlotRecords + 4 * static_cast<uint32_t>(slot));
-    store<uint8_t>(frame[0], static_cast<uint8_t>(kNoStage));
+    uint8_t out = static_cast<uint8_t>(kNoStage);
     store<uint32_t>(first + kFirstValue, load<uint32_t>(slotRecord + kSlotRecordValue));
     call::player_refresh_slot_table(owner, 0);
 
     uint32_t value;
-    if (static_cast<uint32_t>(call::ai_roll_action(first, second, frame[0])) != 0) {
+    if (static_cast<uint32_t>(call::ai_roll_action(first, second, out)) != 0) {
         value = call::ai_side_angle(second);
     } else {
         const uint32_t kind = static_cast<uint32_t>(call::ai_turn_gate_kind(first, second)) & 0xFF;
@@ -88,16 +87,16 @@ void turn_gate(uint32_t first, uint32_t second, ContextPointer context) {
                 const int32_t limit = static_cast<int32_t>(op_ftrc(degrees * ratio * kAnglesPerDegree));
                 accept = angle > limit;
             }
-            store<uint8_t>(frame[0], static_cast<uint8_t>(accept ? kStageAccept : 0));
+            out = static_cast<uint8_t>(accept ? kStageAccept : 0);
             value = load<uint32_t>(owner + kOwnerHeading);
         } else {
-            store<uint8_t>(frame[0], 0);
+            out = 0;
             value = load<uint32_t>(owner + kOwnerHeading);
         }
     }
-    if (load<uint8_t>(frame[0]) < kNoStage) {
+    if (out < kNoStage) {
         store<uint32_t>(first + kFirstValue, value & 0xFFFF);
-        call::player_refresh_slot_table(owner, static_cast<int32_t>(load<int8_t>(frame[0])));
+        call::player_refresh_slot_table(owner, static_cast<int32_t>(static_cast<int8_t>(out)));
     }
 }
 

@@ -41,7 +41,6 @@ int32_t half_toward_zero(int32_t value) { return (value + (value < 0 ? 1 : 0)) >
 void update_aim_heading(uint32_t player, uint32_t target, ContextPointer context) {
     constexpr uint32_t kShortStep = 36, kLongStep = 54;
     const uint32_t ctx = context.address;
-    GuestFrame frame(20);  // two saved registers, the return address and two local words
     const uint32_t profile = load<uint32_t>(target + kTargetProfile);
     const uint32_t aim = load<uint32_t>(ctx + kContextAim);
     uint32_t heading = load<uint16_t>(aim + kAimHeading);
@@ -84,10 +83,11 @@ void update_aim_heading(uint32_t player, uint32_t target, ContextPointer context
     }
 
     const uint32_t base = load<uint32_t>(ctx + kContextAim);
-    call::math_polar_offset16(load<uint32_t>(target + kTargetHeading), frame[0], frame[4],
+    float a = 0.0f, b = 0.0f;
+    call::math_polar_offset16(load<uint32_t>(target + kTargetHeading), a, b,
                     load<float>(base + kAimBaseX), load<float>(base + kAimBaseZ), load<float>(base + kAimRadius));
-    const float dz = load<float>(frame[4]) - load<float>(target + kTargetZ);
-    const float dx = load<float>(frame[0]) - load<float>(target + kTargetX);
+    const float dz = b - load<float>(target + kTargetZ);
+    const float dx = a - load<float>(target + kTargetX);
     call::player_shift_position(target, dx, dz);
 }
 

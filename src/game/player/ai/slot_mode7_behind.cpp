@@ -41,7 +41,6 @@ constexpr int32_t kActionSlotBehind = 7;
 
 // ai_slot_set_mode7_target_behind @0C09F2AA
 void slot_set_mode7_target_behind(uint32_t slot, ContextPointer context) {
-    GuestFrame frame(28);   // four registers, pr and the target point at frame[0] / frame[4]
     const uint32_t mode = load<uint8_t>(slot + kSlotMode);
     const uint32_t player = load<uint32_t>(slot + kSlotPlayer);
     const uint32_t ai = load<uint32_t>(slot + kSlotAi);
@@ -50,12 +49,13 @@ void slot_set_mode7_target_behind(uint32_t slot, ContextPointer context) {
         store<uint8_t>(slot + kSlotStep, 1);
         store<uint8_t>(slot + kSlotPhase, 1);
         store<uint8_t>(slot + kSlotFlag, 1);
-        call::math_offset_point_by_angle(slot, frame[0], frame[4], load<float>(slot + kSlotPointX),
+        float x = 0.0f, y = 0.0f;
+        call::math_offset_point_by_angle(slot, x, y, load<float>(slot + kSlotPointX),
                   load<float>(slot + kSlotPointZ), kBehind);
-        call::player_set_target_pos(ai, kTargetMode, load<uint32_t>(ai + kAiHeading), load<float>(frame[0]),
-                  load<float>(frame[4]));
-        const float dx = load<float>(player + kPlayerX) - load<float>(frame[0]);
-        const float dz = load<float>(player + kPlayerZ) - load<float>(frame[4]);
+        call::player_set_target_pos(ai, kTargetMode, load<uint32_t>(ai + kAiHeading), x,
+                  y);
+        const float dx = load<float>(player + kPlayerX) - x;
+        const float dz = load<float>(player + kPlayerZ) - y;
         const float squared = dx * dx + dz * dz;
         store<float>(ai + kAiTargetDistance, kMinSquaredLength > squared ? 0.0f : std::sqrt(squared));
         store<uint8_t>(slot + kSlotState, 2);

@@ -101,7 +101,7 @@ bool targets_goal(uint32_t kick) {
 uint32_t abs16(int32_t value) { return static_cast<uint16_t>(value < 0 ? -value : value); }
 
 uint32_t within_goal_posts(uint32_t player, uint32_t heading, uint32_t out, uint32_t margin) {
-    return call::player_heading_within_goal_posts(player, heading, out, margin);
+    return call::player_heading_within_goal_posts(player, heading, guest_ref<uint32_t>(out), margin);
 }
 
 uint32_t lerp_heading(uint32_t from, uint32_t to, float total, float part) {

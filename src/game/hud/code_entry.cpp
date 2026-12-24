@@ -117,16 +117,14 @@ void draw_entry_character(ContextPointer context, uint32_t entry, uint32_t mode,
     constexpr uint32_t kShiftedCharacter = 38;
     constexpr uint32_t kBlinkMask = 0x1F;
     constexpr int32_t kBlinkHalf = 16;
-    // Saved r9..r13, pr and 16 bytes of locals (the cell, the arguments).
-    GuestFrame frame(40);
-    store<uint32_t>(frame[8], entry);
-    store<uint32_t>(frame[12], mode);
-    call::text_char_grid_cell(character, frame[0], frame[4]);
-    const int32_t column = load<int8_t>(frame[0]);
-    const int32_t row = load<int8_t>(frame[4]);
+    uint8_t rowKept = 0;
+    int8_t columnKept = 0;
+    call::text_char_grid_cell(character, rowKept, columnKept);
+    const int32_t column = static_cast<int8_t>(rowKept);
+    const int32_t row = columnKept;
     uint32_t x = static_cast<uint32_t>(column) * 18 + 4;
     const uint32_t y = static_cast<uint32_t>(row) * 3 + 12;
-    if (load<int8_t>(frame[0]) > 1) x += 1;
+    if (static_cast<int8_t>(rowKept) > 1) x += 1;
     const bool isSelected = (selected & 0xFF) != 0;
     const uint32_t cursor = isSelected ? kSelectedCursorFrame : kCursorFrame;
     if (character == kShiftedCharacter && load<uint32_t>(entry + 0x08) != 0) character += 1;

@@ -53,11 +53,6 @@ uint32_t absolute_u16(int16_t value) {
 // ai_target_wins_race @0C0A2C86: 1 when the actor's cost exceeds the target's (the target gets there first), else 0.
 int32_t ai_target_wins_race(uint32_t actor, uint32_t target, uint32_t findNearest, ContextPointer context) {
     const uint32_t ctx = context.address;
-    // Six saved registers, two saved floats, the return address and three local words: the nearest player's number
-    // (+0), the actor's movement record (+4) and `findNearest` (+8).
-    GuestFrame frame(48);
-    const uint32_t nearestSlot = frame[0], movementSlot = frame[4], modeSlot = frame[8];
-    store<uint32_t>(modeSlot, findNearest);
     const uint32_t player = load<uint32_t>(actor + kActorPlayer);
 
     int32_t actorCost;
@@ -69,9 +64,9 @@ int32_t ai_target_wins_race(uint32_t actor, uint32_t target, uint32_t findNeares
         pointX = static_cast<int32_t>(op_ftrc(storedX));
         pointZ = static_cast<int32_t>(op_ftrc(load<float>(actor + kActorStoredZ)));
     } else {
-        store<uint32_t>(movementSlot, load<uint32_t>(actor + kActorMovement));
+        const uint32_t movementSlot = load<uint32_t>(actor + kActorMovement);
         call::player_ai_pick_target_point(player);
-        const uint32_t movement = load<uint32_t>(movementSlot);
+        const uint32_t movement = movementSlot;
         actorCost = load<int32_t>(movement + kAiSteps);
         pointX = static_cast<int32_t>(op_ftrc(load<float>(movement + kAiPointX)));
         pointZ = static_cast<int32_t>(op_ftrc(load<float>(movement + kAiPointZ)));
@@ -95,12 +90,13 @@ int32_t ai_target_wins_race(uint32_t actor, uint32_t target, uint32_t findNeares
     }
     actorCost += kActorBase;
 
-    if (load<uint32_t>(modeSlot) == 1) {
+    if (findNearest == 1) {
         const int32_t side = load<int8_t>(target + kPlayerSide);
+        int32_t nearestSlot = 0;
         call::team_nearest_outfield_in_half(static_cast<uint32_t>(side), nearestSlot, static_cast<float>(pointX),
                         static_cast<float>(pointZ));
-        if (load<int32_t>(nearestSlot) != load<int8_t>(target + kPlayerNumber)) {
-            target = load<uint32_t>(ctx + kContextPlayers + 4 * load<uint32_t>(nearestSlot));
+        if (nearestSlot != load<int8_t>(target + kPlayerNumber)) {
+            target = load<uint32_t>(ctx + kContextPlayers + 4 * static_cast<uint32_t>(nearestSlot));
         }
     }
 

@@ -20,12 +20,7 @@ namespace {
 // Game routines called through the game's calling convention.
 
 // Saved r12, r13, fr12..fr15 and pr, plus 60 bytes of locals.
-constexpr uint32_t kFrameBytes = 2 * 4 + 4 * 4 + 4 + 60;
 // Locals the callees write.
-constexpr uint32_t kLocalCrossZ = 0;     // float: lateral target; the intersection's z
-constexpr uint32_t kLocalCrossX = 4;     // float: the intersection's x
-constexpr uint32_t kLocalPulledX = 8, kLocalPulledZ = 12;  // floats: the point pulled back to the goal line
-constexpr uint32_t kLocalRayX = 16, kLocalRayZ = 20;       // floats: far end of the facing ray
 
 constexpr uint32_t kAiMode = 252;           // word: 1 selects the wider bands
 constexpr uint32_t kPlayerSide = 14;        // s8: index of the player's team record in the match context
@@ -65,7 +60,6 @@ int32_t goal_line_target(uint32_t ai, uint32_t player, uint32_t outX, uint32_t o
     const float farBand = wide ? kFarBandWide : kFarBand;
     const float distance = std::fabs(load<float>(player + kPlayerZ) - baseZ);
 
-    const GuestFrame frame(kFrameBytes);
     const float zero = 0.0f;
     // Within the near band or beyond the far band the target lies that far from the player along the cosine of the
     // direction (0, -z); in between it is the side offset itself. (dx is the player's x minus itself, which is 0
@@ -82,30 +76,32 @@ int32_t goal_line_target(uint32_t ai, uint32_t player, uint32_t outX, uint32_t o
         const uint32_t angle = static_cast<uint32_t>(call::math_atan2_fixed(x - x, -z + zero)) & 0xFFFF;
         targetZ = load<float>(player + kPlayerZ) + math::fsca_sin_cos(angle).cos * farBand;
     }
-    store<float>(frame[kLocalCrossZ], targetZ);
+    float crossZ = targetZ;
 
     const float direction = static_cast<float>(directionByte);
     const float areaEndX = direction * kAreaEnd;
     const float areaStartX = direction * kAreaStart;
-    call::math_polar_offset16(facing, frame[kLocalRayX], frame[kLocalRayZ], load<float>(player + kPlayerX),
+    float rayX = 0.0f, rayZ = 0.0f;
+    call::math_polar_offset16(facing, rayX, rayZ, load<float>(player + kPlayerX),
                     load<float>(player + kPlayerZ), kRayLength);
-    const float lineZ = load<float>(frame[kLocalCrossZ]);
-    if (static_cast<uint32_t>(call::math_segment_intersection(frame[kLocalCrossX], frame[kLocalCrossZ], areaStartX,
+    const float lineZ = crossZ;
+    float crossX = 0.0f;
+    if (static_cast<uint32_t>(call::math_segment_intersection(crossX, crossZ, areaStartX,
                                                               lineZ, areaEndX,
                             lineZ, load<float>(player + kPlayerX), load<float>(player + kPlayerZ),
-                            load<float>(frame[kLocalRayX]), load<float>(frame[kLocalRayZ]))) == 0) {
+                            rayX, rayZ)) == 0) {
         return 0;
     }
 
     const float goalLineX = direction * kGoalLine;
-    if (!(std::fabs(load<float>(frame[kLocalCrossX])) > std::fabs(goalLineX))) {
-        store<float>(outX, load<float>(frame[kLocalCrossX]));
-        store<float>(outZ, load<float>(frame[kLocalCrossZ]));
+    if (!(std::fabs(crossX) > std::fabs(goalLineX))) {
+        store<float>(outX, crossX);
+        store<float>(outZ, crossZ);
         return 1;
     }
 
     // Beyond the goal line: aim at the goal-line point at the crossing's z instead, unless that turns too far.
-    const float dz = load<float>(frame[kLocalCrossZ]) - load<float>(player + kPlayerZ);
+    const float dz = crossZ - load<float>(player + kPlayerZ);
     const uint32_t toGoal =
         static_cast<uint32_t>(call::math_atan2_fixed(goalLineX - load<float>(player + kPlayerX), dz)) & 0xFFFF;
     const int32_t turn = static_cast<int16_t>(facing - toGoal);
@@ -113,16 +109,17 @@ int32_t goal_line_target(uint32_t ai, uint32_t player, uint32_t outX, uint32_t o
 
     const float playerX = load<float>(player + kPlayerX);
     const float offX = playerX - goalLineX;
-    const float offZ = load<float>(player + kPlayerZ) - load<float>(frame[kLocalCrossZ]);
+    const float offZ = load<float>(player + kPlayerZ) - crossZ;
     const float offZSq = offZ * offZ;
     float radius = 0.0f;
+    float pulledX = 0.0f, pulledZ = 0.0f;
     if (!(kMinDistanceSq > offX * offX + offZSq)) {
         radius = std::sqrt((playerX - goalLineX) * (playerX - goalLineX) + offZSq);
     }
-    call::math_polar_offset16(toGoal, frame[kLocalPulledX], frame[kLocalPulledZ], load<float>(player + kPlayerX),
+    call::math_polar_offset16(toGoal, pulledX, pulledZ, load<float>(player + kPlayerX),
                     load<float>(player + kPlayerZ), radius);
-    store<float>(outX, load<float>(frame[kLocalPulledX]));
-    store<float>(outZ, load<float>(frame[kLocalPulledZ]));
+    store<float>(outX, pulledX);
+    store<float>(outZ, pulledZ);
     return 1;
 }
 

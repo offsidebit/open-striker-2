@@ -89,41 +89,38 @@ float speed_factor(uint32_t player, uint32_t object, uint32_t ctx) {
 int32_t intercept_point_judge(uint32_t player, uint32_t pair, uint32_t point, uint32_t candidate, float time,
                               float rate, ContextPointer context) {
     const uint32_t ctx = context.address;
-    // Five saved registers, fr12..fr15, the return address and 20 bytes of locals: the reference point (z +0,
-    // x +4), the heading word (+8), `rate` (+12) and the s16 heading (+16).
-    GuestFrame frame(60);
-    constexpr uint32_t kRefZ = 0, kRefX = 4, kHeadingWord = 8, kRate = 12, kHeading = 16;
-    store<float>(frame[kRate], rate);
+    float refZ = 0.0f, refX = 0.0f;
+    int16_t headingKept = 0;
     const uint32_t reference = load<uint32_t>(ctx + kContextPoint);
     if (pair == 0) {
         call::player_probe_advance(player, time);
-        store<float>(frame[kRefX], load<float>(reference + kPlayerX));
-        store<float>(frame[kRefZ], load<float>(reference + kPlayerZ));
+        refX = load<float>(reference + kPlayerX);
+        refZ = load<float>(reference + kPlayerZ);
     } else {
         call::player_probe_advance_masked(player, load<uint32_t>(kPairMasks + 4 * pair), time);
-        call::ai_pair_midpoint(reference, pair, frame[kRefX], frame[kRefZ]);
+        call::ai_pair_midpoint(reference, pair, refX, refZ);
     }
 
     {
-        const float dz = load<float>(point + 4) - load<float>(frame[kRefZ]);
-        const float dx = load<float>(point) - load<float>(frame[kRefX]);
-        store<int16_t>(frame[kHeading], static_cast<int16_t>(call::math_atan2_fixed(dx, dz)));
+        const float dz = load<float>(point + 4) - refZ;
+        const float dx = load<float>(point) - refX;
+        headingKept = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
     }
     using gfx::vector_unit::planar_length_squared;
-    const float toReference = planar_length_squared(load<float>(player + kPlayerX) - load<float>(frame[kRefX]),
-                                                    load<float>(player + kPlayerZ) - load<float>(frame[kRefZ]));
+    const float toReference = planar_length_squared(load<float>(player + kPlayerX) - refX,
+                                                    load<float>(player + kPlayerZ) - refZ);
     const float toPoint = planar_length_squared(load<float>(player + kPlayerX) - load<float>(point),
                                                 load<float>(player + kPlayerZ) - load<float>(point + 4));
     const float steps = static_cast<float>(
-        call::ratio_round_up(time - load<float>(player + kPlayerWindow), load<float>(frame[kRate])));
+        call::ratio_round_up(time - load<float>(player + kPlayerWindow), rate));
 
     // The speed needed to cover the reference-to-point distance in that many steps (computed twice, as the
     // original does when the distance is not negligible).
     float speed;
     if (steps > 0.0f) {
         const auto distance_square = [&] {
-            const float dx = load<float>(frame[kRefX]) - load<float>(point);
-            const float dz = load<float>(frame[kRefZ]) - load<float>(point + 4);
+            const float dx = refX - load<float>(point);
+            const float dz = refZ - load<float>(point + 4);
             const float dzSquare = dz * dz;
             return dx * dx + dzSquare;
         };
@@ -134,8 +131,7 @@ int32_t intercept_point_judge(uint32_t player, uint32_t pair, uint32_t point, ui
     }
 
     store<uint8_t>(candidate + kCandidateFarther, toReference > toPoint ? 1 : 0);
-    const uint32_t heading = load<uint16_t>(frame[kHeading]);
-    store<uint32_t>(frame[kHeadingWord], heading);
+    const uint32_t heading = static_cast<uint16_t>(headingKept);
     const math::SineCosine direction = math::fsca_sin_cos(heading);
     const uint32_t wholeSteps = op_ftrc(steps);
     g_cpu.fpul = wholeSteps;
@@ -144,7 +140,7 @@ int32_t intercept_point_judge(uint32_t player, uint32_t pair, uint32_t point, ui
     store<float>(candidate + kCandidateVelocity, load<float>(candidate + kCandidateVelocity) * speed);
     store<float>(candidate + kCandidateVelocity + 4, load<float>(candidate + kCandidateVelocity + 4) * speed);
     store<float>(candidate + kCandidateSpeed, speed);
-    store<uint32_t>(candidate + kCandidateHeading, load<uint32_t>(frame[kHeadingWord]));
+    store<uint32_t>(candidate + kCandidateHeading, heading);
     store<uint32_t>(candidate + kCandidateSteps, wholeSteps);
 
     const uint32_t objectSlot = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(player + kPlayerObjectId)));

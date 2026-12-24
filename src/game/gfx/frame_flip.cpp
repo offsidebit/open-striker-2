@@ -104,16 +104,6 @@ void write_display_registers(uint32_t parity) {
 // local word holds the parity of the next slot, and the first one is handed to ta_dma_send_block as its fifth
 // argument.
 uint32_t pvr_flip_wait() {
-    Sh4Ctx& cpu = g_cpu;
-    GuestFrame frame(40);
-    store<uint32_t>(frame[36], cpu.r[14]);
-    store<uint32_t>(frame[32], cpu.r[13]);
-    store<uint32_t>(frame[28], cpu.r[12]);
-    store<uint32_t>(frame[24], cpu.r[11]);
-    store<uint32_t>(frame[20], cpu.r[10]);
-    store<uint32_t>(frame[16], cpu.r[9]);
-    store<uint32_t>(frame[12], cpu.r[8]);
-    store<uint32_t>(frame[8], cpu.pr);
 
     if (load<uint32_t>(kFlipDisabled) == 0) {
         if (load<uint32_t>(kRenderEnabled) == 0) {
@@ -143,8 +133,9 @@ uint32_t pvr_flip_wait() {
                 const uint32_t source = kListSources + 4 * load<uint32_t>(kFillingSlot) + row;
                 const uint32_t size = kListSizes + 4 * load<uint32_t>(kFillingSlot) + row;
                 for (;;) {
+                    uint32_t entry = 0;
                     const uint32_t result = static_cast<uint32_t>(call::ta_dma_send_block(
-                        kTaFifo, load<uint32_t>(source), load<uint32_t>(size) + 32, 16u, frame[0]));
+                        kTaFifo, load<uint32_t>(source), load<uint32_t>(size) + 32, 16u, entry));
                     if (result != kSendBlockFull) break;
                     loop_back_edge(0x0C04BD0E);
                 }
@@ -169,8 +160,8 @@ uint32_t pvr_flip_wait() {
     store<uint32_t>(kFillingSlot, load<uint32_t>(kFillingSlot) & 3);
     store<uint32_t>(kSlotStates + 4 * load<uint32_t>(kFillingSlot), 0);
     if (load<uint32_t>(kRenderEnabled) == 1 || load<uint32_t>(kFlipDisabled) == 1) {
-        store<uint32_t>(frame[4], load<uint32_t>(kFillingSlot) & 1);
-        write_display_registers(load<uint32_t>(frame[4]));
+        const uint32_t fillingSlot = load<uint32_t>(kFillingSlot) & 1;
+        write_display_registers(fillingSlot);
         store<uint32_t>(kListsDone, 0);
         store<uint32_t>(kListsExpected, load<uint32_t>(kListsPerFrame));
         if (load<uint32_t>(kFlipDisabled) != 0) {

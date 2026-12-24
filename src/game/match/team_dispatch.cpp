@@ -91,7 +91,6 @@ void push_event_at_link_target(ContextPointer context, uint32_t player, uint32_t
 //   * otherwise, in sub-state 23 before frame 1440 of the state: code 25 for
 //     every player of the team.
 void scene_events(ContextPointer context, uint32_t side) {
-    constexpr uint32_t kFrameBytes = 36;             // five saved registers, pr, MACL and two float locals
     constexpr uint32_t kSubstate = 0x10, kStateFrames = 0x20;
     constexpr uint32_t kSceneByte = 10, kScenePlayerA = 11, kScenePlayerB = 12, kScenePlayerC = 13;
     constexpr uint32_t kJoinCounter = 0x0C29E19E;    // u16
@@ -104,7 +103,6 @@ void scene_events(ContextPointer context, uint32_t side) {
     constexpr int32_t kStateFramesLimit = 1440;
 
     const SavedMacl savedMacl;
-    GuestFrame frame(kFrameBytes);
     const uint32_t team = team_record(context, side);
     const auto substate = [&] {
         return load<int16_t>(load<uint32_t>(context.address + kMatchStateRecord) + kSubstate);
@@ -174,15 +172,14 @@ void scene_events(ContextPointer context, uint32_t side) {
         if (slotPlayer == kNoPlayer) return;
         const uint32_t player = player_record(context, static_cast<uint32_t>(slotPlayer));
         // The point and the moved point live in two locals whose addresses the offset routine takes.
-        const uint32_t pointX = frame[4], pointZ = frame[0];
-        store<float>(pointX, load<float>(load<uint32_t>(context.address + kSlotRecords) + kSlotPointX));
-        store<float>(pointZ, load<float>(load<uint32_t>(context.address + kSlotRecords) + kSlotPointZ));
-        const float dz = load<float>(pointZ) - load<float>(player + kPlayerZ);
-        const float dx = load<float>(pointX) - load<float>(player + kPlayerX);
+        float pointX = load<float>(load<uint32_t>(context.address + kSlotRecords) + kSlotPointX);
+        float pointZ = load<float>(load<uint32_t>(context.address + kSlotRecords) + kSlotPointZ);
+        const float dz = pointZ - load<float>(player + kPlayerZ);
+        const float dx = pointX - load<float>(player + kPlayerX);
         const int32_t angle = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
-        call::math_polar_offset16(static_cast<uint32_t>(angle) & 0xFFFF, pointX, pointZ, load<float>(pointX),
-                  load<float>(pointZ), kApproach);
-        push_event_point(static_cast<uint32_t>(slotPlayer), 20, load<float>(pointX), load<float>(pointZ));
+        call::math_polar_offset16(static_cast<uint32_t>(angle) & 0xFFFF, pointX, pointZ, pointX,
+                  pointZ, kApproach);
+        push_event_point(static_cast<uint32_t>(slotPlayer), 20, pointX, pointZ);
         return;
     }
     const uint32_t state = load<uint32_t>(context.address + kMatchStateRecord);

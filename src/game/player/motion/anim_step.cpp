@@ -30,10 +30,8 @@ void player_step_anim(uint32_t player, ContextPointer context) {
     constexpr int16_t kPhaseTen = 10, kPhaseTwo = 2, kPhaseSixteen = 16;
     constexpr int32_t kCounterLimit = 120, kNoSlot = -2;
     constexpr uint32_t kFlagOutside = 128;
-    constexpr uint32_t kFrameBytes = 20;  // two saved registers, the return address and two local floats
     const float kTiny = float_from_bits(0x33D6BF94);
     const float kWideX = 53.5f, kWideZ = 34.5f, kNarrowX = 50.5f, kNarrowZ = 32.5f, kUnit = 1.0f;
-    const GuestFrame frame(kFrameBytes);
     const uint32_t team = load<uint32_t>(player + kPlayerTeamRecord);
     const uint32_t clock = load<uint32_t>(context.address + kCtxClock);
     const int16_t phase = load<int16_t>(clock + kClockPhase);
@@ -62,9 +60,10 @@ void player_step_anim(uint32_t player, ContextPointer context) {
     }
 
     if (near_reference) {
-        call::player_anim_step_helper(team, frame[0], frame[4]);
-        const float dx = load<float>(player + kPlayerX) - load<float>(frame[0]);
-        const float dz = load<float>(player + kPlayerZ) - load<float>(frame[4]);
+        float first = 0.0f, second = 0.0f;
+        call::player_anim_step_helper(team, first, second);
+        const float dx = load<float>(player + kPlayerX) - first;
+        const float dz = load<float>(player + kPlayerZ) - second;
         const float squared = dx * dx + dz * dz;
         const float distance = kTiny > squared ? 0.0f : std::sqrt(squared);
         if (kUnit > distance) record_position();

@@ -87,7 +87,7 @@ void team_queue_target_events(uint32_t side, ContextPointer context) {
     if (kind == kKindLeadA || kind == kKindLeadB) {
         const uint32_t world = ctx.world();
         lead = load<int8_t>(world + kWorldFlag) == 1 ||
-               (call::match_queue_b_lead(world, 0, frame[kLocalHeight]) > 0 &&
+               (call::match_queue_b_lead(world, 0, guest_ref<float>(frame[kLocalHeight])) > 0 &&
                 load<float>(frame[kLocalHeight]) > kLeadHeight);
     } else if (ballKind() == kKindLead) {
         lead = true;

@@ -33,11 +33,6 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kMarkFrame = 5 * 4 + 8 + 8;
-constexpr uint32_t kArcFrame = 3 * 4 + 8 + 12;
-constexpr uint32_t kHoldFrame = 5 * 4 + 4 + 8 + 16;
-constexpr uint32_t kGoalFrame = 5 * 4 + 16 + 8 + 32;
-constexpr uint32_t kFocusFrame = 6 * 4 + 4 + 8 + 28;
 
 // The action profiles: 96-byte records, numbered from the table's start.
 constexpr uint32_t kProfileTable = 0x0C135AE4, kProfileSize = 96;
@@ -178,8 +173,6 @@ float reach_across_goal(uint32_t record, uint32_t player, uint32_t team, uint32_
 // ---- the team's marked mate (the heading toward the cell-0 member is allowed)
 void target_marked_mate(uint32_t record, uint32_t player, ContextPointer context) {
     const SavedMacl savedMacl;
-    const GuestFrame frame(kMarkFrame);
-    constexpr uint32_t kLocalLimit = 0, kLocalKind = 4;  // ai_find_table_row's outputs
     constexpr uint8_t kKindMarkFirst = 2, kKindMarkNext = 9;
     constexpr uint32_t kProfileMarkFirst = 12, kProfileMarkNext = 19;
     constexpr uint8_t kMotionDirect = 1, kMotionDirectAlt = 26, kMotionReference = 23, kMotionLinked = 1;
@@ -210,8 +203,9 @@ void target_marked_mate(uint32_t record, uint32_t player, ContextPointer context
                               kAnimationMotion) == kMotionLinked)) {
         // The mate's animation is played ahead to its end frame; the reference player is the aim.
         const uint32_t reference = load<uint32_t>(context.address + kCtxReferencePlayer);
-        call::ai_find_table_row(mate, kSearchMode, frame[kLocalKind], frame[kLocalLimit]);
-        call::player_probe_advance(mate, static_cast<float>(load<int32_t>(frame[kLocalLimit])));
+        uint32_t limit = 0, kind = 0;
+        call::ai_find_table_row(mate, kSearchMode, kind, limit);
+        call::player_probe_advance(mate, static_cast<float>(static_cast<int32_t>(limit)));
         const float x = load<float>(reference + kPlayerX);
         store<float>(entry + kEntryX, x);
         store<float>(record + kRecordAimX, x);
@@ -251,8 +245,6 @@ void target_marked_mate(uint32_t record, uint32_t player, ContextPointer context
 // ---- entry kind 11: the nearest team-mate around a point off the heading
 void target_along_arc(uint32_t record, uint32_t player) {
     const SavedMacl savedMacl;
-    const GuestFrame frame(kArcFrame);
-    constexpr uint32_t kLocalX = 0, kLocalZ = 4;
     const uint32_t entry = current_entry(record);
     const int8_t sign = static_cast<int8_t>(static_cast<uint32_t>(call::player_team_mark_sign(player)));
     const float radius = load<float>(record + kRecordRadius);
@@ -262,19 +254,18 @@ void target_along_arc(uint32_t record, uint32_t player) {
     const float linear = load<float>(chosen + kProfileTurnB) * radius;
     const float turn = static_cast<float>(sign) * ((radius * square + linear) + load<float>(chosen + kProfileTurnC));
     const uint32_t heading = (op_ftrc(turn) + load<uint32_t>(record + kRecordHeading)) & 0xFFFF;
-    call::math_polar_offset16(heading, frame[kLocalX], frame[kLocalZ], load<float>(player + kPlayerX),
+    float x = 0.0f, z = 0.0f;
+    call::math_polar_offset16(heading, x, z, load<float>(player + kPlayerX),
               load<float>(player + kPlayerZ), radius);
     const uint32_t nearest = static_cast<uint32_t>(call::team_find_nearest_excl1(static_cast<uint32_t>(side_of(player)),
                                                  signed_index(load<int8_t>(player + kPlayerNumber)), kSearchMode,
-                                                 load<float>(frame[kLocalX]), load<float>(frame[kLocalZ])));
+                                                 x, z));
     store<uint8_t>(entry + kEntryTarget, nearest);
 }
 
 // ---- entry kind 13: a team-mate ahead (profiles 114 and 116) or the reach toward the post
 void target_hold(uint32_t record, uint32_t player, ContextPointer context) {
     const SavedMacl savedMacl;
-    const GuestFrame frame(kHoldFrame);
-    constexpr uint32_t kLocalX = 4, kLocalZ = 8;
     constexpr uint32_t kProfileHoldA = 114, kProfileHoldB = 116;
     constexpr int8_t kStyleShort = 1, kStyleLong = 2;
     constexpr float kHalf = 0.5f;
@@ -284,11 +275,12 @@ void target_hold(uint32_t record, uint32_t player, ContextPointer context) {
     const uint32_t team = team_of(context, player);
     const uint32_t chosen = load<uint32_t>(record + kRecordProfile);
     if (chosen == profile(kProfileHoldA) || chosen == profile(kProfileHoldB)) {
-        call::math_polar_offset16(load<uint32_t>(record + kRecordHeading), frame[kLocalX], frame[kLocalZ],
+        float x = 0.0f, z = 0.0f;
+        call::math_polar_offset16(load<uint32_t>(record + kRecordHeading), x, z,
                   load<float>(player + kPlayerX), load<float>(player + kPlayerZ), load<float>(record + kRecordRadius));
         const uint32_t nearest = static_cast<uint32_t>(call::team_find_nearest_excl1(static_cast<uint32_t>(side_of(player)),
                                                      signed_index(load<int8_t>(player + kPlayerNumber)), kSearchMode,
-                                                     load<float>(frame[kLocalX]), load<float>(frame[kLocalZ])));
+                                                     x, z));
         if (load<int8_t>(ai + kAiStyle) == kStyleShort)
             store<float>(record + kRecordReachHigh, 30.0f);
         else if (load<int8_t>(ai + kAiStyle) == kStyleLong)
@@ -347,8 +339,6 @@ void target_narrow(uint32_t record, uint32_t player) {
 // ---- profiles 95 and 96 with a calm style: the reach to where the heading crosses the goal or the goal line
 void target_goal(uint32_t record, uint32_t player, ContextPointer context) {
     const SavedMacl savedMacl;
-    const GuestFrame frame(kGoalFrame);
-    constexpr uint32_t kLocalX = 0, kLocalZ = 4;
     constexpr uint32_t kQuarterTurn = 16383, kThreeQuarterTurn = 49151;
     constexpr uint32_t kProfileWide = 95;
     constexpr float kSideZ = 34.0f, kProbeRadius = 200.0f;
@@ -363,13 +353,14 @@ void target_goal(uint32_t record, uint32_t player, ContextPointer context) {
         (heading >= static_cast<int32_t>(kQuarterTurn) && !(heading > static_cast<int32_t>(kThreeQuarterTurn)))
             ? -kSideZ
             : kSideZ;
-    call::math_polar_offset16(load<uint32_t>(record + kRecordHeading), frame[kLocalX], frame[kLocalZ],
+    float x = 0.0f, z = 0.0f;
+    call::math_polar_offset16(load<uint32_t>(record + kRecordHeading), x, z,
               load<float>(player + kPlayerX), load<float>(player + kPlayerZ), kProbeRadius);
     const float goalX = load<float>(team + kTeamSignA) * kGoalLineX;
     const auto heading_crosses = [&](float ax, float az, float bx, float bz) {
         return call::math_segment_hit_bool(ax, az, bx, bz, load<float>(player + kPlayerX),
-                                  load<float>(player + kPlayerZ), load<float>(frame[kLocalX]),
-                                  load<float>(frame[kLocalZ])) != 0;
+                                  load<float>(player + kPlayerZ), x,
+                                  z) != 0;
     };
 
     float reach;
@@ -443,8 +434,7 @@ void reach_to_side_point(uint32_t record, uint32_t player, ContextPointer /*cont
 
 void target_focus(uint32_t record, uint32_t player, ContextPointer context) {
     const SavedMacl savedMacl;
-    const GuestFrame frame(kFocusFrame);
-    constexpr uint32_t kLocalX = 0, kLocalZ = 4, kLocalCrossZ = 16, kLocalCrossX = 20;
+    float x = 0.0f, z = 0.0f;
     constexpr uint32_t kSpreadNear = 12287, kSpreadFar = 20479;
     constexpr uint8_t kModeHeading = 1, kStageHeading = 1, kStageNearest = 2;
     constexpr float kMarkRadius = 10.0f;
@@ -464,19 +454,19 @@ void target_focus(uint32_t record, uint32_t player, ContextPointer context) {
         spread < kSpreadNear ? load<uint32_t>(record + kRecordLateStart) == 0 : spread < kSpreadFar;
     bool missed = false;
     if (alongHeading) {
-        call::math_polar_offset16(heading, frame[kLocalX], frame[kLocalZ], load<float>(player + kPlayerX),
+        call::math_polar_offset16(heading, x, z, load<float>(player + kPlayerX),
                   load<float>(player + kPlayerZ), load<float>(record + kRecordReachMid));
         const float lineX = load<float>(team + kTeamLineX), lineZ = load<float>(team + kTeamLineZ);
-        store<float>(frame[kLocalCrossZ], 0.0f);
-        store<float>(frame[kLocalCrossX], 0.0f);
+        float crossZKept = 0.0f;
+        float crossXKept = 0.0f;
         const int8_t named = load<int8_t>(load<uint32_t>(context.address + kCtxFocus) + kFocusTarget);
         if (named != kNoPlayer) {
             // Where the heading's segment crosses the one from the named player to the team's line point.
             const uint32_t target = player_by_number(context, signed_index(named));
             const bool crosses =
-                call::math_segment_intersection(frame[kLocalCrossX], frame[kLocalCrossZ],
+                call::math_segment_intersection(crossXKept, crossZKept,
                                    load<float>(player + kPlayerX), load<float>(player + kPlayerZ),
-                                   load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]),
+                                   x, z,
                                    load<float>(target + kPlayerX), load<float>(target + kPlayerZ), lineX, lineZ) != 0;
             if (!crosses) {
                 missed = true;
@@ -484,11 +474,11 @@ void target_focus(uint32_t record, uint32_t player, ContextPointer context) {
                 store<uint8_t>(record + kRecordStage, kStageHeading);
                 store<uint8_t>(entry + kEntryTarget, named);
                 store<uint32_t>(record + kRecordTargetNumber, signed_index(named));
-                const float crossX = load<float>(frame[kLocalCrossX]), crossZ = load<float>(frame[kLocalCrossZ]);
+                const float crossX = crossXKept, crossZ = crossZKept;
                 store<float>(entry + kEntryReach, planar_distance(load<float>(player + kPlayerX) - crossX,
                                                                   load<float>(player + kPlayerZ) - crossZ));
-                store<float>(record + kRecordPointX, load<float>(frame[kLocalCrossX]));
-                store<float>(record + kRecordPointZ, load<float>(frame[kLocalCrossZ]));
+                store<float>(record + kRecordPointX, crossXKept);
+                store<float>(record + kRecordPointZ, crossZKept);
             }
         }
     }
@@ -496,24 +486,24 @@ void target_focus(uint32_t record, uint32_t player, ContextPointer context) {
     if (!alongHeading || missed) {
         // The nearest team-mate around the far point; the record's point is 10 short of him toward it.
         store<uint8_t>(record + kRecordStage, kStageNearest);
-        call::math_polar_offset16(heading, frame[kLocalX], frame[kLocalZ], load<float>(player + kPlayerX),
+        call::math_polar_offset16(heading, x, z, load<float>(player + kPlayerX),
                   load<float>(player + kPlayerZ), load<float>(record + kRecordReachHigh));
         store<uint32_t>(record + kRecordTargetNumber,
                         static_cast<uint32_t>(call::team_find_nearest_excl1(static_cast<uint32_t>(side_of(player)),
                                             signed_index(load<int8_t>(player + kPlayerNumber)), kSearchMode,
-                                            load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]))));
+                                            x, z)));
         store<uint8_t>(entry + kEntryTarget, load<int8_t>(record + kRecordTargetNumber));
         store<float>(entry + kEntryReach, load<float>(record + kRecordReachHigh));
         if (load<int8_t>(entry + kEntryTarget) != kNoPlayer) {
             const uint32_t mate = player_by_number(context, signed_index(load<int8_t>(entry + kEntryTarget)));
-            const int32_t toward = call::math_atan2_fixed(load<float>(frame[kLocalX]) - load<float>(mate + kPlayerX),
-                                                 load<float>(frame[kLocalZ]) - load<float>(mate + kPlayerZ));
+            const int32_t toward = call::math_atan2_fixed(x - load<float>(mate + kPlayerX),
+                                                 z - load<float>(mate + kPlayerZ));
             call::math_polar_offset16(static_cast<uint32_t>(static_cast<uint16_t>(static_cast<int16_t>(toward))),
-                      record + kRecordPointX, record + kRecordPointZ, load<float>(mate + kPlayerX),
+                      guest_ref<float>(record + kRecordPointX), guest_ref<float>(record + kRecordPointZ), load<float>(mate + kPlayerX),
                       load<float>(mate + kPlayerZ), kMarkRadius);
         } else {
-            store<float>(record + kRecordPointX, load<float>(frame[kLocalX]));
-            store<float>(record + kRecordPointZ, load<float>(frame[kLocalZ]));
+            store<float>(record + kRecordPointX, x);
+            store<float>(record + kRecordPointZ, z);
         }
     }
     call::player_polar_point_around_world_ref(record, heading, load<float>(entry + kEntryReach));

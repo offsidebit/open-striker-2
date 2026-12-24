@@ -54,11 +54,11 @@ uint32_t context() { return load<uint32_t>(kContextPointer); }
 uint32_t method(uint32_t offset) { return load<uint32_t>(load<uint32_t>(context() + kContextMethods) + offset); }
 
 // stc sr / shlr2 / shlr2 / and #15 / mov.l r0,@slot ; stc sr / and #-241 / or #0xf0 / ldc
-void mask_interrupts(uint32_t slot) {
-    store<uint32_t>(slot, interrupt_mask());
+void mask_interrupts(uint32_t& slot) {
+    slot = interrupt_mask();
     set_interrupt_mask(kAllMasked);
 }
-uint32_t restore_interrupts(uint32_t slot) { return set_interrupt_mask(load<uint32_t>(slot)); }
+uint32_t restore_interrupts(uint32_t& slot) { return set_interrupt_mask(slot); }
 
 // file_req_setup(context +20, 0, 0, 0): re-arms the internal request; 0 when it is busy.
 uint32_t setup_internal_request() {
@@ -80,7 +80,7 @@ void serve(uint32_t request) {
 // The two path-table readers (0C020EEC, 0C020FF8): device method `entry`(start, count, buffer) with all interrupts
 // masked. On a drive whose version word is 0x00010001 or later the read is recorded for replay (mode `mode`,
 // context +58 set, the request marked with 0C1AA930, kind 8), otherwise the request gets kind 6.
-int32_t start_recorded_read(uint32_t levelSlot, uint32_t entry, uint32_t mode, uint32_t start, uint32_t count,
+int32_t start_recorded_read(uint32_t& levelSlot, uint32_t entry, uint32_t mode, uint32_t start, uint32_t count,
                             uint32_t buffer) {
     const uint32_t request = setup_internal_request();
     if (request == 0) return kErrorFailed;
@@ -114,15 +114,15 @@ int32_t start_recorded_read(uint32_t levelSlot, uint32_t entry, uint32_t mode, u
 // tail-calls the mount (gdfs_init_mount_disc_and_load_root_directory).
 int32_t gdfs_reset_and_remount() {
     {
-        GuestFrame frame(28);   // r10..r14, pr and the saved level
         uint32_t ctx = context();
         if (ctx == 0) return -1;
         uint32_t handle = ctx + kFirstHandle;
+        uint32_t slot = 0;
         for (int32_t index = 0; index < load<int32_t>(context() + kContextCount) + 1; ++index, handle += kHandleBytes) {
             loop_back_edge(0x0C0208D0);
             call::gdFsClose(handle);
         }
-        mask_interrupts(frame[0]);
+        mask_interrupts(slot);
         call_game(method(kMethodReset));
         store<uint16_t>(context() + kContextFlag56, 0);
         store<uint32_t>(context() + kContextWord32, 0);
@@ -139,7 +139,7 @@ int32_t gdfs_reset_and_remount() {
         ctx = context();
         store<uint32_t>(ctx + kContextHandles, ctx + kFirstHandle + kHandleBytes);
         call::file_req_init(load<uint32_t>(context() + kContextRequest), 0u, 0u, 0u);
-        restore_interrupts(frame[0]);
+        restore_interrupts(slot);
     }
     return call::gdfs_init_mount_disc_and_load_root_directory.tail();
 }
@@ -231,20 +231,18 @@ uint32_t gdfs_internal_request() { return load<uint32_t>(context() + kContextReq
 // gdfs_start_request_device_slot_38_and_wait @0C020D5A (table entry 15): device method +56(a, b) on the internal
 // request, then waits for it (gdFsWaitCompleteReq, whose result is returned); -13 when it could not start.
 int32_t gdfs_device_command_56_and_wait(uint32_t a, uint32_t b) {
-    GuestFrame frame(20);   // r14, pr, the two arguments and the saved level
-    store<uint32_t>(frame[0], a);
-    store<uint32_t>(frame[4], b);
     const uint32_t request = setup_internal_request();
     if (request == 0) return kErrorFailed;
-    mask_interrupts(frame[8]);
+    uint32_t slot = 0;
+    mask_interrupts(slot);
     const uint32_t result =
-        call_game<uint32_t>(method(kMethodCommand56), load<uint32_t>(frame[0]), load<uint32_t>(frame[4]));
+        call_game<uint32_t>(method(kMethodCommand56), a, b);
     if (result != 0) {
         store<uint32_t>(request + kRequestResult, result);
         store<uint16_t>(request + kRequestStatus, kStatusStarted);
         store<uint32_t>(load<uint32_t>(request + kRequestOwner) + kContextCurrent, request);
     }
-    restore_interrupts(frame[8]);
+    restore_interrupts(slot);
     if (result == 0) return kErrorFailed;
     return call::gdFsWaitCompleteReq(request);
 }
@@ -252,10 +250,10 @@ int32_t gdfs_device_command_56_and_wait(uint32_t a, uint32_t b) {
 // gdfs_start_request_device_slot_3c_command_14 @0C020E1C (table entry 17): device method +60(1, 14, context + 64)
 // on the internal request (kind 10).
 int32_t gdfs_start_command_14() {
-    GuestFrame frame(20);   // r12..r14, pr and the saved level
     const uint32_t request = setup_internal_request();
     if (request == 0) return kErrorFailed;
-    mask_interrupts(frame[0]);
+    uint32_t slot = 0;
+    mask_interrupts(slot);
     const uint32_t entry = method(kMethodCommand);
     const uint32_t result = call_game<uint32_t>(entry, 1u, 14u, context() + kContextLoadState);
     if (result != 0) {
@@ -263,7 +261,7 @@ int32_t gdfs_start_command_14() {
         store<uint16_t>(request + kRequestKind, 10);
         serve(request);
     }
-    restore_interrupts(frame[0]);
+    restore_interrupts(slot);
     return result == 0 ? kErrorFailed : 0;
 }
 
@@ -281,8 +279,6 @@ uint32_t gdfs_set_context_words_36_40(uint32_t a, uint32_t b) {
 // `start` into `buffer` (device method +40, replay mode 1). With a path table of kind 1 both start and count are
 // moved by the record's s16 +2 minus 4. Starts below 3 are refused (-13).
 int32_t gdfs_start_read_from_session(int32_t start, int32_t count, uint32_t buffer) {
-    GuestFrame frame(32);   // r10..r14, pr, the buffer and the saved level
-    store<uint32_t>(frame[0], buffer);
     const uint32_t record = load<uint32_t>(kPathTablePointer);
     if (load<int16_t>(record) == 1) {
         const int32_t shift = load<int16_t>(record + 2) - 4;
@@ -290,29 +286,28 @@ int32_t gdfs_start_read_from_session(int32_t start, int32_t count, uint32_t buff
         start += shift;
     }
     if (start < 3) return kErrorFailed;
-    return start_recorded_read(frame[4], kMethodRead, 1, static_cast<uint32_t>(start), static_cast<uint32_t>(count),
-                               load<uint32_t>(frame[0]));
+    uint32_t levelSlot = 0;
+    return start_recorded_read(levelSlot, kMethodRead, 1, static_cast<uint32_t>(start), static_cast<uint32_t>(count),
+                               buffer);
 }
 
 // gdfs_start_read_request_checked_against_45150 @0C020FF8 (table entry 19): reads `count` sectors from `start`
 // into `buffer` (device method +44, replay mode 2); starts below 45150 are refused (-13).
 int32_t gdfs_start_read_from_second_session(int32_t start, uint32_t count, uint32_t buffer) {
-    GuestFrame frame(32);   // r11..r14, pr, buffer, count and the saved level
-    store<uint32_t>(frame[4], count);
-    store<uint32_t>(frame[0], buffer);
     if (start < kLastProtectedSector) return kErrorFailed;
-    return start_recorded_read(frame[8], kMethodReadPlain, 2, static_cast<uint32_t>(start), load<uint32_t>(frame[4]),
-                               load<uint32_t>(frame[0]));
+    uint32_t levelSlot = 0;
+    return start_recorded_read(levelSlot, kMethodReadPlain, 2, static_cast<uint32_t>(start), count,
+                               buffer);
 }
 
 // gdfs_start_request_device_slot_30 @0C0210F0 and its copy @0C02119A (table entries 20, 21): device method +48
 // (no arguments) on the internal request; kind 8 and the marker 0C1AA934 when a read is being replayed (context
 // +58) on a drive with version 0x00010001 or later, kind 6 otherwise.
 int32_t gdfs_start_device_method_48() {
-    GuestFrame frame(20);   // r12..r14, pr and the saved level
     const uint32_t request = setup_internal_request();
     if (request == 0) return kErrorFailed;
-    mask_interrupts(frame[0]);
+    uint32_t slot = 0;
+    mask_interrupts(slot);
     // The method takes no arguments; it gets the registers file_req_setup left, as in the original.
     const uint32_t result = call_game<uint32_t>(method(kMethodReplay));
     if (result != 0) {
@@ -326,7 +321,7 @@ int32_t gdfs_start_device_method_48() {
         }
         serve(request);
     }
-    restore_interrupts(frame[0]);
+    restore_interrupts(slot);
     return result == 0 ? kErrorFailed : 0;
 }
 
@@ -335,11 +330,10 @@ int32_t gdfs_start_device_method_48() {
 // version 0x00010001 or later, the recorded read is started again (method +40 in mode 1, +44 otherwise; kind 8,
 // marker 0C1AA930); otherwise method +52(argument) is started (kind 6).
 int32_t gdfs_restart_recorded_read(uint32_t argument) {
-    GuestFrame frame(28);   // r11..r14, pr, the argument and the saved level
-    store<uint32_t>(frame[0], argument);
     const uint32_t request = setup_internal_request();
     if (request == 0) return kErrorFailed;
-    mask_interrupts(frame[4]);
+    uint32_t slot = 0;
+    mask_interrupts(slot);
     {
         const uint32_t ctx = context();
         if (load<int16_t>(ctx + kContextReplaying) != 0 &&
@@ -365,34 +359,33 @@ int32_t gdfs_restart_recorded_read(uint32_t argument) {
         }
     } else {
         const uint32_t entry = load<uint32_t>(load<uint32_t>(ctx + kContextMethods) + kMethodRead52);
-        result = call_game<uint32_t>(entry, load<uint32_t>(frame[0]));
+        result = call_game<uint32_t>(entry, argument);
         if (result != 0) {
             record_started(request, result);
             store<uint16_t>(request + kRequestKind, 6);
             serve(request);
         }
     }
-    restore_interrupts(frame[4]);
+    restore_interrupts(slot);
     return result == 0 ? kErrorFailed : 0;
 }
 
 // gdfs_start_request_device_slot_3c_command_100 @0C021376 (table entry 23): device method +60(0, 100, context
 // + 64) on the internal request (kind 7, `argument` stored at its +8).
 int32_t gdfs_start_command_100(uint32_t argument) {
-    GuestFrame frame(24);   // r12..r14, pr, the argument and the saved level
-    store<uint32_t>(frame[0], argument);
     const uint32_t request = setup_internal_request();
     if (request == 0) return kErrorFailed;
-    mask_interrupts(frame[4]);
+    uint32_t slot = 0;
+    mask_interrupts(slot);
     const uint32_t entry = method(kMethodCommand);
     const uint32_t result = call_game<uint32_t>(entry, 0u, 100u, context() + kContextLoadState);
     if (result != 0) {
         record_started(request, result);
         store<uint16_t>(request + kRequestKind, 7);
-        store<uint32_t>(request + kRequestSecond, load<uint32_t>(frame[0]));
+        store<uint32_t>(request + kRequestSecond, argument);
         serve(request);
     }
-    restore_interrupts(frame[4]);
+    restore_interrupts(slot);
     return result == 0 ? kErrorFailed : 0;
 }
 

@@ -94,7 +94,6 @@ constexpr uint32_t kQuarterTurn = 16383;
 constexpr float kSlowClaim = 0x1.199998p+0f;       // 1.0999999 (0x3F8CCCCC)
 constexpr float kSlowClaimKind1 = 0x1.199998p-1f;  // 0.549999952 (0x3F0CCCCC)
 constexpr float kAheadDistance = 6.0f;
-constexpr uint32_t kLocalAheadA = 8, kLocalAheadB = 12;
 
 void increment(uint32_t address) { store<uint32_t>(address, load<uint32_t>(address) + 1); }
 
@@ -102,8 +101,6 @@ void increment(uint32_t address) { store<uint32_t>(address, load<uint32_t>(addre
 
 // ai_players_frame_step: see the file comment.
 uint32_t players_frame_step(uint32_t players, ContextPointer context) {
-    // r8-r13, pr and 24 bytes of locals (the point ahead at +8/+12).
-    GuestFrame frame(52);
     const uint32_t ctx = context.address;
     const auto context_word = [&](uint32_t offset) { return load<uint32_t>(ctx + offset); };
     const auto world = [&]() { return context_word(kContextWorld); };
@@ -257,10 +254,11 @@ uint32_t players_frame_step(uint32_t players, ContextPointer context) {
     {
         const uint32_t sample = load<uint32_t>(world() + kWorldSample);
         const uint32_t heading = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(sample + kSampleHeading)));
-        call::math_polar_offset16(heading, frame[kLocalAheadA], frame[kLocalAheadB], load<float>(sample + kSampleX),
+        float aheadA = 0.0f, aheadB = 0.0f;
+        call::math_polar_offset16(heading, aheadA, aheadB, load<float>(sample + kSampleX),
                   load<float>(sample + kSampleZ), kAheadDistance);
-        store<float>(players + kAheadA, load<float>(frame[kLocalAheadA]));
-        store<float>(players + kAheadB, load<float>(frame[kLocalAheadB]));
+        store<float>(players + kAheadA, aheadA);
+        store<float>(players + kAheadB, aheadB);
     }
     if (load<int32_t>(players + kWord120) != kNone) store<uint32_t>(players + kWord108, 1);
     call::ai_update_group_flags(players);

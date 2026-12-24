@@ -37,17 +37,15 @@ void write_buffer_value(uint32_t buffer, uint32_t offset, uint32_t value) {
 // there. After any replacement the FAT and the root block are written too. Returns 0, -255 (no card), -252 (no free
 // block) or the error of those writes.
 int32_t vmu_write_dir_blocks(uint32_t drive_index) {
-    GuestFrame frame(44);  // seven saved registers, the return address and three locals
-    const uint32_t blockOffsetWord = frame[0], blockCountWord = frame[4], replacedWord = frame[8];
 
     const DriveRecord drive = drive_record(drive_index);
     const DriveHeader header(drive.header());
-    store<int32_t>(blockCountWord, header.directory_blocks());
+    const int32_t blockCountWord = header.directory_blocks();
     uint32_t block = header.directory_location() & 0xFFFF;
     uint32_t previous = 0;  // always set before the second directory block needs it
-    store<uint32_t>(replacedWord, 0);
+    uint32_t replacedWord = 0;
 
-    for (int32_t index = 0; index < load<int32_t>(blockCountWord); ++index) {
+    for (int32_t index = 0; index < blockCountWord; ++index) {
         const uint32_t dirty = drive.directory_dirty(static_cast<uint32_t>(index));
         if (load<int8_t>(dirty) == 0) {
             const uint32_t next = call::vmu_call_mode_handler(drive_index, block);
@@ -55,9 +53,9 @@ int32_t vmu_write_dir_blocks(uint32_t drive_index) {
             block = next & 0xFFFF;
             continue;
         }
-        store<uint32_t>(blockOffsetWord, static_cast<uint32_t>(index) << kBlockShift);
+        const uint32_t blockOffsetWord = static_cast<uint32_t>(index) << kBlockShift;
         for (;;) {
-            const uint32_t buffer = drive.directory() + load<uint32_t>(blockOffsetWord);
+            const uint32_t buffer = drive.directory() + blockOffsetWord;
             const int32_t status = call::vmu_entry_write_blocks(drive_index, block, buffer);
             if (status == kOk) {
                 const uint32_t next = call::vmu_call_mode_handler(drive_index, block);
@@ -68,7 +66,7 @@ int32_t vmu_write_dir_blocks(uint32_t drive_index) {
             }
             if (status == kErrorNoDrive) return status;
 
-            store<uint32_t>(replacedWord, 1);
+            replacedWord = 1;
             const uint32_t next = call::vmu_call_mode_handler(drive_index, block) & 0xFFFF;
             call::vmu_write_table_value(drive_index, block, kUnusableBlock);
             const int32_t replacement = call::vmu_slot_entry_wrap(drive_index, kFreeBlock);
@@ -84,7 +82,7 @@ int32_t vmu_write_dir_blocks(uint32_t drive_index) {
         }
     }
 
-    if (load<uint32_t>(replacedWord) == 0) return kOk;
+    if (replacedWord == 0) return kOk;
     int32_t status = call::vmu_write_fat_with_retry(drive_index);
     if (status < 0) return status;
     status = call::vmu_slot_write_blocks_by_index(drive_index);

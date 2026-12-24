@@ -235,7 +235,7 @@ void ai_refresh_intercept(uint32_t record, uint32_t player, ContextPointer conte
             load<int8_t>(load<uint32_t>(ctx + kContextWorld) + kWorldHold) == 0 &&
             load<uint8_t>(record + kRecordByte197) != kKindKeepLatch &&
             call::match_track_pos(load<uint32_t>(ctx + kContextWorld),
-                               load<uint32_t>(record + kRecordCandidate), trackX, frame[kLocalTrackZ]) == 1 &&
+                               load<uint32_t>(record + kRecordCandidate), guest_ref<float>(trackX), guest_ref<float>(frame[kLocalTrackZ])) == 1 &&
             call::ai_message_in_range(record, player, trackX, record + kRecordMessage) == 1;
         if (release) {
             store<uint8_t>(record + kRecordByte114, 0);

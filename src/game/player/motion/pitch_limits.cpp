@@ -47,7 +47,7 @@ constexpr uint32_t kWorldCacheState = 14756;  // word: -2 when the cached point 
 // limited coordinate is simply replaced. The checks are asymmetric, as in the original: the end-line limit applies
 // only when the line did not, and the side-line limit reports 8 as soon as the point is beyond it, whether or not it
 // was moved.
-int32_t limit_target_point(uint32_t record, uint32_t xAddress, uint32_t zAddress, uint32_t kindArgument,
+int32_t limit_target_point(uint32_t record, float& xAddress, float& zAddress, uint32_t kindArgument,
                            ContextPointer context) {
     constexpr uint32_t kSavedBytes = 80;  // six registers, fr12..fr15, pr and 36 bytes of locals
     constexpr uint32_t kLocalX = 0, kLocalZ = 4, kLocalHeight = 32, kLocalHeightOther = 28;
@@ -78,21 +78,20 @@ int32_t limit_target_point(uint32_t record, uint32_t xAddress, uint32_t zAddress
     float limitX = is_active_player() ? 52.5f : 52.1f;
     float limitZ = load<uint8_t>(record + kMoveState) == kMoveStateCloserSideLine ? 33.0f : 33.6f;
 
-    const auto copy_word = [](uint32_t to, uint32_t from) { store<uint32_t>(to, load<uint32_t>(from)); };
     const auto take_point = [&] {
-        copy_word(xAddress, frame[kLocalX]);
-        copy_word(zAddress, frame[kLocalZ]);
+        xAddress = float_from_bits(load<uint32_t>(frame[kLocalX]));
+        zAddress = float_from_bits(load<uint32_t>(frame[kLocalZ]));
     };
     if (load<int32_t>(ctx.world() + kWorldCacheState) != kCacheInvalid) {
         if (load<uint32_t>(ctx.state()) == kMatchStateNoLimits) {
             if (!is_active_player()) return 0;
             if (!(kCentreWindow > std::fabs(load<float>(body + kBodyZ)))) return 0;
-            call::obj_get_cached_pos_3978(ctx.world(), frame[kLocalX], frame[kLocalHeight], frame[kLocalZ]);
+            call::obj_get_cached_pos_3978(ctx.world(), guest_ref<uint32_t>(frame[kLocalX]), guest_ref<uint32_t>(frame[kLocalHeight]), guest_ref<uint32_t>(frame[kLocalZ]));
             take_point();
             return 0;
         }
         if (load<int32_t>(ctx.world() + kWorldCacheState) != kCacheInvalid && is_active_player()) {
-            call::obj_get_cached_pos_3978(ctx.world(), frame[kLocalX], frame[kLocalHeightOther], frame[kLocalZ]);
+            call::obj_get_cached_pos_3978(ctx.world(), guest_ref<uint32_t>(frame[kLocalX]), guest_ref<uint32_t>(frame[kLocalHeightOther]), guest_ref<uint32_t>(frame[kLocalZ]));
             take_point();
             return 0;
         }
@@ -125,8 +124,8 @@ int32_t limit_target_point(uint32_t record, uint32_t xAddress, uint32_t zAddress
     // Intersects the segment (x1, z1)-(x2, z2) with the segment from the reference point to the target; when they
     // meet the target becomes the intersection, otherwise `fallback` runs.
     const auto clip = [&](float x1, float z1, float x2, float z2, auto fallback) {
-        const float x = load<float>(xAddress), z = load<float>(zAddress);
-        if (call::math_segment_intersection(frame[kLocalX], frame[kLocalZ], x1, z1, x2, z2, fromX, fromZ, x,
+        const float x = xAddress, z = zAddress;
+        if (call::math_segment_intersection(guest_ref<float>(frame[kLocalX]), guest_ref<float>(frame[kLocalZ]), x1, z1, x2, z2, fromX, fromZ, x,
                                z) == 1) {
             take_point();
         } else {
@@ -135,45 +134,45 @@ int32_t limit_target_point(uint32_t record, uint32_t xAddress, uint32_t zAddress
     };
 
     // The other team's line (only for a player other than the active one, on a side whose mode is limited).
-    if (kind != kKindNoLine && mode_x(load<float>(xAddress), 0.0f) == kModeLimited && !is_active_player()) {
+    if (kind != kKindNoLine && mode_x(xAddress, 0.0f) == kModeLimited && !is_active_player()) {
         const float lineX = load<float>(other + kLineXHeld);
         float threshold = lineX;
         if (load<int32_t>(other + kHolder) != kNoHolder) threshold = 0.5f * load<float>(own + kGoalLine) + threshold;
         if (mode_x(load<float>(body + kBodyX), threshold) == kModeLimited &&
-            (mode_x(load<float>(xAddress), lineX) == kModeLimited || kind == kKindWide)) {
+            (mode_x(xAddress, lineX) == kModeLimited || kind == kKindWide)) {
             const float margin = kind == kKindNarrow ? 1.5f : 0.5f;
             const float line = margin * load<float>(own + kGoalLine) + lineX;
-            clip(line, kSegmentHalfWidth, line, -kSegmentHalfWidth, [&] { store<float>(xAddress, line); });
+            clip(line, kSegmentHalfWidth, line, -kSegmentHalfWidth, [&] { xAddress = line; });
             result = kResultLine;
         }
     }
 
     // The end line.
-    if (result == 0 && std::fabs(load<float>(xAddress)) > limitX &&
+    if (result == 0 && std::fabs(xAddress) > limitX &&
         (fromReference || std::fabs(load<float>(body + kBodyX)) > bodyLimitX)) {
-        const float x = load<float>(xAddress);
+        const float x = xAddress;
         const int8_t side = mode_x(x, 0.0f);
         const float lane = lane_width(side);
         limitX = lane * limitX;
         bodyLimitX = lane * bodyLimitX;
         if ((mode_x(load<float>(body + kBodyX), bodyLimitX) == side || fromReference) &&
             (mode_x(x, limitX) == side || kind == kKindWide)) {
-            clip(limitX, kSegmentHalfWidth, limitX, -kSegmentHalfWidth, [&] { store<float>(xAddress, limitX); });
+            clip(limitX, kSegmentHalfWidth, limitX, -kSegmentHalfWidth, [&] { xAddress = limitX; });
             result |= kResultEndLine;
         }
     }
 
     // The side line.
-    if (std::fabs(load<float>(zAddress)) > limitZ &&
+    if (std::fabs(zAddress) > limitZ &&
         (fromReference || std::fabs(load<float>(body + kBodyZ)) > bodyLimitZ)) {
-        const float z = load<float>(zAddress);
+        const float z = zAddress;
         const int8_t side = side_flag_z(z, 0.0f);
         const float lane = lane_width(side);
         limitZ = lane * limitZ;
         bodyLimitZ = lane * bodyLimitZ;
         if ((side_flag_z(load<float>(body + kBodyZ), bodyLimitZ) == side || fromReference) &&
             (side_flag_z(z, limitZ) == side || kind == kKindWide)) {
-            clip(kSegmentHalfLength, limitZ, -kSegmentHalfLength, limitZ, [&] { store<float>(zAddress, limitZ); });
+            clip(kSegmentHalfLength, limitZ, -kSegmentHalfLength, limitZ, [&] { zAddress = limitZ; });
         }
         result |= kResultSideLine;
     }

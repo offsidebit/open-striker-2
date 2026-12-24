@@ -178,8 +178,8 @@ void pair_launch_general(uint32_t record, uint32_t player, int32_t pair, Context
             if (load<int8_t>(ring_of(ctx) + kRingOutFlag) == 0 && kFastFlight > speed) {
                 const int32_t start = load<int32_t>(ring_of(ctx) + kRingStart);
                 if (start > 5)
-                    call::match_event_get_xz(ring_of(ctx), static_cast<uint32_t>(start - 5), frame[kEventX],
-                              frame[kEventZ]);
+                    call::match_event_get_xz(ring_of(ctx), static_cast<uint32_t>(start - 5), guest_ref<float>(frame[kEventX]),
+                              guest_ref<float>(frame[kEventZ]));
             }
             const float dz = load<float>(frame[kEventZ]) - load<float>(player + kPlayerZ);
             const float dx = load<float>(frame[kEventX]) - load<float>(player + kPlayerX);
@@ -196,8 +196,8 @@ void pair_launch_general(uint32_t record, uint32_t player, int32_t pair, Context
             heading_gap(heading, load<uint32_t>(player + kPlayerHeading)) < static_cast<uint32_t>(kQuarterTurnLess1)) {
             for (const uint32_t word : {kPart1Z, kPart1Y, kPart1X, kPart0Z, kPart0Y, kPart0X})
                 store<float>(frame[word], 0.0f);
-            call::ai_pair_midpoint3(player, 0u, frame[kPart0X], frame[kPart0Y], frame[kPart0Z]);
-            call::ai_pair_midpoint3(player, 1u, frame[kPart1X], frame[kPart1Y], frame[kPart1Z]);
+            call::ai_pair_midpoint3(player, 0u, guest_ref<float>(frame[kPart0X]), guest_ref<float>(frame[kPart0Y]), guest_ref<float>(frame[kPart0Z]));
+            call::ai_pair_midpoint3(player, 1u, guest_ref<float>(frame[kPart1X]), guest_ref<float>(frame[kPart1Y]), guest_ref<float>(frame[kPart1Z]));
             if (load<float>(frame[kPart1Y]) > load<float>(frame[kPart0Y])) {
                 const float dxParts = load<float>(frame[kPart0X]) - load<float>(frame[kPart1X]);
                 const float dzParts = load<float>(frame[kPart0Z]) - load<float>(frame[kPart1Z]);
@@ -265,7 +265,7 @@ void pair_launch_general(uint32_t record, uint32_t player, int32_t pair, Context
     const auto aim = [&](uint32_t headingWord, uint32_t pitchWord) {
         const uint32_t sideIndex = signed_index(load<int8_t>(player + kPlayerSide));
         const uint32_t side = load<uint32_t>(ctx + kCtxSideRecords + 4 * sideIndex);
-        call::ai_pair_launch_aim(side, frame[headingWord], frame[pitchWord], frame[kSpeedWord]);
+        call::ai_pair_launch_aim(side, guest_ref<int16_t>(frame[headingWord]), guest_ref<int16_t>(frame[pitchWord]), guest_ref<float>(frame[kSpeedWord]));
         pitch = static_cast<uint32_t>(load<int16_t>(frame[pitchWord])) & 0xFFFF;
         heading = static_cast<uint32_t>(load<int16_t>(frame[headingWord])) & 0xFFFF;
         speedFromAim = true;
@@ -383,7 +383,7 @@ void pair_launch_general(uint32_t record, uint32_t player, int32_t pair, Context
     // Postures 55 and 70 keep a slow ball low when the pair is close.
     const uint32_t lastPosture = load<uint8_t>(record + kRecordPosture);
     if (lastPosture == 70 || lastPosture == 55) {
-        call::player_pair_metric(player, 0u, frame[kMetric]);
+        call::player_pair_metric(player, 0u, guest_ref<float>(frame[kMetric]));
         if (kMetricLimit > load<float>(frame[kMetric]) &&
             kSlowFlight > load<float>(load<uint32_t>(ring_of(ctx) + kRingCurrent) + kSampleSpeed))
             speed = kLowLiftMin;
@@ -391,7 +391,7 @@ void pair_launch_general(uint32_t record, uint32_t player, int32_t pair, Context
 
     // The kick point: the pair's midpoint pushed out along the new heading by the pair kind's reach.
     const float reach = load<float>(kKickReach + 4 * static_cast<uint32_t>(pair));
-    call::ai_pair_midpoint(player, static_cast<uint32_t>(pair), frame[kKickX], frame[kKickZ]);
+    call::ai_pair_midpoint(player, static_cast<uint32_t>(pair), guest_ref<float>(frame[kKickX]), guest_ref<float>(frame[kKickZ]));
     g_cpu.fpul = heading;
     const math::SineCosine out = math::fsca_sin_cos(heading);
     const float kickX = load<float>(frame[kKickX]) + out.sin * reach;

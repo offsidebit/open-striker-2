@@ -34,46 +34,42 @@ constexpr uint32_t kAiPair = 192;                // word: the pair chosen last
 void ai_scan_pairs(uint32_t record, uint32_t player, ContextPointer context) {
     constexpr uint8_t kPosturePassA = 16, kPosturePassB = 15;
 
-    // Six saved registers, the return address and four locals: the record (+0), the metric (+4), the pair's table
-    // offset (+8) and the "found" flag (+12).
-    GuestFrame frame(44);
-    const uint32_t record_slot = frame[0], metric_slot = frame[4], offset_slot = frame[8], found_slot = frame[12];
-    store<uint32_t>(record_slot, record);
     const auto table_offset = [&]() {
         return 4 * static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerIndex)));
     };
     uint32_t remaining =
         load<uint32_t>(load<uint32_t>(context.address + kContextRecord) + kRecordMasks + table_offset());
-    store<uint32_t>(found_slot, 0);
+    uint32_t foundSlot = 0;
 
     uint32_t chosen = 0;
     for (int32_t pair = 0; remaining != 0 && pair < kPairCount; ++pair) {
-        store<uint32_t>(offset_slot, 4 * static_cast<uint32_t>(pair));
+        const uint32_t offsetSlot = 4 * static_cast<uint32_t>(pair);
         const uint32_t allowed =
             load<uint32_t>(load<uint32_t>(context.address + kContextRecord) + kRecordMasks + table_offset());
-        if ((allowed & load<uint32_t>(kPairMasks + load<uint32_t>(offset_slot))) == 0) continue;
-        if (call::player_pair_metric(player, static_cast<uint32_t>(pair), metric_slot) == 0) continue;
+        if ((allowed & load<uint32_t>(kPairMasks + offsetSlot)) == 0) continue;
+        float metricSlot = 0.0f;
+        if (call::player_pair_metric(player, static_cast<uint32_t>(pair), metricSlot) == 0) continue;
         const float reference =
             load<float>(load<uint32_t>(context.address + kContextRecord) + kRecordReference + table_offset());
-        const float off_by = std::fabs(reference - load<float>(metric_slot));
-        if (load<float>(kPairTolerance + load<uint32_t>(offset_slot)) > off_by) {
+        const float off_by = std::fabs(reference - metricSlot);
+        if (load<float>(kPairTolerance + offsetSlot) > off_by) {
             chosen = static_cast<uint32_t>(pair);
-            store<uint32_t>(found_slot, 1);
+            foundSlot = 1;
             remaining = 0;
         } else {
             remaining ^= 1u << pair;
         }
     }
 
-    if (load<uint32_t>(found_slot) == 0) return;
-    call::ai_mark_target(load<uint32_t>(record_slot), player);
-    if (load<uint32_t>(load<uint32_t>(record_slot) + kAiPair) == chosen) return;
-    const uint8_t posture = load<uint8_t>(load<uint32_t>(record_slot) + kAiPosture);
+    if (foundSlot == 0) return;
+    call::ai_mark_target(record, player);
+    if (load<uint32_t>(record + kAiPair) == chosen) return;
+    const uint8_t posture = load<uint8_t>(record + kAiPosture);
     if (posture == kPosturePassA || posture == kPosturePassB)
-        call::ai_pair_launch_posture_15_16(load<uint32_t>(record_slot), player, chosen);
+        call::ai_pair_launch_posture_15_16(record, player, chosen);
     else
-        call::ai_pair_launch_general(load<uint32_t>(record_slot), player, chosen);
-    store<uint32_t>(load<uint32_t>(record_slot) + kAiPair, chosen);
+        call::ai_pair_launch_general(record, player, chosen);
+    store<uint32_t>(record + kAiPair, chosen);
 }
 
 }  // namespace vs2::game::player

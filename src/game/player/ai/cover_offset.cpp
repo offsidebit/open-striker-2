@@ -52,37 +52,32 @@ constexpr int32_t kResultLatchClear = 675;  // the original leaves this offset i
 // in r0: ai_update_follow's result, the latch byte, or 675.
 int32_t ai_cover_offset_step(uint32_t actor, uint32_t source, ContextPointer context) {
     const uint32_t ctx = context.address;
-    // Three saved registers, two saved floats, the return address and 24 bytes of locals: the returned point (+0,
-    // +4), the scaled direction (+8, +12), the caller's record (+16) and the actor's +4 record (+20).
-    GuestFrame frame(48);
-    const uint32_t rangeX = frame[0], rangeZ = frame[4], offsetX = frame[8], offsetZ = frame[12];
-    const uint32_t sourceSlot = frame[16], recordSlot = frame[20];
-    store<uint32_t>(sourceSlot, source);
-    store<uint32_t>(recordSlot, load<uint32_t>(actor + kActorRecord));
+    const uint32_t recordSlot = load<uint32_t>(actor + kActorRecord);
     const uint32_t player = load<uint32_t>(actor + kActorPlayer);
     if (load<uint32_t>(actor + kActorStarted) != 0) return call::ai_update_follow(actor);
 
-    const uint32_t otherIndex = load<uint32_t>(load<uint32_t>(sourceSlot) + kSourcePlayerIndex);
+    const uint32_t otherIndex = load<uint32_t>(source + kSourcePlayerIndex);
     const uint32_t other = load<uint32_t>(ctx + kContextPlayers + 4 * otherIndex);
     const int32_t side = load<int8_t>(player + kPlayerSide);
     const float distance = call::ai_active_slot_index(side) == kNoSlot ? kOffsetNoSlot : kOffsetWithSlot;
-    const math::SineCosine unit = math::fsca_sin_cos(load<uint32_t>(load<uint32_t>(sourceSlot) + kSourceDirection));
-    store<float>(offsetX, unit.sin);
-    store<float>(offsetZ, unit.cos);
-    store<float>(offsetX, load<float>(offsetX) * distance);
-    store<float>(offsetZ, load<float>(offsetZ) * distance);
+    const math::SineCosine unit = math::fsca_sin_cos(load<uint32_t>(source + kSourceDirection));
+    float offsetX = unit.sin;
+    float offsetZ = unit.cos;
+    offsetX = offsetX * distance;
+    offsetZ = offsetZ * distance;
 
-    const float x = load<float>(other + kPlayerX) + load<float>(offsetX);
-    const float z = load<float>(other + kPlayerZ) + load<float>(offsetZ);
+    const float x = load<float>(other + kPlayerX) + offsetX;
+    const float z = load<float>(other + kPlayerZ) + offsetZ;
     // The original tests a register it has just set to 1 before the clamp (0C0A224A); the arm taken when it is 0,
     // a different compare chain, can never run and is not reproduced.
     const float clampedX = -kLimitX > x ? -kLimitX : kLimitX < x ? kLimitX : x;
     store<float>(actor + kActorPointX, clampedX);
     store<float>(actor + kActorPointZ, z);
 
+    float rangeX = 0.0f, rangeZ = 0.0f;
     call::ai_guard_arc_point(actor, rangeX, rangeZ);
-    const float dz = z - load<float>(rangeZ);
-    const float dx = clampedX - load<float>(rangeX);
+    const float dz = z - rangeZ;
+    const float dx = clampedX - rangeX;
     const int16_t angle = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
     const uint32_t heading = static_cast<uint16_t>(angle);
 
@@ -95,14 +90,14 @@ int32_t ai_cover_offset_step(uint32_t actor, uint32_t source, ContextPointer con
         ownWeight = kNearOwnWeight;
         offsetWeight = kNearOffsetWeight;
     }
-    const float ownX = load<float>(rangeX) * ownWeight;
+    const float ownX = rangeX * ownWeight;
     float targetX = offsetWeight * clampedX + ownX;
-    const float ownZ = load<float>(rangeZ) * ownWeight;
+    const float ownZ = rangeZ * ownWeight;
     float targetZ = offsetWeight * z + ownZ;
     if (kInnerBand > std::fabs(targetX)) {
-        const float halfX = load<float>(rangeX) * kHalf;
+        const float halfX = rangeX * kHalf;
         targetX = kHalf * targetX + halfX;
-        const float halfZ = load<float>(rangeZ) * kHalf;
+        const float halfZ = rangeZ * kHalf;
         targetZ = kHalf * targetZ + halfZ;
     }
     call::ai_steer_to_point(actor, kSteerMode, heading, targetX, targetZ);
@@ -111,7 +106,7 @@ int32_t ai_cover_offset_step(uint32_t actor, uint32_t source, ContextPointer con
 
     const int32_t latch = load<int8_t>(actor + kActorLatch);
     if (latch != 0) return latch;
-    store<uint8_t>(load<uint32_t>(recordSlot) + kRecordFlag675, 1);
+    store<uint8_t>(recordSlot + kRecordFlag675, 1);
     return kResultLatchClear;
 }
 

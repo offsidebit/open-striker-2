@@ -107,12 +107,10 @@ constexpr int32_t kCameraEntryIds[] = {111, 144, 145, 146, 147, 69, 70};
 void player_reset_to_default(uint32_t record, uint32_t player, ContextPointer context) {
     const uint32_t ctx = context.address;
     // Six saved registers, a saved float, the return address and the object record kept at +0.
-    GuestFrame frame(36);
-    const uint32_t savedObject = frame[0];
 
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     const uint32_t objectIndex = load<uint16_t>(record + kRecordObjectIndex);
-    store<uint32_t>(savedObject, load<uint32_t>(load<uint32_t>(ctx + kContextObjects) + 4 * objectIndex));
+    const uint32_t savedObject = load<uint32_t>(load<uint32_t>(ctx + kContextObjects) + 4 * objectIndex);
     store<uint8_t>(record + kRecordByte197, 0);
     store<uint8_t>(ai + kAiByte100, 0);
     store<uint8_t>(ai + kAiByte103, 0);
@@ -176,8 +174,8 @@ void player_reset_to_default(uint32_t record, uint32_t player, ContextPointer co
         case 2:
         case 3:
             if (((load<uint32_t>(player + kPlayerFlags) >> kFlagSyncBit) & 1) != 0) {
-                const uint8_t kind = load<uint8_t>(load<uint32_t>(savedObject) + kObjectKind);
-                if (kind == 2 || load<uint8_t>(load<uint32_t>(savedObject) + kObjectKind) == 3) {
+                const uint8_t kind = load<uint8_t>(savedObject + kObjectKind);
+                if (kind == 2 || load<uint8_t>(savedObject + kObjectKind) == 3) {
                     call::ai_release_mode_flag(player, 1u);
                 }
             }

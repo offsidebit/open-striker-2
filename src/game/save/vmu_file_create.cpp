@@ -28,10 +28,10 @@ DriveRecord drive_record(uint32_t drive) {
 // Creates the file `name` on `drive` (an existing file of that name is deleted first) and stores
 // a handle for writing it in *handle_out. `date_source` is passed to the time-stamp reader.
 // Returns 0 or a negative error.
-int32_t vmu_create_file(uint32_t drive, uint32_t name, uint32_t date_source, uint32_t handle_out) {
+int32_t vmu_create_file(uint32_t drive, uint32_t name, uint32_t date_source, uint32_t& handle_out) {
     GuestFrame frame(76);  // five saved registers, pr and 13 locals
     const uint32_t parsed = frame[8];
-    store<uint32_t>(handle_out, 0);
+    handle_out = 0;
     if (drive_record(drive).enabled() == 0) return kErrorNoDrive;
     if (call::io_port_is_ready(drive) == 0) {
         call::vmu_slot_entry_flag_check(drive);
@@ -66,7 +66,7 @@ int32_t vmu_create_file(uint32_t drive, uint32_t name, uint32_t date_source, uin
     }
     store<uint8_t>(destination, 0);
     call::rtc_read_date_bcd(handle.date(), date_source);
-    store<uint32_t>(handle_out, handle.address());
+    handle_out = handle.address();
     return 0;
 }
 
@@ -84,7 +84,7 @@ int32_t vmu_write_file_verified(uint32_t drive, uint32_t name, uint32_t data, ui
     const uint32_t handleWord = frame[0];
     const auto handle = [handleWord] { return load<uint32_t>(handleWord); };
 
-    int32_t status = call::vmu_create_file(drive, name, dateSource, handleWord);
+    int32_t status = call::vmu_create_file(drive, name, dateSource, guest_ref<uint32_t>(handleWord));
     if (status < 0) return status;
     FileHandle(handle()).set_copy_protect(static_cast<uint8_t>(handleByte));
     const DriveRecord record = drive_record(drive);

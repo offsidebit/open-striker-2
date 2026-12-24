@@ -61,10 +61,10 @@ int32_t asin_u16(float x) {
 
 // out = (base_a + radius * sin(angle), base_b + radius * cos(angle)): the point at distance `radius` and heading
 // `angle` from (base_a, base_b).
-void polar_offset16(uint32_t angle, uint32_t outA, uint32_t outB, float baseA, float baseB, float radius) {
+void polar_offset16(uint32_t angle, float& outA, float& outB, float baseA, float baseB, float radius) {
     const SinCos sc = sin_cos_fsca(angle);
-    store<float>(outA, radius * sc.sin + baseA);
-    store<float>(outB, radius * sc.cos + baseB);
+    outA = radius * sc.sin + baseA;
+    outB = radius * sc.cos + baseB;
 }
 
 // Rotates the 2-vector `in` by a binary angle into `out` (they may be the same vector):
@@ -84,14 +84,14 @@ void vec_rotate2_angle(uint32_t out, uint32_t in, uint32_t angle) {
 
 // Moves the point (x, y) by `distance` along the heading of an object: the angle is the word at +0x84 of the
 // record that the object points to at +4.
-void offset_point_by_angle(uint32_t object, uint32_t outX, uint32_t outY, float x, float y, float distance) {
+void offset_point_by_angle(uint32_t object, float& outX, float& outY, float x, float y, float distance) {
     constexpr uint32_t kHeadingRecord = 4, kHeadingAngle = 0x84;
     const uint32_t angle = load<uint32_t>(load<uint32_t>(object + kHeadingRecord) + kHeadingAngle);
     const SinCos sc = sin_cos_fsca(angle);
     const float dx = sc.sin * distance;
     const float dy = sc.cos * distance;
-    store<float>(outX, x + dx);
-    store<float>(outY, y + dy);
+    outX = x + dx;
+    outY = y + dy;
 }
 
 // Tangent of half of a binary angle.

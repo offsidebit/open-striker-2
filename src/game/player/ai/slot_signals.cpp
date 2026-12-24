@@ -57,16 +57,16 @@ int32_t near_track_point(uint32_t pair, ContextPointer context) {
     constexpr float kScale = 0x1.666666p+0f;  // game value 1.39999998
     constexpr float kOffset = 0x1.333332p-1f;  // game value 0.599999964
 
-    GuestFrame frame(24);  // saved registers, fr15, the return address and the two output floats
     const uint32_t subject = load<uint32_t>(pair + kPairSubject);
     const uint32_t controller = load<uint32_t>(load<uint32_t>(pair + kPairController) + kControllerTeam);
     if (load<uint8_t>(controller + kControllerType) != kTypeTracking) return 0;
 
     const float lead = load<float>(controller + kControllerLead) - load<float>(subject + kSubjectClock);
     if (1.0f > lead) return 0;
-    call::match_track_pos(load<uint32_t>(context.address + kContextWorld), op_ftrc(lead), frame[0], frame[4]);
-    const float dx = load<float>(subject + kSubjectX) - load<float>(frame[0]);
-    const float dz = load<float>(subject + kSubjectZ) - load<float>(frame[4]);
+    float a = 0.0f, b = 0.0f;
+    call::match_track_pos(load<uint32_t>(context.address + kContextWorld), op_ftrc(lead), a, b);
+    const float dx = load<float>(subject + kSubjectX) - a;
+    const float dz = load<float>(subject + kSubjectZ) - b;
     const float squared = dx * dx + dz * dz;
     const float distance = kCoincident > squared ? 0.0f : std::sqrt(squared);
     const float ratio = distance / lead;

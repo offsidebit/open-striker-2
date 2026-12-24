@@ -27,34 +27,30 @@ constexpr uint32_t kEntryAnimField = 10;        // bitfield: offset 0, width 10 
 
 // Returns the animation id for touching the ball from (x, z) and stores the entry's mirror flag (0 or 1) to
 // *mirrorOut. Sectors beyond the ninth use the first entry.
-uint32_t ball_contact_anim_for_point(uint32_t player, uint32_t mirrorOut, float x, float z, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 40;  // three registers, the return address and six local words
-    constexpr uint32_t kLocalFirst = 0, kLocalSector = 4, kLocalWord = 8, kLocalWorld = 12, kLocalX = 16, kLocalZ = 20;
-    const GuestFrame frame(kFrameBytes);
+uint32_t ball_contact_anim_for_point(uint32_t player, uint32_t& mirrorOut, float x, float z, ContextPointer context) {
     const MatchContext ctx(context);
-    store<uint32_t>(frame[kLocalFirst], player);
-    store<float>(frame[kLocalX], x);
-    store<float>(frame[kLocalZ], z);
-    const uint32_t ai = load<uint32_t>(load<uint32_t>(frame[kLocalFirst]) + kAiRecord);
+    uint32_t first = player;
+    const uint32_t ai = load<uint32_t>(first + kAiRecord);
     const uint32_t descriptor = load<uint32_t>(load<uint32_t>(context.address + kCtxObjectTable) + kTableDescriptor);
     const uint32_t key =
-        call::player_anim_find_key_for_contact(ai + kAiKeys, load<uint32_t>(frame[kLocalFirst]), descriptor);
+        call::player_anim_find_key_for_contact(ai + kAiKeys, first, descriptor);
     const uint32_t sectors = key + kKeySectors;
 
     const uint32_t world = ctx.world();
-    store<uint32_t>(frame[kLocalWorld], world);
     const uint32_t ball = load<uint32_t>(world + kWorldBall);
-    store<uint32_t>(frame[kLocalFirst], ball);
-    const float dz = load<float>(ball + kSampleZ) - load<float>(frame[kLocalZ]);
-    const float dx = load<float>(ball + kSampleX) - load<float>(frame[kLocalX]);
+    first = ball;
+    const float dz = load<float>(ball + kSampleZ) - z;
+    const float dx = load<float>(ball + kSampleX) - x;
     const int32_t direction = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
     const int32_t relative = static_cast<int16_t>(direction - load<int16_t>(ai + kAiHeading));
-    call::map_cell_lookup_pair(relative, frame[kLocalSector], frame[kLocalWord]);
+    uint8_t sectorKept = 0;
+    uint32_t word = 0;
+    call::map_cell_lookup_pair(relative, sectorKept, word);
 
-    const uint32_t sector = load<uint8_t>(frame[kLocalSector]);
+    const uint32_t sector = sectorKept;
     const uint32_t entry = sectors + 2 * (sector < kSectorCount ? sector : 0);
     const uint32_t anim = bitfield_extract_s16(entry, kEntryAnimField);
-    store<uint32_t>(mirrorOut, static_cast<uint32_t>(load<int8_t>(entry)) & 1);
+    mirrorOut = static_cast<uint32_t>(load<int8_t>(entry)) & 1;
     return anim & 0xFFFF;
 }
 

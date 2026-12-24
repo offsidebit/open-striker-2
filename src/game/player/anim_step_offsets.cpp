@@ -12,7 +12,7 @@ namespace vs2::game::player {
 // the team's +72 when the team's mode byte (+60 when that offset is beyond 4 x +72, else +61) is 3; `*second` =
 // -(team +52 * table(3, row, 3)). The row is the AI record's s8 +19; the products are also multiplied by 1.0 and the
 // 4 x +72 is added to 0.0, as the original does.
-void anim_step_helper(uint32_t holder, uint32_t first, uint32_t second, ContextPointer context) {
+void anim_step_helper(uint32_t holder, float& first, float& second, ContextPointer context) {
     constexpr uint32_t kCtxTeams = 76, kPlayerTeam = 14, kPlayerAi = 3328, kAiRow = 19;
     constexpr uint32_t kTeamScale = 52, kTeamReach = 72, kTeamModeBeyond = 60, kTeamModeWithin = 61;
     constexpr int32_t kColumn = 3, kModeReach = 3;
@@ -29,8 +29,8 @@ void anim_step_helper(uint32_t holder, uint32_t first, uint32_t second, ContextP
     const float reach = kReachFactor * load<float>(team + kTeamReach) + kZero;
     const int8_t mode = load<int8_t>(team + (offset > reach ? kTeamModeBeyond : kTeamModeWithin));
     if (mode == kModeReach) offset = kReachFactor * load<float>(team + kTeamReach) + kZero;
-    store<float>(first, offset);
-    store<float>(second, -other);
+    first = offset;
+    second = -other;
 }
 
 }  // namespace vs2::game::player

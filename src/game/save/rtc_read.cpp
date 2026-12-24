@@ -9,7 +9,6 @@ namespace vs2::game::save {
 namespace {
 
 constexpr uint32_t kRequiredAgreements = 3;
-constexpr uint32_t kFrameBytes = 32;  // five saved registers, return address, two locals
 constexpr int32_t kFailed = -1;
 
 }  // namespace
@@ -18,9 +17,7 @@ constexpr int32_t kFailed = -1;
 // or differs restarts the count; the stored previous value is kept across a restart). The first value is
 // obtained by retrying until a read succeeds.
 uint32_t rtc_read_consensus() {
-    GuestFrame frame(kFrameBytes);
-    const uint32_t latest = frame[0];
-    const uint32_t previous = frame[4];
+    uint32_t latest = 0, previous = 0;
 
     bool have_first = false;
     while (!have_first) {
@@ -32,14 +29,14 @@ uint32_t rtc_read_consensus() {
     while (!agreed) {
         uint32_t agreements = 0;
         while (static_cast<uint32_t>(call::rtc_read_raw(latest)) == 0 &&
-               load<uint32_t>(previous) == load<uint32_t>(latest)) {
+               previous == latest) {
             ++agreements;
-            store<uint32_t>(previous, load<uint32_t>(latest));
+            previous = latest;
             if (agreements >= kRequiredAgreements) break;
         }
         agreed = agreements == kRequiredAgreements;
     }
-    return load<uint32_t>(latest);
+    return latest;
 }
 
 // Date struct filled by the clock reader (12 bytes); the fields copied here are the year halfword at +0 and

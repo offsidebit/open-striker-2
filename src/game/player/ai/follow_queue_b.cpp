@@ -18,8 +18,6 @@ namespace vs2::game::player {
 // follow target, refreshes the target and the speed level, and returns bits 0x20/0x40 of player_classify_point for
 // the new target point. The context (r14) is the match context: +4 the event ring, +0x4C the team records.
 uint32_t follow_queue_b_try(uint32_t step, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 48;   // r9..r13, pr, MACL and 20 bytes of locals
-    constexpr uint32_t kLocalX = 0, kLocalZ = 4, kLocalLeadOut = 16;
 
     // Step record, its player and its second record.
     constexpr uint32_t kStepPlayer = 0, kStepSecond = 4;
@@ -41,11 +39,11 @@ uint32_t follow_queue_b_try(uint32_t step, ContextPointer context) {
     constexpr uint32_t kClassifyMask = 0x60;
 
     const SavedMacl savedMacl;
-    const GuestFrame frame(kFrameBytes);
     const uint32_t player = load<uint32_t>(step + kStepPlayer);
     const uint32_t second = load<uint32_t>(step + kStepSecond);
+    float leadOut = 0.0f;
     const int32_t lead =
-        call::match_queue_b_lead(load<uint32_t>(context.address + kContextRing), 0u, frame[kLocalLeadOut]);
+        call::match_queue_b_lead(load<uint32_t>(context.address + kContextRing), 0u, leadOut);
     if (lead < 0) return 0;
 
     const uint32_t ring = load<uint32_t>(context.address + kContextRing);
@@ -68,12 +66,13 @@ uint32_t follow_queue_b_try(uint32_t step, ContextPointer context) {
         const float height = load<float>(entry + kEntryHeight);
         if (height > kHighest) continue;
         if (kLowest > height) return 0;
-        call::match_event_get_xz(load<uint32_t>(context.address + kContextRing), sequence, frame[kLocalX],
-                  frame[kLocalZ]);
-        if (std::fabs(load<float>(frame[kLocalX])) > kHalfLength) return 0;
+        float x = 0.0f, z = 0.0f;
+        call::match_event_get_xz(load<uint32_t>(context.address + kContextRing), sequence, x,
+                  z);
+        if (std::fabs(x) > kHalfLength) return 0;
         if (static_cast<uint32_t>(call::ai_follow_point_within_budget(step, 1u, sequence - startFrame,
-                                                                      load<float>(frame[kLocalX]),
-                                load<float>(frame[kLocalZ]))) != 0) {
+                                                                      x,
+                                z)) != 0) {
             break;
         }
     }

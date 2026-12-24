@@ -157,8 +157,8 @@ void place_wall_centre(const Wall& wall) {
     store<int16_t>(wall.scan + kScanWallHeading, static_cast<int16_t>(heading));
 
     const int32_t towardGoal = load<int16_t>(wall.scan + kScanWallHeading) + static_cast<int32_t>(kHalfTurn);
-    call::math_polar_offset16(static_cast<uint32_t>(towardGoal) & 0xFFFF, wall.local(kLocalPolarX),
-                    wall.local(kLocalPolarZ), load<float>(wall.scan + kScanBallX), load<float>(wall.scan + kScanBallZ),
+    call::math_polar_offset16(static_cast<uint32_t>(towardGoal) & 0xFFFF, guest_ref<float>(wall.local(kLocalPolarX)),
+                    guest_ref<float>(wall.local(kLocalPolarZ)), load<float>(wall.scan + kScanBallX), load<float>(wall.scan + kScanBallZ),
                     kWallDistance);
     store<float>(wall.scan + kScanWallX, load<float>(wall.local(kLocalPolarX)));
     store<float>(wall.scan + kScanWallZ, load<float>(wall.local(kLocalPolarZ)));
@@ -229,7 +229,7 @@ int32_t build_two_player_wall(const Wall& wall, uint32_t row) {
     uint32_t offset = 0;
     do {
         const uint32_t direction = load<uint32_t>(wall.local(kLocalAngles) + offset);
-        call::math_polar_offset16(direction, wall.local(kLocalPolarX), wall.local(kLocalPolarZ),
+        call::math_polar_offset16(direction, guest_ref<float>(wall.local(kLocalPolarX)), guest_ref<float>(wall.local(kLocalPolarZ)),
                         load<float>(wall.scan + kScanWallX), load<float>(wall.scan + kScanWallZ), kHalfSpacing);
         store<float>(wall.scan + kScanPointX + offset, load<float>(wall.local(kLocalPolarX)));
         store<float>(wall.scan + kScanPointZ + offset, load<float>(wall.local(kLocalPolarZ)));
@@ -273,7 +273,7 @@ void lay_out_wide_spots(const Wall& wall, bool flagSet) {
                 }
             }
             const uint32_t direction = wall.load_local(kLocalAngles + 4 * parity);
-            call::math_polar_offset16(direction, wall.local(kLocalPolarX), wall.local(kLocalPolarZ),
+            call::math_polar_offset16(direction, guest_ref<float>(wall.local(kLocalPolarX)), guest_ref<float>(wall.local(kLocalPolarZ)),
                             load<float>(wall.scan + kScanWallX), load<float>(wall.scan + kScanWallZ), offset);
         }
         store<float>(wall.scan + kScanPointX + 4 * spot, load<float>(wall.local(kLocalPolarX)));
@@ -417,8 +417,8 @@ void assign_extra_defenders(const Wall& wall, int32_t wallCount) {
         wall.store_local(kLocalActionPlayer + 4 * role, load<uint32_t>(wall.team + kTeamPlayers + 4 * slot));
     }
     for (uint32_t role = 0; role < kExtraRoles; ++role) {
-        call::player_action_event_offset(wall.scan, kExtraActions[role], wall.local(kLocalActionX + 4 * role),
-                        wall.local(kLocalActionZ + 4 * role));
+        call::player_action_event_offset(wall.scan, kExtraActions[role], guest_ref<float>(wall.local(kLocalActionX + 4 * role)),
+                        guest_ref<float>(wall.local(kLocalActionZ + 4 * role)));
     }
     uint32_t role = 0;
     do {

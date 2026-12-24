@@ -9,6 +9,7 @@
 #include "match/functions.h"
 #include "math/functions.h"
 #include "player/events/functions.h"
+#include "player/fields.h"
 #include "player/functions.h"
 #include "player/team/functions.h"
 
@@ -16,8 +17,6 @@ namespace vs2::game::player {
 namespace {
 
 // Saved r8..r13, fr13..fr15 and pr, plus 16 bytes of locals.
-constexpr uint32_t kFrameBytes = 6 * 4 + 3 * 4 + 4 + 16;
-constexpr uint32_t kBallX = 0, kBallY = 12, kBallZ = 8;  // obj_get_cached_pos_39a4's results
 
 // The match context (r14).
 constexpr uint32_t kCtxDirection = 0;  // word: the direction routine (dx, dz) -> 16-bit angle
@@ -78,7 +77,6 @@ void roll_count(uint32_t event) {
 
 // set_piece_setup_corner @0C0F00C8 (event).
 void set_piece_setup_corner(uint32_t event, ContextPointer context) {
-    const GuestFrame frame(kFrameBytes);
     const uint32_t slots = load<uint32_t>(event + kEventSlots);
     const uint32_t team = load<uint32_t>(event + kEventTeam);
 
@@ -94,10 +92,11 @@ void set_piece_setup_corner(uint32_t event, ContextPointer context) {
     else if (load<int8_t>(event + kEventChoiceA) == -1)
         store<uint8_t>(event + kEventChoiceA, 2);
 
-    call::obj_get_cached_pos_39a4(load<uint32_t>(context.address + kCtxWorld), frame[kBallX], frame[kBallY],
-                    frame[kBallZ]);
-    const float spotZ = 0.0f > load<float>(frame[kBallZ]) ? -kCornerZ : kCornerZ;
-    const float spotX = 0.0f > load<float>(frame[kBallX]) ? -kCornerX : kCornerX;
+    uint32_t ballX = 0, ballZ = 0, ballY = 0;
+    call::obj_get_cached_pos_39a4(load<uint32_t>(context.address + kCtxWorld), ballX, ballY,
+                    ballZ);
+    const float spotZ = 0.0f > float_from_bits(ballZ) ? -kCornerZ : kCornerZ;
+    const float spotX = 0.0f > float_from_bits(ballX) ? -kCornerX : kCornerX;
     call::player_store_pos_xy(event, spotX, spotZ);
 
     // Choice B (0..2) and the aim's x: on the team's line for choice B 2 in mode 1 (count 1), else a rolled step

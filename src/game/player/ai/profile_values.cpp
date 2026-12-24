@@ -46,7 +46,7 @@ int32_t table_row_value(uint32_t record, uint32_t row, uint32_t column, uint32_t
 // its +4 table, both indexed by `index`) whose half-word +4 is at least the player's float +1184. Stores that row's
 // byte +3 in *kind_out and half-word +4 in *limit_out; with no match *kind_out stays 1 and *limit_out is the entry's
 // float +96 truncated.
-void find_table_row(uint32_t player, uint32_t index, uint32_t kind_out, uint32_t limit_out, ContextPointer context) {
+void find_table_row(uint32_t player, uint32_t index, uint32_t& kind_out, uint32_t& limit_out, ContextPointer context) {
     constexpr uint32_t kEntryTable = 56;
     constexpr uint32_t kRowStride = 60;
     const uint32_t entry = load<uint32_t>(load<uint32_t>(context.address + kEntryTable) +
@@ -54,13 +54,13 @@ void find_table_row(uint32_t player, uint32_t index, uint32_t kind_out, uint32_t
     const uint32_t offset = index * 4;
     uint32_t row = load<uint32_t>(load<uint32_t>(entry + 4) + offset);
     const int32_t count = load<int32_t>(load<uint32_t>(entry + 12) + offset);
-    store<uint32_t>(kind_out, 1);
-    store<uint32_t>(limit_out, op_ftrc(load<float>(entry + 96)));
+    kind_out = 1;
+    limit_out = op_ftrc(load<float>(entry + 96));
     for (int32_t i = 0; i < count; ++i, row += kRowStride) {
         const float limit = static_cast<float>(load<uint16_t>(row + 4));
         if (load<float>(player + 1184) > limit) continue;
-        store<uint32_t>(kind_out, load<uint8_t>(row + 3));
-        store<uint32_t>(limit_out, load<uint16_t>(row + 4));
+        kind_out = load<uint8_t>(row + 3);
+        limit_out = load<uint16_t>(row + 4);
         return;
     }
 }

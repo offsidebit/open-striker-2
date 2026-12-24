@@ -102,8 +102,6 @@ int32_t player_act_walk_to_ai_point(uint32_t player, ContextPointer context) {
 // on his own spot (mode 4) while the opponent plays one of four animations, and during clock phase 9 until a time
 // that depends on the controller byte. Returns 7.
 int32_t player_act_shadow_opponent(uint32_t player, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 28;  // four registers, the return address and the point
-    constexpr uint32_t kLocalZ = 0, kLocalX = 4;
     constexpr uint32_t kStateOpponent = 176;        // match state word: a player index
     constexpr uint32_t kController = 13;            // player s8
     constexpr uint32_t kTargetValue = 44;           // player word handed to the target setter
@@ -117,22 +115,21 @@ int32_t player_act_shadow_opponent(uint32_t player, ContextPointer context) {
     constexpr float kBehindStep = 0.5f;
     constexpr int32_t kSubmitted = 7;
 
-    const GuestFrame frame(kFrameBytes);
     const MatchContext ctx(context);
     const uint32_t ai = load<uint32_t>(player + kAiRecord);
     const uint32_t opponent = ctx.player(static_cast<int32_t>(load<uint32_t>(ctx.state() + kStateOpponent)));
     const float dz = load<float>(opponent + kPositionZ) - load<float>(player + kPositionZ);
     const float dx = load<float>(opponent + kPositionX) - load<float>(player + kPositionX);
     const int32_t direction = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
-    store<float>(frame[kLocalX], load<float>(opponent + kPositionX));
-    store<float>(frame[kLocalZ], load<float>(opponent + kPositionZ));
+    float x = load<float>(opponent + kPositionX);
+    float z = load<float>(opponent + kPositionZ);
     const int32_t side = game_mod(load<int8_t>(player + kController), 3);
     const float radius = (static_cast<float>(side) + -1.0f) * kSideStep;
-    call::math_polar_offset16((static_cast<uint32_t>(direction) + kQuarterTurnAngle) & 0xFFFF, frame[kLocalX],
-                    frame[kLocalZ], load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]), radius);
+    call::math_polar_offset16((static_cast<uint32_t>(direction) + kQuarterTurnAngle) & 0xFFFF, x,
+                    z, x, z, radius);
     if (load<uint8_t>(context_word(context, kCtxOptions) + kOptionsSide) == 2) {
-        call::math_polar_offset16((static_cast<uint32_t>(direction) + kHalfTurnAngle) & 0xFFFF, frame[kLocalX],
-                        frame[kLocalZ], load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]), kBehindStep);
+        call::math_polar_offset16((static_cast<uint32_t>(direction) + kHalfTurnAngle) & 0xFFFF, x,
+                        z, x, z, kBehindStep);
     }
 
     const auto stay = [&]() {
@@ -144,7 +141,7 @@ int32_t player_act_shadow_opponent(uint32_t player, ContextPointer context) {
         stay();
     } else {
         call::player_set_target_pos(ai, kModeBeside, load<uint32_t>(player + kTargetValue),
-                        load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]));
+                        x, z);
     }
 
     const uint32_t clock = context_word(context, kCtxClock);

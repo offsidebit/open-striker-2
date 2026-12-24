@@ -12,12 +12,12 @@ namespace vs2::game::player {
 // below 0; otherwise: not above 0) are measured by squared ground distance (fipr's dot product). The nearest one
 // below 1000 stores its number byte (+12) in *outIndex (which starts as side * 11). Returns its distance (0 when
 // the squared distance is below 1e-7).
-float nearest_outfield_in_half(ContextPointer context, int32_t side, uint32_t outIndex, float x, float z) {
+float nearest_outfield_in_half(ContextPointer context, int32_t side, int32_t& outIndex, float x, float z) {
     constexpr int32_t kPlayersPerSide = 11;
     constexpr uint32_t kX = 1136, kZ = 1144, kNumber = 12;
     constexpr float kMinSquaredLength = 0x1.AD7F28p-24f;    // 1e-7 (0x33D6BF94)
     const int32_t base = side * kPlayersPerSide;
-    store<int32_t>(outIndex, base);
+    outIndex = base;
 
     float best = 1000.0f;
     for (int32_t k = 1; k < kPlayersPerSide; ++k) {
@@ -28,7 +28,7 @@ float nearest_outfield_in_half(ContextPointer context, int32_t side, uint32_t ou
         const float squared = dx * dx + dz * dz + 0.0f * 0.0f + 0.0f * 0.0f;
         if (best > squared) {
             best = squared;
-            store<int32_t>(outIndex, load<int8_t>(other + kNumber));
+            outIndex = load<int8_t>(other + kNumber);
         }
     }
     return kMinSquaredLength > best ? 0.0f : std::sqrt(best);

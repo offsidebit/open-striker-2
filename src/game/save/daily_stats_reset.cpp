@@ -29,15 +29,7 @@ void clear_four_halfwords(uint32_t address) {
 // engine_store_clock_record: reads today's date, resets the default ranks and both counter tables, and stores the
 // date stamp. The original keeps the two rank-byte cursors and the block in r11..r13 across the clock call.
 void reset_daily_stats() {
-    constexpr uint32_t kFrameBytes = 36;  // r13, r12, r11, r9, r8, pr, then year, month, day
-    GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[32], g_cpu.r[13]);
-    store<uint32_t>(frame[28], g_cpu.r[12]);
-    store<uint32_t>(frame[24], g_cpu.r[11]);
-    store<uint32_t>(frame[20], g_cpu.r[9]);
-    store<uint32_t>(frame[16], g_cpu.r[8]);
-    store<uint32_t>(frame[12], g_cpu.pr);
-    const uint32_t year = frame[0], month = frame[4], day = frame[8];
+    uint32_t year = 0, month = 0, day = 0;
     {
         LentRegister block(13, kStatsBlock), cursorB(12, kStatsBlock + kRankBytesB),
             cursorA(11, kStatsBlock + kRankBytesA);
@@ -68,7 +60,7 @@ void reset_daily_stats() {
         loop_back_edge(0x0C10A296);
     }
 
-    const uint32_t stamp = load<uint32_t>(year) << 16 | load<uint32_t>(month) << 8 | load<uint32_t>(day);
+    const uint32_t stamp = year << 16 | month << 8 | day;
     store<uint32_t>(kStatsBlock + kDateStamp, stamp);
 }
 

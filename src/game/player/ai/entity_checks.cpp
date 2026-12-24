@@ -121,13 +121,13 @@ int32_t linked_facing_check(uint32_t player, ContextPointer context) {
 // Range value for players whose entity has type 9 and an id in 352..358: writes the amount by which the player's speed
 // fell short of the id's limit to `outShortfall` (-1 when the check does not apply, 0 once the limit is reached).
 // Returns 1 when the limit is reached, else 0.
-int32_t speed_limit_shortfall(uint32_t player, uint32_t outShortfall, ContextPointer context) {
+int32_t speed_limit_shortfall(uint32_t player, float& outShortfall, ContextPointer context) {
     constexpr uint32_t kTypeWithLimits = 9;
     constexpr uint32_t kFirstId = 352;
     const uint32_t id = load<uint16_t>(player + kPlayerEntityId);
     const uint32_t entity = load<uint32_t>(load<uint32_t>(context.address + kContextEntityTable) + 4 * id);
     const float speed = load<float>(player + 1184);
-    store<float>(outShortfall, -1.0f);
+    outShortfall = -1.0f;
     if (load<uint8_t>(entity + kEntityTypeOffset) != kTypeWithLimits) return 0;
 
     constexpr float kLimitLow = 30.0f, kLimitHigh = 34.0f;
@@ -144,10 +144,10 @@ int32_t speed_limit_shortfall(uint32_t player, uint32_t outShortfall, ContextPoi
         default: return 0;
     }
     if (limit > speed) {
-        store<float>(outShortfall, speed - limit);
+        outShortfall = speed - limit;
         return 0;
     }
-    store<float>(outShortfall, 0.0f);
+    outShortfall = 0.0f;
     return 1;
 }
 

@@ -157,7 +157,7 @@ void designated_player(const GuestFrame& frame, ContextPointer /*context*/, uint
 
     float side;
     const uint32_t teamIndex = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(action + kActionTeam)));
-    if (static_cast<int8_t>(call::player_classify_pose_flags(teamIndex, frame[kLocalPose])) != 0) {
+    if (static_cast<int8_t>(call::player_classify_pose_flags(teamIndex, guest_ref<uint32_t>(frame[kLocalPose]))) != 0) {
         const uint32_t pose = static_cast<uint16_t>(load<uint32_t>(frame[kLocalPose]));
         const bool facingBack = static_cast<int32_t>(pose) > static_cast<int32_t>(kQuarterTurn) &&
                                 !(static_cast<int32_t>(pose) >= static_cast<int32_t>(kThreeQuarterTurn));
@@ -168,10 +168,10 @@ void designated_player(const GuestFrame& frame, ContextPointer /*context*/, uint
         side = load<int8_t>(team + sideByte) == 0 ? 1.0f : -1.0f;
     }
     const uint32_t sideAngle = static_cast<uint16_t>(op_ftrc(side * kQuarterTurnF) + toGoal);
-    call::math_polar_offset16(sideAngle, frame[kLocalSideX], frame[kLocalSideZ],
+    call::math_polar_offset16(sideAngle, guest_ref<float>(frame[kLocalSideX]), guest_ref<float>(frame[kLocalSideZ]),
                     load<float>(action + kActionPointX), load<float>(action + kActionPointZ), kSideDistance);
-    call::math_polar_offset16(static_cast<uint32_t>(static_cast<uint16_t>(toGoal + kHalfTurn)), frame[kLocalSideX],
-                    frame[kLocalSideZ], load<float>(frame[kLocalSideX]), load<float>(frame[kLocalSideZ]),
+    call::math_polar_offset16(static_cast<uint32_t>(static_cast<uint16_t>(toGoal + kHalfTurn)), guest_ref<float>(frame[kLocalSideX]),
+                    guest_ref<float>(frame[kLocalSideZ]), load<float>(frame[kLocalSideX]), load<float>(frame[kLocalSideZ]),
                     kSideDistance);
     set_direct_and_held(ai, load<float>(frame[kLocalSideX]), load<float>(frame[kLocalSideZ]));
 }
@@ -237,7 +237,7 @@ void action_assign_points(uint32_t action, uint32_t player, ContextPointer conte
     if (load<uint32_t>(actionTeam + kTeamFirstTaker) == slot) {
         const auto along = [&](float radius) {
             call::math_polar_offset16(static_cast<uint32_t>(load<uint16_t>(action + kActionDirection)),
-                            frame[kLocalPointX], frame[kLocalPointZ], load<float>(action + kActionSpotX),
+                            guest_ref<float>(frame[kLocalPointX]), guest_ref<float>(frame[kLocalPointZ]), load<float>(action + kActionSpotX),
                             load<float>(action + kActionSpotZ), radius);
         };
         along(load<float>(action + kActionDistance));

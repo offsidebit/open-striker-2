@@ -82,11 +82,11 @@ void init_state_block(ContextPointer context) {
 // value ^ 1); only the second has one -> (1, 0); the first has one ->
 // (0, 1). Otherwise the pair is (1, 0) when the second side is taken and
 // (0, 1) when it is free.
-void side_pair(ContextPointer context, uint32_t value, uint32_t firstOut, uint32_t secondOut) {
+void side_pair(ContextPointer context, uint32_t value, uint32_t& firstOut, uint32_t& secondOut) {
     const auto taken = [&](uint32_t side) { return load<int8_t>(MatchRecord(context).slot_at(side) + kSlotFree) != 0; };
     const auto write = [&](uint32_t first, uint32_t second) {
-        store<uint32_t>(firstOut, first);
-        store<uint32_t>(secondOut, second);
+        firstOut = first;
+        secondOut = second;
     };
     if (taken(0) && taken(1)) {
         const int8_t first = static_cast<int8_t>(static_cast<uint32_t>(call::match_get_slot_state(0)));

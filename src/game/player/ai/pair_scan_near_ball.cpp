@@ -102,14 +102,14 @@ void pair_scan_mark_near_ball(uint32_t record, ContextPointer context) {
                     mark();
                     store<float>(heightAddress, load<float>(load<uint32_t>(world_now() + kWorldBall) + kObjectHeight));
                 };
-                if (call::ai_pair_midpoint(player, key, frame[kMidX], frame[kMidZ]) == 0) continue;
+                if (call::ai_pair_midpoint(player, key, guest_ref<float>(frame[kMidX]), guest_ref<float>(frame[kMidZ])) == 0) continue;
                 store<uint32_t>(frame[kKeyOffset], 4 * static_cast<uint32_t>(key));
                 const uint32_t nearBall = kKeyNearBall + load<uint32_t>(frame[kKeyOffset]);
                 const uint32_t nearPath = kKeyNearPath + load<uint32_t>(frame[kKeyOffset]);
 
                 bool cached = false;
                 if (load<uint32_t>(frame[kCache]) != 0) {
-                    cached = call::ai_cached_pair_midpoint(record, number, key, frame[kCachedX], frame[kCachedZ]) != 0;
+                    cached = call::ai_cached_pair_midpoint(record, number, key, guest_ref<float>(frame[kCachedX]), guest_ref<float>(frame[kCachedZ])) != 0;
                 }
                 if (cached) {
                     if (load<float>(nearBall) > guarded_length(f(kCachedX) - ballX, f(kCachedZ) - ballZ) ||

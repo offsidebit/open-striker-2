@@ -20,7 +20,7 @@ constexpr uint32_t kSlotZ = 0x38;
 
 // Midpoint (x, z) of the two slots of a pair-table row, or the single slot's position when both indices are equal.
 // Returns 0 when the player's slot mask does not include the row's second slot.
-int32_t pair_midpoint(uint32_t player, uint32_t pairIndex, uint32_t outX, uint32_t outZ) {
+int32_t pair_midpoint(uint32_t player, uint32_t pairIndex, float& outX, float& outZ) {
     constexpr float kHalf = 0.5f;
     const uint32_t row = kPairTable + pairIndex * 8;
     const uint32_t first = load<uint32_t>(row);
@@ -34,15 +34,15 @@ int32_t pair_midpoint(uint32_t player, uint32_t pairIndex, uint32_t outX, uint32
         x = (x + load<float>(slotB + kSlotX)) * kHalf;
         z = (z + load<float>(slotB + kSlotZ)) * kHalf;
     }
-    store<float>(outX, x);
-    store<float>(outZ, z);
+    outX = x;
+    outZ = z;
     return 1;
 }
 
 // The same pair-table lookup in three dimensions: (x, y, z) of the row's first slot, or the midpoint of both slots
 // when they differ. Returns 0 (writing nothing) when the
 // player's slot mask does not include the row's second slot.
-int32_t pair_midpoint3(uint32_t player, uint32_t pairIndex, uint32_t outX, uint32_t outY, uint32_t outZ) {
+int32_t pair_midpoint3(uint32_t player, uint32_t pairIndex, float& outX, float& outY, float& outZ) {
     constexpr float kHalf = 0.5f;
     constexpr uint32_t kSlotY = 0x34;
     const uint32_t row = kPairTable + pairIndex * 8;
@@ -59,9 +59,9 @@ int32_t pair_midpoint3(uint32_t player, uint32_t pairIndex, uint32_t outX, uint3
         y = (y + load<float>(slotB + kSlotY)) * kHalf;
         z = (z + load<float>(slotB + kSlotZ)) * kHalf;
     }
-    store<float>(outX, x);
-    store<float>(outY, y);
-    store<float>(outZ, z);
+    outX = x;
+    outY = y;
+    outZ = z;
     return 1;
 }
 

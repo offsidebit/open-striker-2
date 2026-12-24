@@ -412,7 +412,7 @@ void ball_zone_update(ContextPointer context, uint32_t record) {
 // words. An index past the track's end (the word at +8) first asks the track
 // to extend (0C072A3C) unless its mode (+0x14) is 15, then takes the last
 // entry. Returns 0 only when the track had to be extended and that failed.
-int32_t track_position(uint32_t track, uint32_t index, uint32_t outputA, uint32_t outputB) {
+int32_t track_position(uint32_t track, uint32_t index, float& outputA, float& outputB) {
     constexpr uint32_t kFirst = 4, kEnd = 8, kMode = 20;
     constexpr int32_t kFixedMode = 15;
     index += load<uint32_t>(track + kFirst);
@@ -434,12 +434,11 @@ int32_t track_position(uint32_t track, uint32_t index, uint32_t outputA, uint32_
 int32_t track_point(uint32_t track, uint32_t index, uint32_t output) {
     constexpr uint32_t kFirst = 4, kEnd = 8, kMode = 20;
     constexpr int32_t kFixedMode = 15;
-    // Three saved registers, pr and the local pair.
-    GuestFrame frame(24);
+    float x = 0.0f, z = 0.0f;
     const auto fetch = [&](uint32_t entry) {
-        call::match_event_get_xz(track, entry, frame[0], frame[4]);
-        store<float>(output, load<float>(frame[0]));
-        store<float>(output + 4, load<float>(frame[4]));
+        call::match_event_get_xz(track, entry, x, z);
+        store<float>(output, x);
+        store<float>(output + 4, z);
     };
     index += load<uint32_t>(track + kFirst);
     if (static_cast<int32_t>(index) <= load<int32_t>(track + kEnd)) {

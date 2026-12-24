@@ -129,9 +129,9 @@ inline constexpr GameFunction<0x0C12436C, game::sound::send_voice_set_command> s
 namespace vs2::game::sound {
 int poll_busy();
 int check_slot_header(uint32_t name, int32_t index);
-int32_t slot_assign(int32_t index, uint32_t value, int32_t byte_count, uint32_t later_total);
+int32_t slot_assign(int32_t index, uint32_t value, int32_t byte_count, uint32_t& later_total);
 int slot_status(int32_t index);
-uint32_t slot_release(int32_t index, uint32_t byte_count, uint32_t later_total);
+uint32_t slot_release(int32_t index, uint32_t byte_count, uint32_t& later_total);
 int queue_command(uint32_t command);
 }  // namespace vs2::game::sound
 namespace vs2::game::call {

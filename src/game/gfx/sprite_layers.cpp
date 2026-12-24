@@ -243,7 +243,7 @@ void sprite_layer_draw_with_offset(int32_t layer) {
             sprite.set_draw_y(sprite.draw_y() + offsetY);
         }
     };
-    const auto flush_lists = [](uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
+    const auto flush_lists = [&](uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
         call::ta_flush_lists_by_mask(a, b, c, d, kAllLists);
     };
     const auto flush_layer_lists = [&] {

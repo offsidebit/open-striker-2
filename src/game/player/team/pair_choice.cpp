@@ -43,14 +43,11 @@ constexpr uint32_t kWorldFocusRecord = 15496;  // pointer of the world: an actio
 //    is set, each whose target cell matches the side's cell has its frames scaled by 0.95, and the frame gap times
 //    0.01 is weighed against the distance gap instead.
 int32_t player_pick_pair_best(int32_t a, int32_t b, ContextPointer context) {
-    constexpr uint32_t kSavedBytes = 68;  // six registers, fr12..fr15, pr and 24 bytes of locals
-    constexpr uint32_t kLocalCell = 8;
     constexpr uint8_t kWorldKindSkipped = 30, kWorldModeSkipped = 7;
     constexpr float kFarAway = 0x1.333332p+2f;  // 4.8 (0x40999999)
     constexpr float kCellBonus = 0.95f;
     constexpr float kFramesToDistance = 0.01f;
 
-    const GuestFrame frame(kSavedBytes);
     const MatchContext ctx(context);
     const uint32_t playerA = ctx.player(a);
     const uint32_t playerB = ctx.player(b);
@@ -107,9 +104,10 @@ int32_t player_pick_pair_best(int32_t a, int32_t b, ContextPointer context) {
         if (farAhead && !own_points(ownerA) && !own_points(ownerB)) {
             const int8_t side = load<int8_t>(playerA + kPlayerTeam);
             const uint32_t sideArgument = static_cast<uint32_t>(static_cast<int32_t>(side));
-            if (static_cast<int8_t>(call::player_classify_pose_flags(sideArgument, frame[kLocalCell])) != 0) {
+            uint32_t cell = 0;
+            if (static_cast<int8_t>(call::player_classify_pose_flags(sideArgument, cell)) != 0) {
                 const int8_t sideCell = static_cast<int8_t>(
-                    call::map_cell_flags_at(sideArgument, load<uint32_t>(frame[kLocalCell])));
+                    call::map_cell_flags_at(sideArgument, cell));
                 const auto cell_of = [&](uint32_t owner) {
                     return static_cast<int8_t>(
                         call::map_cell_flags_at(sideArgument, load<uint32_t>(owner + kOwnerCell)));

@@ -153,7 +153,7 @@ void player_pair_nearest_players(uint32_t scan, ContextPointer context) {
         const int32_t angle = static_cast<int16_t>(
             call::math_atan2_fixed(load<float>(first_team + kTeamTargetA) - load<float>(frame[kLocalA]),
                                load<float>(first_team + kTeamTargetB) - load<float>(frame[kLocalB])));
-        call::math_polar_offset16(static_cast<uint32_t>(angle) & 0xFFFF, frame[kLocalA], frame[kLocalB],
+        call::math_polar_offset16(static_cast<uint32_t>(angle) & 0xFFFF, guest_ref<float>(frame[kLocalA]), guest_ref<float>(frame[kLocalB]),
                         load<float>(frame[kLocalA]), load<float>(frame[kLocalB]), kStep);
 
         const uint32_t chosen = team_player_point(second_team, static_cast<uint32_t>(best), context);

@@ -90,8 +90,6 @@ constexpr uint32_t kContextPhaseRecord = 52;   // pointer: s16 +16, the phase
 
 // ai_state_frame_refresh @0C0E5F60: the per-frame refresh of AI state record `record` (see the file comment).
 void ai_state_frame_refresh(uint32_t record, ContextPointer context) {
-    constexpr uint32_t kSavedBytes = 68;  // five registers, fr13..fr15, pr and 32 bytes of locals
-    constexpr uint32_t kLocalZ = 0, kLocalX = 4;
     constexpr int32_t kNone = -2;
     constexpr uint32_t kHeldFlag = 0x2000;
     constexpr uint8_t kModeTracked = 1, kModeTrackedB = 24, kModeTrackedC = 26, kModePartHeading = 6;
@@ -107,7 +105,7 @@ void ai_state_frame_refresh(uint32_t record, ContextPointer context) {
     constexpr float kMinReferenceHeight = 0x1.199998p+0f;  // 1.1 (0x3F8CCCCC)
     constexpr float kAlignedSlope = 0.35f;
 
-    const GuestFrame frame(kSavedBytes);
+    float zKept = 0.0f, xKept = 0.0f;
     const MatchContext ctx(context);
     const uint32_t player = load<uint32_t>(record + kStatePlayer);
     const uint32_t ownTeam = ctx.team(load<int8_t>(record + kStateOwnTeam));
@@ -150,25 +148,25 @@ void ai_state_frame_refresh(uint32_t record, ContextPointer context) {
     // The tracked point: the world's reference point, or the event track one entry ahead.
     const bool ownPoints = load<uint8_t>(record + kStateUseOwnPoints) == 1;
     if (ownPoints) {
-        store<float>(frame[kLocalX], load<float>(load<uint32_t>(ctx.world() + kWorldReference) + 8));
-        store<float>(frame[kLocalZ], load<float>(load<uint32_t>(ctx.world() + kWorldReference) + 16));
+        xKept = load<float>(load<uint32_t>(ctx.world() + kWorldReference) + 8);
+        zKept = load<float>(load<uint32_t>(ctx.world() + kWorldReference) + 16);
     } else {
-        call::match_track_pos(ctx.world(), kTrackAhead, frame[kLocalX], frame[kLocalZ]);
+        call::match_track_pos(ctx.world(), kTrackAhead, xKept, zKept);
     }
-    store<float>(record + kStateTrackedDistance, distance_to(load<float>(frame[kLocalX]), load<float>(frame[kLocalZ])));
+    store<float>(record + kStateTrackedDistance, distance_to(xKept, zKept));
     store<uint32_t>(record + kStateTrackedHeading,
-                    heading_to(load<float>(frame[kLocalX]), load<float>(frame[kLocalZ])));
+                    heading_to(xKept, zKept));
 
     // The aim point.
     if (load<uint8_t>(record + kStateUseOwnPoints) == 1) {
-        store<float>(frame[kLocalX], load<float>(record + kStateOwnAimX));
-        store<float>(frame[kLocalZ], load<float>(record + kStateOwnAimZ));
+        xKept = load<float>(record + kStateOwnAimX);
+        zKept = load<float>(record + kStateOwnAimZ);
     } else {
-        store<float>(frame[kLocalX], load<float>(ctx.world() + kWorldAimX));
-        store<float>(frame[kLocalZ], load<float>(ctx.world() + kWorldAimZ));
+        xKept = load<float>(ctx.world() + kWorldAimX);
+        zKept = load<float>(ctx.world() + kWorldAimZ);
     }
-    store<float>(record + kStateAimDistance, distance_to(load<float>(frame[kLocalX]), load<float>(frame[kLocalZ])));
-    store<uint32_t>(record + kStateAimHeading, heading_to(load<float>(frame[kLocalX]), load<float>(frame[kLocalZ])));
+    store<float>(record + kStateAimDistance, distance_to(xKept, zKept));
+    store<uint32_t>(record + kStateAimHeading, heading_to(xKept, zKept));
 
     const uint32_t world = ctx.world();
     store<float>(record + kStateWorldDistance,
@@ -240,9 +238,9 @@ void ai_state_frame_refresh(uint32_t record, ContextPointer context) {
         const int32_t entry = op_ftrc(framesLeft);
         const float partX = load<float>(partRecord + kPartX);
         const float partZ = load<float>(partRecord + kPartZ);
-        call::match_track_pos(ctx.world(), entry, frame[kLocalX], frame[kLocalZ]);
-        const float dz = load<float>(frame[kLocalZ]) - partZ;
-        const float dx = load<float>(frame[kLocalX]) - partX;
+        call::match_track_pos(ctx.world(), entry, xKept, zKept);
+        const float dz = zKept - partZ;
+        const float dx = xKept - partX;
         store<uint32_t>(record + kStatePartHeading, static_cast<uint16_t>(call::math_atan2_fixed(dx, dz)));
     } else {
         copy_word(kStatePartHeading, kStateTrackedHeading);

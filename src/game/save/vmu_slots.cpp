@@ -37,13 +37,13 @@ void advance_index() { store<uint8_t>(kScanIndex, static_cast<uint8_t>(load<uint
 }  // namespace
 
 // Sets `*mask` to the bits of the slots whose device answers and whose record shows a card.
-void build_present_mask(uint32_t mask) {
+void build_present_mask(uint8_t& mask) {
     store<uint8_t>(kScanIndex, 0);
-    store<uint8_t>(mask, 0);
+    mask = 0;
     do {
         const uint32_t record = slot_record(current_index());
         if (slot_ready(current_index()) != 0 && load<uint16_t>(record + kRecordPresent) != 0) {
-            store<uint8_t>(mask, load<uint8_t>(mask) | (1u << current_index()));
+            mask = mask | (1u << current_index());
         }
         advance_index();
     } while (current_index() < kSlotCount);

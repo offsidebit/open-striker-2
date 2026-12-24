@@ -57,11 +57,8 @@ constexpr uint32_t kStraightAim = 4187, kSmallTurn = 1456, kMiddleTurn = 12196;
 // relative to the aim plus the animation's turn (+84, negated when mirrored), with `parameter`, whose byte +1 is
 // cleared.
 void ai_build_action_candidates(uint32_t out, uint32_t player, uint32_t parameter, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 96;   // r8-r13, fr12-fr15, pr, MACL and 48 bytes of locals
-    constexpr uint32_t kLocalAngle = 4;    // the aim angle, rewritten by map_cell_lookup_pair
     const SavedCalleeSavedFloats savedFloats;
     const SavedMacl savedMacl;
-    const GuestFrame frame(kFrameBytes);
     const MatchContext ctx(context);
     const auto angleTo = [&](float dx, float dz) {
         const int32_t angle = call::math_atan2_fixed(dx, dz);
@@ -159,10 +156,10 @@ void ai_build_action_candidates(uint32_t out, uint32_t player, uint32_t paramete
     } else {
         angle = towardsAim();
     }
-    store<uint32_t>(frame[kLocalAngle], angle);
-    const int16_t offAim = static_cast<int16_t>(load<uint32_t>(frame[kLocalAngle]) - aim);
+    uint32_t angleKept = angle;
+    const int16_t offAim = static_cast<int16_t>(angleKept - aim);
     const int16_t lookup = static_cast<int16_t>(offAim + animTurn);
-    call::map_cell_lookup_pair(static_cast<int32_t>(lookup), parameter, frame[kLocalAngle]);
+    call::map_cell_lookup_pair(static_cast<int32_t>(lookup), guest_ref<uint8_t>(parameter), angleKept);
     store<uint8_t>(parameter + kParameterFlag, 0);
 }
 

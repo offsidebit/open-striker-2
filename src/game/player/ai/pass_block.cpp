@@ -58,7 +58,6 @@ int32_t pass_block_check(uint32_t player, uint32_t partner, ContextPointer conte
     constexpr uint32_t kBlockSound = 150;
     const uint32_t ctx = context.address;
 
-    GuestFrame frame(48);  // six saved registers, one float, the return address and four local words
     const uint32_t partnerProfile = load<uint32_t>(partner + kPlayerProfile);
     const int32_t side = load<int8_t>(partner + kPartnerSide);
     const uint32_t team = load<uint32_t>(ctx + kContextTeams + 4 * side);
@@ -75,7 +74,8 @@ int32_t pass_block_check(uint32_t player, uint32_t partner, ContextPointer conte
     if (type == kTypeLaneCheck) {
         passed = static_cast<uint32_t>(call::ai_pair_fields_present(partner, target));
     } else if (type == kTypeRangeCheck) {
-        passed = static_cast<uint32_t>(call::ai_pair_mask_check(partner, target, frame[8]));
+        uint32_t flag = 0;
+        passed = static_cast<uint32_t>(call::ai_pair_mask_check(partner, target, flag));
     } else {
         return 0;
     }
@@ -91,7 +91,8 @@ int32_t pass_block_check(uint32_t player, uint32_t partner, ContextPointer conte
 
     if (load<uint32_t>(object) == kObjectSpecialCode) return 0;
     if ((load<uint8_t>(kindEntry + kKindFlags) & kKindMask) == 0) return 0;
-    if (call::player_get_collision_radii(partner, frame[0], frame[4]) != 1) return 0;
+    float first = 0.0f, second = 0.0f;
+    if (call::player_get_collision_radii(partner, first, second) != 1) return 0;
 
     store<int8_t>(player + kPlayerBusy, 1);
     const uint32_t stateRecord = targetProfile + kProfileStateRecord;

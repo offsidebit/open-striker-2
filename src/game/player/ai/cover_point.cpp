@@ -65,11 +65,9 @@ int32_t ai_cover_point(uint32_t record, ContextPointer context) {
     constexpr uint8_t kFocusSpecial = 4;
     constexpr uint32_t kSteerMode = 4;
 
-    // Six saved registers, four saved floats, the return address and four locals: the nearest player's number
-    // (+0), the state player's AI record (+4), the partner (+8) and the mirrored side (+12).
-    GuestFrame frame(60);
+    int32_t indexKept = 0;
     const uint32_t actor = load<uint32_t>(record + kRecordActor);
-    store<uint32_t>(frame[8], load<uint32_t>(record + kRecordPartner));
+    const uint32_t partner = load<uint32_t>(record + kRecordPartner);
     const int32_t team_index = load<int8_t>(actor + kPlayerTeamIndex);
     const uint32_t team = load<uint32_t>(context.address + kContextTeams + 4 * static_cast<uint32_t>(team_index));
     const float direction = load<float>(team + kTeamDirection);
@@ -78,7 +76,7 @@ int32_t ai_cover_point(uint32_t record, ContextPointer context) {
         return load<float>(load<uint32_t>(load<uint32_t>(context.address + kContextWorld) + kWorldBall) + kBallZ);
     };
     const float side = load<float>(load<uint32_t>(world + kWorldBall) + kBallZ) > 0.0f ? 1.0f : -1.0f;
-    store<float>(frame[12], -side);
+    const float local12 = -side;
 
     int32_t choice = 0;
     const uint32_t state_player = load<uint32_t>(load<uint32_t>(context.address + kContextState) + kStatePlayer);
@@ -88,7 +86,6 @@ int32_t ai_cover_point(uint32_t record, ContextPointer context) {
         const uint32_t index = load<uint32_t>(load<uint32_t>(context.address + kContextState) + kStatePlayer);
         const uint32_t player = load<uint32_t>(context.address + kContextPlayers + 4 * index);
         const uint32_t ai = load<uint32_t>(player + kPlayerAi);
-        store<uint32_t>(frame[4], ai);
         const uint32_t aim = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(ai + kAiAimHeading)));
         const int32_t offset = static_cast<int16_t>(aim - load<uint32_t>(player + kPlayerHeading));
         const uint32_t magnitude = static_cast<uint32_t>(offset >= 0 ? offset : -offset) & 0xFFFF;
@@ -102,11 +99,11 @@ int32_t ai_cover_point(uint32_t record, ContextPointer context) {
     }
 
     const float first_z = side * kFirstSide;
-    const float second_z = load<float>(frame[12]) * kSecondSide;
+    const float second_z = local12 * kSecondSide;
     if (choice == 0) {
         const auto nearest = [&](float depth, float z) {
             const int32_t opponents = load<int8_t>(actor + kPlayerOpponents);
-            return call::team_nearest_outfield_in_half(static_cast<uint32_t>(opponents), frame[0], direction * depth,
+            return call::team_nearest_outfield_in_half(static_cast<uint32_t>(opponents), indexKept, direction * depth,
                                                        z);
         };
         if (kFirstSide > nearest(kFirstDepth, first_z))
@@ -141,7 +138,7 @@ int32_t ai_cover_point(uint32_t record, ContextPointer context) {
             z = second_z;
             break;
     }
-    call::ai_steer_to_point(record, kSteerMode, load<uint32_t>(load<uint32_t>(frame[8]) + kPartnerHeading), x,
+    call::ai_steer_to_point(record, kSteerMode, load<uint32_t>(partner + kPartnerHeading), x,
                     z);
     store<uint8_t>(record + kRecordDone, 1);
     return 1;

@@ -41,46 +41,45 @@ float random_unit() { return call::rand_float_abs(); }
 uint32_t random_below(float count) { return op_ftrc(random_unit() * count); }
 
 // Re-rolls a bonus team whose unlock bit is clear to one of the 32 regular teams.
-void reroll_locked(uint32_t team_address) {
+void reroll_locked(int8_t& team) {
     const uint32_t flags = load<uint32_t>(kUnlockFlags);
     for (int32_t i = 0; i < 5; ++i) {
         if ((flags & kBonusTeamBits[i]) != 0) continue;
-        if (load<uint8_t>(team_address) != kFirstBonusTeam + i) continue;
+        if (static_cast<uint8_t>(team) != kFirstBonusTeam + i) continue;
         const float regular_teams = static_cast<float>(kFirstBonusTeam);
-        store<uint8_t>(team_address, static_cast<uint8_t>(op_ftrc(random_unit() * regular_teams)));
+        team = static_cast<int8_t>(static_cast<uint8_t>(op_ftrc(random_unit() * regular_teams)));
         return;
     }
 }
 
-void clamp_team(uint32_t team_address) {
-    const int32_t team = load<uint8_t>(team_address);
-    if (team > kLastTeam || !(team >= 0)) store<uint8_t>(team_address, 0);
+void clamp_team(int8_t& team_address) {
+    const int32_t team = static_cast<uint8_t>(team_address);
+    if (team > kLastTeam || !(team >= 0)) team_address = static_cast<int8_t>(0);
 }
 
 }  // namespace
 
 // Stores two different team ids to `first` and `second` (they are re-read from memory for every test, as in the
 // original).
-void pick_team_pair(uint32_t first, uint32_t second, ContextPointer context) {
-    GuestFrame frame(52);  // six saved registers, fr12, fr14, fr15, the return address and the date words
-    const uint32_t year = frame[0], month = frame[4], day = frame[8];
+void pick_team_pair(int8_t& first, int8_t& second, ContextPointer context) {
+    uint32_t year = 0, month = 0, day = 0;
     call::engine_get_clock_year_month_day(year, month, day);
     const int32_t weekday =
-        call::util_bcd_weekday(load<uint32_t>(year), load<uint32_t>(month), load<uint32_t>(day));
-    const int32_t bcd_year = load<int32_t>(year);
+        call::util_bcd_weekday(year, month, day);
+    const int32_t bcd_year = static_cast<int32_t>(year);
     const int32_t decimal_year = game_div(bcd_year, 16) * 10 + (bcd_year & 0xF);
-    store<int32_t>(year, decimal_year);
+    year = static_cast<uint32_t>( decimal_year);
     const float row_length = static_cast<float>(kRowLength);
 
-    if (!(load<int32_t>(month) > kLastSpringMonth) || (decimal_year & 3) == 1) {
+    if (!(static_cast<int32_t>(month) > kLastSpringMonth) || (decimal_year & 3) == 1) {
         // A random row of the spring pool, two different places that are not empty.
         uint32_t a, b;
         do {
             const uint32_t row = kSpringRows + kRowLength * (random_below(static_cast<float>(kSpringRowCount)) & 0xFF);
-            store<int8_t>(first, load<int8_t>(row + random_below(row_length)));
-            store<int8_t>(second, load<int8_t>(row + random_below(row_length)));
-            a = load<uint8_t>(first);
-            b = load<uint8_t>(second);
+            first = load<int8_t>(row + random_below(row_length));
+            second = load<int8_t>(row + random_below(row_length));
+            a = static_cast<uint8_t>(first);
+            b = static_cast<uint8_t>(second);
         } while (a == b || a == kNoTeam || b == kNoTeam);
         return;
     }
@@ -89,17 +88,17 @@ void pick_team_pair(uint32_t first, uint32_t second, ContextPointer context) {
         do {
             const uint32_t row =
                 kSaturdayRows + kRowLength * (random_below(static_cast<float>(kSaturdayRowCount)) & 0xFF);
-            store<int8_t>(first, load<int8_t>(row + random_below(row_length)));
-            store<int8_t>(second, load<int8_t>(row + random_below(row_length)));
-        } while (load<int8_t>(second) == load<int8_t>(first));
+            first = load<int8_t>(row + random_below(row_length));
+            second = load<int8_t>(row + random_below(row_length));
+        } while (second == first);
         return;
     }
 
     const uint32_t mode_record = load<uint32_t>(context.address + kCtxModeRecord);
     if (load<int16_t>(mode_record + kModeHalf) == kModeFixedPair && load<int32_t>(kFixedPairIndex) >= 0 &&
         load<int32_t>(kFixedPairIndex) < kFixedPairCount) {
-        store<int8_t>(first, load<int8_t>(kFixedPairs + 2 * load<uint32_t>(kFixedPairIndex)));
-        store<int8_t>(second, load<int8_t>(kFixedPairs + 2 * load<uint32_t>(kFixedPairIndex) + 1));
+        first = load<int8_t>(kFixedPairs + 2 * load<uint32_t>(kFixedPairIndex));
+        second = load<int8_t>(kFixedPairs + 2 * load<uint32_t>(kFixedPairIndex) + 1);
         return;
     }
 
@@ -111,14 +110,14 @@ void pick_team_pair(uint32_t first, uint32_t second, ContextPointer context) {
         if ((flags & bit) != 0) ++choices;
     }
     const float choice_count = static_cast<float>(choices);
-    store<uint8_t>(first, static_cast<uint8_t>(op_ftrc(choice_count * random_unit())));
-    store<uint8_t>(second, static_cast<uint8_t>(op_ftrc(choice_count * random_unit())));
+    first = static_cast<int8_t>(static_cast<uint8_t>(op_ftrc(choice_count * random_unit())));
+    second = static_cast<int8_t>(static_cast<uint8_t>(op_ftrc(choice_count * random_unit())));
     reroll_locked(first);
     reroll_locked(second);
     clamp_team(first);
     clamp_team(second);
-    if (load<int8_t>(second) == load<int8_t>(first)) {
-        store<uint8_t>(second, load<uint8_t>(first) == kFallbackTeam ? 0 : kFallbackTeam);
+    if (second == first) {
+        second = static_cast<int8_t>(static_cast<uint8_t>(first) == kFallbackTeam ? 0 : kFallbackTeam);
     }
 }
 

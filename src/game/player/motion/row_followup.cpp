@@ -221,7 +221,7 @@ void turn_by_profile(ContextPointer context, const GuestFrame& frame, uint32_t r
                 store<uint32_t>(record + kRecordFlagA, 0);
             } else {
                 const uint32_t ball = load<uint32_t>(load<uint32_t>(context.address + kCtxWorld) + kWorldBall);
-                call::math_polar_offset16(load<uint32_t>(record + kRecordHeading), frame[kProbeX], frame[kProbeZ],
+                call::math_polar_offset16(load<uint32_t>(record + kRecordHeading), guest_ref<float>(frame[kProbeX]), guest_ref<float>(frame[kProbeZ]),
                                 load<float>(ball + kBallX), load<float>(ball + kBallZ),
                                 load<float>(record + kRecordRadius));
                 const uint32_t flag =
@@ -280,7 +280,7 @@ void row_followup_update(uint32_t record, uint32_t player, ContextPointer contex
     call::player_scale_by_heading(record);
     store<uint32_t>(entry + kEntryReach, load<uint32_t>(record + kRecordReach));
     const auto point_around_player = [&](float radius) {
-        call::math_polar_offset16(load<uint32_t>(record + kRecordHeading), frame[kPointX], frame[kPointZ],
+        call::math_polar_offset16(load<uint32_t>(record + kRecordHeading), guest_ref<float>(frame[kPointX]), guest_ref<float>(frame[kPointZ]),
                         load<float>(player + kPlayerX), load<float>(player + kPlayerZ), radius);
     };
     point_around_player(load<float>(record + kRecordRadius));

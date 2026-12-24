@@ -140,8 +140,6 @@ uint32_t slot_bit(int32_t count) { return count >= 0 ? (1u << (count & 31)) & 0x
 // controlling side(s) (context word +68: side A in bits 4..7, side B in bits 20..23) move the cursor between the
 // present slots, playing sound 292 when it moves.
 void draw_slot_select(uint32_t mode, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 104;  // 48 bytes of saved registers, pr and MACL plus 56 bytes of locals
-    constexpr uint32_t kMaskLocal = 0;  // byte: present-slot mask, written by vmu_build_present_mask
     constexpr int32_t kPairArgument = 16;
     constexpr int32_t kModeLoad = 4, kModeGoal = 3;
     constexpr uint8_t kBothSides = 2;  // the side byte for the non-goal modes (+1 gives both bits)
@@ -154,9 +152,7 @@ void draw_slot_select(uint32_t mode, ContextPointer context) {
     constexpr float kCell = 8.0f;
 
     const SavedMacl saved_macl;  // pushed on entry, popped on exit
-    const GuestFrame frame(kFrameBytes);
-    const uint32_t mask = frame[kMaskLocal];
-    store<uint8_t>(mask, 0);
+    uint8_t mask = 0;
 
     const int32_t screenMode = static_cast<int32_t>(mode & 0xFF);
     uint8_t sides;
@@ -251,7 +247,7 @@ void draw_slot_select(uint32_t mode, ContextPointer context) {
         const int32_t number = load<int16_t>(kUnitLabels + 2 * static_cast<uint32_t>(unit));
         call::hud_draw_sprite_alpha(number, static_cast<float>(base + 17) * kCell, entryY, kUnitScale, kUnitScale,
                   numberDepth, kOpaque);
-        if ((load<uint8_t>(mask) & slot_bit(slot)) == 0) continue;
+        if ((mask & slot_bit(slot)) == 0) continue;
 
         const float slotDepth = layer_depth(kSelectedDepth);
         const int32_t slotRow = static_cast<int32_t>(multiply_32(static_cast<uint32_t>(unit), kUnitRows));
@@ -302,7 +298,7 @@ void draw_slot_select(uint32_t mode, ContextPointer context) {
         call::hud_draw_sprite_alpha(piece.sprite, piece.x, kFooterY, kUnitScale, kUnitScale, depth, kOpaque);
     }
 
-    const auto present = [&](int32_t slot) { return (load<uint8_t>(mask) & slot_bit(slot)) != 0; };
+    const auto present = [&](int32_t slot) { return (mask & slot_bit(slot)) != 0; };
     // A step that lands on an empty slot tries the other unit of the same port, then (if that is empty too) moves
     // back to the first unit before the next step.
     const auto try_other_unit = [&]() {
@@ -365,7 +361,7 @@ void draw_slot_select(uint32_t mode, ContextPointer context) {
             const int8_t before = static_cast<int8_t>(selected_slot());
             if (selected_slot() < kSlots) {
                 const int32_t slot = selected_slot();
-                if ((slot & 1) == 0 && (load<uint8_t>(mask) & slot_bit(slot + 1)) != 0) {
+                if ((slot & 1) == 0 && (mask & slot_bit(slot + 1)) != 0) {
                     set_selected_slot(selected_slot() + 1);
                 }
             }
@@ -375,7 +371,7 @@ void draw_slot_select(uint32_t mode, ContextPointer context) {
             const int8_t before = static_cast<int8_t>(selected_slot());
             if (selected_slot() < kSlots) {
                 const int32_t slot = selected_slot();
-                if ((slot & 1) != 0 && (load<uint8_t>(mask) & slot_bit(slot - 1)) != 0) {
+                if ((slot & 1) != 0 && (mask & slot_bit(slot - 1)) != 0) {
                     set_selected_slot(selected_slot() - 1);
                 }
             }
@@ -394,7 +390,7 @@ void draw_slot_select(uint32_t mode, ContextPointer context) {
         }
     }
     const int32_t slot = selected_slot();
-    if (slot >= kSlots || (load<uint8_t>(mask) & slot_bit(slot)) != 0) return;
+    if (slot >= kSlots || (mask & slot_bit(slot)) != 0) return;
     int32_t steps = 0;
     do {
         if (steps++ == 0) {

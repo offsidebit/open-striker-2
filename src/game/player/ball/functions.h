@@ -86,7 +86,7 @@ inline constexpr GameFunction<0x0C0B140C, game::player::entry_heading> ball_entr
 
 // contact_anim.cpp
 namespace vs2::game::player {
-uint32_t ball_contact_anim_for_point(uint32_t player, uint32_t mirrorOut, float x, float z, ContextPointer context);
+uint32_t ball_contact_anim_for_point(uint32_t player, uint32_t& mirrorOut, float x, float z, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0B5226, game::player::ball_contact_anim_for_point> ball_contact_anim_for_point{};
@@ -229,7 +229,7 @@ inline constexpr GameFunction<0x0C0F72E8, game::player::kick_record_update> play
 
 // launch_aim.cpp
 namespace vs2::game::player {
-void pair_launch_aim(uint32_t controller, uint32_t headingOut, uint32_t turnOut, uint32_t speedOut,
+void pair_launch_aim(uint32_t controller, int16_t& headingOut, int16_t& turnOut, float& speedOut,
                      ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
@@ -238,7 +238,7 @@ inline constexpr GameFunction<0x0C0A3AC4, game::player::pair_launch_aim> ai_pair
 
 // lead_point.cpp
 namespace vs2::game::player {
-void receiver_lead_point(uint32_t passerIndex, uint32_t receiverIndex, uint32_t outX, uint32_t outZ,
+void receiver_lead_point(uint32_t passerIndex, uint32_t receiverIndex, uint32_t& outX, uint32_t& outZ,
                          ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
@@ -290,8 +290,8 @@ inline constexpr GameFunction<0x0C0B599A, game::player::ball_pass_special_action
 // pass_scan.cpp
 namespace vs2::game::player {
 void ball_pass_scan(uint32_t ai, uint32_t player, ContextPointer context);
-void ball_pass_scan_evaluate_mate(uint32_t ai, uint32_t player, uint32_t mate, uint32_t bestValue, float slope,
-                                  float distance, float x, float z, uint32_t bestTurn, ContextPointer context);
+void ball_pass_scan_evaluate_mate(uint32_t ai, uint32_t player, uint32_t mate, float& bestValue, float slope,
+                                  float distance, float x, float z, int32_t& bestTurn, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0B436E, game::player::ball_pass_scan> ball_pass_scan{};
@@ -358,7 +358,7 @@ inline constexpr GameFunction<0x0C0B809C, game::player::player_request_pair_rest
 namespace vs2::game::player {
 void shot_choose_aim(uint32_t record, uint32_t player, ContextPointer context);
 void shot_adjust_aim(uint32_t record, uint32_t player, ContextPointer context);
-int32_t shot_post_aim(uint32_t player, uint32_t kind, uint32_t out, ContextPointer context);
+int32_t shot_post_aim(uint32_t player, uint32_t kind, float& out, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0F5A9C, game::player::shot_choose_aim> shot_choose_aim{};

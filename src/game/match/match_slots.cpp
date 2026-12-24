@@ -505,7 +505,7 @@ void update_slot_roles(ContextPointer context, uint32_t pad) {
     store<uint8_t>(frame[kPad], static_cast<uint8_t>(pad));
     store<int32_t>(frame[kSecond], kUnset);
     store<int32_t>(frame[kFirst], kUnset);
-    call::match_side_pair(static_cast<uint32_t>(load<uint8_t>(frame[kPad])), frame[kFirst], frame[kSecond]);
+    call::match_side_pair(static_cast<uint32_t>(load<uint8_t>(frame[kPad])), guest_ref<uint32_t>(frame[kFirst]), guest_ref<uint32_t>(frame[kSecond]));
     const uint32_t record = load<uint32_t>(context.address + 12);
     store<uint32_t>(frame[kRecord], record);
     const auto slot = [&](uint32_t local) {
@@ -729,40 +729,38 @@ void slot_transition_apply(ContextPointer context, uint32_t side, uint32_t flag)
     constexpr int32_t kNone = -2;
     constexpr int8_t kHookState = 18;
     // Locals of the original frame: the pair the callee fills in.
-    constexpr uint32_t kFirst = 0, kSecond = 4;
-    GuestFrame frame(48);    // r9..r13, pr and 24 bytes of locals
 
-    store<int32_t>(frame[kSecond], kNone);
-    store<int32_t>(frame[kFirst], kNone);
-    call::match_side_pair(side & 0xFF, frame[kFirst], frame[kSecond]);
+    uint32_t second = static_cast<uint32_t>( kNone);
+    uint32_t first = static_cast<uint32_t>( kNone);
+    call::match_side_pair(side & 0xFF, first, second);
     const auto slot = [&](uint32_t index) { return MatchRecord(context).slot_at(index); };
     const auto next_code = [](int8_t code, uint32_t column) {
         return load<int8_t>(kNextCodes + 2 * static_cast<uint32_t>(static_cast<int32_t>(code)) + column);
     };
     const uint32_t flagColumn = flag != 0 ? 1 : 0;
 
-    const int8_t firstState = load<int8_t>(slot(load<uint32_t>(frame[kFirst])) + kState);
-    const int8_t secondState = load<int8_t>(slot(load<uint32_t>(frame[kSecond])) + kState);
-    if (static_cast<int8_t>(static_cast<uint32_t>(call::match_get_slot_state(load<uint32_t>(frame[kFirst])))) == kNone) {
+    const int8_t firstState = load<int8_t>(slot(first) + kState);
+    const int8_t secondState = load<int8_t>(slot(second) + kState);
+    if (static_cast<int8_t>(static_cast<uint32_t>(call::match_get_slot_state(first))) == kNone) {
         const int8_t code = next_code(firstState, flagColumn);
-        store<uint8_t>(slot(load<uint32_t>(frame[kFirst])) + kColumn, static_cast<uint8_t>(flagColumn));
-        store<int8_t>(slot(load<uint32_t>(frame[kFirst])) + kNextCode, code);
+        store<uint8_t>(slot(first) + kColumn, static_cast<uint8_t>(flagColumn));
+        store<int8_t>(slot(first) + kNextCode, code);
     }
     if (secondState != kNone) {
         const uint32_t otherColumn = flagColumn ^ 1;
         const int8_t flagCode = next_code(secondState, flagColumn);
         const int8_t otherCode = next_code(secondState, otherColumn);
-        const bool allowed = call::match_slot_state_allows(load<uint32_t>(frame[kFirst]),
+        const bool allowed = call::match_slot_state_allows(first,
                                                 static_cast<uint32_t>(static_cast<int32_t>(flagCode))) != 0;
         const uint32_t column = allowed ? otherColumn : flagColumn;
         const int8_t code = allowed ? otherCode : flagCode;
-        store<uint8_t>(slot(load<uint32_t>(frame[kSecond])) + kColumn, static_cast<uint8_t>(column));
-        store<int8_t>(slot(load<uint32_t>(frame[kSecond])) + kNextCode, code);
+        store<uint8_t>(slot(second) + kColumn, static_cast<uint8_t>(column));
+        store<int8_t>(slot(second) + kNextCode, code);
     }
 
     const int8_t state0 = load<int8_t>(slot(0) + kState);
     const int8_t state1 = load<int8_t>(slot(1) + kState);
-    if (state0 != kNone && state1 != kNone) call::match_settle_slot_transitions(load<uint32_t>(frame[kFirst]));
+    if (state0 != kNone && state1 != kNone) call::match_settle_slot_transitions(first);
     const auto notify_entry = [&](uint32_t which, int8_t state) {
         if (state == kNone) return;
         if (load<int8_t>(slot(which) + kStateEcho) == state &&

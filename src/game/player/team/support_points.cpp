@@ -284,7 +284,7 @@ void team_entry_update_target_point(uint32_t points, uint32_t side, ContextPoint
     const auto place_point = [&](int32_t point) {
         const uint32_t angleAt = points + kPointAngle + 4 * point;
         const uint32_t xAt = points + kPointX + 4 * point, zAt = points + kPointZ + 4 * point;
-        call::math_polar_offset16(load<uint32_t>(angleAt), xAt, zAt, x, z, radius);
+        call::math_polar_offset16(load<uint32_t>(angleAt), guest_ref<float>(xAt), guest_ref<float>(zAt), x, z, radius);
         if (call::math_segment_hit_bool(kHalfLength, lineZ, -kHalfLength, lineZ, x, z, load<float>(xAt),
                                load<float>(zAt)) != 1) {
             return;
@@ -292,7 +292,7 @@ void team_entry_update_target_point(uint32_t points, uint32_t side, ContextPoint
         const float gap = planar_distance(0.0f, lineGap);
         const int32_t offset = static_cast<int16_t>(static_cast<uint32_t>(call::math_asin_u16(gap / radius)));
         store<uint32_t>(angleAt, fold_onto_line(load<int32_t>(angleAt), offset));
-        call::math_polar_offset16(load<uint32_t>(angleAt), xAt, zAt, x, z, radius);
+        call::math_polar_offset16(load<uint32_t>(angleAt), guest_ref<float>(xAt), guest_ref<float>(zAt), x, z, radius);
     };
     store<uint32_t>(points + kPointAngle, angle16(static_cast<int32_t>(baseAngle) + spread.first));
     place_point(0);

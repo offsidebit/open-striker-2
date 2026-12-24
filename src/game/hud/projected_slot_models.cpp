@@ -199,7 +199,6 @@ int32_t separated_heading(int32_t heading) {
 // The leader is off screen: the models are pinned to an ellipse around the screen centre in the direction of his
 // projection, the marker a little inside, and the slot model blinks (or hides) by his distance from the camera.
 void place_pinned(Placement& p, uint32_t ctx, uint32_t slot, uint32_t player, uint32_t view, const GuestFrame& frame) {
-    const ContextPointer context{ctx};
     store<uint8_t>(kPinnedToEdge + slot, 1);
     const float behind = -project(view, frame, kEdgeScreenX, kEdgeScreenY, player, kMarkerHeight, 0.0f, kHeadScale);
     const float screenX = load<float>(frame[kEdgeScreenX]), screenY = load<float>(frame[kEdgeScreenY]);

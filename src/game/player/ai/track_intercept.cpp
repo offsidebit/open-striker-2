@@ -87,7 +87,7 @@ int32_t steps_to_point(float playerX, float playerZ, float x, float z, float spe
 
 }  // namespace
 
-int32_t track_intercept_point(uint32_t out, uint32_t player, uint32_t outX, uint32_t outZ, ContextPointer context) {
+int32_t track_intercept_point(uint32_t out, uint32_t player, float& outX, float& outZ, ContextPointer context) {
     SavedCalleeSavedFloats savedFloats;
     const uint32_t motion = load<uint32_t>(player + kPlayerMotion);
     const uint32_t action = motion + kMotionAction;
@@ -100,11 +100,11 @@ int32_t track_intercept_point(uint32_t out, uint32_t player, uint32_t outX, uint
     if (load<uint8_t>(motion + kMotionMode) == 1) {
         // The action record already names the target: copy it out.
         const float a = load<float>(action + kActionDirectB);
-        store<float>(outX, a);
+        outX = a;
         store<float>(out + kOutX, a);
         store<float>(out + kOutPointX, a);
         const float b = load<float>(action + kActionDirectC);
-        store<float>(outZ, b);
+        outZ = b;
         store<float>(out + kOutZ, b);
         store<float>(out + kOutPointZ, b);
         store<float>(out + kOutPointA, load<float>(action + kActionDirectA));
@@ -149,8 +149,8 @@ int32_t track_intercept_point(uint32_t out, uint32_t player, uint32_t outX, uint
     int32_t index = 1 + lead;
     bool reachable = false;
     const auto reach_test = [&](int32_t candidate, float& distSquared, float& reachSquaredValue) {
-        call::match_track_pos(track, static_cast<uint32_t>(candidate), frame[kLocalPointX],
-                        frame[kLocalPointZ]);
+        call::match_track_pos(track, static_cast<uint32_t>(candidate), guest_ref<float>(frame[kLocalPointX]),
+                        guest_ref<float>(frame[kLocalPointZ]));
         distSquared =
             distance_squared(playerX, playerZ, load<float>(frame[kLocalPointX]), load<float>(frame[kLocalPointZ]));
         reachSquaredValue = reach_squared(speed, candidate - lead + 1);
@@ -191,8 +191,8 @@ int32_t track_intercept_point(uint32_t out, uint32_t player, uint32_t outX, uint
 
     if (reachable) {
         // Sample the entry found.
-        call::match_track_sample_at(track, static_cast<uint32_t>(index), frame[kLocalPointX], frame[kLocalSample],
-                                    frame[kLocalPointZ]);
+        call::match_track_sample_at(track, static_cast<uint32_t>(index), guest_ref<float>(frame[kLocalPointX]), guest_ref<float>(frame[kLocalSample]),
+                                    guest_ref<float>(frame[kLocalPointZ]));
         store<float>(out + kOutPointX, load<float>(frame[kLocalPointX]));
         store<float>(out + kOutPointA, load<float>(frame[kLocalSample]));
         store<float>(out + kOutPointZ, load<float>(frame[kLocalPointZ]));
@@ -200,10 +200,10 @@ int32_t track_intercept_point(uint32_t out, uint32_t player, uint32_t outX, uint
         if (kSampleNearLimit > load<float>(frame[kLocalSample])) {
             // A sample close to the player: the target is the point itself.
             const float x = load<float>(frame[kLocalPointX]);
-            store<float>(outX, x);
+            outX = x;
             store<float>(out + kOutX, x);
             const float z = load<float>(frame[kLocalPointZ]);
-            store<float>(outZ, z);
+            outZ = z;
             store<float>(out + kOutZ, z);
             store<int16_t>(out + kOutSteps, static_cast<int16_t>(index));
             return 1;
@@ -214,14 +214,14 @@ int32_t track_intercept_point(uint32_t out, uint32_t player, uint32_t outX, uint
             // No queue entry at or past it: aim at the current track entry.
             const uint32_t current = load<uint32_t>(context.address + 4);
             const uint32_t remaining = load<uint32_t>(current + kTrackEnd) - load<uint32_t>(current + kTrackCounter);
-            call::match_track_pos(current, remaining, frame[kLocalPointX], frame[kLocalPointZ]);
+            call::match_track_pos(current, remaining, guest_ref<float>(frame[kLocalPointX]), guest_ref<float>(frame[kLocalPointZ]));
         }
         const float x = load<float>(frame[kLocalPointX]);
         const float z = load<float>(frame[kLocalPointZ]);
         store<int16_t>(out + kOutSteps, static_cast<int16_t>(steps_to_point(playerX, playerZ, x, z, speed)));
-        store<float>(outX, x);
+        outX = x;
         store<float>(out + kOutX, x);
-        store<float>(outZ, z);
+        outZ = z;
         store<float>(out + kOutZ, z);
         return 1;
     }
@@ -229,15 +229,15 @@ int32_t track_intercept_point(uint32_t out, uint32_t player, uint32_t outX, uint
     // Nothing reachable: take the sample at the current end of the track and aim at it.
     const uint32_t current = load<uint32_t>(context.address + 4);
     const uint32_t remaining = load<uint32_t>(current + kTrackEnd) - load<uint32_t>(current + kTrackCounter);
-    call::match_track_sample_at(current, remaining, frame[kLocalPointX], frame[kLocalSample], frame[kLocalPointZ]);
+    call::match_track_sample_at(current, remaining, guest_ref<float>(frame[kLocalPointX]), guest_ref<float>(frame[kLocalSample]), guest_ref<float>(frame[kLocalPointZ]));
     const float x = load<float>(frame[kLocalPointX]);
     const float z = load<float>(frame[kLocalPointZ]);
     store<int16_t>(out + kOutSteps, static_cast<int16_t>(steps_to_point(playerX, playerZ, x, z, speed)));
-    store<float>(outX, x);
+    outX = x;
     store<float>(out + kOutX, x);
     store<float>(out + kOutPointX, x);
     store<float>(out + kOutPointA, load<float>(frame[kLocalSample]));
-    store<float>(outZ, z);
+    outZ = z;
     store<float>(out + kOutZ, z);
     store<float>(out + kOutPointZ, z);
     store<int16_t>(out + kOutIndex, load<int16_t>(out + kOutSteps));

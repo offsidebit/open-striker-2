@@ -141,8 +141,7 @@ void penalty_setup(uint32_t action, ContextPointer context) {
 void penalty_place(uint32_t action, uint32_t player, ContextPointer context) {
     // The original saves MACL on entry and restores it on exit, hiding its callees' and its own products.
     const SavedMacl savedMacl;
-    const GuestFrame frame(32);   // r10..r13, pr, macl and the out point
-    constexpr uint32_t kLocalX = 0, kLocalZ = 4;
+    float x = 0.0f, z = 0.0f;
     const MatchContext ctx(context);
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     const uint32_t team = ctx.team(load<int8_t>(player + kPlayerTeam));
@@ -168,15 +167,15 @@ void penalty_place(uint32_t action, uint32_t player, ContextPointer context) {
     const auto place_taker = [&]() {
         const auto along = [&](float radius) {
             call::math_polar_offset16(static_cast<uint32_t>(load<uint16_t>(action + kActionDirection)),
-                            frame[kLocalX], frame[kLocalZ], load<float>(action + kActionSpotX),
+                            x, z, load<float>(action + kActionSpotX),
                             load<float>(action + kActionSpotZ), radius);
         };
         along(load<float>(action + kActionDistance));
-        store<float>(ai + kDirectX, load<float>(frame[kLocalX]));
-        store<float>(ai + kDirectZ, load<float>(frame[kLocalZ]));
+        store<float>(ai + kDirectX, x);
+        store<float>(ai + kDirectZ, z);
         along(kHeldDistance);
-        store<float>(ai + kHeldX, load<float>(frame[kLocalX]));
-        store<float>(ai + kHeldZ, load<float>(frame[kLocalZ]));
+        store<float>(ai + kHeldX, x);
+        store<float>(ai + kHeldZ, z);
         set_flags();
     };
 
@@ -213,8 +212,8 @@ void penalty_place(uint32_t action, uint32_t player, ContextPointer context) {
         return;
     }
     if (load<int8_t>(ai + kAiKeeper) == 1) {
-        store<float>(frame[kLocalX], call::player_slot_mean_extent(player));
-        store<float>(frame[kLocalZ], call::player_count_offset(player));
+        x = call::player_slot_mean_extent(player);
+        z = call::player_count_offset(player);
     } else {
         const uint32_t kickingTeam = ctx.team(load<uint8_t>(action + kActionTeam));
         const int32_t orderRow = load<int8_t>(team + kTeamOrderRow);
@@ -224,14 +223,14 @@ void penalty_place(uint32_t action, uint32_t player, ContextPointer context) {
         while (place < kTeamSize && load<int8_t>(row + static_cast<uint32_t>(place)) != slot()) ++place;
         const float lineX =
             kAreaEdgeX * load<float>(kickingTeam + kTeamAttack) + load<float>(kickingTeam + kTeamLineX) * kLineSpacingX;
-        store<float>(frame[kLocalX], lineX);
+        x = lineX;
         const float spacing = load<float>(team + kTeamPostB);
-        store<float>(frame[kLocalZ], spacing * kLineOffsetZ + static_cast<float>(place) * spacing);
+        z = spacing * kLineOffsetZ + static_cast<float>(place) * spacing;
     }
-    store<float>(ai + kDirectX, load<float>(frame[kLocalX]));
-    store<float>(ai + kDirectZ, load<float>(frame[kLocalZ]));
-    store<float>(ai + kHeldX, load<float>(frame[kLocalX]));
-    store<float>(ai + kHeldZ, load<float>(frame[kLocalZ]));
+    store<float>(ai + kDirectX, x);
+    store<float>(ai + kDirectZ, z);
+    store<float>(ai + kHeldX, x);
+    store<float>(ai + kHeldZ, z);
     const uint32_t heading = own_team() ? kTeamHeadingOwn : kTeamHeadingOther;
     store<uint32_t>(ai + kAiHeading, load<uint16_t>(team + heading));
 }

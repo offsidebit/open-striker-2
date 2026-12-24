@@ -56,16 +56,16 @@ constexpr uint32_t kPlainEntryCount = 20;
 constexpr float kZeroDistance = 0x1.AD7F28p-24f;  // game value 9.99999941e-08: below it (squared) the distance is 0
 constexpr float kNearDistance = 0x1.8A6B4Ep+1f;   // game value 3.08139968
 
-void add_allowance(uint32_t allowance, float amount) { store<float>(allowance, load<float>(allowance) + amount); }
+void add_allowance(float& allowance, float amount) { allowance = allowance + amount; }
 // Counts wrap at 32 bits like the original's adds.
-void add_count(uint32_t count, uint32_t amount) { store<uint32_t>(count, load<uint32_t>(count) + amount); }
+void add_count(uint32_t& count, uint32_t amount) { count = count + amount; }
 
 }  // namespace
 
 // ai_follow_base_cost: the fixed part of a follow cost. With `flag` set: a surcharge when the step's action code is late
 // (21 with sub-state 2, else 15 - nothing when the code is earlier), then 1.6308 / 17. Kind 1 adds 1.4506 / 19 when
 // `flag` is set and then 0.9 / 15; any other kind adds 1.5 / 13.
-void follow_base_cost(uint32_t step, uint32_t flag, uint32_t kind, uint32_t count, uint32_t allowance) {
+void follow_base_cost(uint32_t step, uint32_t flag, uint32_t kind, uint32_t& count, float& allowance) {
     constexpr uint32_t kKindOne = 1;
     if (flag != 0) {
         if (static_cast<int32_t>(call::player_target_action_code_ge_71(step)) != 0) {
@@ -91,12 +91,12 @@ void follow_base_cost(uint32_t step, uint32_t flag, uint32_t kind, uint32_t coun
 // `mode` is 1. Flagged, a non-zero count of entries adds 1.9824 + 2.084 per further entry to the allowance and
 // 15 + 17 per further entry to the count; unflagged, every entry adds 0.8 and 20. Finally kind 0 adds 1.5 / 13 and
 // any other kind 0.9 / 15.
-void follow_entry_cost(uint32_t step, int32_t entries, uint32_t kind, uint32_t mode, uint32_t count,
-                       uint32_t allowance) {
+void follow_entry_cost(uint32_t step, int32_t entries, uint32_t kind, uint32_t mode, uint32_t& count,
+                       float& allowance) {
     const uint32_t flag = (kind == 0 || mode == 1) ? 1 : 0;
     call::ai_follow_base_cost(step, flag, kind, count, allowance);
     if (flag == 0) {
-        store<float>(allowance, kPlainEntryAllowance * static_cast<float>(entries) + load<float>(allowance));
+        allowance = kPlainEntryAllowance * static_cast<float>(entries) + allowance;
         add_count(count, kPlainEntryCount * static_cast<uint32_t>(entries));
     } else if (entries != 0) {
         const uint32_t further = static_cast<uint32_t>(entries) - 1;
@@ -119,18 +119,15 @@ void follow_entry_cost(uint32_t step, int32_t entries, uint32_t kind, uint32_t m
 // to a track index. Returns that index when it lies beyond the counted one, 0 when the counted index is 0 and -1
 // when ai_follow_track_index_for_allowance finds nothing or the index is not beyond.
 int32_t follow_candidate(uint32_t step, int32_t entries, uint32_t kind, uint32_t mode, ContextPointer context) {
-    constexpr uint32_t kAllowance = 0, kCount = 4, kStep = 8;
     constexpr int32_t kNone = -1;
-    GuestFrame frame(20);  // saved register, return address and the allowance, count and step locals
-    store<float>(frame[kAllowance], 0.0f);
-    store<uint32_t>(frame[kCount], 0);
-    store<uint32_t>(frame[kStep], step);
-    call::ai_follow_entry_cost(load<uint32_t>(frame[kStep]), entries, kind, mode, frame[kCount], frame[kAllowance]);
+    float allowanceKept = 0.0f;
+    uint32_t count = 0;
+    call::ai_follow_entry_cost(step, entries, kind, mode, count, allowanceKept);
     const uint32_t world = load<uint32_t>(context.address + kContextWorld);
-    int32_t index = static_cast<int32_t>(load<uint32_t>(frame[kCount]) + load<uint32_t>(world + kWorldTrackBase));
+    int32_t index = static_cast<int32_t>(count + load<uint32_t>(world + kWorldTrackBase));
     if (index > load<int32_t>(world + kWorldTrackLast)) index = 0;
-    const float allowance = load<float>(frame[kAllowance]);
-    const int32_t found = call::ai_follow_track_index_for_allowance(load<uint32_t>(frame[kStep]), allowance);
+    const float allowance = allowanceKept;
+    const int32_t found = call::ai_follow_track_index_for_allowance(step, allowance);
     if (found == 0) return kNone;
     if (index == 0) return 0;
     return found > index ? found : kNone;
@@ -142,29 +139,25 @@ int32_t follow_candidate(uint32_t step, int32_t entries, uint32_t kind, uint32_t
 // remaining budget covers (0.8 per 20 for a near object; 2.084 per 17 beyond 15, after another 1.9824, for a far
 // one), otherwise 1.
 int32_t follow_point_within_budget(uint32_t step, uint32_t flag, int32_t budget, float x, float z) {
-    constexpr uint32_t kAllowance = 0, kCount = 4, kFlag = 8, kBudget = 12;
     constexpr int32_t kFarFreeCount = 15;
     constexpr float kFarCountDivisor = 17.0f, kNearCountDivisor = 20.0f;
-    GuestFrame frame(32);  // saved register, two saved floats, return address and four locals
-    store<uint32_t>(frame[kFlag], flag);
-    store<int32_t>(frame[kBudget], budget);
     const uint32_t followed = load<uint32_t>(step + kStepFollowed);
     const float dx = load<float>(followed + kObjectX) - x;
     const float dz = load<float>(followed + kObjectZ) - z;
     const float squared = dx * dx + dz * dz;
     const float distance = kZeroDistance > squared ? 0.0f : std::sqrt(squared);
-    const bool far = load<uint32_t>(frame[kFlag]) == 0 || distance > kNearDistance;
-    store<uint32_t>(frame[kCount], 0);
-    store<float>(frame[kAllowance], 0.0f);
-    call::ai_follow_base_cost(step, far ? 1u : 0u, load<uint32_t>(frame[kFlag]), frame[kCount], frame[kAllowance]);
-    uint32_t left = load<uint32_t>(frame[kBudget]) - load<uint32_t>(frame[kCount]);
+    const bool far = flag == 0 || distance > kNearDistance;
+    uint32_t count = 0;
+    float allowance = 0.0f;
+    call::ai_follow_base_cost(step, far ? 1u : 0u, flag, count, allowance);
+    uint32_t left = static_cast<uint32_t>(budget) - count;
     if (far) {
-        add_allowance(frame[kAllowance], kKindOneFlagAllowance);
+        add_allowance(allowance, kKindOneFlagAllowance);
         left -= kKindOneFlagCount;
     }
     const int32_t remaining = static_cast<int32_t>(left);
     if (remaining < 0) return 0;
-    float slack = distance - load<float>(frame[kAllowance]);
+    float slack = distance - allowance;
     float covered;
     if (!far) {
         covered = static_cast<float>(remaining) / kNearCountDivisor * kPlainEntryAllowance;
@@ -188,8 +181,8 @@ void follow_refresh_target(uint32_t step, ContextPointer context) {
         index = load<int32_t>(load<uint32_t>(context.address + kContextWorld) + kWorldTrackLast);
         store<uint32_t>(step + kStepTrackIndex, 0);
     }
-    call::match_event_get_xyz(load<uint32_t>(context.address + kContextWorld), index, step + kStepTargetX,
-                              step + kStepTargetY, step + kStepTargetZ);
+    call::match_event_get_xyz(load<uint32_t>(context.address + kContextWorld), index, guest_ref<float>(step + kStepTargetX),
+                              guest_ref<float>(step + kStepTargetY), guest_ref<float>(step + kStepTargetZ));
 }
 
 }  // namespace vs2::game::player

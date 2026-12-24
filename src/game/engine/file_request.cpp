@@ -115,12 +115,12 @@ uint32_t file_node_init(uint32_t node, uint32_t value) {
 }
 
 // If the request is in use, stores its +0x0C word at *out and returns 1.
-int file_get_buf(uint32_t request, uint32_t out) {
+int file_get_buf(uint32_t request, uint32_t& out) {
     if (request == 0) return 0;
     const FileRequest r(request);
     if (r.in_use() == 0) return 0;
     const uint32_t value = r.field_0c();
-    store<uint32_t>(out, value);
+    out = value;
     return 1;
 }
 

@@ -8,15 +8,15 @@ namespace vs2::game::gfx {
 // Finds the font cell of character `character`: '%' and '&' are the special cells (row 1 / row 0, column -1);
 // any other character is looked up in the 38-entry character table at 0C17AEF0 (cell 0 when absent) and its index
 // split into row (index / 8) and column (index % 8). Both are written as bytes.
-void text_char_grid_cell(uint32_t character, uint32_t rowOut, uint32_t columnOut) {
+void text_char_grid_cell(uint32_t character, uint8_t& rowOut, int8_t& columnOut) {
     constexpr int32_t kPercent = '%', kAmpersand = '&';
     constexpr uint32_t kCharacterTable = 0x0C17AEF0;   // one 32-bit character code per cell
     constexpr int32_t kTableCells = 38, kCellsPerRow = 8;
     constexpr int8_t kSpecialColumn = -1;
     const int32_t code = static_cast<int8_t>(character);
     if (code == kPercent || code == kAmpersand) {
-        store<uint8_t>(rowOut, code == kPercent ? 1 : 0);
-        store<int8_t>(columnOut, kSpecialColumn);
+        rowOut = code == kPercent ? 1 : 0;
+        columnOut = kSpecialColumn;
         return;
     }
     int32_t cell = 0;
@@ -27,8 +27,8 @@ void text_char_grid_cell(uint32_t character, uint32_t rowOut, uint32_t columnOut
         }
     }
     const int32_t index = static_cast<int8_t>(cell);
-    store<uint8_t>(rowOut, static_cast<uint8_t>(index / kCellsPerRow));
-    store<uint8_t>(columnOut, static_cast<uint8_t>(index % kCellsPerRow));
+    rowOut = static_cast<uint8_t>(index / kCellsPerRow);
+    columnOut = static_cast<int8_t>(static_cast<uint8_t>(index % kCellsPerRow));
 }
 
 // Advances the match of a string against the font-bank token tables: bank `bank` (8-byte entries at 0C19A2D4: a

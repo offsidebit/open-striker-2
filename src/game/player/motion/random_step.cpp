@@ -18,7 +18,6 @@ namespace vs2::game::player {
 //    turns by another half turn when the event's point (context +0x18, +0x20) has negative z.
 //  * player_move_to(ai, 2, ai +0x84, 1, stepped x, z) for a step, otherwise (ai, 1, ai +0x84, 1, x, z).
 int32_t player_move_or_random_step(uint32_t player, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 32;  // r11..r13, fr15, pr and three local words
     constexpr uint32_t kPlayerSide = 0x0E;          // s8
     constexpr uint32_t kPlayerAi = 0xD00;
     constexpr uint32_t kPlayerX = 0x470, kPlayerZ = 0x478;
@@ -32,13 +31,12 @@ int32_t player_move_or_random_step(uint32_t player, ContextPointer context) {
     constexpr int32_t kModeStand = 1, kModeStep = 2, kMoveFlag = 1;
     constexpr int32_t kActionCode = 7;
 
-    const GuestFrame frame(kFrameBytes);
-    const uint32_t angleSlot = frame[0];  // the classification writes the angle here
+    uint32_t angleSlot = 0;
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     const uint32_t team = MatchContext(context).team(load<int8_t>(player + kPlayerSide));
     uint32_t flags;
     if (load<uint32_t>(team + kTeamFixedAngle) == 1) {
-        store<uint32_t>(angleSlot, kHalfTurn);
+        angleSlot = kHalfTurn;
         flags = 1;
     } else {
         flags = static_cast<uint32_t>(call::player_classify_pose_flags(static_cast<int32_t>(load<int8_t>(player + kPlayerSide)), angleSlot));
@@ -49,8 +47,8 @@ int32_t player_move_or_random_step(uint32_t player, ContextPointer context) {
         if (1.0f > roll * kRollScale / kRollDivisor) {
             const float length = call::rand_float_abs() * 1.0f + kMinStep;
             const uint32_t event = load<uint32_t>(context.address + kCtxEvent);
-            if (0.0f > load<float>(event + kEventZ)) store<uint32_t>(angleSlot, load<uint32_t>(angleSlot) + kHalfTurn);
-            const math::SineCosine direction = math::fsca_sin_cos(load<uint32_t>(angleSlot) & 0xFFFF);
+            if (0.0f > load<float>(event + kEventZ)) angleSlot = angleSlot + kHalfTurn;
+            const math::SineCosine direction = math::fsca_sin_cos(angleSlot & 0xFFFF);
             const float offsetX = direction.sin * length;
             const float offsetZ = direction.cos * length;
             call::player_move_to(ai, kModeStep, load<uint32_t>(ai + kAiMoveValue), kMoveFlag,

@@ -86,16 +86,13 @@ uint32_t draw_name_tag(uint32_t code, uint32_t sideArgument, ContextPointer cont
     constexpr uint32_t kSpriteScaleX = 16, kSpriteScaleY = 20;
     constexpr uint32_t kDefaultIndex = 13;
     constexpr uint32_t kTagFrame = 21200;
-    GuestFrame frame(56);  // three saved registers, pr and 40 bytes of locals
     const uint32_t side = sideArgument & 0xFF;
     const bool second = side != 0;
-    const uint32_t frameA = frame[4], frameB = frame[8], frameC = frame[12], frameD = frame[16], frameE = frame[20];
-    const uint32_t xTitle = frame[24], xFirst = frame[28], xFourth = frame[32], xFifth = frame[36];
-    store<uint8_t>(xFirst, second ? 60 : 9);
+    const uint8_t xFirst = second ? 60 : 9;
     uint32_t xRow = second ? 59 : 8;
-    store<uint8_t>(xFourth, second ? 46 : 25);
-    store<uint8_t>(xFifth, second ? 47 : 26);
-    store<uint8_t>(xTitle, second ? 56 : 21);
+    const uint8_t xFourth = second ? 46 : 25;
+    const uint8_t xFifth = second ? 47 : 26;
+    const uint8_t xTitle = second ? 56 : 21;
 
     const int32_t character = load<int8_t>(load<uint32_t>(kNameEntryTable) + kTableCharacters + side);
     const uint32_t slot = load<uint32_t>(context.address + 0x0C) + 0x24 + 0x24 * side;
@@ -110,34 +107,34 @@ uint32_t draw_name_tag(uint32_t code, uint32_t sideArgument, ContextPointer cont
     }
     const uint8_t rowA = static_cast<uint8_t>(load<int8_t>(kPortraitOf + (first & 0xFF)));
     const uint8_t rowB = static_cast<uint8_t>(load<int8_t>(kPortraitOf + (other & 0xFF)));
-    store<uint32_t>(frame[0], kPortraits);
+    uint32_t keptPortraits = kPortraits;
     const uint32_t entryA = kPortraits + 10 * rowA;
-    store<int16_t>(frameB, load<int16_t>(entryA + 6));
-    store<int16_t>(frameE, load<int16_t>(entryA + 2));
-    store<int16_t>(frameD, load<int16_t>(entryA + 8));
-    const uint32_t entryB = load<uint32_t>(frame[0]) + 10 * rowB;
-    store<int16_t>(frameC, load<int16_t>(entryB + 4));
-    store<int16_t>(frameA, load<int16_t>(entryB));
+    const int16_t frameB = load<int16_t>(entryA + 6);
+    const int16_t frameE = load<int16_t>(entryA + 2);
+    const int16_t frameD = load<int16_t>(entryA + 8);
+    const uint32_t entryB = keptPortraits + 10 * rowB;
+    const int16_t frameC = load<int16_t>(entryB + 4);
+    const int16_t frameA = load<int16_t>(entryB);
     if (rowA == 1 || rowA == 3 || rowA == 5 || rowA == 8 || rowA == 10 || rowA == 12) xRow = second ? 55 : 4;
 
     call::hud_hide_second_side_markers(sideArgument);
     const auto alloc = [](uint32_t x, uint32_t y, int32_t spriteFrame) {
         return call::sprite_layer_alloc(0u, x, y, spriteFrame);
     };
-    const uint32_t portrait = alloc(load<uint8_t>(xFirst), 45, load<int16_t>(frameB));
+    const uint32_t portrait = alloc(xFirst, 45, frameB);
     if (portrait != 0) {
         store<float>(portrait + kSpriteScaleX, load<float>(portrait + kSpriteScaleX) * kStretch / kStretchDivisor);
         store<float>(portrait + kSpriteScaleY, load<float>(portrait + kSpriteScaleY) * kStretch / kStretchDivisor);
     }
-    store<uint32_t>(frame[0], xRow & 0xFF);
-    alloc(xRow & 0xFF, 42, load<int16_t>(frameE));
-    alloc(load<uint32_t>(frame[0]) + load<uint8_t>(kPortraitWidthLayout + 4), 42, load<int16_t>(frameD));
+    keptPortraits = xRow & 0xFF;
+    alloc(xRow & 0xFF, 42, frameE);
+    alloc(keptPortraits + load<uint8_t>(kPortraitWidthLayout + 4), 42, frameD);
     const int8_t state = load<int8_t>(load<uint32_t>(context.address + 0x0C) + 0x24 + 0x24 * side + kSlotState);
     if (state != kStateEntering) return static_cast<uint32_t>(static_cast<int32_t>(state));
     call::hud_hide_side_markers(sideArgument);
-    alloc(load<uint8_t>(xFourth), 47, load<int16_t>(frameC));
-    alloc(load<uint8_t>(xFifth), 42, load<int16_t>(frameA));
-    return alloc(load<uint8_t>(xTitle), 49, kTagFrame);
+    alloc(xFourth, 47, frameC);
+    alloc(xFifth, 42, frameA);
+    return alloc(xTitle, 49, kTagFrame);
 }
 
 // hud_name_entry_setup @0C1077B8: sets up the name-entry screen for `table`. Each side's character starts as its slot
@@ -149,8 +146,6 @@ uint32_t draw_name_tag(uint32_t code, uint32_t sideArgument, ContextPointer cont
 void name_entry_setup(uint32_t table, ContextPointer context) {
     constexpr int32_t kBannerRight = 79;
     constexpr int16_t kStateWord8Quiet = 5;
-    GuestFrame frame(44);  // six saved registers, pr and 16 bytes of locals
-    const uint32_t row = frame[0], column = frame[4], cellX = frame[8], cellY = frame[12];
     const auto slot = [&](uint32_t side) { return load<uint32_t>(context.address + 0x0C) + 0x24 + 0x24 * side; };
     for (uint32_t side = 0; side < 2; ++side) {
         const uint32_t character = table + kTableCharacters + side;
@@ -173,13 +168,15 @@ void name_entry_setup(uint32_t table, ContextPointer context) {
     }
 
     for (uint32_t index = 0; index < kGridCells; ++index) {
+        uint8_t row = 0;
+        int8_t column = 0;
         call::text_char_grid_cell(index, row, column);
-        store<int8_t>(cellX, static_cast<int8_t>(18 * load<int8_t>(row) + 4));
-        store<int8_t>(cellY, static_cast<int8_t>(3 * load<int8_t>(column) + 12));
-        if (load<int8_t>(row) > 1) store<int8_t>(cellX, static_cast<int8_t>(load<int8_t>(cellX) + 1));
+        int8_t cellX = static_cast<int8_t>(18 * static_cast<int8_t>(row) + 4);
+        const int8_t cellY = static_cast<int8_t>(3 * column + 12);
+        if (static_cast<int8_t>(row) > 1) cellX = static_cast<int8_t>(cellX + 1);
         const int32_t spriteFrame = load<int16_t>(kGridFrames + 2 * index);
-        const uint32_t y = load<uint8_t>(cellY);
-        call::sprite_layer_alloc(5u, static_cast<uint32_t>(load<uint8_t>(cellX)), y, spriteFrame);
+        const uint32_t y = static_cast<uint8_t>(cellY);
+        call::sprite_layer_alloc(5u, static_cast<uint32_t>(static_cast<uint8_t>(cellX)), y, spriteFrame);
     }
 
     for (uint32_t side = 0; side < 2; ++side) {
@@ -421,20 +418,17 @@ void name_entry_auto_side(uint32_t table, ContextPointer context) {
 // limits the original keeps there; MACL is saved across the function, as in the original.
 int32_t grid_cursor_step(uint32_t table, uint32_t side, uint32_t sound, ContextPointer context) {
     SavedMacl macl;  // pushed on entry, popped on exit
-    GuestFrame frame(64);  // six saved registers, pr, macl and 32 bytes of locals
-    const uint32_t column = frame[0], row = frame[4];
-    const uint32_t wrapColumnLow = frame[8], wrapRowLow = frame[16], wrapRowHigh = frame[20];
-    const uint32_t wrapColumnHigh = frame[24], wrapColumnGap = frame[28];
-    store<uint32_t>(frame[12], sound);
-    store<int8_t>(wrapRowHigh, 0);
-    store<int8_t>(wrapRowLow, kLastRow);
-    store<int8_t>(wrapColumnHigh, 0);
-    store<int8_t>(wrapColumnGap, kGapColumn);
-    store<int8_t>(wrapColumnLow, kLastColumn);
+    const int8_t wrapRowHigh = 0;
+    const int8_t wrapRowLow = kLastRow;
+    const int8_t wrapColumnHigh = 0;
+    const int8_t wrapColumnGap = kGapColumn;
+    const int8_t wrapColumnLow = kLastColumn;
 
     const int32_t sideIndex = static_cast<int8_t>(side);
     const uint32_t list = load<uint32_t>(context.address + kSideLists + 4 * static_cast<uint32_t>(sideIndex));
     const int32_t current = load<int8_t>(table + kTableCharacters + static_cast<uint32_t>(sideIndex));
+    int8_t column = 0;
+    uint8_t row = 0;
     call::text_char_grid_cell(current, row, column);
 
     const auto pressed = [&](uint32_t mask) {
@@ -453,7 +447,7 @@ int32_t grid_cursor_step(uint32_t table, uint32_t side, uint32_t sound, ContextP
         columnStep = 1;
     }
     if (rowStep == 0 && columnStep == 0) return current;
-    if (load<uint32_t>(frame[12]) == 1) call::snd_play_se_command_2(kMoveSound);
+    if (sound == 1) call::snd_play_se_command_2(kMoveSound);
 
     if (columnStep == 0) {
         if (current == kCodeA) {
@@ -463,31 +457,31 @@ int32_t grid_cursor_step(uint32_t table, uint32_t side, uint32_t sound, ContextP
         if (current == kCodeB) return load<uint32_t>(table + kTableEnableA) == 1 ? kCodeA : kCodeB;
     }
 
-    store<int8_t>(row, static_cast<int8_t>(load<int8_t>(row) + rowStep));
-    store<int8_t>(column, static_cast<int8_t>(load<int8_t>(column) + columnStep));
-    if (const int8_t r = load<int8_t>(row); r < 0) {
-        store<int8_t>(row, load<int8_t>(wrapRowLow));
+    row = static_cast<uint8_t>( static_cast<int8_t>(static_cast<int8_t>(row) + rowStep));
+    column = static_cast<int8_t>(column + columnStep);
+    if (const int8_t r = static_cast<int8_t>(row); r < 0) {
+        row = static_cast<uint8_t>( wrapRowLow);
     } else if (r > kLastRow) {
-        store<int8_t>(row, load<int8_t>(wrapRowHigh));
+        row = static_cast<uint8_t>( wrapRowHigh);
     }
-    if (const int8_t c = load<int8_t>(column); c < kGapColumn) {
-        store<int8_t>(column, load<int8_t>(wrapColumnLow));
+    if (const int8_t c = column; c < kGapColumn) {
+        column = wrapColumnLow;
     } else if (c > kLastColumn) {
-        store<int8_t>(column, load<int8_t>(wrapColumnGap));
+        column = wrapColumnGap;
     }
 
-    if (load<int8_t>(column) == kGapColumn) {
-        if (load<uint32_t>(table + kTableEnableA) != 0 && load<int8_t>(row) == 1) return kCodeA;
-        if (load<int8_t>(row) == 0 &&
+    if (column == kGapColumn) {
+        if (load<uint32_t>(table + kTableEnableA) != 0 && static_cast<int8_t>(row) == 1) return kCodeA;
+        if (static_cast<int8_t>(row) == 0 &&
             (load<uint32_t>(table + kTableEnableC) != 0 || load<uint32_t>(table + kTableEnableB) != 0)) {
             return kCodeB;
         }
         // The gap cell is not available here: step once more in the same direction.
-        store<int8_t>(column, static_cast<int8_t>(load<int8_t>(column) + columnStep));
+        column = static_cast<int8_t>(column + columnStep);
     }
-    if (load<int8_t>(column) < 0) store<int8_t>(column, load<int8_t>(wrapColumnLow));
-    if (load<int8_t>(column) > kLastColumn) store<int8_t>(column, load<int8_t>(wrapColumnHigh));
-    const int32_t cell = load<int8_t>(row) * static_cast<int32_t>(kGridColumns) + load<int8_t>(column);
+    if (column < 0) column = wrapColumnLow;
+    if (column > kLastColumn) column = wrapColumnHigh;
+    const int32_t cell = static_cast<int8_t>(row) * static_cast<int32_t>(kGridColumns) + column;
     return load<int32_t>(kCharacterGrid + 4 * static_cast<uint32_t>(cell));
 }
 

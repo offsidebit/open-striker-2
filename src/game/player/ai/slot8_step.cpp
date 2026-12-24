@@ -201,7 +201,7 @@ void pick_aim(uint32_t record, uint32_t player, uint32_t team, ContextPointer co
     if ((flags & kClassifyFar) != 0) {
         const float opponentDistance =
             call::team_nearest_outfield_in_half(signed_index(load<int8_t>(player + kPlayerOtherSide)),
-                             frame[kLocalOtherNearest], load<float>(mate + kPlayerX), load<float>(mate + kPlayerZ));
+                             guest_ref<int32_t>(frame[kLocalOtherNearest]), load<float>(mate + kPlayerX), load<float>(mate + kPlayerZ));
         if (opponentDistance > kMateClearance) {
             const float dz = load<float>(mate + kPlayerZ) - load<float>(player + kPlayerZ);
             const float dx = load<float>(mate + kPlayerX) - load<float>(player + kPlayerX);
@@ -294,7 +294,7 @@ void step_aimed(uint32_t record, uint32_t player, uint32_t ai, uint32_t team, ui
     else
         follow_pad(record, player, action, context);
 
-    call::math_polar_offset16(load<uint32_t>(record + kRecordAimHeading), frame[kLocalAimX], frame[kLocalAimZ],
+    call::math_polar_offset16(load<uint32_t>(record + kRecordAimHeading), guest_ref<float>(frame[kLocalAimX]), guest_ref<float>(frame[kLocalAimZ]),
               load<float>(player + kPlayerX), load<float>(player + kPlayerZ), kAimRadius);
     call::ai_steer_to_point(record, kTargetMode, load<uint32_t>(record + kRecordAimHeading),
               load<float>(frame[kLocalAimX]), load<float>(frame[kLocalAimZ]));
@@ -304,7 +304,7 @@ void step_aimed(uint32_t record, uint32_t player, uint32_t ai, uint32_t team, ui
         const int8_t code = load<int8_t>(side_options(context, player) + kSideTeamCode);
         store<uint8_t>(record + kRecordResult, team_code_marked(code, player) ? 1 : 0);
     } else {
-        const float distance = call::team_nearest_outfield_in_half(side_of(player), frame[kLocalOwnNearest],
+        const float distance = call::team_nearest_outfield_in_half(side_of(player), guest_ref<int32_t>(frame[kLocalOwnNearest]),
                                                 load<float>(frame[kLocalAimX]), load<float>(frame[kLocalAimZ]));
         store<uint8_t>(record + kRecordResult, kAimRadius > distance ? 3 : 2);
     }

@@ -137,7 +137,7 @@ void push_apart_part_midpoints(uint32_t pairs, ContextPointer /*context*/) {
     constexpr uint32_t kAx = 0, kAy = 60, kAz = 4;
     constexpr uint32_t kBx = 8, kBy = 56, kBz = 12;
     const auto midpoint = [&](uint32_t player, int32_t part, uint32_t x, uint32_t y, uint32_t z) {
-        return call::ai_pair_midpoint3(player, static_cast<uint32_t>(part), frame[x], frame[y], frame[z]) != 0;
+        return call::ai_pair_midpoint3(player, static_cast<uint32_t>(part), guest_ref<float>(frame[x]), guest_ref<float>(frame[y]), guest_ref<float>(frame[z])) != 0;
     };
 
     const uint32_t slotA = load<uint32_t>(pairs + kPairExcludedA);

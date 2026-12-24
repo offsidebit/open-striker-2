@@ -26,18 +26,18 @@ uint32_t post_heading(ContextPointer /*context*/, uint32_t player, uint32_t team
 // player_heading_within_goal_posts @0C0F85BC: 1 when `heading` lies between the headings from the player to the
 // second and the first post of its team's goal. Otherwise 0, with *out set (16 bits) to the second post's heading
 // minus `margin` when below it, or to the first post's heading plus `margin` when above it.
-uint32_t heading_within_goal_posts(uint32_t player, uint32_t heading, uint32_t out, uint32_t margin,
+uint32_t heading_within_goal_posts(uint32_t player, uint32_t heading, uint32_t& out, uint32_t margin,
                                    ContextPointer context) {
     const uint32_t team = load<uint32_t>(context.address + kContextTeams + 4 * load<int8_t>(player + kPlayerTeam));
     const uint32_t firstPost = post_heading(context, player, team, kTeamFirstPost);
     const uint32_t secondPost = post_heading(context, player, team, kTeamSecondPost);
     const uint32_t wanted = static_cast<uint16_t>(heading);
     if (static_cast<int32_t>(wanted) < static_cast<int32_t>(secondPost)) {
-        store<uint32_t>(out, static_cast<uint16_t>(secondPost - margin));
+        out = static_cast<uint16_t>(secondPost - margin);
         return 0;
     }
     if (static_cast<int32_t>(wanted) > static_cast<int32_t>(firstPost)) {
-        store<uint32_t>(out, static_cast<uint16_t>(margin + firstPost));
+        out = static_cast<uint16_t>(margin + firstPost);
         return 0;
     }
     return 1;

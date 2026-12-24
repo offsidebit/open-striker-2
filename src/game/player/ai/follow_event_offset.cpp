@@ -28,10 +28,6 @@ constexpr float kOffsetDistance = 0x1.333332p-1f;     // 0.6
 constexpr float kMatchSquared = 0x1.9eb85p-1f;        // 0.81
 constexpr float kAcceptSquared = 4.0f;
 
-constexpr uint32_t kFrameBytes = 36 + 24;             // saved registers plus six floats
-constexpr uint32_t kEventX = 0, kEventZ = 4;          // the event point being tested
-constexpr uint32_t kShiftedX = 8, kShiftedZ = 12;     // the player's point shifted along the heading
-constexpr uint32_t kFinalX = 16, kFinalZ = 20;        // the event point of the chosen index
 
 // Squared distance of two points, summed as the original's dot product (the first point minus the second).
 float distance_squared(float ax, float az, float bx, float bz) { return planar_length_squared(ax - bx, az - bz); }
@@ -39,38 +35,40 @@ float distance_squared(float ax, float az, float bx, float bz) { return planar_l
 }  // namespace
 
 int32_t follow_event_offset_try(uint32_t step, ContextPointer context) {
-    GuestFrame frame(kFrameBytes);
     const uint32_t track = load<uint32_t>(context.address + kContextTrack);
     const int32_t end = static_cast<int32_t>(load<uint32_t>(track + kTrackEnd));
     int32_t index = static_cast<int32_t>(load<uint32_t>(track + kTrackCounter)) + kLookAhead;
     if (index > end) index = end;
     const uint32_t player = load<uint32_t>(step + kStepPlayer);
 
+    float finalX = 0.0f, finalZ = 0.0f;
     if (load<uint32_t>(load<uint32_t>(context.address + kContextTrack) + kTrackReady) == 0) {
         index = 0;
     } else {
+        float eventX = 0.0f, eventZ = 0.0f;
         call::match_event_get_xz(load<uint32_t>(context.address + kContextTrack), static_cast<uint32_t>(index),
-                        frame[kEventX], frame[kEventZ]);
-        call::math_offset_point_by_angle(step, frame[kShiftedX], frame[kShiftedZ], load<float>(player + kPlayerX),
+                        eventX, eventZ);
+        float shiftedX = 0.0f, shiftedZ = 0.0f;
+        call::math_offset_point_by_angle(step, shiftedX, shiftedZ, load<float>(player + kPlayerX),
                         load<float>(player + kPlayerZ), kOffsetDistance);
-        float current = distance_squared(load<float>(frame[kShiftedX]), load<float>(frame[kShiftedZ]),
-                                         load<float>(frame[kEventX]), load<float>(frame[kEventZ]));
+        float current = distance_squared(shiftedX, shiftedZ,
+                                         eventX, eventZ);
         float previous = current;
         // The first pass looks at the starting index again before it moves on.
         while (current > kMatchSquared && !(current > previous) && index < end) {
             const int32_t looked = index++;
             previous = current;
             call::match_event_get_xz(load<uint32_t>(context.address + kContextTrack), static_cast<uint32_t>(looked),
-                            frame[kEventX], frame[kEventZ]);
-            current = distance_squared(load<float>(frame[kShiftedX]), load<float>(frame[kShiftedZ]),
-                                       load<float>(frame[kEventX]), load<float>(frame[kEventZ]));
+                            eventX, eventZ);
+            current = distance_squared(shiftedX, shiftedZ,
+                                       eventX, eventZ);
         }
     }
 
     call::match_event_get_xz(load<uint32_t>(context.address + kContextTrack), static_cast<uint32_t>(index),
-                    frame[kFinalX], frame[kFinalZ]);
+                    finalX, finalZ);
     const float distance = distance_squared(load<float>(player + kPlayerX), load<float>(player + kPlayerZ),
-                                            load<float>(frame[kFinalX]), load<float>(frame[kFinalZ]));
+                                            finalX, finalZ);
     if (!(kAcceptSquared > distance)) return 0;
     store<uint32_t>(step + kStepFollowIndex, static_cast<uint32_t>(index));
     call::ai_follow_refresh_target(step);

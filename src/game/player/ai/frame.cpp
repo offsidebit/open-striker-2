@@ -80,7 +80,7 @@ void player_ai_pick_target_point(uint32_t player, ContextPointer context) {
                ((load<uint32_t>(player + kPlayerFlags) >> kTrackBit) & 1) == 1 &&
                load<int8_t>(ai + kAiTrackGate) == 0) {
         store<uint32_t>(pointWord, kTrackEntry);
-        call::match_track_pos(ctx.world(), kTrackEntry, pointX, pointZ);
+        call::match_track_pos(ctx.world(), kTrackEntry, guest_ref<float>(pointX), guest_ref<float>(pointZ));
         mode = kModeFixed;
     } else {
         mode = call::ai_choose_target_point(player, pointX, pointZ, pointWord);
@@ -201,7 +201,7 @@ void player_ai_check_pair_metrics(uint32_t ai, ContextPointer context) {
             const uint32_t record = load<uint32_t>(context.address + kContextRecord);
             const uint32_t aiMask = load<uint32_t>(record + kRecordMasks + 4 * load<uint32_t>(ai + kAiIndex));
             if ((load<uint32_t>(kPairMasks + load<uint32_t>(pairOffsetSlot)) & aiMask) == 0) continue;
-            call::player_pair_metric(player, pair, valueSlot);
+            call::player_pair_metric(player, pair, guest_ref<float>(valueSlot));
             const uint32_t recordAgain = load<uint32_t>(context.address + kContextRecord);
             const float reference = load<float>(recordAgain + kRecordReference + 4 * load<uint32_t>(ai + kAiIndex));
             const float offBy = std::fabs(reference - load<float>(valueSlot));

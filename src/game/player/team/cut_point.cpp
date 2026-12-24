@@ -36,13 +36,10 @@ constexpr uint32_t kWorldLimitX = 14692, kWorldLimitZ = 14696;           // floa
 // segment from the world point (+14692, +14696) to (+744, lane width * 2.785) and, when they meet, stores the
 // nearest team member to that point (excluding the active slot) and the point itself into `out` (word, float, float).
 void team_cut_point(uint32_t out, uint32_t side, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 40;  // r12, r13, fr15, pr and 24 bytes of locals
-    constexpr uint32_t kLocalX = 0, kLocalZ = 4, kLocalSide = 12;
-    const GuestFrame frame(kFrameBytes);
     const MatchContext ctx(context);
 
-    store<uint8_t>(frame[kLocalSide], static_cast<uint8_t>(side));
-    const uint8_t sideIndex = load<uint8_t>(frame[kLocalSide]);
+    const uint8_t sideKept = static_cast<uint8_t>(side);
+    const uint8_t sideIndex = sideKept;
     const uint32_t team = ctx.team(sideIndex);
     if (load<int8_t>(team + kLevel) != 3) return;
     const int32_t otherSide = load<int8_t>(team + kOtherSide);
@@ -80,16 +77,17 @@ void team_cut_point(uint32_t out, uint32_t side, ContextPointer context) {
     const float aimX = load<float>(team + kAimX);
     const float lane =
         load<float>(team + kLaneWidths + 4 * static_cast<uint32_t>(flag)) * float_from_bits(0x40323D70);  // 2.7849998
-    const int32_t meets = call::math_segment_intersection(frame[kLocalX], frame[kLocalZ], x, 34.0f, x, -34.0f,
+    float xKept = 0.0f, z = 0.0f;
+    const int32_t meets = call::math_segment_intersection(xKept, z, x, 34.0f, x, -34.0f,
                                              load<float>(world + kWorldLimitX), limitZ, aimX, lane);
     if (meets == 0) return;
 
-    const uint32_t nearest = static_cast<uint32_t>(call::team_find_nearest_excl1(static_cast<uint32_t>(load<uint8_t>(frame[kLocalSide])),
-                                                 load<uint32_t>(team + kActiveSlot), 1, load<float>(frame[kLocalX]),
-                                                 load<float>(frame[kLocalZ])));
+    const uint32_t nearest = static_cast<uint32_t>(call::team_find_nearest_excl1(static_cast<uint32_t>(sideKept),
+                                                 load<uint32_t>(team + kActiveSlot), 1, xKept,
+                                                 z));
     store<uint32_t>(out, nearest);
-    store<float>(out + 4, load<float>(frame[kLocalX]));
-    store<float>(out + 8, load<float>(frame[kLocalZ]));
+    store<float>(out + 4, xKept);
+    store<float>(out + 8, z);
 }
 
 }  // namespace vs2::game::player

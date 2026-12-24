@@ -15,8 +15,6 @@ namespace vs2::game::player {
 namespace {
 
 // Saved r8..r13, fr13..fr15, pr and MACL, plus 36 bytes of locals.
-constexpr uint32_t kFrameBytes = 6 * 4 + 3 * 4 + 4 + 4 + 36;
-constexpr uint32_t kMirrorOut = 20;   // ball_contact_anim_for_point's mirror word
 
 // The match context (r14).
 constexpr uint32_t kCtxObjects = 56;   // word: the animation objects, indexed by animation id
@@ -84,7 +82,6 @@ void advance_unscaled(uint32_t reference, uint32_t player, uint32_t anim, uint32
 void entry_target_delegate(uint32_t record, float rating, ContextPointer context) {
     // The original saves MACL around its entry multiply and the step product.
     const SavedMacl savedMacl;
-    const GuestFrame frame(kFrameBytes);
     const uint32_t entry =
         record + kRecordEntries + multiply_u16(kEntrySize, load<uint8_t>(record + kRecordEntryIndex));
     const uint32_t player = load<uint32_t>(context.address + kCtxPlayers + 4 * load<int8_t>(entry + kEntryPlayer));
@@ -170,9 +167,10 @@ void entry_target_delegate(uint32_t record, float rating, ContextPointer context
         anim = nextAnim;
         mirror = nextMirror;
     } else {
-        anim = call::ball_contact_anim_for_point(player, frame[kMirrorOut], load<float>(reference + kPlayerX),
+        uint32_t mirrorOut = 0;
+        anim = call::ball_contact_anim_for_point(player, mirrorOut, load<float>(reference + kPlayerX),
                                    load<float>(reference + kPlayerZ));
-        mirror = static_cast<uint8_t>(currentMirror ^ load<uint32_t>(frame[kMirrorOut]));
+        mirror = static_cast<uint8_t>(currentMirror ^ mirrorOut);
     }
     const uint32_t flags = mirror == 1 ? (load<uint32_t>(player + kPlayerFlags) | kMirrorBit)
                                        : (load<uint32_t>(player + kPlayerFlags) & ~kMirrorBit);

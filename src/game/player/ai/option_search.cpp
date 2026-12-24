@@ -198,7 +198,7 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
     const auto frames = [&](float value,
                             float step) { return static_cast<uint32_t>(call::ratio_round_up(value, step)); };
     const auto sample_track = [&](uint32_t time, uint32_t x, uint32_t y, uint32_t z) {
-        call::match_track_sample_at(load<uint32_t>(ctx + kContextWorld), time, x, y, z);
+        call::match_track_sample_at(load<uint32_t>(ctx + kContextWorld), time, guest_ref<float>(x), guest_ref<float>(y), guest_ref<float>(z));
     };
     const auto passes_gate = [&](uint32_t object, uint32_t passTime) {
         return static_cast<uint32_t>(call::ai_option_gate(slot, player, object, action_side(),

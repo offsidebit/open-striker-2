@@ -48,8 +48,32 @@ struct PrintfWords {
     uint32_t values[6] = {};
 };
 
+// A value in guest memory as an argument for a `T&` parameter of a GameFunction: the function works on a copy, which
+// goes back to memory when it returns, if it changed. Written `guest_ref<float>(address)`.
+template <typename T>
+class guest_ref {
+public:
+    explicit guest_ref(uint32_t address) : address_(address), before_(load<T>(address)), value_(before_) {}
+    ~guest_ref() { write_back(); }
+    void write_back() {
+        if (std::memcmp(&value_, &before_, sizeof(T)) == 0) return;
+        store<T>(address_, value_);
+        before_ = value_;
+    }
+    guest_ref(const guest_ref&) = delete;
+    guest_ref& operator=(const guest_ref&) = delete;
+    operator T&() { return value_; }
+    uint32_t address() const { return address_; }
+
+private:
+    uint32_t address_;
+    T before_, value_;
+};
+
 namespace abi {
 
+// A parameter `T&` is the address of a value in the original: an integer argument.
+//
 // SH-4 calling convention (Renesas / GCC): integer and pointer arguments in
 // r4..r7, single-precision float arguments in fr4..fr11, an integer result in
 // r0, a float result in fr0. Callee-saved: r8..r15, pr, fr12..fr15.
@@ -98,10 +122,14 @@ template <typename... A>
 constexpr uint32_t kStackBytes = 4 * static_cast<uint32_t>(stack_slot<sizeof...(A), A...>());
 
 template <typename T, size_t I, typename... A>
-T argument(const Sh4Ctx* c) {
+auto argument(const Sh4Ctx* c) {
     constexpr size_t slot = register_slot<I, A...>();
     if constexpr (std::is_same_v<T, ContextPointer>) {
         return ContextPointer{c->r[14]};
+    } else if constexpr (std::is_reference_v<T>) {
+        constexpr uint32_t offset = 4 * static_cast<uint32_t>(stack_slot<I, A...>());
+        return guest_ref<std::remove_reference_t<T>>(on_stack<I, A...>() ? load<uint32_t>(c->r[15] + offset)
+                                                                         : c->r[4 + slot]);
     } else if constexpr (on_stack<I, A...>()) {
         constexpr uint32_t offset = 4 * static_cast<uint32_t>(stack_slot<I, A...>());
         if constexpr (std::is_class_v<T>) {
@@ -168,6 +196,28 @@ void set_arguments([[maybe_unused]] Sh4Ctx* c, std::index_sequence<I...>, A... a
     c->r[15] -= kStackBytes<A...>;
     (set_argument<I, A...>(c, args), ...);
 }
+
+// A copy of a C++ variable on the game's stack while a function that takes its address runs.
+template <typename T>
+class OnStack {
+public:
+    explicit OnStack(T& value) : value_(value), savedSp_(g_cpu.r[15]) {
+        g_cpu.r[15] = (savedSp_ - sizeof(T)) & ~3u;
+        address_ = g_cpu.r[15];
+        store<T>(address_, value);
+    }
+    ~OnStack() {
+        value_ = load<T>(address_);
+        g_cpu.r[15] = savedSp_;
+    }
+    OnStack(const OnStack&) = delete;
+    OnStack& operator=(const OnStack&) = delete;
+    uint32_t address() const { return address_; }
+
+private:
+    T& value_;
+    uint32_t savedSp_, address_;
+};
 
 }  // namespace abi
 
@@ -480,18 +530,20 @@ struct GameFunction<Address, Fn> {
     static constexpr uint32_t address = Address;
 
     template <typename... A>
-    R operator()(A... args) const {
+    R operator()(A&&... args) const {
         static_assert(matches<A...>(), "arguments of another number or kind (integer / float) than the parameters");
-        if (__builtin_expect(!runs_directly(), 0)) return call_game<R>(Address, args...);
-        return direct(std::index_sequence_for<P...>{}, std::tuple<A...>(args...));
+        if (__builtin_expect(!runs_directly(), 0))
+            return through_address(std::index_sequence_for<A...>{}, static_cast<A&&>(args)...);
+        return direct(std::index_sequence_for<P...>{}, std::tuple<A&&...>(static_cast<A&&>(args)...));
     }
 
     // As the last thing a function does: the callee returns to the caller's caller (see tail_call_game).
     template <typename... A>
-    R tail(A... args) const {
+    R tail(A&&... args) const {
         static_assert(matches<A...>(), "arguments of another number or kind (integer / float) than the parameters");
-        if (__builtin_expect(!runs_directly(), 0)) return tail_call_game<R>(Address, args...);
-        return direct(std::index_sequence_for<P...>{}, std::tuple<A...>(args...));
+        if (__builtin_expect(!runs_directly(), 0))
+            return tail_through_address(std::index_sequence_for<A...>{}, static_cast<A&&>(args)...);
+        return direct(std::index_sequence_for<P...>{}, std::tuple<A&&...>(static_cast<A&&>(args)...));
     }
 
 private:
@@ -512,6 +564,7 @@ private:
     static R direct(std::index_sequence<W...>, const std::tuple<A...>& given) {
 #ifdef VS2_POISON_REGISTERS
         const Poison before;
+        const WrittenBack<A...> writtenBack{given};
         if constexpr (std::is_void_v<R>) {
             Fn(parameter<W>(given)...);
             const Poison after;
@@ -521,35 +574,98 @@ private:
             return value;
         }
 #else
+        const WrittenBack<A...> writtenBack{given};
         return Fn(parameter<W>(given)...);
 #endif
     }
+    // Ends the call for its guest_ref arguments: the rest of the caller's expression may read that memory.
+    template <typename... A>
+    struct WrittenBack {
+        const std::tuple<A...>& given;
+        ~WrittenBack() {
+            std::apply([](auto&... argument) { (write_back(argument), ...); }, given);
+        }
+        template <typename T>
+        static void write_back(T&) {}
+        template <typename T>
+        static void write_back(guest_ref<T>& argument) {
+            argument.write_back();
+        }
+    };
     template <size_t W, typename... A>
-    static auto parameter(const std::tuple<A...>& given) {
+    static std::tuple_element_t<W, std::tuple<P...>> parameter(const std::tuple<A...>& given) {
         using T = std::tuple_element_t<W, std::tuple<P...>>;
         if constexpr (std::is_same_v<T, ContextPointer>) {
             return ContextPointer{g_cpu.r[14]};
         } else {
-            constexpr bool context[] = {std::is_same_v<P, ContextPointer>..., false};
-            constexpr size_t index = [](const bool* skip) {
-                size_t n = 0;
-                for (size_t k = 0; k < W; ++k) n += !skip[k];
-                return n;
-            }(context);
+            constexpr size_t index = [] {
+                size_t g = 0;
+                while (parameter_index(g) != W) ++g;
+                return g;
+            }();
             return static_cast<T>(std::get<index>(given));
         }
     }
+
+    // The parameter that argument `g` is for: the context takes no argument.
+    static constexpr size_t parameter_index(size_t g) {
+        constexpr bool context[] = {std::is_same_v<P, ContextPointer>..., false};
+        for (size_t w = 0; w < sizeof...(P); ++w)
+            if (!context[w] && g-- == 0) return w;
+        return sizeof...(P);
+    }
+    template <size_t G>
+    using ParameterFor = std::tuple_element_t<parameter_index(G), std::tuple<P...>>;
+
+    // Argument G for a call through the address: a `T&` parameter gets the address of a copy on the game's stack.
+    template <size_t G, typename A>
+    static decltype(auto) lend(A& argument) {
+        using T = ParameterFor<G>;
+        if constexpr (!std::is_reference_v<T>)
+            return A(argument);
+        else if constexpr (std::is_same_v<A, std::remove_reference_t<T>>)
+            return abi::OnStack<A>(argument);
+        else
+            return argument.address();   // a guest_ref
+    }
+    template <typename T>
+    static T value_of(const T& argument) {
+        return argument;
+    }
+    template <typename T>
+    static uint32_t value_of(const abi::OnStack<T>& argument) {
+        return argument.address();
+    }
+    template <size_t... G, typename... A>
+    static R through_address(std::index_sequence<G...>, A&&... args) {
+        return call_game<R>(Address, value_of(lend<G>(args))...);
+    }
+    template <size_t... G, typename... A>
+    static R tail_through_address(std::index_sequence<G...>, A&&... args) {
+        return tail_call_game<R>(Address, value_of(lend<G>(args))...);
+    }
+
+    template <size_t G, typename A>
+    static constexpr bool fits() {
+        using T = ParameterFor<G>;
+        using Given = std::remove_cv_t<std::remove_reference_t<A>>;
+        if constexpr (std::is_reference_v<T>) {
+            using Value = std::remove_reference_t<T>;
+            return std::is_same_v<A, Value&> || std::is_same_v<Given, guest_ref<Value>>;
+        } else {
+            return abi::kArgClass<Given> == abi::kArgClass<T>;
+        }
+    }
+    template <typename... A, size_t... G>
+    static constexpr bool all_fit(std::index_sequence<G...>) {
+        return (fits<G, A>() && ... && true);
+    }
     template <typename... A>
     static constexpr bool matches() {
-        constexpr int given[] = {abi::kArgClass<A>..., -1};
-        constexpr int wanted[] = {abi::kArgClass<P>..., -1};
-        size_t g = 0;
-        for (size_t w = 0; w < sizeof...(P); ++w) {
-            if (wanted[w] == 2) continue;   // the context
-            if (g == sizeof...(A) || given[g] != wanted[w]) return false;
-            ++g;
-        }
-        return g == sizeof...(A);
+        if constexpr (sizeof...(A) != sizeof...(P) - (std::is_same_v<P, ContextPointer> + ... + 0))
+            return false;
+        else
+            return all_fit<A...>(std::index_sequence_for<A...>{});
     }
 };
 

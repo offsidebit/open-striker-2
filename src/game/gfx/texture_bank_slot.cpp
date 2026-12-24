@@ -81,7 +81,7 @@ uint32_t bank_slot_alloc(uint32_t descriptor) {
         const uint32_t size = load<uint32_t>(frame[20]);
         uint32_t rebuilt;
         if ((load<uint32_t>(kGfxFlags) & kGfxFlagCheckFree) != 0) {
-            call::kmiFBgetfreememEx(frame[0], frame[4]);
+            call::kmiFBgetfreememEx(guest_ref<int32_t>(frame[0]), guest_ref<int32_t>(frame[4]));
             const uint32_t short_of_memory = load<int32_t>(frame[0]) < load<int32_t>(frame[4]) ? 1 : 0;
             rebuilt = static_cast<uint32_t>(call::tex_bank_list_rebuild(short_of_memory, size, bank));
         } else {

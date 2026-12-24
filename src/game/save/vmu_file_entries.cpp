@@ -46,9 +46,9 @@ bool drive_usable(uint32_t drive, const DriveRecord& record) {
 }
 
 // The drive record of `drive`; its offset is kept in the frame word `offsetWord` as the originals do.
-DriveRecord drive_record(uint32_t drive, uint32_t offsetWord) {
+DriveRecord drive_record(uint32_t drive, int32_t& offsetWord) {
     const int32_t offset = static_cast<int16_t>(multiply_s16(kDriveRecordBytes, drive));
-    store<int32_t>(offsetWord, offset);
+    offsetWord = offset;
     return DriveRecord(kDriveRecords + static_cast<uint32_t>(offset));
 }
 
@@ -59,15 +59,14 @@ DriveRecord drive_record(uint32_t drive, uint32_t offsetWord) {
 // is not usable, -245 when the name is refused, or the first error.
 int32_t vmu_delete_file_checked(uint32_t drive, uint32_t name) {
     {
-        GuestFrame frame(20);  // two saved registers, pr, the name and the record offset
-        store<uint32_t>(frame[0], name);
-        const DriveRecord record = drive_record(drive, frame[4]);
+        int32_t offsetWord = 0;
+        const DriveRecord record = drive_record(drive, offsetWord);
         record.set_steps_done(1);
         record.set_steps_total(kind_steps(record, 24));
         if (!drive_usable(drive, record)) return kErrorNoDrive;
         if (call::vmu_slot_check_ready_thunk(drive) < 0) return kErrorDriveNotReady;
         if (call::vmu_noop_zero() < 0) return kErrorNameRefused;
-        int32_t status = call::vmu_delete_file(drive, load<uint32_t>(frame[0]));
+        int32_t status = call::vmu_delete_file(drive, name);
         if (status < 0) return status;
         status = call::vmu_write_dir_blocks(drive);
         if (status < 0) return status;
@@ -80,15 +79,14 @@ int32_t vmu_delete_file_checked(uint32_t drive, uint32_t name) {
 // the directory and the FAT are written. Returns 0, -246 when some file could not be deleted, -255/-253 when the
 // drive is not usable, or the error of those writes.
 int32_t vmu_delete_file_range(uint32_t drive, uint32_t names, int32_t count) {
-    GuestFrame frame(40);  // seven saved registers, pr, the name list and the record offset
-    store<uint32_t>(frame[0], names);
-    const DriveRecord record = drive_record(drive, frame[4]);
+    int32_t offsetWord = 0;
+    const DriveRecord record = drive_record(drive, offsetWord);
     record.set_steps_done(1);
     record.set_steps_total(kind_steps(record, 64));
     if (!drive_usable(drive, record)) return kErrorNoDrive;
     if (call::vmu_slot_check_ready_thunk(drive) < 0) return kErrorDriveNotReady;
 
-    uint32_t name = load<uint32_t>(frame[0]);
+    uint32_t name = names;
     for (int32_t i = 0; i < count;) {
         if (call::vmu_noop_zero() < 0) return kErrorSomeNotDeleted;
         ++i;
@@ -96,7 +94,7 @@ int32_t vmu_delete_file_range(uint32_t drive, uint32_t names, int32_t count) {
         if (i < count) loop_back_edge(0x0C034ED2);
     }
     bool failed = false;
-    name = load<uint32_t>(frame[0]);
+    name = names;
     for (int32_t i = 0; i < count;) {
         if (call::vmu_delete_file(drive, load<uint32_t>(name)) < 0) failed = true;
         ++i;
@@ -117,7 +115,7 @@ int32_t vmu_rename_file(uint32_t drive, uint32_t old_name, uint32_t new_name) {
     GuestFrame frame(68);  // two saved registers, pr, the names, the record offset and the parsed entry
     store<uint32_t>(frame[4], old_name);
     store<uint32_t>(frame[0], new_name);
-    const DriveRecord record = drive_record(drive, frame[8]);
+    const DriveRecord record = drive_record(drive, guest_ref<int32_t>(frame[8]));
     record.set_steps_done(1);
     record.set_steps_total(kind_steps(record, 28));
     if (!drive_usable(drive, record)) return kErrorNoDrive;
@@ -146,7 +144,7 @@ int32_t vmu_set_file_attributes(uint32_t drive, uint32_t name, uint32_t header_o
     store<uint32_t>(frame[0], name);
     store<uint16_t>(frame[8], static_cast<uint16_t>(header_offset));
     store<uint8_t>(frame[4], static_cast<uint8_t>(copy_protect));
-    const DriveRecord record = drive_record(drive, frame[12]);
+    const DriveRecord record = drive_record(drive, guest_ref<int32_t>(frame[12]));
     record.set_steps_done(1);
     record.set_steps_total(kind_steps(record, 36));
     if (!drive_usable(drive, record)) return kErrorNoDrive;
@@ -172,7 +170,7 @@ int32_t vmu_get_file_info(uint32_t drive, uint32_t name, uint32_t info) {
     constexpr uint32_t kHeaderBlockUnit = 44;  // drive header word: bytes per block less one
     GuestFrame frame(68);  // two saved registers, pr, record, name, offset and the parsed entry
     store<uint32_t>(frame[4], name);
-    const DriveRecord record = drive_record(drive, frame[8]);
+    const DriveRecord record = drive_record(drive, guest_ref<int32_t>(frame[8]));
     store<uint32_t>(frame[0], record.address());
     if (!drive_usable(drive, record)) return kErrorNoDrive;
     if (call::vmu_slot_check_ready_thunk(drive) < 0) return kErrorDriveNotReady;

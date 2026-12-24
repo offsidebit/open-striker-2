@@ -92,7 +92,6 @@ void ball_check_state(uint32_t self, ContextPointer context) {
     constexpr uint8_t kCodeA = 48, kCodeB = 4, kCodeC = 11;
     constexpr int32_t kStageLimit = 10;
     constexpr float kWideZ = 0x1.233332p+3f;  // 9.1 (0x41119999)
-    const GuestFrame frame(20);  // r13, the return address and the cached position (z +0, x +4, y +8)
     const uint32_t control = load<uint32_t>(context.address + kCtxControl);
     const uint32_t followed = load<uint32_t>(load<uint32_t>(control) + kFollowedNumber);
     const uint32_t player = player_at(context, static_cast<int32_t>(followed & 0xFF));
@@ -105,13 +104,14 @@ void ball_check_state(uint32_t self, ContextPointer context) {
         arm = true;
     } else {
         const uint32_t world = load<uint32_t>(context.address + kCtxWorld);
+        uint32_t z = 0, x = 0, y = 0;
         if (!(load<int32_t>(world + kWorldStage) > kStageLimit) ||
             load<int32_t>(world + kWorldHolderA) != kNobody) {
             arm = false;
-        } else if (call::obj_get_cached_pos_3978(world, frame[4], frame[8], frame[0]) == 0) {
+        } else if (call::obj_get_cached_pos_3978(world, x, y, z) == 0) {
             arm = true;
         } else {
-            arm = std::fabs(load<float>(frame[0])) > kWideZ;
+            arm = std::fabs(float_from_bits(z)) > kWideZ;
         }
     }
     if (arm) store<int16_t>(self + kHoldTime, 1);

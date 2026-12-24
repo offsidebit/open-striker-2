@@ -35,11 +35,9 @@ void timed_scene_step(ContextPointer context) {
     constexpr uint32_t kMeterValue = 0x0C2E4B74;
     constexpr uint32_t kCounter = 0x1C;
     constexpr int32_t kMeterFrames = 10, kRestart = 45;
-    GuestFrame frame(8);    // pr and the flag
-    const uint32_t flag = frame[0];
-    store<uint32_t>(flag, 0);
+    const uint32_t flag = 0;
     call::match_scene_step_hook_noop();
-    if (load<uint32_t>(flag) != 1) call::match_cache_slot_states();
+    if (flag != 1) call::match_cache_slot_states();
     call::camera_reset_defaults();
     if (load<int32_t>(match_state(context) + kCounter) > kMeterFrames) {
         call::hud_draw_tournament_bracket(load<uint32_t>(kMeterValue), 0);

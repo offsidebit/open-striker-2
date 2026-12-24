@@ -53,9 +53,9 @@ uint32_t member_mask(uint32_t ctx, uint32_t player) {
 }
 
 // The pair metric of `player`, left in the frame's first word by the callee.
-float pair_metric(uint32_t player, uint32_t out) {
+float pair_metric(uint32_t player, float& out) {
     call::player_pair_metric(player, 0, out);
-    return load<float>(out);
+    return out;
 }
 
 // Turns `member` away from its previous position into the state `code`; also sets its mode flag when its side is
@@ -79,21 +79,21 @@ void turn_member(uint32_t ctx, uint32_t member, uint32_t profile, uint32_t code)
 int32_t zone_entry_check(uint32_t player, ContextPointer context) {
     constexpr float kCentreMargin = 4.0f;
     const uint32_t ctx = context.address;
-    GuestFrame frame(48);  // six saved registers, one float, the return address and four local words
     int32_t turned = 0;
     if (load<int8_t>(player + kPlayerBusy) != 0) return turned;
     if (member_mask(ctx, player) == 0) return turned;
-    if (!(kMetricLimit > pair_metric(player, frame[0]))) return turned;
+    float out = 0.0f;
+    if (!(kMetricLimit > pair_metric(player, out))) return turned;
 
     const uint32_t team = load<uint32_t>(ctx + kContextTeams + 4 * load<int8_t>(player + kPlayerTeam));
     for (int32_t index = load<int32_t>(team + kTeamFirst); !(index > load<int32_t>(team + kTeamLast)); ++index) {
         if ((member_mask(ctx, player) & op_shad(1, index)) == 0) continue;
         const uint32_t member = load<uint32_t>(ctx + kContextPlayers + 4 * index);
         const uint32_t profile = load<uint32_t>(member + kPlayerProfile);
-        store<int8_t>(frame[8], load<int8_t>(profile + kProfileRole));
-        if (kMetricLimit > pair_metric(member, frame[0])) continue;
+        const int8_t profileRole = load<int8_t>(profile + kProfileRole);
+        if (kMetricLimit > pair_metric(member, out)) continue;
 
-        const uint8_t role = static_cast<uint8_t>(load<int8_t>(frame[8]));
+        const uint8_t role = static_cast<uint8_t>(profileRole);
         if (!is_role(role)) continue;
         uint32_t code = kCodeTurn;
         if (role != 1 && role != 2 && role != 6) {
@@ -119,11 +119,11 @@ int32_t zone_entry_check(uint32_t player, ContextPointer context) {
 int32_t keeper_zone_check(uint32_t player, uint32_t partner, ContextPointer context) {
     constexpr int32_t kFarHeading = 12287, kNearHeading = 6143;
     const uint32_t ctx = context.address;
-    GuestFrame frame(52);  // six saved registers, one float, the return address and five local words
     int32_t turned = 0;
     if (load<uint8_t>(load<uint32_t>(player) + kDescriptorType) != kTypeKeeper) return turned;
     if (member_mask(ctx, partner) == 0) return turned;
-    if (!(kMetricLimit > pair_metric(partner, frame[0]))) return turned;
+    float out = 0.0f;
+    if (!(kMetricLimit > pair_metric(partner, out))) return turned;
 
     const uint32_t team = load<uint32_t>(ctx + kContextTeams + 4 * load<int8_t>(partner + kPlayerTeam));
     for (int32_t index = load<int32_t>(team + kTeamFirst); !(index > load<int32_t>(team + kTeamLast)); ++index) {
@@ -136,7 +136,7 @@ int32_t keeper_zone_check(uint32_t player, uint32_t partner, ContextPointer cont
         const int32_t magnitude = static_cast<uint16_t>(difference >= 0 ? difference : -difference);
         const bool far = magnitude > kFarHeading;
         const bool near = magnitude > kNearHeading;
-        if (kMetricLimit > pair_metric(member, frame[0])) continue;
+        if (kMetricLimit > pair_metric(member, out)) continue;
         if (!far) {
             if (!near) continue;
             const int32_t owner = load<int32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldOwner);

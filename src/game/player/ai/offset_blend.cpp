@@ -31,7 +31,6 @@ void blend_offset(uint32_t anchor, uint32_t placed, uint32_t reverse, ContextPoi
     constexpr float kRampShift = 0x1.999998p-2f;  // game value 0.399999976 (0x3ECCCCCC)
     constexpr float kCoincident = 0x1.ad7f28p-24f;  // game value 9.99999994e-08
 
-    GuestFrame frame(40);  // three saved registers, four saved floats, the return address and two output floats
     const float clock = load<float>(placed + kPlayerClock);
     if (clock > kClockMax) return;
     if (kClockMin > clock) return;
@@ -47,23 +46,24 @@ void blend_offset(uint32_t anchor, uint32_t placed, uint32_t reverse, ContextPoi
     const uint32_t heading = load<uint32_t>(anchor + kPlayerHeading);
     const uint32_t angle =
         reverse != 0 ? heading - static_cast<uint32_t>(routine_angle) : heading + static_cast<uint32_t>(routine_angle);
-    call::math_polar_offset16(angle & 0xFFFF, frame[0], frame[4], load<float>(anchor + kPlayerX),
+    float a = 0.0f, b = 0.0f;
+    call::math_polar_offset16(angle & 0xFFFF, a, b, load<float>(anchor + kPlayerX),
                     load<float>(anchor + kPlayerZ), length);
 
     if (kClockMax > clock) {
-        const float dx = load<float>(placed + kPlayerX) - load<float>(frame[0]);
-        const float dz = load<float>(placed + kPlayerZ) - load<float>(frame[4]);
+        const float dx = load<float>(placed + kPlayerX) - a;
+        const float dz = load<float>(placed + kPlayerZ) - b;
         const float squared_b = dx * dx + dz * dz;
         const float gap = kCoincident > squared_b ? 0.0f : std::sqrt(squared_b);
-        const float to_z = load<float>(frame[4]) - load<float>(placed + kPlayerZ);
-        const float to_x = load<float>(frame[0]) - load<float>(placed + kPlayerX);
+        const float to_z = b - load<float>(placed + kPlayerZ);
+        const float to_x = a - load<float>(placed + kPlayerX);
         const int32_t second = static_cast<int16_t>(call::math_atan2_fixed(to_x, to_z));
         const float fraction = clock / kClockMax;
-        call::math_polar_offset16(static_cast<uint32_t>(second) & 0xFFFF, frame[0], frame[4],
+        call::math_polar_offset16(static_cast<uint32_t>(second) & 0xFFFF, a, b,
                         load<float>(placed + kPlayerX), load<float>(placed + kPlayerZ), gap * fraction);
     }
-    store<float>(placed + kPlayerX, load<float>(frame[0]));
-    store<float>(placed + kPlayerZ, load<float>(frame[4]));
+    store<float>(placed + kPlayerX, a);
+    store<float>(placed + kPlayerZ, b);
     store<uint32_t>(placed + kPlayerHeading, load<uint32_t>(anchor + kPlayerHeading) & 0xFFFF);
 }
 

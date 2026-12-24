@@ -62,15 +62,13 @@ void player_move_to(uint32_t player, uint32_t mode, uint32_t value, uint32_t bou
     constexpr uint32_t kSkipByte = 0x3C4;
     constexpr uint8_t kSkipValue = 2;
     constexpr uint32_t kModeAdjusted = 4;
-    const GuestFrame frame(24);  // saved r12, r13 and pr, then value, z and x
-    store<float>(frame[4], z);
-    store<float>(frame[8], x);
-    store<uint32_t>(frame[0], value);
-    const int8_t changed = static_cast<int8_t>(call::player_limit_target_point(player, frame[8], frame[4], boundsKind));
+    float zAddress = z;
+    float xAddress = x;
+    const int8_t changed = static_cast<int8_t>(call::player_limit_target_point(player, xAddress, zAddress, boundsKind));
     if (changed != 0 && static_cast<int8_t>(mode) != 0 && load<uint8_t>(player + kSkipByte) != kSkipValue) {
         mode = kModeAdjusted;
     }
-    set_target(player, mode, load<uint32_t>(frame[0]), load<float>(frame[8]), load<float>(frame[4]));
+    set_target(player, mode, value, xAddress, zAddress);
 }
 
 // The same walk with the point refinement (0C0C87A4) instead of the plain target setter. `boundsKind` selects the field
@@ -81,21 +79,16 @@ void player_move_to_refined(uint32_t player, uint32_t mode, uint32_t value, uint
     constexpr uint32_t kSkipByte = 0x3C4;
     constexpr uint8_t kSkipValue = 2;
     constexpr uint32_t kModeAdjusted = 4;
-    constexpr uint32_t kSavedBytes = 12;  // two registers and the return address
-    constexpr uint32_t kLocalBytes = 12;  // value, z, x
-    constexpr uint32_t kLocalValue = 0, kLocalZ = 4, kLocalX = 8;
-    const GuestFrame frame(kSavedBytes + kLocalBytes);
-    store<float>(frame[kLocalX], x);
-    store<float>(frame[kLocalZ], z);
-    store<uint32_t>(frame[kLocalValue], value);
+    float xKept = x;
+    float zKept = z;
     const int8_t changed =
-        static_cast<int8_t>(call::player_limit_target_point(player, frame[kLocalX], frame[kLocalZ], boundsKind));
+        static_cast<int8_t>(call::player_limit_target_point(player, xKept, zKept, boundsKind));
     if (changed != 0 && static_cast<int8_t>(mode) != 0 && load<uint8_t>(player + kSkipByte) != kSkipValue) {
         mode = kModeAdjusted;
     }
     // The result in r0 is the refinement's, passed through untouched.
-    call::ai_set_target_point_refined(player, mode, load<uint32_t>(frame[kLocalValue]), refineKind,
-                    load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]));
+    call::ai_set_target_point_refined(player, mode, value, refineKind,
+                    xKept, zKept);
 }
 
 int32_t player_check_action_3(uint32_t player) { return switch_state(player, 3); }
@@ -132,10 +125,10 @@ int32_t player_action_submit_target(uint32_t player, ContextPointer context) {
 // Submits the point that the ground-position routine (0C0CA2DE) gives for the action record, mode 1.
 int32_t player_action_submit_ground(uint32_t player) {
     const uint32_t record = action_record(player);
-    const GuestFrame frame(20);  // saved r12, r13 and pr; the point is the first two of the eight bytes of locals
-    call::player_ground_pos(record, frame[0], frame[4]);
-    const float x = load<float>(frame[0]);
-    const float z = load<float>(frame[4]);
+    float xKept = 0.0f, zKept = 0.0f;
+    call::player_ground_pos(record, xKept, zKept);
+    const float x = xKept;
+    const float z = zKept;
     set_target(record, 1, load<uint32_t>(player + kPlayerValue), x, z);
     return kSubmitted;
 }
@@ -317,15 +310,13 @@ void player_act_submit_record_point(uint32_t player, ContextPointer context) {
 // In the window of the 90-tick cycle the record's marked player is set to 25; the record is then walked, mode 4, to the
 // aim point 0C0CA0EA gives, with the action the AI chooses for index 1 and refinement kind 2.
 int32_t player_act_aim_submit(uint32_t player) {
-    constexpr uint32_t kSavedBytes = 12, kLocalBytes = 8;  // two registers, the return address; the aim point
-    constexpr uint32_t kLocalX = 0, kLocalZ = 4;
     constexpr uint32_t kRefineKind = 2;
-    const GuestFrame frame(kSavedBytes + kLocalBytes);
     const uint32_t record = action_record(player);
     call::player_ai_mark_default_on_cycle(player, kMarkPeriod, kMarkWindow);
-    call::player_compute_aim_point(record, frame[kLocalX], frame[kLocalZ]);
+    float x = 0.0f, z = 0.0f;
+    call::player_compute_aim_point(record, x, z);
     const uint32_t action = call::ai_turn_heading(player, 1u);
-    call::player_move_to_refined(record, 4u, action, 0u, load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]),
+    call::player_move_to_refined(record, 4u, action, 0u, x, z,
                                  kRefineKind);
     return kSubmitted;
 }
@@ -353,16 +344,15 @@ int32_t player_act_submit_partner_point(uint32_t player, uint32_t slot, ContextP
     constexpr uint32_t kEntryPartner = 8;  // word: a player index
     constexpr uint32_t kStateActionState = 0x50;  // match state word copied to the record
     constexpr uint32_t kBoundsKind = 1;
-    constexpr uint32_t kSavedBytes = 12, kLocalBytes = 8;  // two registers, the return address; the point
-    constexpr uint32_t kLocalX = 0, kLocalZ = 4;
     const MatchContext ctx(context);
-    const GuestFrame frame(kSavedBytes + kLocalBytes);
     const uint32_t record = action_record(player);
     const uint32_t entry = kListBEntries + (slot & 0xFF) * kSlotSize;
     const uint32_t partner = ctx.player(load<int32_t>(entry + kEntryPartner));
-    call::player_partner_point(player, partner, frame[kLocalX], frame[kLocalZ], 1);
+    float x = 0.0f;
+    uint32_t z = 0;
+    call::player_partner_point(player, partner, x, z, 1);
     const uint32_t value = call::player_ease_heading_to_point(player, 1u);
-    call::player_move_to(record, 4u, value, kBoundsKind, load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]));
+    call::player_move_to(record, 4u, value, kBoundsKind, x, float_from_bits(z));
     store<uint32_t>(record + kMarkedPlayer, load<uint32_t>(ctx.state() + kStateActionState));
     return kSubmitted;
 }
@@ -410,14 +400,12 @@ int32_t player_act_walk_if_mate_near(uint32_t player, float x, float z, ContextP
 // Walks the record (mode 4) to the aim point 0C0CA0EA gives, with the action the AI chooses for index 1 and refinement
 // kind 2; the record's marked player is set to 25 in the window of the 90-tick cycle afterwards.
 int32_t player_act_aim_submit_then_mark(uint32_t player) {
-    constexpr uint32_t kSavedBytes = 12, kLocalBytes = 8;  // two registers, the return address; the aim point
-    constexpr uint32_t kLocalX = 0, kLocalZ = 4;
     constexpr uint32_t kRefineKind = 2;
-    const GuestFrame frame(kSavedBytes + kLocalBytes);
     const uint32_t record = action_record(player);
-    call::player_compute_aim_point(record, frame[kLocalX], frame[kLocalZ]);
+    float x = 0.0f, z = 0.0f;
+    call::player_compute_aim_point(record, x, z);
     const uint32_t action = call::ai_turn_heading(player, 1u);
-    call::player_move_to_refined(record, 4u, action, 0u, load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]),
+    call::player_move_to_refined(record, 4u, action, 0u, x, z,
                                  kRefineKind);
     call::player_ai_mark_default_on_cycle(player, kMarkPeriod, kMarkWindow);
     return kSubmitted;

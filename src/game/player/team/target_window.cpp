@@ -93,7 +93,7 @@ int32_t team_target_window(uint32_t /*unused*/, uint32_t teamIndex, uint32_t out
         };
         if (free) {
             keep_end();
-        } else if (call::math_segment_intersection(clippedX, clippedZ, fromX, fromZ, load<float>(windowX),
+        } else if (call::math_segment_intersection(guest_ref<float>(clippedX), guest_ref<float>(clippedZ), fromX, fromZ, load<float>(windowX),
                                       load<float>(windowZ), lineX, kLineHalfWidth, lineX, -kLineHalfWidth) == 0) {
             keep_end();
         }

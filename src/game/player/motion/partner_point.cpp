@@ -29,7 +29,7 @@ namespace {
 //   from the partner to the base point;
 // * with the flag set and the owner not ahead of both players (AI +0xFC against +0xF8), aims from the base point at
 //   the goal mouth (when it is in the probe cell) or at the team's slot point.
-void player_partner_point(uint32_t player, uint32_t partner, uint32_t outX, uint32_t outZ, int8_t extended,
+void player_partner_point(uint32_t player, uint32_t partner, float& outX, uint32_t& outZ, int8_t extended,
                           ContextPointer context) {
     // Player and AI records.
     constexpr uint32_t kPlayerSide = 0x0E;  // s8, index into MatchContext::team
@@ -61,11 +61,9 @@ void player_partner_point(uint32_t player, uint32_t partner, uint32_t outX, uint
     constexpr float kGoalLineX = 41.5f;
     const float kSlotDepth = 0x1.a47ae0p+1f;  // 3.285 (0x40523D70)
     constexpr float kSlotX = 51.875f;
-    constexpr uint32_t kFrameBytes = 68;  // r8-r13, fr13-fr15, pr and 28 bytes of locals
 
     const MatchContext ctx(context);
-    const GuestFrame frame(kFrameBytes);
-    const uint32_t pointX = frame[4], pointZ = frame[8];
+    float pointX = 0.0f, pointZ = 0.0f;
     const uint32_t team = ctx.team(load<int8_t>(partner + kPlayerSide));
     const uint32_t partnerAi = load<uint32_t>(partner + kPlayerAi);
     const uint32_t playerAi = load<uint32_t>(player + kPlayerAi);
@@ -75,8 +73,8 @@ void player_partner_point(uint32_t player, uint32_t partner, uint32_t outX, uint
 
     if (load<int32_t>(state + kStatePhaseTime) <= kLatePhase && load<int32_t>(state + kStateTaker) != kNone) {
         const uint32_t taker = ctx.player(load<int32_t>(ctx.state() + kStateTaker));
-        store<float>(outX, 2.0f * load<float>(team + kTeamSideScale) + load<float>(taker + kPlayerX));
-        store<uint32_t>(outZ, load<uint32_t>(taker + kPlayerZ));
+        outX = 2.0f * load<float>(team + kTeamSideScale) + load<float>(taker + kPlayerX);
+        outZ = load<uint32_t>(taker + kPlayerZ);
         return;
     }
 
@@ -169,8 +167,8 @@ void player_partner_point(uint32_t player, uint32_t partner, uint32_t outX, uint
     } else {
         call::player_polar_point_extended(player, heading, pointX, pointZ, baseX, baseZ, radius);
     }
-    store<uint32_t>(outX, load<uint32_t>(pointX));
-    store<uint32_t>(outZ, load<uint32_t>(pointZ));
+    outX = float_from_bits(float_bits(pointX));
+    outZ = float_bits(pointZ);
 }
 
 // The team-mate who takes up `player`'s own partner point (player_partner_point with the player as its own partner):
@@ -209,15 +207,14 @@ int32_t player_choose_partner(uint32_t player, ContextPointer context) {
     constexpr int8_t kModeLine = 3, kLineModeInner = 4;
     constexpr int32_t kClassKeepOut = 0x60, kClassAllowRoles = 0x80;
     constexpr float kMinimumGap = 6.0f;
-    constexpr uint32_t kFrameBytes = 40;  // r11-r13, fr12, pr and 20 bytes of locals
-    constexpr uint32_t kPointX = 0, kPointZ = 4;
 
     const MatchContext ctx(context);
-    const GuestFrame frame(kFrameBytes);
     const uint32_t team = ctx.team(load<int8_t>(player + kPlayerSide));
-    call::player_partner_point(player, player, frame[kPointX], frame[kPointZ], 0);
-    const float pointX = load<float>(frame[kPointX]);
-    const float pointZ = load<float>(frame[kPointZ]);
+    float pointXKept = 0.0f;
+    uint32_t pointZKept = 0;
+    call::player_partner_point(player, player, pointXKept, pointZKept, 0);
+    const float pointX = pointXKept;
+    const float pointZ = float_from_bits(pointZKept);
     const int32_t pointClass = call::player_classify_point(team, pointX, pointZ);
 
     const auto search = [&](int32_t first, int32_t second, int32_t third) {

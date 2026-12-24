@@ -836,7 +836,7 @@ inline constexpr GameFunction<0x0C02AFE0, game::gfx::set_viewport> gfx_set_viewp
 
 // pvr_access.cpp
 namespace vs2::game::gfx {
-uint32_t tex_find_bank_block(int32_t size, uint32_t bankOut);
+uint32_t tex_find_bank_block(int32_t size, int16_t& bankOut);
 uint32_t tex_claim_free_slot();
 void tex_release_slot(uint32_t slot);
 uint32_t tex_encode_addr(uint32_t address);
@@ -1100,7 +1100,7 @@ inline constexpr GameFunction<0x0C0504E0, game::gfx::ta_init_device> ta_init_dev
 
 // ta_dma_queue.cpp
 namespace vs2::game::gfx {
-int32_t ta_dma_send_block(uint32_t destination, uint32_t source, uint32_t length, uint32_t options, uint32_t entryOut);
+int32_t ta_dma_send_block(uint32_t destination, uint32_t source, uint32_t length, uint32_t options, uint32_t& entryOut);
 int32_t ta_dma_start_next();
 int32_t ta_dma_key_idle(uint32_t key);
 }  // namespace vs2::game::gfx
@@ -1257,7 +1257,7 @@ inline constexpr GameFunction<0x0C0EB610, game::gfx::draw_team_stats_panel> hud_
 // text_glyphs.cpp
 namespace vs2::game::gfx {
 int32_t text_match_token(uint32_t bank, uint32_t cursor, uint32_t token);
-void text_char_grid_cell(uint32_t character, uint32_t rowOut, uint32_t columnOut);
+void text_char_grid_cell(uint32_t character, uint8_t& rowOut, int8_t& columnOut);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C108134, game::gfx::text_match_token> text_match_token{};
@@ -1287,7 +1287,7 @@ inline constexpr GameFunction<0x0C0CCB08, game::gfx::text_clear_char> text_clear
 // texture_acquire.cpp
 namespace vs2::game::gfx {
 int32_t tex_slot_acquire_ref(uint32_t table, uint32_t palettes, uint32_t index, int32_t mode);
-int32_t tex_load_part_textures(uint32_t model, uint32_t table, uint32_t first, uint32_t resume, int32_t mode);
+int32_t tex_load_part_textures(uint32_t model, uint32_t table, uint32_t first, uint32_t& resume, int32_t mode);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C02BFCC, game::gfx::tex_slot_acquire_ref> tex_slot_acquire_ref{};

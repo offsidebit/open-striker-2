@@ -108,3 +108,12 @@ The original reaches `math_atan2_fixed` through the first word of the match cont
 nothing changes. 188 places called whatever address that word held, with the arguments in the SH-4's registers; they
 now call `call::math_atan2_fixed`. 248 lines with a call by address
 are left; most pick their function from a table or from a record's callback.
+
+## Results through references (2026-12-24)
+
+131 parameters of 82 functions were the address of one value to fill in (`math_polar_offset16(angle, outX, outZ, ...)`).
+They are C++ references now. `abi.h` keeps the original's convention around them: called by address, such a function
+gets a copy of the value there and the copy goes back when it returns; a `GameFunction` that has to go through its
+address lends a C++ variable room on the game's stack. A caller whose value really is in guest memory writes
+`guest_ref<float>(address)`. With that, 172 more stack frames became variables; 382 are left, most of them structures
+(action words, lists, text) that several functions read.
