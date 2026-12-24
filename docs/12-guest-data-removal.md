@@ -155,7 +155,16 @@ the vblank service) is gone. `input/device_bus.cpp` answers what the game asks o
 `VS2_DEVICE_FUNCTION`, which the checker never compares, because the originals talk to hardware that is no longer there.
 The vibration's parameters are a C++ structure. Sessions that write the card leave the same file, byte by byte. 79 left.
 
-Where they are: engine 18, save 13, player 11, gfx 10, competition 8, sdk 6, hud 5, match 4, sound 2, stadium 1, camera 1. The order for the next stages:
+The disc: the Katana SDK's GD file system (21 files: the BIOS commands, the request state machine, the directory tables,
+the server run at every vertical blank) is gone. `engine/disc_files.cpp` reads the root directory once, opens files by
+name and copies their sectors into the game's memory; a read counts as finished at the next poll, as before. 67 left.
+
+It changes the clock, so the sound baseline was made again: each load spent 64 emulated cycles, sometimes 32,896 (0.16 ms),
+waiting for the drive. Against the version before it, all 11,829 pictures of the gate are identical and the sound differs
+in one stretch of 2.8 s of 201 s, where a sound starts a fraction of a millisecond earlier (loudness of every 50 ms equal
+within about 1%). In two of three competitions one frame of 13,800 differs: the end of a fade-in after a load.
+
+Where they are: engine 9, save 13, player 11, gfx 10, competition 8, sdk 3, hud 5, match 4, sound 2, stadium 1, camera 1. The order for the next stages:
 
 1. (Done) The action words of the players.
 2. (Done, but for the model drawers) gfx: vectors and matrices handed to the math routines, and parameter blocks of the drawing calls.

@@ -75,6 +75,8 @@ uint32_t vram32_to_64(uint32_t off32);
 // BIOS / disc --------------------------------------------------------------
 bool disc_open(const std::string& path);
 bool disc_read(uint32_t lba, uint32_t count, uint8_t* dst);
+// Whole sectors into the game's memory, whose users are told that it changed.
+void disc_read_to_memory(uint32_t sector, uint32_t count, uint32_t address);
 void bios_install(Sh4Ctx* c);
 bool bios_is_hle(uint32_t pc);
 void bios_call(Sh4Ctx* c, uint32_t pc);

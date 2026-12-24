@@ -83,6 +83,19 @@ bool disc_read(uint32_t lba, uint32_t count, uint8_t* dst) {
     return true;
 }
 
+void card_note_disc_read();
+
+void disc_read_to_memory(uint32_t sector, uint32_t count, uint32_t address) {
+    card_note_disc_read();
+    const uint32_t bytes = count * 2048, offset = address & 0xFFFFFF;
+    if ((address & 0x1C000000) != 0x0C000000 || offset + bytes > 0x1000000) {
+        LOGI("disc: read to %08x, outside the game's memory", address);
+        return;
+    }
+    disc_read(sector, count, g_ram + offset);
+    if (g_discDataArrived) g_discDataArrived(address, bytes);
+}
+
 // ---------------------------------------------------------------------------
 // flash ROM (128 KB). Factory partition carries the region string.
 static uint8_t g_flash[0x20000];
@@ -131,141 +144,6 @@ bool bios_is_hle(uint32_t pc) {
     return (pc & 0x1FFFFF00) == (kHleBase & 0x1FFFFF00) && ((pc - kHleBase) & 0x1FFFFFFF) < HLE_COUNT * 16;
 }
 
-void card_note_disc_read();
-static uint32_t gdReq = 0, gdLastDone = 0, gdLastBytes = 0;
-
-static void gd_command(Sh4Ctx* c, uint32_t cmd, uint32_t params) {
-    uint32_t p[4] = {R32(params), R32(params + 4), R32(params + 8), R32(params + 12)};
-    gdLastBytes = 0;
-    switch (cmd) {
-        case 0x10:   // PIOREAD
-        case 0x11: { // DMAREAD: params = {fad, count, buffer, unknown}
-            uint32_t lba = p[0] - 150, count = p[1], dst = p[2];
-            card_note_disc_read();
-            std::vector<uint8_t> buf(count * 2048);
-            disc_read(lba, count, buf.data());
-            for (uint32_t i = 0; i < buf.size(); i += 4) {
-                uint32_t v;
-                std::memcpy(&v, &buf[i], 4);
-                W32(dst + i, v);
-            }
-            if (g_discDataArrived) g_discDataArrived(dst, static_cast<uint32_t>(buf.size()));
-            gdLastBytes = count * 2048;
-            LOGM("gd: read lba=%u count=%u -> %08x", lba, count, dst);
-            break;
-        }
-        case 0x13: { // GETTOC2: params = {area, buffer}
-            uint32_t area = p[0], dst = p[1];
-            for (int i = 0; i < 102; ++i) W32(dst + i * 4, 0xFFFFFFFF);
-            if (area == 1) {
-                W32(dst + 2 * 4, 0x41000000u | (45000 + 150));            // track 3: data
-                W32(dst + 99 * 4, 0x41000000u | (3u << 16));              // first track
-                W32(dst + 100 * 4, 0x41000000u | (3u << 16));             // last track
-                W32(dst + 101 * 4, 0x41000000u | (549150));               // lead-out
-            } else {
-                W32(dst + 0 * 4, 0x41000000u | 150);
-                W32(dst + 1 * 4, 0x01000000u | (11702 + 150));
-                W32(dst + 99 * 4, 0x41000000u | (1u << 16));
-                W32(dst + 100 * 4, 0x01000000u | (2u << 16));
-                W32(dst + 101 * 4, 0x01000000u | (44990 + 150));
-            }
-            gdLastBytes = 408;
-            break;
-        }
-        case 0x12:   // GETTOC (CD) - same layout as area 0
-            for (int i = 0; i < 102; ++i) W32(p[1] + i * 4, 0xFFFFFFFF);
-            break;
-        case 0x18:
-        case 0x16:
-        case 0x17:
-        case 0x1B:
-        case 0x21:
-        case 0x14:
-        case 0x15: break;   // init / pause / release / seek / stop / play: accepted, no audio yet
-        case 0x22:   // GETSCD
-            for (int i = 0; i < 25; ++i) W8(p[2] + i, 0);
-            W8(p[2] + 1, 0x15);   // audio status: no status
-            break;
-        case 0x23:   // GETSES
-            break;
-        case 0x28: { // GET_VERS: version string into params[0]
-            const char* ver = "GDC Version 1.10 1999-03-31";
-            uint32_t dst = p[0], n = (uint32_t)std::strlen(ver);
-            for (uint32_t i = 0; i < n; ++i) W8(dst + i, (uint8_t)ver[i]);
-            W8(dst + n, 2);
-            gdLastBytes = n + 1;
-            break;
-        }
-        case 0x1D: break;   // NOP
-        case 0x1E: {        // REQ_MODE: params = {offset?, size, buffer}
-            for (uint32_t i = 0; i < 32; ++i) W8(p[2] + i, 0);
-            break;
-        }
-        case 0x1F: break;   // SET_MODE
-        case 0x24: {        // REQ_STAT
-            for (uint32_t i = 0; i < 10; ++i) W8(p[2] + i, 0);
-            break;
-        }
-        default: note_unhandled("gdcmd", cmd, params, 4, true);
-    }
-    (void)c;
-}
-
-static void hle_gd(Sh4Ctx* c) {
-    const uint32_t fn = c->r[7];
-    if (c->r[6] == 0xFFFFFFFF) {           // MISC sub-functions of the GD vector
-        c->r[0] = 0;
-        return;
-    }
-    switch (fn) {
-        case 0:   // SEND_COMMAND(cmd, params) -> request id
-            ++gdReq;
-            LOGI("[gd] cmd %u params %08x %08x %08x %08x", c->r[4], R32(c->r[5]), R32(c->r[5] + 4), R32(c->r[5] + 8),
-                 R32(c->r[5] + 12));
-            gd_command(c, c->r[4], c->r[5]);
-            gdLastDone = gdReq;
-            c->r[0] = gdReq;
-            break;
-        case 1: { // CHECK_COMMAND(id, status[4])
-            uint32_t st = c->r[5];
-            if (g_logLevel >= 3) std::fprintf(stderr, "[gd] check id=%u last=%u\n", c->r[4], gdLastDone);
-            if (c->r[4] == gdLastDone) {
-                W32(st, 0);
-                W32(st + 4, 0);
-                W32(st + 8, gdLastBytes);
-                W32(st + 12, 0);
-                c->r[0] = 2;
-            } else {
-                W32(st, 0);
-                W32(st + 4, 0);
-                W32(st + 8, 0);
-                W32(st + 12, 0);
-                c->r[0] = 0;
-            }
-            break;
-        }
-        case 2:
-        case 3:
-        case 9: c->r[0] = 0; break;           // MAIN / INIT / RESET
-        case 4:   // CHECK_DRIVE(params[2]) : status, disc type
-        // Drive is spun up and idle after reads: PAUSE (1), GD-ROM disc (0x80).
-            W32(c->r[4], 1);
-            W32(c->r[4] + 4, 0x80);
-            c->r[0] = 0;
-            break;
-        case 5: c->r[0] = 0; break;                            // G1 DMA end callback register
-        case 8: c->r[0] = 0; break;                            // ABORT
-        case 10:  // SECTOR_MODE(params[4])
-            if (R32(c->r[4]) == 1) {
-                W32(c->r[4] + 4, 0);
-                W32(c->r[4] + 8, 0x2000);
-                W32(c->r[4] + 12, 2048);
-            }
-            c->r[0] = 0;
-            break;
-        default: note_unhandled("gdfn", fn, c->r[4], 4, true); c->r[0] = 0;
-    }
-}
 
 static void hle_sysinfo(Sh4Ctx* c) {
     switch (c->r[7]) {
@@ -334,15 +212,15 @@ void bios_call(Sh4Ctx* c, uint32_t pc) {
     ++g_hwAccesses;
     ++g_hwOpaqueAccesses;   // BIOS state lives outside game memory: not replayable by the rewrite checker
     const int id = (int)(((pc - kHleBase) & 0x1FFFFFFF) / 16);
-    if (g_logLevel >= 3 || (g_logLevel >= 1 && !(id == HLE_GD && (c->r[7] == 1 || c->r[7] == 2))))
+    if (g_logLevel >= 3 || (g_logLevel >= 1))
         std::fprintf(stderr, "[bios] vec=%d r4=%08x r5=%08x r6=%08x r7=%08x pr=%08x\n", id, c->r[4], c->r[5], c->r[6],
                      c->r[7], c->pr);
     switch (id) {
         case HLE_SYSINFO: hle_sysinfo(c); break;
         case HLE_FONT: c->r[0] = (c->r[1] == 0) ? 0x8C100000u - 0x40000u : 0; break;
         case HLE_FLASH: hle_flash(c); break;
-        case HLE_GD:
-        case HLE_GD2: hle_gd(c); break;
+        case HLE_GD:      // the disc's calls: only the game's own library, replaced by disc_files.cpp, made them
+        case HLE_GD2: c->r[0] = 0; break;
         case HLE_MISC: hle_misc(c); break;
     }
 }

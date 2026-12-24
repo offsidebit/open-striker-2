@@ -10,7 +10,7 @@ src/cpu/        SH-4 context and helpers (sh4ctx.h), CPU services (sh4core.cpp),
                 calls by address and interrupts (rc_runtime.*), the runner for
                 original code (original.cpp, sh4_instructions.inc)
 src/hw/         Dreamcast hardware: memory map (mem.cpp), Holly system bus,
-                video registers, GD-ROM (holly.cpp), memory card (memory_card.cpp), tile accelerator
+                video registers (holly.cpp), memory card (memory_card.cpp), tile accelerator
                 (ta.cpp), sound chip (aica.cpp, aica_dsp.cpp), BIOS (bios.cpp), boot (boot.cpp)
 src/platform/   the host: SDL main loop and pacing (main.cpp), input, diagnostics,
                 display list -> triangles, texture cache,

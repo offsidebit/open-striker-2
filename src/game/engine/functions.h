@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "engine/disc_files.h"
 #include "gfx/sprite_info.h"
 #include "player/action_word.h"
 
@@ -200,29 +201,6 @@ namespace vs2::game::call {
 inline constexpr GameFunction<0x0C10DA58, game::engine::init_devices> game_init_devices{};
 }  // namespace vs2::game::call
 
-// directory.cpp
-namespace vs2::game::engine {
-uint32_t parse_directory_record(uint32_t raw_address, uint32_t entry_address);
-uint32_t find_directory_entry(uint32_t name, uint32_t table, uint32_t exact);
-}  // namespace vs2::game::engine
-namespace vs2::game::call {
-inline constexpr GameFunction<0x0C03048C, game::engine::parse_directory_record> file_parse_dir_record{};
-inline constexpr GameFunction<0x0C0305F2, game::engine::find_directory_entry> file_find_dir_entry{};
-}  // namespace vs2::game::call
-
-// disc_directory.cpp
-namespace vs2::game::engine {
-int32_t file_load_directory(uint32_t buffer, uint32_t sector, uint32_t table_address, int32_t size);
-uint32_t file_path_table_lookup(uint32_t buffer, uint32_t sector, int32_t table_size, uint32_t path);
-uint32_t file_path_table_lookup_from(uint32_t buffer, uint32_t sector, int32_t table_size, uint32_t path,
-                                     uint32_t first);
-}  // namespace vs2::game::engine
-namespace vs2::game::call {
-inline constexpr GameFunction<0x0C030522, game::engine::file_load_directory> file_load_directory{};
-inline constexpr GameFunction<0x0C030662, game::engine::file_path_table_lookup> file_path_table_lookup{};
-inline constexpr GameFunction<0x0C030762, game::engine::file_path_table_lookup_from> file_path_table_load_entry{};
-}  // namespace vs2::game::call
-
 // display_block_init.cpp
 namespace vs2::game::engine {
 void hud_init_display_block(ContextPointer object);
@@ -237,46 +215,6 @@ void fatal_error(uint32_t code, uint32_t detail);
 }  // namespace vs2::game::engine
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C10D9EC, game::engine::fatal_error> fatal_error{};
-}  // namespace vs2::game::call
-
-// file_read_aligned.cpp
-namespace vs2::game::engine {
-int32_t read_start_aligned(uint32_t request, uint32_t sectors, uint32_t buffer);
-}  // namespace vs2::game::engine
-namespace vs2::game::call {
-inline constexpr GameFunction<0x0C0217E0, game::engine::read_start_aligned> file_read_start_aligned{};
-}  // namespace vs2::game::call
-
-// file_request.cpp
-namespace vs2::game::engine {
-int check_cd001_signature(uint32_t descriptor);
-int set_context_word_30(uint32_t value);
-uint32_t file_req_init(uint32_t request, uint32_t buffer, uint32_t second, int32_t byte_size);
-uint32_t file_req_setup(uint32_t request, uint32_t buffer, uint32_t second, int32_t byte_size);
-uint32_t file_node_init(uint32_t node, uint32_t value);
-int file_get_buf(uint32_t request, uint32_t& out);
-int file_get_status(uint32_t request);
-int file_get_count(uint32_t request);
-}  // namespace vs2::game::engine
-namespace vs2::game::call {
-inline constexpr GameFunction<0x0C02013A, game::engine::check_cd001_signature> gd_check_cd001_sig{};
-inline constexpr GameFunction<0x0C02015C, game::engine::set_context_word_30> engine_set_context_word_30{};
-inline constexpr GameFunction<0x0C020BBE, game::engine::file_req_init> file_req_init{};
-inline constexpr GameFunction<0x0C0214DE, game::engine::file_req_setup> file_req_setup{};
-inline constexpr GameFunction<0x0C02152C, game::engine::file_node_init> engine_file_node_init{};
-inline constexpr GameFunction<0x0C021588, game::engine::file_get_buf> file_get_buf{};
-inline constexpr GameFunction<0x0C021B00, game::engine::file_get_status> file_get_status{};
-inline constexpr GameFunction<0x0C021C5C, game::engine::file_get_count> file_get_count{};
-}  // namespace vs2::game::call
-
-// file_sync.cpp
-namespace vs2::game::engine {
-int32_t read_sectors(uint32_t second, uint32_t count, uint32_t size_argument);
-int32_t read_synchronously(uint32_t request, uint32_t buffer, uint32_t size);
-}  // namespace vs2::game::engine
-namespace vs2::game::call {
-inline constexpr GameFunction<0x0C0203EC, game::engine::read_sectors> file_read_sectors{};
-inline constexpr GameFunction<0x0C02167A, game::engine::read_synchronously> file_read_sync{};
 }  // namespace vs2::game::call
 
 // flash_call_3.cpp
@@ -318,28 +256,6 @@ void game_main_init(uint32_t, uint32_t, uint32_t errorArgument);
 }  // namespace vs2::game::engine
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C10D560, game::engine::game_main_init> game_main_init{};
-}  // namespace vs2::game::call
-
-// gd_server.cpp
-namespace vs2::game::engine {
-uint32_t gdfs_server_poll();
-}  // namespace vs2::game::engine
-namespace vs2::game::call {
-inline constexpr GameFunction<0x0C020D1E, game::engine::gdfs_server_poll> gdfs_server_poll{};
-}  // namespace vs2::game::call
-
-// gd_subcode_q.cpp
-namespace vs2::game::engine {
-uint32_t subcode_crc16_update(uint32_t crc, uint32_t data, int32_t count);
-int32_t subcode_q_crc_check(uint32_t record, uint32_t check);
-uint32_t bcd_msf_to_frames(uint32_t msf);
-int32_t decode_subcode_q(uint32_t block, uint32_t position);
-}  // namespace vs2::game::engine
-namespace vs2::game::call {
-inline constexpr GameFunction<0x0C02FE30, game::engine::subcode_crc16_update> engine_crc16_update_bytes{};
-inline constexpr GameFunction<0x0C02FE6A, game::engine::subcode_q_crc_check> engine_crc16_verify_block{};
-inline constexpr GameFunction<0x0C02FEB2, game::engine::bcd_msf_to_frames> engine_index_from_three_bytes{};
-inline constexpr GameFunction<0x0C02FEEC, game::engine::decode_subcode_q> engine_decode_record_with_header{};
 }  // namespace vs2::game::call
 
 // global_words.cpp
@@ -438,8 +354,6 @@ inline constexpr GameFunction<0x0C0222D0, game::engine::irq_enable_source> irq_e
 
 // jump_thunks.cpp
 namespace vs2::game::engine {
-uint32_t gd_fs_init(uint32_t maxOpenFiles, uint32_t block, uint32_t nodeValue, uint32_t node);
-uint32_t gd_change_directory(uint32_t path);
 uint32_t slot_hook_set_all(uint32_t callback);
 uint32_t slot_second_hook_set_all(uint32_t callback);
 int32_t slot_responds(uint32_t slot);
@@ -456,8 +370,6 @@ uint32_t jump_to_0c021d74(uint32_t a, uint32_t b, uint32_t c, uint32_t d);
 uint32_t jump_to_pvr_set_reg_0x74_sign(uint32_t value);
 }  // namespace vs2::game::engine
 namespace vs2::game::call {
-inline constexpr GameFunction<0x0C020786, game::engine::gd_fs_init> gd_fs_init_thunk{};
-inline constexpr GameFunction<0x0C021538, game::engine::gd_change_directory> gd_dev_call_20_arg2_zero_thunk{};
 inline constexpr GameFunction<0x0C0229FA, game::engine::slot_hook_set_all> vmu_slot_hook_set_all_thunk{};
 inline constexpr GameFunction<0x0C022A00, game::engine::slot_second_hook_set_all> vmu_slot_second_hook_set_all_thunk{};
 inline constexpr GameFunction<0x0C022A12, game::engine::slot_responds> vmu_slot_responds_thunk{};
@@ -818,13 +730,11 @@ inline constexpr GameFunction<0x0C035CF8, game::engine::string_length> str_lengt
 
 // stub_calls.cpp
 namespace vs2::game::engine {
-uint32_t gd_call_5(uint32_t a, uint32_t b);
 void empty_return();
 uint32_t bios_vector_e0_call();
 int32_t vmu_begin_operation_7_thunk(uint32_t slot, uint32_t name);
 }  // namespace vs2::game::engine
 namespace vs2::game::call {
-inline constexpr GameFunction<0x0C02FD54, game::engine::gd_call_5> engine_bios_vector_jump_5{};
 inline constexpr GameFunction<0x0C03ED28, game::engine::empty_return> engine_empty_return{};
 inline constexpr GameFunction<0x0C049570, game::engine::bios_vector_e0_call> engine_jump_via_8c0000e0{};
 inline constexpr GameFunction<0x0C1222BC, game::engine::vmu_begin_operation_7_thunk> engine_gd_sys_call_thunk_22eb2{};
@@ -880,15 +790,9 @@ inline constexpr GameFunction<0x0C031D1C, game::engine::read_timer_counter> tmr_
 
 // system_calls.cpp
 namespace vs2::game::engine {
-uint32_t device_open_file(uint32_t name, uint32_t table);
-uint32_t device_status_word();
 uint32_t reset_timer_record();
 uint32_t timer_sample();
 int32_t compare_strings(uint32_t a, uint32_t b);
-uint32_t gd_call_0(uint32_t a, uint32_t b);
-uint32_t gd_call_1(uint32_t a, uint32_t b);
-uint32_t gd_call_3(uint32_t a, uint32_t b);
-uint32_t gd_check_drive(uint32_t status);
 int32_t sys_info_digit_index();
 uint32_t sys_bios_read_info();
 uint32_t system_info_init();
@@ -909,15 +813,9 @@ void gd_error_to_status();
 void frame_flush_and_finish();
 }  // namespace vs2::game::engine
 namespace vs2::game::call {
-inline constexpr GameFunction<0x0C021E32, game::engine::device_open_file> gd_dev_call_3c{};
-inline constexpr GameFunction<0x0C021EE8, game::engine::device_status_word> gd_dev_call_54{};
 inline constexpr GameFunction<0x0C0267D0, game::engine::reset_timer_record> engine_reset_timer_record{};
 inline constexpr GameFunction<0x0C026A30, game::engine::timer_sample> timer_sample{};
 inline constexpr GameFunction<0x0C02FCC8, game::engine::compare_strings> util_fill_record_wrap{};
-inline constexpr GameFunction<0x0C02FCF0, game::engine::gd_call_0> gd_bios_call_0{};
-inline constexpr GameFunction<0x0C02FD04, game::engine::gd_call_1> gd_bios_call_1{};
-inline constexpr GameFunction<0x0C02FD2C, game::engine::gd_call_3> gd_bios_call_3{};
-inline constexpr GameFunction<0x0C02FD40, game::engine::gd_check_drive> gd_check_drive{};
 inline constexpr GameFunction<0x0C032454, game::engine::sys_info_digit_index> sys_info_digit_index{};
 inline constexpr GameFunction<0x0C036E74, game::engine::sys_bios_read_info> sys_bios_read_info{};
 inline constexpr GameFunction<0x0C036EF0, game::engine::system_info_init> sys_bios_call_0{};
@@ -1070,4 +968,17 @@ void init_work_globals();
 }  // namespace vs2::game::engine
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C10D218, game::engine::init_work_globals> game_init_work_globals{};
+inline constexpr GameFunction<0x0C020786, game::engine::disc_mount> gd_fs_init_thunk{};
+inline constexpr GameFunction<0x0C021538, game::engine::disc_change_directory> gd_dev_call_20_arg2_zero_thunk{};
+inline constexpr GameFunction<0x0C021E32, game::engine::disc_open> gd_dev_call_3c{};
+inline constexpr GameFunction<0x0C021550, game::engine::disc_close> gdFsClose{};
+inline constexpr GameFunction<0x0C021588, game::engine::disc_file_size> file_get_buf{};
+inline constexpr GameFunction<0x0C0217E0, game::engine::disc_read_file> file_read_start_aligned{};
+inline constexpr GameFunction<0x0C021B00, game::engine::disc_file_status> file_get_status{};
+inline constexpr GameFunction<0x0C021C5C, game::engine::disc_file_flag> file_get_count{};
+inline constexpr GameFunction<0x0C02144C, game::engine::disc_wait> gdFsWaitCompleteReq{};
+inline constexpr GameFunction<0x0C021B2E, game::engine::disc_stop> gdfs_start_request_with_timer_and_wait{};
+inline constexpr GameFunction<0x0C021E78, game::engine::disc_pending_file> gd_dev_call_30{};
+inline constexpr GameFunction<0x0C021EE8, game::engine::disc_drive_status> gd_dev_call_54{};
+inline constexpr GameFunction<0x0C021DA6, game::engine::disc_shut_down> gd_dev_call_14_and_clear_current{};
 }  // namespace vs2::game::call

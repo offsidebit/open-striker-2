@@ -77,7 +77,8 @@ setjmp/longjmp, runs each task on a host coroutine (`tasks.cpp`), and the wait f
 | `hw/mem.cpp` | memory map, SH-4 on-chip peripherals (timers, DMA, store queues) |
 | `hw/holly.cpp` | Holly system bus: interrupts, DMA, video timing |
 | `hw/memory_card.cpp`, `game/input/device_bus.cpp` | the memory card's file; controllers and cards answered natively, no Maple bus |
-| `hw/bios.cpp`, `hw/boot.cpp` | Dreamcast BIOS syscalls, GD-ROM reads straight from the `.cdi`, flash settings, boot |
+| `hw/bios.cpp`, `hw/boot.cpp` | Dreamcast BIOS syscalls (system information, flash settings), sectors of the `.cdi`, boot |
+| `game/engine/disc_files.cpp` | the game's files: opened by name, read straight into its memory |
 | `hw/ta.cpp`, `platform/display_list.cpp`, `platform/texture_cache.cpp`, `platform/gl_renderer.cpp` | PowerVR2 tile accelerator: TA command stream → triangles and batches, texture decoding and cache, OpenGL 3.3 drawing |
 | `hw/registers.h` | named addresses of the Holly, PowerVR2, AICA and SH-4 peripheral registers |
 | `hw/aica.cpp`, `hw/aica_dsp.cpp`, `hw/sound_driver*.cpp` | AICA sound chip: 64 voices, ADPCM, envelopes, LFO; its effects processor (reverb), a block of samples at a time; the native sound driver |

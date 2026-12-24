@@ -13,13 +13,9 @@ namespace vs2::game::engine {
 namespace {
 
 // BIOS entry points are reached through words of the BIOS vector area.
-constexpr uint32_t kGdromVector = 0x8C0000BC;   // GD-ROM syscall; r7 selects the call
 constexpr uint32_t kSystemVector = 0x8C0000B0;  // r7 = 3
 constexpr uint32_t kFlashVector = 0x8C0000B8;   // flash ROM; r7 = 0 info, 1 read, 2 write
 
-constexpr uint32_t kDeviceContextPointer = 0x0C18A508;  // word: address of the disc device object
-constexpr uint32_t kDeviceSlot3C = 60;                  // device object: function words
-constexpr uint32_t kDeviceSlot54 = 84;
 
 constexpr uint32_t kGdErrorCode = 0x0C1AA84C;           // word read by gd_get_error_code
 constexpr uint32_t kErrorStatusWord = 0x0C362304;
@@ -50,11 +46,6 @@ uint32_t bios_call(uint32_t vector, uint32_t a, uint32_t b, uint32_t c, uint32_t
 
 }  // namespace
 
-uint32_t gd_call_0(uint32_t a, uint32_t b) { return bios_call(kGdromVector, a, b, 0, 0); }
-uint32_t gd_call_1(uint32_t a, uint32_t b) { return bios_call(kGdromVector, a, b, 0, 1); }
-uint32_t gd_call_2(uint32_t a, uint32_t b) { return bios_call(kGdromVector, a, b, 0, 2); }
-uint32_t gd_call_3(uint32_t a, uint32_t b) { return bios_call(kGdromVector, a, b, 0, 3); }
-uint32_t gd_check_drive(uint32_t status) { return bios_call(kGdromVector, status, 0, 0, 4); }
 uint32_t system_info_init() { return bios_call(kSystemVector, 0, 0, 0, 0); }
 uint32_t system_info_block() { return bios_call(kSystemVector, 0, 0, 0, 3); }   // its address
 // Writes the partition's {offset, size} to `out`.
@@ -67,48 +58,9 @@ uint32_t flash_write(uint32_t offset, uint32_t source, uint32_t bytes) {
     return bios_call(kFlashVector, offset, source, bytes, kWrite);
 }
 
-// GD call 2, then always 1.
-int gd_call_2_then_one(uint32_t a, uint32_t b) {
-    gd_call_2(a, b);
-    return 1;
-}
-
-// GD call 3 (made from a frame holding the return address), then always 1.
-int gd_call_3_then_one(uint32_t a, uint32_t b) {
-    call::gd_bios_call_3(a, b);
-    return 1;
-}
-
-// GD call 0 with arguments (24, 0); returns its result.
-uint32_t gd_call_0_command_24() {
-    constexpr uint32_t kCommand = 24;
-    return call::gd_bios_call_0(kCommand, 0u);
-}
-
 // Bits 8-9 of port D (the masked port D read shifted down).
 uint32_t port_d_bits_8_9() {
     return (call::engine_read_port_d_masked() >> 8) & 3;
-}
-
-// 1 unless the drive check, which writes the drive's two status words to `status`, reports exactly 1.
-int gd_drive_is_busy(uint32_t status) {
-    return call::gd_check_drive(status) == 1 ? 0 : 1;
-}
-
-// Calls the device object's function at +0x54, which returns the drive's status word (gdfs_device_get_status_word);
-// 0 when there is no device.
-uint32_t device_status_word() {
-    const uint32_t device = load<uint32_t>(kDeviceContextPointer);
-    if (device == 0) return 0;
-    return tail_call_game<uint32_t>(load<uint32_t>(device + kDeviceSlot54));
-}
-
-// Same for the function at +0x3C, which opens the file `name` of the directory table `table` (0 for the current one)
-// and returns its request (gdfs_open_dir_entry_for_request).
-uint32_t device_open_file(uint32_t name, uint32_t table) {
-    const uint32_t device = load<uint32_t>(kDeviceContextPointer);
-    if (device == 0) return 0;
-    return tail_call_game<uint32_t>(load<uint32_t>(device + kDeviceSlot3C), name, table);
 }
 
 // Translates the last GD error code to the status pair at 0x0C362304: codes
@@ -240,18 +192,10 @@ int ratio_round_up(float a, float b) {
 
 }  // namespace vs2::game::engine
 
-VS2_GAME_FUNCTION(0x0C02FCF0, gd_bios_call_0, game::engine::gd_call_0)
-VS2_GAME_FUNCTION(0x0C02FD04, gd_bios_call_1, game::engine::gd_call_1)
-VS2_GAME_FUNCTION(0x0C02FD18, gd_bios_call_2, game::engine::gd_call_2)
-VS2_GAME_FUNCTION(0x0C02FD40, gd_check_drive, game::engine::gd_check_drive)
-VS2_GAME_FUNCTION(0x0C0302FA, gd_bios_call_2_ret1, game::engine::gd_call_2_then_one)
 VS2_GAME_FUNCTION(0x0C036F18, sys_bios_call_3, game::engine::system_info_block)
 VS2_GAME_FUNCTION(0x0C03F350, bios_call_index0, game::engine::flash_info)
 VS2_GAME_FUNCTION(0x0C03F364, bios_call_index1, game::engine::flash_call_1)
 VS2_GAME_FUNCTION(0x0C03F378, bios_flash_write, game::engine::flash_write)
-VS2_GAME_FUNCTION(0x0C030220, gd_drive_is_busy, game::engine::gd_drive_is_busy)
-VS2_GAME_FUNCTION(0x0C021EE8, gd_dev_call_54, game::engine::device_status_word)
-VS2_GAME_FUNCTION(0x0C021E32, gd_dev_call_3c, game::engine::device_open_file)
 VS2_GAME_FUNCTION(0x0C1224E4, gd_error_to_status, game::engine::gd_error_to_status)
 VS2_GAME_FUNCTION(0x0C10D9B8, fatal_check_drive_state, game::engine::fatal_check_drive_state)
 VS2_GAME_FUNCTION(0x0C026A30, timer_sample, game::engine::timer_sample)
@@ -265,10 +209,7 @@ VS2_GAME_FUNCTION(0x0C109E6A, ratio_round_up, game::engine::ratio_round_up)
 VS2_GAME_FUNCTION(0x0C0267D0, engine_reset_timer_record, game::engine::reset_timer_record)
 VS2_GAME_FUNCTION(0x0C03B630, gfx_apply_part_attributes, game::engine::apply_part_attributes)
 VS2_GAME_FUNCTION(0x0C03B7A0, gfx_release_part_textures, game::engine::release_part_textures)
-VS2_GAME_FUNCTION(0x0C02FD2C, gd_bios_call_3, game::engine::gd_call_3)
 VS2_GAME_FUNCTION(0x0C036EF0, sys_bios_call_0, game::engine::system_info_init)
-VS2_GAME_FUNCTION(0x0C03000C, gd_bios_call_3_ret1, game::engine::gd_call_3_then_one)
-VS2_GAME_FUNCTION(0x0C0301EC, gd_bios_call_0_wrap, game::engine::gd_call_0_command_24)
 VS2_GAME_FUNCTION(0x0C03ECFC, engine_port_d_bits_8_9, game::engine::port_d_bits_8_9)
 VS2_GAME_FUNCTION(0x0C036E74, sys_bios_read_info, game::engine::sys_bios_read_info)
 VS2_GAME_FUNCTION(0x0C032454, sys_info_digit_index, game::engine::sys_info_digit_index)

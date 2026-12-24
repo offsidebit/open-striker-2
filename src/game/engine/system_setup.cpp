@@ -17,7 +17,6 @@ constexpr uint32_t kCacheControlRegister = 0xFF00001C;
 constexpr uint32_t kCacheEnableBit = 0x800;
 constexpr uint32_t kCacheSecondBit = 0x8;
 
-constexpr uint32_t kGdSendCommand = 40;           // command code of the 0x28 request
 constexpr uint32_t kUncachedMirror = 0xA0000000;
 
 constexpr uint32_t kCpuWriteCcr = 0x0C051814;
@@ -102,15 +101,6 @@ uint32_t combined_drive_status() {
     }
 }
 
-// Sends GD command 0x28 with one argument word (second word zero) through the
-// command wrapper; returns the wrapper's result.
-uint32_t gd_send_command_28(uint32_t argument) {
-    GuestFrame frame(16);
-    bus::store<uint32_t>(frame[0], argument);
-    bus::store<uint32_t>(frame[4], 0);
-    return call::gd_bios_call_0(kGdSendCommand, frame[0]);
-}
-
 // Resets the timers: starts channel 0, flushes the frame, resets the timer
 // record and refreshes the five-word copy, then zeroes both counters.
 void reset_timers() {
@@ -153,7 +143,6 @@ VS2_GAME_FUNCTION(0x0C04993C, sys_hardware_init, game::engine::hardware_init)
 VS2_GAME_FUNCTION(0x0C1222A4, file_is_open, game::engine::slot_is_not_busy)
 VS2_GAME_FUNCTION(0x0C12249C, gd_map_error_code, game::engine::map_drive_status_to_error)
 VS2_GAME_FUNCTION(0x0C03248E, sys_combined_drive_status, game::engine::combined_drive_status)
-VS2_GAME_FUNCTION(0x0C03032E, gd_send_cmd_0x28, game::engine::gd_send_command_28)
 VS2_GAME_FUNCTION(0x0C10A13A, engine_get_clock_year_month_day, game::engine::get_clock_year_month_day)
 VS2_GAME_FUNCTION(0x0C1220E0, engine_ta_guarded_pair, game::engine::ta_guarded_pair)
 VS2_GAME_FUNCTION(0x0C122430, task_reset_timers, game::engine::reset_timers)
