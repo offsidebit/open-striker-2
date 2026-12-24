@@ -129,7 +129,7 @@ there, and in debug mode assert `material_from_pvr(packed) == built`.
 
 ### Stage 2 — model geometry (the bulk)
 
-`model_draw.cpp`, `model_drawer.cpp`, `vertex_position_store.cpp`,
+`model_draw.cpp`, `model_drawer.cpp`,
 `vertex_normals.cpp`, `triangle_normal_offset.cpp`, `model_part_matrix.cpp`.
 
 These compute the final position, colour and UV in registers, then scatter them

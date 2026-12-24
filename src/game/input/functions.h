@@ -415,15 +415,6 @@ namespace vs2::game::call {
 inline constexpr GameFunction<0x0C116CFE, game::input::vibration_frame_step> vibration_frame_step{};
 }  // namespace vs2::game::call
 
-// vibration_info_callback.cpp
-namespace vs2::game::input {
-int32_t parse_vibration_reply(uint32_t /*unused*/, uint32_t /*unused*/, uint32_t reply, uint32_t status, uint32_t out,
-                              uint32_t nibble);
-}  // namespace vs2::game::input
-namespace vs2::game::call {
-inline constexpr GameFunction<0x0C03712C, game::input::parse_vibration_reply> vibration_parse_reply{};
-}  // namespace vs2::game::call
-
 // vibration_send.cpp
 namespace vs2::game::input {
 int32_t vibration_start(uint32_t unit, uint32_t parameters);
