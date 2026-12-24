@@ -15,6 +15,7 @@
 #include <sys/mman.h>
 #include <cstring>
 #include <unordered_map>
+#include "abi.h"
 #include "rc_runtime.h"
 
 namespace vs2 {
@@ -222,7 +223,12 @@ void task_create(Sh4Ctx* c) {
     const uint32_t sched = c->r[4];
     run_original(c, kTaskCreate);
     const int32_t idx = (int32_t)c->r[0];
-    if (idx >= 0) ++g_taskGen[sched + 0x210 + (uint32_t)idx * 0x124];
+    if (idx < 0) return;
+    const uint32_t slot = sched + 0x210 + (uint32_t)idx * 0x124;
+    ++g_taskGen[slot];
+    // Its jmp_buf (+0xBC) got the registers of whoever creates the task: with C++ callers they hold nothing of meaning.
+    game::undefined_value(slot + 0xBC + 4, 4);                 // r14
+    game::undefined_value(slot + 0xBC + 12, 4 * 14 + 2 * 4);   // r13 to r0, mach, macl
 }
 
 VS2_NATIVE_ENTRY(0x0C0439EA, task_sleep)

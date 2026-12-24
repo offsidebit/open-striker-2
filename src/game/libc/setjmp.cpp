@@ -38,6 +38,9 @@ void save_context(Sh4Ctx& cpu) {
     store<uint32_t>(buffer + kFloatStatus, cpu.fpscr);
     store<uint32_t>(buffer + kFloatCommunication, cpu.fpul);
     for (int reg = 15; reg >= 0; --reg) store<uint32_t>(buffer + kFloatRegisters + 4 * reg, cpu.fr.u[reg]);
+    // The callers are C++ and hold their values elsewhere: what these registers have is of no meaning.
+    undefined_value(buffer + kFramePointer, 4);
+    undefined_value(buffer + kSavedRegisters, 4 * 14);
     cpu.r[4] = load<uint32_t>(buffer + kSavedRegisters + 4 * (13 - 4));
     cpu.r[0] = 0;
 }

@@ -135,6 +135,7 @@ read such words, all harmless (they copy a structure whose unused fields were ne
 console's bus (registers, video and sound memory, store queues, the RTC) is written `bus::load` / `bus::store`: whole
 files that drive a device, single lines in the drawing routines. A build configured with `-DVS2_ADDRESS_CHECK=ON`
 prints each line that uses the first kind on an address of the second. Run it over long sessions after touching such
-code: `g_ram` wraps, so a mistake is otherwise silent.
+code, with and without `VS2_CHECK_REWRITES=1` (under the checker the drawing routines write the original's store
+queues): `g_ram` wraps, so a mistake is otherwise silent.
 
 What is left on `bus::` is the list of what still talks to the console's devices.

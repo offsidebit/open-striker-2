@@ -253,15 +253,15 @@ public:
     using GuestRecord::GuestRecord;
     static constexpr uint32_t kBytes = 32;
     void set_parameter_word(uint32_t v) const {
-        store<uint32_t>(at(0), v);
+        bus::store<uint32_t>(at(0), v);
     }  // 0xE0000000, or 0xF0000000 on the last vertex
-    void set_x_bits(uint32_t v) const { store<uint32_t>(at(4), v); }
-    void set_y_bits(uint32_t v) const { store<uint32_t>(at(8), v); }
-    void set_z_bits(uint32_t v) const { store<uint32_t>(at(12), v); }
-    void set_word_0x10(uint32_t v) const { store<uint32_t>(at(16), v); }
-    void set_word_0x14(uint32_t v) const { store<uint32_t>(at(20), v); }
-    void set_word_0x18(uint32_t v) const { store<uint32_t>(at(24), v); }
-    void set_word_0x1c(uint32_t v) const { store<uint32_t>(at(28), v); }
+    void set_x_bits(uint32_t v) const { bus::store<uint32_t>(at(4), v); }
+    void set_y_bits(uint32_t v) const { bus::store<uint32_t>(at(8), v); }
+    void set_z_bits(uint32_t v) const { bus::store<uint32_t>(at(12), v); }
+    void set_word_0x10(uint32_t v) const { bus::store<uint32_t>(at(16), v); }
+    void set_word_0x14(uint32_t v) const { bus::store<uint32_t>(at(20), v); }
+    void set_word_0x18(uint32_t v) const { bus::store<uint32_t>(at(24), v); }
+    void set_word_0x1c(uint32_t v) const { bus::store<uint32_t>(at(28), v); }
 };
 
 // A 40-byte effect slot: position, velocity and the position after the step.

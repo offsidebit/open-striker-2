@@ -271,9 +271,9 @@ int32_t draw_sprite(uint32_t spriteAddress) {
         bus::store<uint32_t>(queue + 0, kVertexParameterWord);
         for (uint32_t corner = 0; corner < kCorners; ++corner) {
             const uint32_t out = queue + 4 + 12 * corner;
-            store<uint32_t>(out, load<uint32_t>(xs + 4 * corner));
-            store<uint32_t>(out + 4, load<uint32_t>(ys + 4 * corner));
-            if (corner + 1 < kCorners) store<float>(out + 8, inverseDepth);
+            bus::store<uint32_t>(out, load<uint32_t>(xs + 4 * corner));
+            bus::store<uint32_t>(out + 4, load<uint32_t>(ys + 4 * corner));
+            if (corner + 1 < kCorners) bus::store<float>(out + 8, inverseDepth);
         }
         bus::store<uint32_t>(queue + 48, static_cast<uint32_t>(texture) | kTextureTag);
         bus::store<uint32_t>(queue + 52, v0High | u0High);

@@ -46,9 +46,9 @@ constexpr uint32_t kReturnAddressBytes = 4;
 // Clears the task state and the scheduler words.
 void task_state_reset() {
     call::mem_set_bytes(kTaskState, 0u, kTaskStateBytes);
-    bus::store<uint32_t>(kCurrentScheduler, 0);
-    bus::store<uint32_t>(kPreviousScheduler, 0);
-    bus::store<uint32_t>(kTaskWord1EA0, 0);
+    store<uint32_t>(kCurrentScheduler, 0);
+    store<uint32_t>(kPreviousScheduler, 0);
+    store<uint32_t>(kTaskWord1EA0, 0);
 }
 
 // Resets the task state and creates the global manager with 8 slots; returns the manager.
@@ -56,7 +56,7 @@ uint32_t task_init_global_manager() {
     uint32_t manager;
     call::engine_task_state_reset();
     manager = call::task_manager_create(kGlobalTaskSlots);
-    bus::store<uint32_t>(kGlobalManager, manager);
+    store<uint32_t>(kGlobalManager, manager);
     return manager;
 }
 
@@ -71,7 +71,7 @@ uint32_t task_spawn_global(uint32_t entry, uint32_t a, uint32_t b) {
     {
     }
     // A tail jump: the task records its creator's return address.
-    return tail_call_game<uint32_t>(kTaskCreate, bus::load<uint32_t>(kGlobalManager), entry, a, b);
+    return tail_call_game<uint32_t>(kTaskCreate, load<uint32_t>(kGlobalManager), entry, a, b);
 }
 
 // Takes the first free task manager and prepares it: entry function, cleared task area and context, then a setjmp
@@ -90,7 +90,7 @@ uint32_t task_manager_create(uint32_t entry) {
     cpu.r[6] = kTaskManagerCount;
     for (;;) {
         cpu.r[5] = index;
-        cpu.r[2] = bus::load<uint32_t>(cpu.r[14]);
+        cpu.r[2] = load<uint32_t>(cpu.r[14]);
         if (cpu.r[2] == 0) break;
         cpu.r[2] = kTaskManagerBytes;
         cpu.r[5] = ++index;
@@ -102,19 +102,19 @@ uint32_t task_manager_create(uint32_t entry) {
         cpu.r[14] = 0;
     } else {
         const uint32_t base = cpu.r[14];
-        bus::store<uint32_t>(base + kManagerEntry, entry);
-        bus::store<uint32_t>(base + kManagerWord524, 0);
-        bus::store<uint32_t>(base + kManagerWord516, 0);
+        store<uint32_t>(base + kManagerEntry, entry);
+        store<uint32_t>(base + kManagerWord524, 0);
+        store<uint32_t>(base + kManagerWord516, 0);
         call::mem_set_bytes(base + kManagerTasks, 0u, kManagerTasksBytes);
         call::mem_set_bytes(base + kManagerContext, 0u, kManagerContextBytes);
         cpu.r[2] = kMemSetBytes;  // the original's scratch registers when it calls c_setjmp, which saves them
         cpu.r[3] = kSetjmp;
         call_game_returning_to(kAfterSetjmp, kSetjmp, base + kManagerContext);
         cpu.r[2] = 1;
-        bus::store<uint32_t>(base, 1);
+        store<uint32_t>(base, 1);
         cpu.r[4] = kManagersInUse;
-        cpu.r[3] = bus::load<uint32_t>(kManagersInUse) + 1;
-        bus::store<uint32_t>(kManagersInUse, cpu.r[3]);
+        cpu.r[3] = load<uint32_t>(kManagersInUse) + 1;
+        store<uint32_t>(kManagersInUse, cpu.r[3]);
     }
     // The scratch registers as the original's epilogue leaves them (a task created next records them).
     cpu.r[1] = 0xFFFFFF0F;
@@ -127,7 +127,7 @@ uint32_t task_manager_create(uint32_t entry) {
 uint32_t task_yield() { return tail_call_game<uint32_t>(kTaskSleep, 1u); }
 
 // Runs one frame of the global task manager (a tail jump).
-void task_manager_tick_global() { tail_call_game(kTaskManagerTick, bus::load<uint32_t>(kGlobalManager)); }
+void task_manager_tick_global() { tail_call_game(kTaskManagerTick, load<uint32_t>(kGlobalManager)); }
 
 }  // namespace vs2::game::engine
 

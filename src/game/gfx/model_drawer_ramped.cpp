@@ -944,7 +944,7 @@ void RampedModelDrawer::emit_vertices(bool triangles) {
             put_word_pair(block + 16, vertex.u, vertex.v);
             put_pair(block + 8, y, inverseW);
             put_pair(block + 0, t.x, x);
-            store<uint32_t>(block, stripEnds ? kStripEnd : control);
+            bus::store<uint32_t>(block, stripEnds ? kStripEnd : control);
             finish_block(block);
         }
 
@@ -1063,10 +1063,10 @@ bool RampedModelDrawer::emit_lit_vertex(const LitVertex& vertex, uint32_t& remai
     put_pair(block + 24, vertex.intensity, vertex.offset);
     put_word_pair(block + 16, load<uint32_t>(vertex.texCoords), load<uint32_t>(vertex.texCoords + 4));
     put_pair(block + 8, vertex.y * vertex.inverseW, vertex.inverseW);
-    store<uint32_t>(block + 0, vertex.depthBits);
-    store<float>(block + 4, vertex.x * vertex.inverseW);
+    bus::store<uint32_t>(block + 0, vertex.depthBits);
+    bus::store<float>(block + 4, vertex.x * vertex.inverseW);
     const bool stripEnds = --remaining == 0;
-    store<uint32_t>(block, stripEnds ? kStripEnd : block);
+    bus::store<uint32_t>(block, stripEnds ? kStripEnd : block);
     finish_block(block);
     return stripEnds;
 }
@@ -1127,9 +1127,9 @@ void RampedModelDrawer::emit_ring_vertex(uint32_t index, bool stripEnd) {
     put_word_pair(block + 24, load<uint32_t>(slot + 24), load<uint32_t>(slot + 28));
     put_word_pair(block + 16, load<uint32_t>(slot + 16), load<uint32_t>(slot + 20));
     put_pair(block + 8, y, inverseW);
-    store<uint32_t>(block + 0, load<uint32_t>(slot + 0));
-    store<float>(block + 4, x);
-    store<uint32_t>(block, stripEnd ? kStripEnd : block);
+    bus::store<uint32_t>(block + 0, load<uint32_t>(slot + 0));
+    bus::store<float>(block + 4, x);
+    bus::store<uint32_t>(block, stripEnd ? kStripEnd : block);
     finish_block(block);
 }
 
@@ -1175,11 +1175,11 @@ void RampedModelDrawer::emit_near_point(uint32_t from, uint32_t to, bool stripEn
     put_pair(block + 24, intensity, offset);
     const float u = lerp(16), v = lerp(20);
     put_pair(block + 16, u, v);
-    store<uint32_t>(block + 12, nearZBits);
+    bus::store<uint32_t>(block + 12, nearZBits);
     const float y = lerp(8), x = lerp(4);
-    store<float>(block + 8, y * nearZ);
-    store<float>(block + 4, x * nearZ);
-    store<uint32_t>(block, stripEnd ? kEdgePointStripEnd : block + 4);
+    bus::store<float>(block + 8, y * nearZ);
+    bus::store<float>(block + 4, x * nearZ);
+    bus::store<uint32_t>(block, stripEnd ? kEdgePointStripEnd : block + 4);
     finish_block(block);
 }
 
