@@ -38,31 +38,21 @@ constexpr float kDegree = 0x1.6C16C0p+7f;  // game value 182.044434: binary angl
 constexpr uint32_t kSmallTurn = 45, kLargeTurn = 90;  // degrees
 constexpr uint32_t kGapStraight = 2047, kGapSmall = 6143, kGapLarge = 10239;
 
-uint32_t byte_word(uint32_t address) { return static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(address))); }
-
 }  // namespace
 
 // ai_attempt_kind4_action
 int32_t attempt_kind4_action(uint32_t record, uint32_t player, ContextPointer context) {
-    // Locals of the original's frame.
-    constexpr uint32_t kSide = 0;  // byte: the player's x side, -1 or 1
-    constexpr uint32_t kFound = 4;  // word: heading found by a target search
-    constexpr uint32_t kKindCopy = 8;  // byte: the record's kind on entry, handed to the animation dispatch
-    constexpr uint32_t kSubKindCopy = 12;  // byte: the record's sub-kind on entry, restored on failure
-    constexpr uint32_t kTeam = 16;  // word
-    constexpr uint32_t kCell = 20;  // byte: map cell value in the chosen direction
-    constexpr uint32_t kCellHigh = 21;  // byte: 0
-    constexpr uint32_t kAction = 24;  // the resolved action word
     const SavedMacl savedMacl;
-    GuestFrame frame(64);  // six saved registers, a saved float, return address, MACL and 28 bytes of locals
+    int32_t found = 0;  // the heading found by a target search
+    ActionChoice choice{1, 0};
+    ActionWord action;
 
-    store<uint32_t>(frame[kTeam], load<uint32_t>(player + kPlayerTeam));
-    store<uint8_t>(frame[kKindCopy], load<uint8_t>(record + kRecordKind));
-    store<uint8_t>(frame[kSubKindCopy], load<uint8_t>(record + kRecordSubKind));
-    store<uint8_t>(frame[kSide], static_cast<uint8_t>(static_cast<uint32_t>(call::ai_compare_x_side(record, player))));
-    store<uint8_t>(frame[kCell], 1);
-    store<uint8_t>(frame[kCellHigh], 0);
-    if (load<uint8_t>(load<uint32_t>(frame[kTeam]) + kTeamMode) != kKind) {
+    const uint32_t team = load<uint32_t>(player + kPlayerTeam);
+    uint8_t kindOnEntry = load<uint8_t>(record + kRecordKind);
+    const uint8_t subKindOnEntry = load<uint8_t>(record + kRecordSubKind);  // restored on failure
+    // The player's x side, -1 or 1.
+    const int8_t side = static_cast<int8_t>(call::ai_compare_x_side(record, player));
+    if (load<uint8_t>(team + kTeamMode) != kKind) {
         if (load<uint8_t>(record + kRecordKind) == kKind) store<uint8_t>(record + kRecordKind, 0);
         return 0;
     }
@@ -74,13 +64,12 @@ int32_t attempt_kind4_action(uint32_t record, uint32_t player, ContextPointer co
 
     // A turn of `degrees` toward the player's x side, in binary angle units (the product goes through MACL).
     const auto side_turn = [&](uint32_t degrees) {
-        const int32_t signedDegrees = multiply_s16(degrees, byte_word(frame[kSide]));
+        const int32_t signedDegrees = multiply_s16(degrees, widen_byte(side));
         return static_cast<int32_t>(op_ftrc(static_cast<float>(signedDegrees) * kDegree));
     };
     const auto look_up_cell = [&](int32_t turn) {
         direction = static_cast<int16_t>(direction + turn);
-        store<uint8_t>(frame[kCell],
-                       static_cast<uint8_t>(call::map_cell_lookup_value(static_cast<uint32_t>(direction))));
+        choice.zone = static_cast<int8_t>(call::map_cell_lookup_value(static_cast<uint32_t>(direction)));
     };
 
     if (rating != 0) {
@@ -94,10 +83,9 @@ int32_t attempt_kind4_action(uint32_t record, uint32_t player, ContextPointer co
     } else {
         bool chosen = false;
         for (uint32_t pass = 1; pass <= 2 && !chosen; ++pass) {
-            if (call::ai_kind4_target_search(record, player, pass, frame[kFound]) != 1) continue;
+            if (call::ai_kind4_target_search(record, player, pass, found) != 1) continue;
             store<uint8_t>(record + kRecordSubKind, kSubKindFound);
-            const uint32_t found = load<uint32_t>(frame[kFound]);
-            const int32_t gap = static_cast<int16_t>(found - load<uint32_t>(record + kRecordHeading));
+            const int32_t gap = static_cast<int16_t>(static_cast<uint32_t>(found) - load<uint32_t>(record + kRecordHeading));
             const uint32_t gapSize = static_cast<uint32_t>(gap >= 0 ? gap : -gap) & 0xFFFF;
             int32_t turn = 0;
             chosen = true;
@@ -111,28 +99,27 @@ int32_t attempt_kind4_action(uint32_t record, uint32_t player, ContextPointer co
             look_up_cell(turn);
         }
         if (!chosen) {
-            if (call::ai_kind4_target_search(record, player, 3u, frame[kFound]) != 1) {
+            if (call::ai_kind4_target_search(record, player, 3u, found) != 1) {
                 store<uint8_t>(record + kRecordKind, 0);
-                store<uint8_t>(record + kRecordSubKind, load<uint8_t>(frame[kSubKindCopy]));
+                store<uint8_t>(record + kRecordSubKind, subKindOnEntry);
                 return 0;
             }
             const uint32_t option = kOptions + 4 * static_cast<uint32_t>(static_cast<uint8_t>(call::ai_kind4_best_option_index(player)));
             store<uint8_t>(record + kRecordSubKind, load<uint8_t>(option));
             const int32_t turned = static_cast<int16_t>(direction + load<uint16_t>(option + 2));
-            store<uint8_t>(frame[kCell],
-                           static_cast<uint8_t>(call::map_cell_lookup_value(static_cast<uint32_t>(turned))));
+            choice.zone = static_cast<int8_t>(call::map_cell_lookup_value(static_cast<uint32_t>(turned)));
         }
     }
 
     const uint32_t value =
-        call::anim_key_dispatch(record, player, load<uint32_t>(record + kRecordDescriptor), 0u, frame[kKindCopy]);
-    call::ai_pipeline_resolve_action_word(record, player, frame[kAction], value, frame[kCell]);
+        call::anim_key_dispatch(record, player, load<uint32_t>(record + kRecordDescriptor), 0u, kindOnEntry);
+    call::ai_pipeline_resolve_action_word(record, player, action, value, choice);
     const uint32_t objects = load<uint32_t>(context.address + kContextObjects);
-    const uint32_t object = load<uint32_t>(objects + 4 * action_index(frame[kAction]));
+    const uint32_t object = load<uint32_t>(objects + 4 * action.index());
     const uint8_t objectKind = load<uint8_t>(object + kObjectKind);
     if (objectKind != kObjectKindA && objectKind != kObjectKindB) return 0;
-    call::ai_pipeline_apply_action(record, player, value, frame[kAction], byte_word(frame[kCell]),
-                                   byte_word(frame[kCellHigh]), 1u, 0u);
+    call::ai_pipeline_apply_action(record, player, value, action, widen_byte(choice.zone),
+                                   widen_byte(choice.half), 1u, 0u);
     return 1;
 }
 

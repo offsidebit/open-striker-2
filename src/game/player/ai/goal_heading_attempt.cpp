@@ -8,7 +8,6 @@
 #include "abi.h"
 #include "engine/functions.h"
 #include "guest.h"
-#include "libc/runtime.h"
 #include "player/action_word.h"
 #include "player/ai/functions.h"
 #include "player/functions.h"
@@ -78,11 +77,9 @@ bool kick_codes(uint32_t slot) {
 // and the apply step returned 4.
 void attempt_goal_heading_action(uint32_t slot, uint32_t player, ContextPointer context) {
     const uint32_t ctx = context.address;
-    GuestFrame frame(68);  // r8-r13, pr and 40 bytes of locals
-    const uint32_t kindByte = frame[4];  // kind handed to the dispatch
-    const uint32_t second = frame[28];  // a second prepared pair
-    const uint32_t prepared = frame[32];  // the prepared pair: zone value and flag
-    const uint32_t action = frame[36];  // the action word
+    uint8_t dispatchKind = 0;
+    ActionChoice prepared;
+    ActionWord action;
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     uint8_t applied = 2;
     uint32_t object = 0;
@@ -90,17 +87,15 @@ void attempt_goal_heading_action(uint32_t slot, uint32_t player, ContextPointer 
     uint8_t mode = kModeNone;
 
     const auto dispatch_and_resolve = [&]() {
-        record = call::anim_key_dispatch(slot, player, load<uint32_t>(slot + kSlotEntry), 0u, kindByte);
+        record = call::anim_key_dispatch(slot, player, load<uint32_t>(slot + kSlotEntry), 0u, dispatchKind);
         call::ai_pipeline_resolve_action_word(slot, player, action, record, prepared);
     };
     const auto object_of_action = [&]() {
-        return load<uint32_t>(load<uint32_t>(ctx + kContextObjects) + 4 * action_index(action));
+        return load<uint32_t>(load<uint32_t>(ctx + kContextObjects) + 4 * action.index());
     };
     const auto apply = [&]() {
-        const uint32_t firstByte = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(prepared)));
-        const uint32_t secondByte = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(prepared + 1)));
         applied = static_cast<uint8_t>(call::ai_pipeline_apply_action(
-            slot, player, record, action, firstByte, secondByte, static_cast<uint32_t>(mode), 1u));
+            slot, player, record, action, widen_byte(prepared.zone), widen_byte(prepared.half), static_cast<uint32_t>(mode), 1u));
     };
     const auto reset = [&]() { call::ai_reset_on_state_entry(slot, player, 0u); };
 
@@ -134,9 +129,10 @@ void attempt_goal_heading_action(uint32_t slot, uint32_t player, ContextPointer 
         if (load<int8_t>(ai + kAiPairCheck) == 1 &&
             (load<int8_t>(slot + kSlotLinkedFlag) == 0 ||
              load<int8_t>(slot + kSlotEnteredKind) == load<int8_t>(slot + kSlotRequestedKind))) {
+            ActionChoice second;
             call::ai_pipeline_prepare_action(slot, player, second, 1u);
-            if (load<int8_t>(slot + kSlotZone) == load<int8_t>(second) &&
-                load<int8_t>(slot + kSlotFlag) == load<int8_t>(second + 1)) {
+            if (load<int8_t>(slot + kSlotZone) == second.zone &&
+                load<int8_t>(slot + kSlotFlag) == second.half) {
                 break;
             }
         }
@@ -144,7 +140,7 @@ void attempt_goal_heading_action(uint32_t slot, uint32_t player, ContextPointer 
             break;
         }
 
-        store<int8_t>(kindByte, load<int8_t>(slot + kSlotRequestedKind));
+        dispatchKind = load<uint8_t>(slot + kSlotRequestedKind);
         dispatch_and_resolve();
         object = object_of_action();
 
@@ -166,13 +162,11 @@ void attempt_goal_heading_action(uint32_t slot, uint32_t player, ContextPointer 
                 const uint8_t lastCode = load<uint8_t>(slot + kSlotLastCode);
                 if (lastCode == 2 || lastCode == 4) {
                     const uint32_t heading = load<uint32_t>(slot + kSlotHeading);
-                    store<int8_t>(prepared, static_cast<int8_t>(call::player_zone_value_rel(player, heading)));
-                    store<int8_t>(prepared + 1, 0);
+                    prepared = {static_cast<int8_t>(call::player_zone_value_rel(player, heading)), 0};
                     again = true;
                 }
             } else if ((objectKind == 8 || objectKind == 14) && (currentKind == 17 || currentKind == 9)) {
-                store<int8_t>(prepared, 0);
-                store<int8_t>(prepared + 1, 0);
+                prepared = {0, 0};
                 again = true;
             } else {
                 bool clear = false;
@@ -187,8 +181,8 @@ void attempt_goal_heading_action(uint32_t slot, uint32_t player, ContextPointer 
                 if (!decided && objectKind == 27 && call::ai_heading_window_check(slot, player) == 0) {
                     clear = true;
                 }
-                if (clear && load<int8_t>(prepared) != 0) {
-                    store<int8_t>(kindByte, 0);
+                if (clear && prepared.zone != 0) {
+                    dispatchKind = 0;
                     store<int8_t>(slot + kSlotRequestedKind, 0);
                     again = true;
                 }
@@ -200,11 +194,11 @@ void attempt_goal_heading_action(uint32_t slot, uint32_t player, ContextPointer 
         }
 
         // The same action again: only with a matching time, and never against the player's restriction.
-        if (action_index(action) == static_cast<uint32_t>(load<int16_t>(player + kPlayerObjectIndex))) {
+        if (action.index() == static_cast<uint32_t>(load<int16_t>(player + kPlayerObjectIndex))) {
             const uint32_t flags = load<uint32_t>(player + kPlayerFlags);
             if (((flags >> 8) & 1) != 0) {
                 if (load<uint8_t>(load<uint32_t>(slot + kSlotEntry) + kObjectKind) != 26) break;
-                if ((static_cast<uint32_t>(load<int8_t>(action)) & 1) == ((flags >> 1) & 1)) break;
+                if (action.side() == ((flags >> 1) & 1)) break;
             }
             const float time = static_cast<float>(static_cast<int32_t>(load<uint16_t>(record + kRecordTime)));
             if (!(time == load<float>(player + kPlayerActionTime))) break;
@@ -240,7 +234,7 @@ void attempt_goal_heading_action(uint32_t slot, uint32_t player, ContextPointer 
         } else {
             // A linked action in use: a different action is applied when the vetoes allow it, depending on the AI
             // record's kind; some linked ids reset the state instead.
-            if (static_cast<uint32_t>(load<uint16_t>(slot + kSlotLinkedIndex)) == action_index(action)) {
+            if (static_cast<uint32_t>(load<uint16_t>(slot + kSlotLinkedIndex)) == action.index()) {
                 // Same action as the linked one: nothing to apply.
             } else if (call::ai_action_vetoed(slot, player, prepared, static_cast<uint32_t>(mode)) == 1) {
                 const uint8_t aiKind = load<uint8_t>(ai + kAiKind);
@@ -270,7 +264,7 @@ void attempt_goal_heading_action(uint32_t slot, uint32_t player, ContextPointer 
             }
             if (load<uint8_t>(slot + kSlotLinkedFlag) == 1) {
                 call::ai_pipeline_prepare_action(slot, player, prepared, static_cast<uint32_t>(kModeReady));
-                if (load<int8_t>(prepared) != load<int8_t>(slot + kSlotZone) ||
+                if (prepared.zone != load<int8_t>(slot + kSlotZone) ||
                     load<int8_t>(load<uint32_t>(slot + kSlotLinked) + kObjectByte19) != 0) {
                     reset();
                 }

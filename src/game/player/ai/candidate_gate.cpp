@@ -11,6 +11,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "math/heading.h"
+#include "player/action_word.h"
 #include "player/ai/functions.h"
 #include "player/zones/functions.h"
 
@@ -66,7 +67,7 @@ using math::heading_gap;
 
 // ai_candidate_gate_by_kind @0C05BCD8 (see the file comment): 1 when the option may be tried, 0 when not; for
 // requested kind 3 the result of the zone or code check the AI record's kind selects.
-int32_t candidate_gate_by_kind(uint32_t slot, uint32_t player, uint32_t prepared, uint32_t entry, uint32_t row,
+int32_t candidate_gate_by_kind(uint32_t slot, uint32_t player, ActionChoice& prepared, uint32_t entry, uint32_t row,
                                ContextPointer context) {
     const uint32_t ctx = context.address;
     const auto team_of = [&](uint32_t teamSlot) {
@@ -80,7 +81,7 @@ int32_t candidate_gate_by_kind(uint32_t slot, uint32_t player, uint32_t prepared
     const uint8_t code = load<uint8_t>(slot + kSlotActionCode);
     const auto wide_window_flag = [&]() { return (load<uint32_t>(ai + kAiKind) & kAiFlagWideWindow) != 0; };
     const auto chase_allowed = [&]() { return call::ai_chase_allowed(slot, player, prepared); };
-    const auto zone_kind = [&]() { return load<uint8_t>(prepared); };
+    const auto zone_kind = [&]() { return static_cast<uint8_t>(prepared.zone); };
     const auto half_word = [](uint32_t address) { return static_cast<uint32_t>(load<int16_t>(address)); };
     const auto slot_heading = [&]() { return load<uint32_t>(slot + kSlotHeading); };
 

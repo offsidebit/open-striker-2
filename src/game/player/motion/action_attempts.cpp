@@ -1,10 +1,10 @@
 // Player AI action attempts: small routines of the per-player dispatcher (ai_player_attempt_dispatcher) that each check whether
 // one kind of action applies and, if so, run the game's action pipeline for it:
 //
-//   1. snd_dispatch_kind(player, other, player's +0 word, mode, pointer to a kind byte): picks a
+//   1. snd_dispatch_kind(player, other, player's +0 word, mode, kind): picks a
 //      handler from the kind and returns a record whose u16 at +4 is a time;
-//   2. ai_pipeline_resolve_action_word(player, other, action, that record, a pointer to a choice byte):
-//      fills the 2-byte action word at `action` (its top 10 bits are an object index);
+//   2. ai_pipeline_resolve_action_word(player, other, action, that record, the choice pair):
+//      fills the 2-byte action word at `action`;
 //   3. ai_pipeline_apply_action(player, other, that record, action, four words): applies the action; its result
 //      byte (0, 1 or more) is tested by some callers.
 //
@@ -28,8 +28,6 @@ namespace {
 // A sign-extended byte as a word argument.
 uint32_t byte_word(uint32_t address) { return static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(address))); }
 
-constexpr uint32_t kPassFlag = 0x0C06249E;  // ai_pick_pass_code(player, other, out byte)
-constexpr uint32_t kPassingLane = 0x0C0625C2;  // ai_zone_cell_pair(player, other, out byte)
 
 // Fields of `player`.
 constexpr uint32_t kDescriptor = 4;  // word: record whose byte +17 is a type code
@@ -82,12 +80,6 @@ void finish_role_action(uint32_t player, uint32_t team) {
     store<uint8_t>(player + kRoleFlag, 1);
 }
 
-// Sets the mode field through the action word's low byte (bits 5..1), keeping the index and side bits.
-void set_action_mode_byte(uint32_t action, uint8_t modeBits) {
-    constexpr uint8_t kKeepMask = 0xC1;
-    store<uint8_t>(action, static_cast<uint8_t>((load<uint8_t>(action) & kKeepMask) | modeBits));
-}
-
 }  // namespace
 
 // ai_attempt_type24_action: in state 1 (and, for a controlled player, only with descriptor type 1, or type 26 when the object
@@ -97,8 +89,6 @@ int32_t attempt_type24_action(uint32_t player, uint32_t other, ContextPointer co
     constexpr uint8_t kRequiredState = 1, kControlledValue = 1;
     constexpr uint8_t kTypeLinked = 26, kLinkedObjectType = 23, kTypePlain = 1, kResolvedType = 24;
     constexpr uint32_t kMode = 2;
-    // Locals of the original's frame: kind byte, team word, action word, out byte / zone byte, a zero byte.
-    constexpr uint32_t kKind = 0, kTeamWord = 4, kAction = 8, kResult = 12, kZero = 13;
 
     if (load<uint8_t>(player + kState) != kRequiredState) return 0;
     if (load<uint8_t>(player + kControlled) == kControlledValue) {
@@ -111,20 +101,20 @@ int32_t attempt_type24_action(uint32_t player, uint32_t other, ContextPointer co
         }
     }
 
-    GuestFrame frame(40);  // r9..r13, pr and 16 bytes of locals
-    call::ai_pipeline_prepare_action(player, other, frame[kResult], 0u);
-    if (load<int8_t>(frame[kResult]) != 0) return 0;
+    uint8_t kind = 0;
+    ActionChoice choice;
+    ActionWord action;
+    call::ai_pipeline_prepare_action(player, other, choice, 0u);
+    if (choice.zone != 0) return 0;
 
-    store<uint32_t>(frame[kTeamWord], load<uint32_t>(other + kTeam));
-    store<uint8_t>(frame[kKind], 0);
-    const uint32_t record = call::anim_key_dispatch(player, other, load<uint32_t>(player), kMode, frame[kKind]);
-    const uint32_t cell = load<uint32_t>(load<uint32_t>(frame[kTeamWord]) + kTeamCell);
-    store<uint8_t>(frame[kResult], static_cast<uint8_t>(call::player_zone_value_rel(other, cell)));
-    store<uint8_t>(frame[kZero], 0);
-    call::ai_pipeline_resolve_action_word(player, other, frame[kAction], record, frame[kResult]);
-    if (load<uint8_t>(context_object(context, action_index(frame[kAction])) + kObjectType) != kResolvedType) return 0;
-    call::ai_pipeline_apply_action(player, other, record, frame[kAction], byte_word(frame[kResult]),
-                                   byte_word(frame[kZero]), 12u, 1u);
+    const uint32_t record = call::anim_key_dispatch(player, other, load<uint32_t>(player), kMode, kind);
+    const uint32_t cell = load<uint32_t>(load<uint32_t>(other + kTeam) + kTeamCell);
+    choice.zone = static_cast<int8_t>(call::player_zone_value_rel(other, cell));
+    choice.half = 0;
+    call::ai_pipeline_resolve_action_word(player, other, action, record, choice);
+    if (load<uint8_t>(context_object(context, action.index()) + kObjectType) != kResolvedType) return 0;
+    call::ai_pipeline_apply_action(player, other, record, action, widen_byte(choice.zone),
+                                   widen_byte(choice.half), 12u, 1u);
     return 1;
 }
 
@@ -136,20 +126,22 @@ int32_t attempt_pass_action(uint32_t player, uint32_t other) {
     constexpr uint8_t kPassState = 80;
     constexpr uint32_t kMode = 0;
     constexpr uint32_t kRepeatBit = 8, kSideBit = 1;
-    constexpr uint32_t kKind = 0, kCheck = 4, kCheckHigh = 5, kAction = 8;
 
-    GuestFrame frame(32);  // r10..r13, pr and 12 bytes of locals
-    store<uint8_t>(frame[kKind], kKindValue);
-    const uint32_t record = call::anim_key_dispatch(player, other, load<uint32_t>(player), kMode, frame[kKind]);
-    const uint32_t check = load<uint8_t>(player + kState) == kPassState ? kPassFlag : kPassingLane;
-    call_game<void>(check, player, other, frame[kCheck]);
-    call::ai_pipeline_resolve_action_word(player, other, frame[kAction], record, frame[kCheck]);
+    uint8_t kind = kKindValue;
+    ActionChoice choice;
+    ActionWord action;
+    const uint32_t record = call::anim_key_dispatch(player, other, load<uint32_t>(player), kMode, kind);
+    if (load<uint8_t>(player + kState) == kPassState)
+        call::ai_pick_pass_code(player, other, choice);
+    else
+        call::ai_zone_cell_pair(player, other, choice);
+    call::ai_pipeline_resolve_action_word(player, other, action, record, choice);
     const uint32_t flags = load<uint32_t>(other + kOtherFlags);
-    if (((flags >> kRepeatBit) & 1) != 0 && action_index(frame[kAction]) == s16_word(other + kOtherActionIndex) &&
-        (static_cast<uint32_t>(load<int8_t>(frame[kAction])) & 1) == ((flags >> kSideBit) & 1))
+    if (((flags >> kRepeatBit) & 1) != 0 && action.index() == s16_word(other + kOtherActionIndex) &&
+        action.side() == ((flags >> kSideBit) & 1))
         return 1;
-    call::ai_pipeline_apply_action(player, other, record, frame[kAction], byte_word(frame[kCheck]),
-                                   byte_word(frame[kCheckHigh]), 0u, 0u);
+    call::ai_pipeline_apply_action(player, other, record, action, widen_byte(choice.zone),
+                                   widen_byte(choice.half), 0u, 0u);
     return 1;
 }
 
@@ -165,7 +157,6 @@ int32_t attempt_mark_action(uint32_t player, uint32_t other, ContextPointer cont
     constexpr uint32_t kMode = 1;
     constexpr uint32_t kRepeatBit = 8;
     constexpr uint8_t kMaxAppliedResult = 1;
-    constexpr uint32_t kKind = 0, kCheck = 4, kCheckHigh = 5, kAction = 8;
 
     const uint32_t team = load<uint32_t>(other + kTeam);
     const uint8_t state = load<uint8_t>(player + kState);
@@ -177,23 +168,24 @@ int32_t attempt_mark_action(uint32_t player, uint32_t other, ContextPointer cont
             return 0;
     }
 
-    GuestFrame frame(32);  // r10..r13, pr and 12 bytes of locals
-    store<uint8_t>(frame[kKind], 0);
+    uint8_t kind = 0;
+    ActionChoice choice;
+    ActionWord action;
     call::ai_reset_on_state_entry(player, other, 0u);
     store<uint32_t>(team + kTeamTimer, load<uint32_t>(team + kTeamTimerReset));
     call::ai_update_pose(team, 1u);
     store<uint8_t>(team + kTeamStateFlag, 1);
-    call::ai_pipeline_prepare_action(player, other, frame[kCheck], 0u);
-    const uint32_t record = call::anim_key_dispatch(player, other, load<uint32_t>(player), kMode, frame[kKind]);
-    call::ai_pipeline_resolve_action_word(player, other, frame[kAction], record, frame[kCheck]);
-    if (action_index(frame[kAction]) == s16_word(other + kOtherActionIndex)) {
+    call::ai_pipeline_prepare_action(player, other, choice, 0u);
+    const uint32_t record = call::anim_key_dispatch(player, other, load<uint32_t>(player), kMode, kind);
+    call::ai_pipeline_resolve_action_word(player, other, action, record, choice);
+    if (action.index() == s16_word(other + kOtherActionIndex)) {
         if (((load<uint32_t>(other + kOtherFlags) >> kRepeatBit) & 1) != 0) return 0;
         const float time = static_cast<float>(static_cast<int32_t>(load<uint16_t>(record + 4)));
         if (!(time == load<float>(other + kOtherTime))) return 0;
     }
     const uint8_t applied = static_cast<uint8_t>(
-        call::ai_pipeline_apply_action(player, other, record, frame[kAction], byte_word(team + kTeamApplyByte),
-                                       byte_word(frame[kCheckHigh]), 0u, 1u));
+        call::ai_pipeline_apply_action(player, other, record, action, byte_word(team + kTeamApplyByte),
+                                       widen_byte(choice.half), 0u, 1u));
     if (static_cast<int32_t>(applied) > kMaxAppliedResult) return 0;
     finish_role_action(player, team);
     return 1;
@@ -221,40 +213,36 @@ int32_t attempt_support_actions(uint32_t player, uint32_t other, ContextPointer 
     constexpr uint8_t kNoFlagValue = 2;
     constexpr int32_t kMaxPasses = 5;  // the pass counter starts at 1
     constexpr uint32_t kMode = 1;
-    constexpr uint32_t kKind = 0, kPass = 4, kSavedCode = 8, kCheck = 12, kCheckHigh = 13, kAction = 16;
 
-    GuestFrame frame(48);  // r8..r13, pr and 20 bytes of locals
+    int32_t pass = 1;
+    uint8_t kind = 0;
+    ActionChoice choice;
+    ActionWord action;
     const uint32_t team = load<uint32_t>(other + kTeam);
     if (static_cast<int32_t>(call::player_test_flags_0x18(other)) != kFlagsPass) return 0;
     if (load<int8_t>(player + kControlled) != 0) return 0;
     if (((load<uint32_t>(other + kOtherFlags) >> kRepeatBit) & 1) != 0 && load<int32_t>(player + kLinkWord) == kNoLink)
         return 0;
 
-    store<uint32_t>(frame[kPass], 1);
-    store<uint8_t>(frame[kKind], 0);
-    store<int8_t>(frame[kSavedCode], load<int8_t>(player + kCode));
+    const uint8_t code = load<uint8_t>(player + kCode);
     while (load<uint8_t>(player + kCount) > 1) {
-        const uint8_t code = load<uint8_t>(frame[kSavedCode]);
         if (code == kCodeA || code == kCodeB || code == kCodeC) store<uint8_t>(player + kCode, kCodeReplacement);
         const uint32_t side = load<uint32_t>(load<uint32_t>(context.address + kContextSide) + kSideWord);
         if (side == byte_word(other + kOtherSide) && load<int32_t>(player + kLinkWord) == kZoneLink) {
-            store<uint8_t>(frame[kCheck],
-                           static_cast<uint8_t>(call::player_zone_value_rel(other, load<uint32_t>(player + kCell))));
-            store<uint8_t>(frame[kCheckHigh], 0);
+            choice.zone = static_cast<int8_t>(call::player_zone_value_rel(other, load<uint32_t>(player + kCell)));
+            choice.half = 0;
         } else {
-            call::ai_pipeline_prepare_action(player, other, frame[kCheck], 0u);
+            call::ai_pipeline_prepare_action(player, other, choice, 0u);
         }
-        const uint32_t record = call::anim_key_dispatch(player, other, load<uint32_t>(player), kMode, frame[kKind]);
-        call::ai_pipeline_resolve_action_word(player, other, frame[kAction], record, frame[kCheck]);
+        const uint32_t record = call::anim_key_dispatch(player, other, load<uint32_t>(player), kMode, kind);
+        call::ai_pipeline_resolve_action_word(player, other, action, record, choice);
         store<uint8_t>(player + kResolvedFlag, 0);
-        const uint32_t object = context_object(context, action_index(frame[kAction]));
-        const uint32_t check = byte_word(frame[kCheckHigh]);
+        const uint32_t object = context_object(context, action.index());
+        const uint32_t check = widen_byte(choice.half);
         const uint32_t firstFlag = load<uint8_t>(object + kObjectFlag) == kNoFlagValue ? 0u : 1u;
-        call::ai_pipeline_apply_action(player, other, record, frame[kAction], byte_word(team + kTeamApplyByte), check,
+        call::ai_pipeline_apply_action(player, other, record, action, byte_word(team + kTeamApplyByte), check,
                                        0u, firstFlag);
-        const int32_t pass = load<int32_t>(frame[kPass]) + 1;
-        store<int32_t>(frame[kPass], pass);
-        if (pass >= kMaxPasses) break;
+        if (++pass >= kMaxPasses) break;
     }
     finish_role_action(player, team);
     return 1;
@@ -282,43 +270,38 @@ uint32_t apply_preset_action(uint32_t player, uint32_t other, ContextPointer con
     constexpr int8_t kRandomModeCode = -2;
     constexpr float kScaleDivisor = 6.0f, kModeSpread = 10.0f;
     constexpr uint32_t kModeBase = 20;
-    constexpr uint8_t kModeOneBits = 0x02, kModeThirtyBits = 0x3C;
-    constexpr uint32_t kPlayerWord = 0, kRecordWord = 4, kAction = 8;
+    constexpr uint32_t kModeOne = 1, kModeThirty = 30;
 
-    GuestFrame frame(28);  // r11..r13, pr and 12 bytes of locals
-    store<uint32_t>(frame[kPlayerWord], player);
     const uint32_t id = load<uint16_t>(other + kOtherActionIndex);
     auto match_phase = [&] { return load<int16_t>(load<uint32_t>(context.address + kContextMatch) + kMatchPhase); };
     auto options = [&] { return load<uint32_t>(context.address + kContextOptions); };
     if (match_phase() != kPlayPhase) return 0;
     if (id == kIdRandomA || id == kIdRandomB || id == kIdRandomC) {
-        store<uint32_t>(frame[kRecordWord], kPresetRecord);
-        copy_action_word(frame[kAction], kPresetWordRandom);
+        ActionWord action = action_word_at(kPresetWordRandom);
         const float random = call::rand_float_abs();  // the options pointer is read after the call
         const float scaled = random * load<float>(options() + kOptionsScale);
         if (op_ftrc(scaled / kScaleDivisor) == 1) {
-            set_action_mode_byte(frame[kAction], kModeOneBits);
+            action.set_mode(kModeOne);
         } else if (load<int8_t>(load<uint32_t>(context.address + kContextSideRecord) + kSideRecordCode) ==
                    kRandomModeCode) {
             const uint32_t spread = op_ftrc(call::rand_float_abs() * kModeSpread);
-            bitfield_store_u16(frame[kAction], kActionModeField, static_cast<uint8_t>(spread) + kModeBase);
+            action.set_mode(static_cast<uint8_t>(spread) + kModeBase);
         } else {
-            set_action_mode_byte(frame[kAction], kModeThirtyBits);
+            action.set_mode(kModeThirty);
         }
-        return static_cast<uint8_t>(call::ai_pipeline_apply_action(load<uint32_t>(frame[kPlayerWord]), other,
-                                                                   load<uint32_t>(frame[kRecordWord]), frame[kAction],
+        return static_cast<uint8_t>(call::ai_pipeline_apply_action(player, other,
+                                                                   kPresetRecord, action,
                                                                    1u, 0u, 0u, 1u));
     }
     if (match_phase() != kPlayPhase) return 0;
     if (id != kIdSlot) return 0;
     if (static_cast<uint32_t>(load<uint8_t>(options() + kOptionsSide)) != byte_word(other + kOtherSide)) return 0;
     if (load<uint8_t>(options() + kOptionsSlotCode + byte_word(other + kOtherSlot)) != kSlotReady) return 0;
-    copy_action_word(frame[kAction], kPresetWordSlot);
-    bitfield_store_u16(frame[kAction], kActionModeField,
-                       load<uint8_t>(options() + kOptionsSlotMode + byte_word(other + kOtherSlot)));
+    ActionWord action = action_word_at(kPresetWordSlot);
+    action.set_mode(load<uint8_t>(options() + kOptionsSlotMode + byte_word(other + kOtherSlot)));
     store<uint8_t>(options() + kOptionsSlotCode + byte_word(other + kOtherSlot), 0);
-    return static_cast<uint8_t>(call::ai_pipeline_apply_action(load<uint32_t>(frame[kPlayerWord]), other, kPresetRecord,
-                                                               frame[kAction], 1u, 0u, 0u, 1u));
+    return static_cast<uint8_t>(call::ai_pipeline_apply_action(player, other, kPresetRecord,
+                                                               action, 1u, 0u, 0u, 1u));
 }
 
 // ai_attempt_code4_action: when the team's byte +24 is 4, sets the player's code +197 to 4 (its old value becomes the kind)
@@ -331,13 +314,11 @@ int32_t attempt_code4_action(uint32_t player, uint32_t other) {
     constexpr uint32_t kTargetA = 520, kTargetB = 521;
     constexpr uint8_t kAppliedValue = 1;
     constexpr uint32_t kMode = 0;
-    constexpr uint32_t kKind = 0, kCheck = 4, kCheckHigh = 5, kAction = 8;
 
-    GuestFrame frame(32);  // r10..r13, pr and 12 bytes of locals
+    uint8_t kind = load<uint8_t>(player + kCode);
+    ActionChoice choice;
+    ActionWord action;
     const uint32_t team = load<uint32_t>(other + kTeam);
-    store<int8_t>(frame[kKind], load<int8_t>(player + kCode));
-    store<uint8_t>(frame[kCheck], 1);
-    store<uint8_t>(frame[kCheckHigh], 0);
     if (load<uint8_t>(team + kTeamState) != kTeamMode) {
         if (load<uint8_t>(player + kCode) == kCodeValue) store<uint8_t>(player + kCode, 0);
         return 0;
@@ -347,13 +328,13 @@ int32_t attempt_code4_action(uint32_t player, uint32_t other) {
     if (load<uint8_t>(player + kReady) != kReadyValue) return 0;
     if (situation == 0) return 0;
     store<uint8_t>(player + kNextCode, kNextCodeValue);
-    const uint32_t record = call::anim_key_dispatch(player, other, load<uint32_t>(player), kMode, frame[kKind]);
-    call::ai_pipeline_prepare_action(player, other, frame[kCheck], 1u);
-    call::ai_pipeline_resolve_action_word(player, other, frame[kAction], record, frame[kCheck]);
-    const uint32_t target = action_index(frame[kAction]);
+    const uint32_t record = call::anim_key_dispatch(player, other, load<uint32_t>(player), kMode, kind);
+    call::ai_pipeline_prepare_action(player, other, choice, 1u);
+    call::ai_pipeline_resolve_action_word(player, other, action, record, choice);
+    const uint32_t target = action.index();
     if (target != kTargetA && target != kTargetB) return 0;
-    return static_cast<uint8_t>(call::ai_pipeline_apply_action(player, other, record, frame[kAction],
-                                                               byte_word(frame[kCheck]), byte_word(frame[kCheckHigh]),
+    return static_cast<uint8_t>(call::ai_pipeline_apply_action(player, other, record, action,
+                                                               widen_byte(choice.zone), widen_byte(choice.half),
                                                                1u, 1u)) == kAppliedValue ? 1 : 0;
 }
 
@@ -377,11 +358,11 @@ int32_t perform_requested_action(uint32_t player, uint32_t other, ContextPointer
     constexpr uint32_t kSelectedFlags = 24, kSelectedSideBit = 1;
     constexpr uint32_t kModeBias = 2;
     constexpr uint8_t kAppliedValue = 1;
-    constexpr uint32_t kKind = 0, kSavedCode = 4, kCheck = 8, kCheckHigh = 9, kAction = 12;
 
-    GuestFrame frame(40);  // r9..r13, pr and 16 bytes of locals
-    store<int8_t>(frame[kKind], load<int8_t>(player + kCode));
-    store<int8_t>(frame[kSavedCode], load<int8_t>(player + kNextCode));
+    uint8_t kind = load<uint8_t>(player + kCode);
+    const int8_t savedCode = load<int8_t>(player + kNextCode);
+    ActionChoice choice;
+    ActionWord action;
     if (load<int8_t>(player + kRequest) == 0) return 0;
 
     uint32_t record;
@@ -398,7 +379,7 @@ int32_t perform_requested_action(uint32_t player, uint32_t other, ContextPointer
         case 125:
         case 92:
         case 96:
-            call::ai_cell_value_for_difference(player, other, frame[kCheck]);
+            call::ai_cell_value_for_difference(player, other, choice);
             record = call::player_anim_key_for_action(player);
             break;
         case 18:
@@ -411,7 +392,7 @@ int32_t perform_requested_action(uint32_t player, uint32_t other, ContextPointer
         case 98:
         case 99:
         case 100:
-            call::ai_cell_value_for_difference(player, other, frame[kCheck]);
+            call::ai_cell_value_for_difference(player, other, choice);
             record = call::player_select_target_obj(player, other, load<uint32_t>(player));
             break;
         case 90: {
@@ -420,25 +401,24 @@ int32_t perform_requested_action(uint32_t player, uint32_t other, ContextPointer
             const uint32_t selected = load<uint32_t>(context.address + kContextPlayers + 4 * index);
             record = kPresetRecord;
             const bool side = ((load<uint32_t>(selected + kSelectedFlags) >> kSelectedSideBit) & 1) != 0;
-            copy_action_word(frame[kAction], side ? kPresetWordSide : kPresetWordPlain);
-            bitfield_store_u16(frame[kAction], kActionModeField, op_ftrc(load<float>(selected + kRate)) + kModeBias);
-            store<uint8_t>(frame[kCheck], 1);
-            store<uint8_t>(frame[kCheckHigh], 0);
+            action = action_word_at(side ? kPresetWordSide : kPresetWordPlain);
+            action.set_mode(op_ftrc(load<float>(selected + kRate)) + kModeBias);
+            choice = {1, 0};
             resolve = false;
             break;
         }
         default: {
-            call::player_lookup_map_cell_value(player, other, frame[kCheck]);
-            record = call::anim_key_dispatch(player, other, load<uint32_t>(player), 0u, frame[kKind]);
+            call::player_lookup_map_cell_value(player, other, choice);
+            record = call::anim_key_dispatch(player, other, load<uint32_t>(player), 0u, kind);
             break;
         }
     }
-    if (resolve) call::ai_pipeline_resolve_action_word(player, other, frame[kAction], record, frame[kCheck]);
+    if (resolve) call::ai_pipeline_resolve_action_word(player, other, action, record, choice);
     const uint8_t applied = static_cast<uint8_t>(
-        call::ai_pipeline_apply_action(player, other, record, frame[kAction], byte_word(frame[kCheck]),
-                                       byte_word(frame[kCheckHigh]), 0u, 1u));
+        call::ai_pipeline_apply_action(player, other, record, action, widen_byte(choice.zone),
+                                       widen_byte(choice.half), 0u, 1u));
     if (applied != kAppliedValue) {
-        store<int8_t>(player + kNextCode, load<int8_t>(frame[kSavedCode]));
+        store<int8_t>(player + kNextCode, savedCode);
         store<uint8_t>(player + kRequest, 0);
         return 0;
     }
@@ -481,15 +461,11 @@ int32_t apply_paired_presets(uint32_t player, uint32_t other, ContextPointer con
     constexpr uint32_t kMaxDistance = 5461;
     constexpr int16_t kIdPairFirst = 0, kIdPairSecond = 2, kIdPairThird = 1;
     constexpr int16_t kIdSingleFirst = 392, kIdSingleLast = 395;
-    constexpr uint32_t kTeamWord = 0, kRecordWord = 4, kSavedCode = 8, kPartnerRecord = 12, kResult = 16;
-    constexpr uint32_t kPartnerAction = 20, kPlayerAction = 24;
 
-    GuestFrame frame(56);  // r8..r13, pr and 28 bytes of locals
-    store<uint32_t>(frame[kResult], 0);
+    int32_t result = 0;
     if (load<uint8_t>(player + kControlled) == kControlledValue) return 1;
-    store<uint32_t>(frame[kRecordWord], kPresetRecord);
-    store<int8_t>(frame[kSavedCode], load<int8_t>(player + kCode));
-    if (load<uint8_t>(player + kState) == kStateValue && load<int8_t>(frame[kSavedCode]) != 0)
+    const int8_t savedCode = load<int8_t>(player + kCode);
+    if (load<uint8_t>(player + kState) == kStateValue && savedCode != 0)
         store<uint8_t>(player + kCode, 0);
 
     auto team_of_byte = [&](uint32_t offset) {
@@ -500,14 +476,12 @@ int32_t apply_paired_presets(uint32_t player, uint32_t other, ContextPointer con
     if (id == kIdPairFirst || id == kIdPairSecond || id == kIdPairThird) {
         if (load<uint32_t>(team_of_byte(kOtherTeam) + kTeamCurrent) != byte_word(other + kOtherSide)) goto done;
         const uint32_t team = load<uint32_t>(other + kTeam);
-        store<uint32_t>(frame[kTeamWord], team);
         const uint32_t partnerIndex = load<uint32_t>(team_of_byte(kOtherPartnerTeam) + kTeamCurrent);
         const uint32_t partner = load<uint32_t>(context.address + kContextPlayers + 4 * partnerIndex);
         const uint32_t partnerTeam = load<uint32_t>(partner + kTeam);
-        store<uint32_t>(frame[kPartnerRecord], partnerTeam + kTeamPartnerRecord);
         if (match_flag() != 1) goto done;
         if (load<int8_t>(partnerTeam + kTeamReady) != 1) goto done;
-        if (load<uint8_t>(load<uint32_t>(frame[kTeamWord]) + kTeamCount) >= kMaxCount) goto done;
+        if (load<uint8_t>(team + kTeamCount) >= kMaxCount) goto done;
         if (load<uint8_t>(partnerTeam + kTeamCount) >= kMaxCount) goto done;
         if (static_cast<int32_t>(call::player_owner_action_is_special(other)) != 1) goto done;
         if (static_cast<int32_t>(call::player_owner_action_is_special(partner)) != 1) goto done;
@@ -518,27 +492,28 @@ int32_t apply_paired_presets(uint32_t player, uint32_t other, ContextPointer con
         };
         const uint32_t distance = static_cast<uint32_t>(dx() >= 0 ? dx() : -dx());
         if ((distance & 0xFFFF) >= kMaxDistance) goto done;
-        const bool flagged = (load<uint32_t>(load<uint32_t>(frame[kTeamWord]) + kTeamFlags) & kFlaggedMask) != 0;
+        const bool flagged = (load<uint32_t>(team + kTeamFlags) & kFlaggedMask) != 0;
         const uint32_t presetA = flagged ? kPresetFlaggedA : kPresetPlainA;
         const uint32_t presetB = flagged ? kPresetFlaggedB : kPresetPlainB;
         const bool heavier =
-            load<float>(load<uint32_t>(frame[kTeamWord]) + kTeamWeight) > load<float>(partnerTeam + kTeamWeight);
-        copy_action_word(frame[kPlayerAction], heavier ? presetB : presetA);
-        copy_action_word(frame[kPartnerAction], heavier ? presetA : presetB);
-        call::ai_pipeline_apply_action(player, other, load<uint32_t>(frame[kRecordWord]), frame[kPlayerAction], 1u, 0u,
+            load<float>(team + kTeamWeight) > load<float>(partnerTeam + kTeamWeight);
+        ActionWord playerAction = action_word_at(heavier ? presetB : presetA);
+        ActionWord partnerAction = action_word_at(heavier ? presetA : presetB);
+        call::ai_pipeline_apply_action(player, other, kPresetRecord, playerAction, 1u, 0u,
                                        0u, 1u);
-        call::ai_pipeline_apply_action(load<uint32_t>(frame[kPartnerRecord]), partner,
-                                       load<uint32_t>(frame[kRecordWord]), frame[kPartnerAction], 1u, 0u, 0u, 1u);
-        store<uint32_t>(frame[kResult], 1);
+        call::ai_pipeline_apply_action(partnerTeam + kTeamPartnerRecord, partner,
+                                       kPresetRecord, partnerAction, 1u, 0u, 0u, 1u);
+        result = 1;
     } else if (id >= kIdSingleFirst && id <= kIdSingleLast) {
         if (match_flag() != 0) goto done;
-        call::ai_pipeline_apply_action(player, other, load<uint32_t>(frame[kRecordWord]), kPresetSingle, 1u, 0u, 0u,
+        ActionWord action = action_word_at(kPresetSingle);
+        call::ai_pipeline_apply_action(player, other, kPresetRecord, action, 1u, 0u, 0u,
                                        1u);
-        store<uint32_t>(frame[kResult], 1);
+        result = 1;
     }
 done:
-    store<int8_t>(player + kCode, load<int8_t>(frame[kSavedCode]));
-    return load<int32_t>(frame[kResult]);
+    store<int8_t>(player + kCode, savedCode);
+    return result;
 }
 
 // ai_attempt_general_action: the general action attempt for mode `mode`. Gives up (returning 0 at once) for a controlled player
@@ -570,15 +545,13 @@ int32_t attempt_general_action(uint32_t player, uint32_t other, uint32_t mode, C
     constexpr uint32_t kOtherBit10 = 10;
     constexpr uint8_t kTypeFirst = 23, kTypeFirstAlternative = 9, kTypeSecond = 26;
     constexpr uint8_t kMaxAppliedResult = 1;
-    constexpr uint32_t kKind = 0, kZoneByte = 4, kRecordWord = 8, kZoneWord = 12, kObject = 16, kSavedLink = 20;
-    constexpr uint32_t kSavedCount = 24, kSavedCode = 28, kObjectWord = 32, kCheck = 36, kCheckHigh = 37;
-    constexpr uint32_t kAction = 40;
 
-    GuestFrame frame(72);  // r8..r13, pr and 44 bytes of locals
+    const int8_t savedCode = load<int8_t>(player + kNextCode);
+    const uint32_t savedLink = load<uint32_t>(player + kLink);
+    uint8_t kind = 0;
+    ActionChoice choice;
+    ActionWord action;
     const uint32_t team = load<uint32_t>(other + kTeam);
-    store<int8_t>(frame[kSavedCode], load<int8_t>(player + kNextCode));
-    store<uint32_t>(frame[kSavedLink], load<uint32_t>(player + kLink));
-    store<uint8_t>(frame[kSavedCount], kRestoredCount);
     const uint8_t state = load<uint8_t>(player + kState);
     if (load<uint8_t>(player + kControlled) == 1 &&
         load<int8_t>(load<uint32_t>(player + kDescriptor) + kRecordFlags) != 0)
@@ -590,9 +563,9 @@ int32_t attempt_general_action(uint32_t player, uint32_t other, uint32_t mode, C
 
     int32_t result = 0;
     auto restore = [&] {
-        store<int8_t>(player + kNextCode, load<int8_t>(frame[kSavedCode]));
-        store<uint32_t>(player + kLink, load<uint32_t>(frame[kSavedLink]));
-        store<int8_t>(player + kCount, load<int8_t>(frame[kSavedCount]));
+        store<int8_t>(player + kNextCode, savedCode);
+        store<uint32_t>(player + kLink, savedLink);
+        store<uint8_t>(player + kCount, kRestoredCount);
     };
     if (state != kStateAlways) {
         if (load<int8_t>(load<uint32_t>(player) + kRecordFlags) != 0) {
@@ -607,10 +580,13 @@ int32_t attempt_general_action(uint32_t player, uint32_t other, uint32_t mode, C
         }
     }
 
-    call::player_zone_pair_rel(other, load<uint32_t>(team + kTeamCell), frame[kZoneByte], frame[kZoneWord]);
-    store<uint32_t>(team + kTeamZoneWord, load<uint32_t>(frame[kZoneWord]));
-    store<int8_t>(frame[kCheck], load<int8_t>(frame[kZoneByte]));
-    store<uint8_t>(frame[kCheckHigh], 1);
+    uint8_t zoneByte = 0;
+    uint32_t zoneWord = 0;
+    call::player_zone_pair_rel(other, load<uint32_t>(team + kTeamCell), zoneByte, zoneWord);
+    store<uint32_t>(team + kTeamZoneWord, zoneWord);
+    const int8_t zone = static_cast<int8_t>(zoneByte);
+    choice.zone = zone;
+    choice.half = 1;
     if (load<uint8_t>(team + kTeamPhase) == kTeamPhaseValue) {
         const uint32_t timers = load<uint32_t>(load<uint32_t>(context.address + kContextTimers) + kTimerRecord);
         const bool early = kTimerLimit > load<float>(timers + kTimerValue);
@@ -632,47 +608,43 @@ int32_t attempt_general_action(uint32_t player, uint32_t other, uint32_t mode, C
         return 1;
     }
 
-    store<uint8_t>(frame[kKind], 0);
-    store<uint32_t>(frame[kRecordWord],
-                    call::anim_key_dispatch(player, other, load<uint32_t>(player), mode, frame[kKind]));
-    call::ai_pipeline_resolve_action_word(player, other, frame[kAction], load<uint32_t>(frame[kRecordWord]),
-                                          frame[kCheck]);
-    const uint32_t object = context_object(context, action_index(frame[kAction]));
-    store<uint32_t>(frame[kObjectWord], object);
-    store<uint32_t>(frame[kObject], load<uint8_t>(object + kObjectType));
-    bool applyFirst = load<uint32_t>(frame[kObject]) == kTypeFirst;
+    const uint32_t record = call::anim_key_dispatch(player, other, load<uint32_t>(player), mode, kind);
+    call::ai_pipeline_resolve_action_word(player, other, action, record,
+                                          choice);
+    const uint32_t object = context_object(context, action.index());
+    const uint32_t objectType = load<uint8_t>(object + kObjectType);
+    bool applyFirst = objectType == kTypeFirst;
     if (!applyFirst) {
         const uint32_t otherTeam = load<uint32_t>(context.address + kContextTeams + 4 * byte_word(other + kOtherTeam));
         applyFirst =
-            load<int32_t>(otherTeam + kTeamCurrentFlag) == 1 && load<uint32_t>(frame[kObject]) == kTypeFirstAlternative;
+            load<int32_t>(otherTeam + kTeamCurrentFlag) == 1 && objectType == kTypeFirstAlternative;
     }
     bool retry = true;
     if (applyFirst) {
         const uint8_t applied = static_cast<uint8_t>(
-            call::ai_pipeline_apply_action(player, other, load<uint32_t>(frame[kRecordWord]), frame[kAction],
-                                           byte_word(frame[kZoneByte]), byte_word(frame[kCheckHigh]), 6u, 1u));
+            call::ai_pipeline_apply_action(player, other, record, action,
+                                           widen_byte(zone), widen_byte(choice.half), 6u, 1u));
         if (static_cast<int32_t>(applied) <= kMaxAppliedResult) {
             result = 1;
             retry = false;
         }
     }
     if (retry) {
-        call::ai_pipeline_prepare_action(player, other, frame[kCheck], 0u);
-        call::ai_pipeline_resolve_action_word(player, other, frame[kAction], load<uint32_t>(frame[kRecordWord]),
-                                              frame[kCheck]);
+        call::ai_pipeline_prepare_action(player, other, choice, 0u);
+        call::ai_pipeline_resolve_action_word(player, other, action, record,
+                                              choice);
         if (load<uint8_t>(player + kControlled) == 1 &&
-            load<uint16_t>(player + kRoleId) == action_index(frame[kAction])) {
+            load<uint16_t>(player + kRoleId) == action.index()) {
             restore();
             return 1;
         }
-        const uint32_t target = context_object(context, action_index(frame[kAction]));
-        store<uint32_t>(frame[kObject], target);
+        const uint32_t target = context_object(context, action.index());
         if (load<uint8_t>(target + kObjectType) == kTypeSecond &&
             (((load<uint32_t>(other + kOtherFlags) >> kOtherBit10) & 1) == 1 ||
              load<uint8_t>(player + kState) != kStateLoose)) {
             const uint8_t applied = static_cast<uint8_t>(
-                call::ai_pipeline_apply_action(player, other, load<uint32_t>(frame[kRecordWord]), frame[kAction],
-                                               byte_word(frame[kZoneByte]), byte_word(frame[kCheckHigh]), 0u, 1u));
+                call::ai_pipeline_apply_action(player, other, record, action,
+                                               widen_byte(zone), widen_byte(choice.half), 0u, 1u));
             if (static_cast<int32_t>(applied) <= kMaxAppliedResult) result = 1;
         }
     }
@@ -705,22 +677,21 @@ int32_t attempt_budgeted_action(uint32_t player, uint32_t other, uint8_t mode, C
     constexpr uint32_t kObjectFlag = 24, kObjectClass = 19;
     constexpr uint8_t kObjectType8 = 8;
     constexpr uint8_t kMaxAppliedResult = 1;
-    constexpr uint32_t kKind = 0, kWord4 = 4, kMode = 8, kLimit = 12, kCode = 16, kPass = 20, kSavedLink = 24;
-    constexpr uint32_t kSavedCode = 28, kSavedCount = 32, kAction = 36, kCheck = 40, kCheckHigh = 41;
 
-    GuestFrame frame(72);  // r8..r13, pr and 44 bytes of locals
-    store<uint8_t>(frame[kMode], mode);
+    uint8_t actionCode = 0;
+    ActionChoice choice;
+    ActionWord action;
     const uint32_t team = load<uint32_t>(other + kTeam);
     int32_t result = 0;
-    if (call::ai_eligibility_test(player, other, byte_word(frame[kMode])) == 0) return 0;
+    if (call::ai_eligibility_test(player, other, widen_byte(static_cast<int8_t>(mode))) == 0) return 0;
 
     auto controller = [&] { return load<uint32_t>(context.address + kContextController); };
     auto timers = [&] { return load<uint32_t>(load<uint32_t>(context.address + kContextTimers) + kTimerRecord); };
     bool decided = false;
     const uint32_t otherTeam = load<uint32_t>(context.address + kContextTeams + 4 * byte_word(other + kOtherTeam));
     if (load<uint32_t>(otherTeam + kTeamCurrent) == byte_word(other + kOtherSide) &&
-        call::ai_action_list_gate(controller(), other, frame[kCheck]) == 1) {
-        store<uint8_t>(frame[kCode], 7);
+        call::ai_action_list_gate(controller(), other, choice) == 1) {
+        actionCode = 7;
         decided = true;
     }
     if (!decided) {
@@ -742,34 +713,31 @@ int32_t attempt_budgeted_action(uint32_t player, uint32_t other, uint8_t mode, C
             case 4: code = 10; break;
             default: code = by_alt_flag(); break;
         }
-        store<uint8_t>(frame[kCode], code);
-        call::ai_pipeline_prepare_action(player, other, frame[kCheck], byte_word(frame[kCode]));
+        actionCode = code;
+        call::ai_pipeline_prepare_action(player, other, choice, widen_byte(static_cast<int8_t>(actionCode)));
     }
     if (load<int8_t>(player + kControlled) != 0 &&
-        call::ai_action_vetoed(player, other, frame[kCheck], byte_word(frame[kCode])) != 1) {
+        call::ai_action_vetoed(player, other, choice, widen_byte(static_cast<int8_t>(actionCode))) != 1) {
         store<uint32_t>(controller() + kControllerWord, 0);
         return 0;
     }
 
-    store<int8_t>(frame[kSavedCode], load<int8_t>(player + kNextCode));
-    store<uint32_t>(frame[kSavedLink], load<uint32_t>(player + kLink));
-    store<uint8_t>(frame[kSavedCount], kRestoredCount);
-    const uint8_t modeValue = load<uint8_t>(frame[kMode]);
+    const int8_t savedCode = load<int8_t>(player + kNextCode);
+    const uint32_t savedLink = load<uint32_t>(player + kLink);
     uint32_t object = 0;
-    const uint8_t kind = modeValue == 1 ? 0 : load<uint8_t>(player + kCurrentCode);
-    store<uint8_t>(frame[kKind], kind);
-    store<int32_t>(frame[kLimit], kind == 0 || modeValue == 1 ? 2 : 1);
+    uint8_t kind = mode == 1 ? 0 : load<uint8_t>(player + kCurrentCode);
+    int32_t limit = kind == 0 || mode == 1 ? 2 : 1;
     call::player_action_latch_word_clear();
-    store<int32_t>(frame[kPass], 0);
-    if (load<int32_t>(frame[kLimit]) > 0) {
+    int32_t pass = 0;
+    if (limit > 0) {
         do {
             store<uint8_t>(player + kBusy, 1);
-            store<uint32_t>(frame[kWord4], call::anim_key_dispatch(player, other, load<uint32_t>(player),
-                                                                   byte_word(frame[kMode]), frame[kKind]));
+            const uint32_t record = call::anim_key_dispatch(player, other, load<uint32_t>(player),
+                                                                   widen_byte(static_cast<int8_t>(mode)), kind);
             store<uint8_t>(player + kBusy, 0);
-            call::ai_pipeline_resolve_action_word(player, other, frame[kAction], load<uint32_t>(frame[kWord4]),
-                                                  frame[kCheck]);
-            object = context_object(context, action_index(frame[kAction]));
+            call::ai_pipeline_resolve_action_word(player, other, action, record,
+                                                  choice);
+            object = context_object(context, action.index());
             bool tryApply = true;
             if (call::ai_type_range_flag(other) == 1 && load<uint8_t>(object + kObjectFlag) == 1 &&
                 load<float>(timers() + kTimerValue) > kRangeTimer &&
@@ -780,8 +748,8 @@ int32_t attempt_budgeted_action(uint32_t player, uint32_t other, uint8_t mode, C
             }
             if (tryApply && load<uint8_t>(object + kObjectFlag) == 1) {
                 const uint8_t applied = static_cast<uint8_t>(call::ai_pipeline_apply_action(
-                    player, other, load<uint32_t>(frame[kWord4]), frame[kAction], byte_word(frame[kCheck]),
-                    byte_word(frame[kCheckHigh]), byte_word(frame[kCode]), 1u));
+                    player, other, record, action, widen_byte(choice.zone),
+                    widen_byte(choice.half), widen_byte(static_cast<int8_t>(actionCode)), 1u));
                 if (static_cast<int32_t>(applied) <= kMaxAppliedResult) {
                     result = 1;
                     break;
@@ -791,23 +759,20 @@ int32_t attempt_budgeted_action(uint32_t player, uint32_t other, uint8_t mode, C
                 const bool extraPass = load<int32_t>(player + kLink) == 43 && load<uint8_t>(player + kCount) == 4 &&
                                        load<uint8_t>(player + kNextCode) == 7;
                 if (extraPass) {
-                    store<int32_t>(frame[kLimit], load<int32_t>(frame[kLimit]) + 1);
-                } else if (kRangeTimer > load<float>(timers() + kTimerValue) && load<int8_t>(frame[kKind]) == 0 &&
+                    ++limit;
+                } else if (kRangeTimer > load<float>(timers() + kTimerValue) && kind == 0 &&
                            load<uint8_t>(object + kObjectType) == kObjectType8) {
                     const uint32_t count = load<uint8_t>(player + kCount);
                     const uint8_t code = load<uint8_t>(player + kNextCode);
-                    store<uint32_t>(frame[kWord4], count);
-                    if ((count == 5 && code != 77) || (load<int32_t>(frame[kWord4]) == 3 && code == 8)) {
-                        store<int32_t>(frame[kLimit], load<int32_t>(frame[kLimit]) + 1);
-                    } else if (load<int32_t>(frame[kWord4]) == 5 && code == 77) {
+                    if ((count == 5 && code != 77) || (count == 3 && code == 8)) {
+                        ++limit;
+                    } else if (count == 5 && code == 77) {
                         store<uint32_t>(controller() + kControllerWord, 0);
                         return 1;
                     }
                 }
             }
-            const int32_t pass = load<int32_t>(frame[kPass]) + 1;
-            store<int32_t>(frame[kPass], pass);
-            if (pass >= load<int32_t>(frame[kLimit])) break;
+            if (++pass >= limit) break;
         } while (true);
     }
     if (load<int8_t>(other + kOtherSlot) == 0) {
@@ -815,9 +780,9 @@ int32_t attempt_budgeted_action(uint32_t player, uint32_t other, uint8_t mode, C
         const bool set = object != 0 && load<uint8_t>(object + kObjectClass) == 2 && result == 4;
         store<uint8_t>(flags + kSideFlag, set ? 1 : 0);
     }
-    store<int8_t>(player + kNextCode, load<int8_t>(frame[kSavedCode]));
-    store<uint32_t>(player + kLink, load<uint32_t>(frame[kSavedLink]));
-    store<int8_t>(player + kCount, load<int8_t>(frame[kSavedCount]));
+    store<int8_t>(player + kNextCode, savedCode);
+    store<uint32_t>(player + kLink, savedLink);
+    store<uint8_t>(player + kCount, kRestoredCount);
     store<uint32_t>(controller() + kControllerWord, 0);
     return result;
 }
@@ -828,30 +793,28 @@ int32_t attempt_budgeted_action(uint32_t player, uint32_t other, uint8_t mode, C
 int32_t attempt_phase_action(uint32_t player, uint32_t other, uint32_t mode) {
     constexpr uint32_t kCurrentCode = 197, kNextCode = 199, kLink = 68, kCount = 117, kBusy = 127;
     constexpr uint8_t kMaxAppliedResult = 1;
-    constexpr uint32_t kKind = 0, kPass = 4, kAction = 8, kCheck = 12, kCheckHigh = 13;
 
-    GuestFrame frame(44);  // r8..r13, pr and 16 bytes of locals
-    store<int8_t>(frame[kKind], load<int8_t>(player + kCurrentCode));
-    int32_t limit = load<int8_t>(frame[kKind]) == 0 || (mode & 0xFF) == 1 ? 2 : 1;
-    store<int32_t>(frame[kPass], 0);
+    uint8_t kind = load<uint8_t>(player + kCurrentCode);
+    int32_t pass = 0;
+    ActionChoice choice;
+    ActionWord action;
+    int32_t limit = kind == 0 || (mode & 0xFF) == 1 ? 2 : 1;
     if (!(limit > 0)) return 0;
     do {
         store<uint8_t>(player + kBusy, 1);
-        store<int8_t>(frame[kKind], load<int8_t>(player + kCurrentCode));
-        const uint32_t record = call::anim_key_dispatch(player, other, load<uint32_t>(player), mode, frame[kKind]);
+        kind = load<uint8_t>(player + kCurrentCode);
+        const uint32_t record = call::anim_key_dispatch(player, other, load<uint32_t>(player), mode, kind);
         store<uint8_t>(player + kBusy, 0);
-        call::ai_pipeline_prepare_action(player, other, frame[kCheck], 1u);
-        call::ai_pipeline_resolve_action_word(player, other, frame[kAction], record, frame[kCheck]);
+        call::ai_pipeline_prepare_action(player, other, choice, 1u);
+        call::ai_pipeline_resolve_action_word(player, other, action, record, choice);
         const uint8_t applied = static_cast<uint8_t>(
-            call::ai_pipeline_apply_action(player, other, record, frame[kAction], byte_word(frame[kCheck]),
-                                           byte_word(frame[kCheckHigh]), 1u, 1u));
+            call::ai_pipeline_apply_action(player, other, record, action, widen_byte(choice.zone),
+                                           widen_byte(choice.half), 1u, 1u));
         if (static_cast<int32_t>(applied) <= kMaxAppliedResult) return 1;
         if (load<int32_t>(player + kLink) == 43 && load<uint8_t>(player + kCount) == 4 &&
             load<uint8_t>(player + kNextCode) == 7)
             ++limit;
-        const int32_t pass = load<int32_t>(frame[kPass]) + 1;
-        store<int32_t>(frame[kPass], pass);
-        if (pass >= limit) break;
+        if (++pass >= limit) break;
     } while (true);
     return 0;
 }

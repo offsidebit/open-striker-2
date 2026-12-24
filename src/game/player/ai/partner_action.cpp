@@ -66,11 +66,8 @@ uint32_t magnitude_u16(int32_t value) { return static_cast<uint32_t>(value >= 0 
 
 // ai_try_partner_action
 int32_t try_partner_action(uint32_t record, uint32_t player, ContextPointer context) {
-    constexpr uint32_t kOffsetSide = 0, kBlendResult = 4, kSine = 8, kCosine = 12, kAction = 16;
-    constexpr uint32_t kOffset = 20;   // three floats: dx, dz and -1
     constexpr uint8_t kSidePositive = 1, kSideNegative = 2;
     const uint32_t ctx = context.address;
-    GuestFrame frame(68);  // six saved registers, a saved float, return address and 36 bytes of locals
 
     if (!is_paired_action_code(load<uint32_t>(load<uint32_t>(record + kRecordDescriptor)))) return 0;
     const uint32_t match = load<uint32_t>(ctx + kContextMatch);
@@ -95,60 +92,37 @@ int32_t try_partner_action(uint32_t record, uint32_t player, ContextPointer cont
         static_cast<int16_t>(load<uint32_t>(partner + kPlayerHeading) - load<uint32_t>(player + kPlayerHeading));
     if (magnitude_u16(headingGap) > kMaxHeadingGap) return 0;
 
-    // The offset to the partner, kept as (dx, dz, -1).
+    // The offset to the partner.
     const float dz = load<float>(partner + kPlayerZ) - load<float>(player + kPlayerZ);
     const float dx = load<float>(partner + kPlayerX) - load<float>(player + kPlayerX);
-    store<float>(frame[kOffset], dx);
-    store<float>(frame[kOffset + 4], dz);
-    store<float>(frame[kOffset + 8], -1.0f);
-
-    // The original tests the third component (always -1) before using the direction and again before the length;
-    // the arms for a non-negative value are kept.
     const uint32_t heading = load<uint32_t>(player + kPlayerHeading);
-    uint32_t direction;
-    if (0.0f > load<float>(frame[kOffset + 8])) {
-        const float x = load<float>(frame[kOffset]) + kNegativeZero;
-        const float z = load<float>(frame[kOffset + 4]) + kNegativeZero;
-        direction = static_cast<uint16_t>(static_cast<int16_t>(call::math_atan2_fixed(x, z)));
-    } else {
-        direction = load<uint32_t>(frame[kOffset + 12]);
-    }
+    const uint32_t direction =
+        static_cast<uint16_t>(static_cast<int16_t>(call::math_atan2_fixed(dx + kNegativeZero, dz + kNegativeZero)));
     const int32_t bearing = static_cast<int16_t>(heading - direction);
-    float length = load<float>(frame[kOffset + 8]);
-    if (0.0f > length) {
-        length = 0.0f;
-        const float ox = load<float>(frame[kOffset]), oz = load<float>(frame[kOffset + 4]);
-        if (!(kTinyLengthSquared > ox * ox + oz * oz)) length = std::sqrt(ox * ox + oz * oz);
-    }
+    const float squared = dx * dx + dz * dz;
+    const float length = kTinyLengthSquared > squared ? 0.0f : std::sqrt(dx * dx + dz * dz);
     const math::SineCosine unit = math::fsca_sin_cos(static_cast<uint32_t>(bearing) & 0xFFFF);
-    store<float>(frame[kSine], unit.sin);
-    store<float>(frame[kCosine], unit.cos);
-    store<float>(frame[kSine], load<float>(frame[kSine]) * length);
-    store<float>(frame[kCosine], load<float>(frame[kCosine]) * length);
-    const float lateral = std::fabs(load<float>(frame[kSine]));
+    const float lateral = std::fabs(unit.sin * length);
     // The original leaves this value in the first float argument register, where the apply step's callees find it.
     set_last_float(lateral);
     if (lateral > kMaxLateral) return 0;
-    if (load<float>(frame[kCosine]) + 1.0f > kMaxForward) return 0;
+    if (unit.cos * length + 1.0f > kMaxForward) return 0;
     if (magnitude_u16(bearing) > kMaxBearing) return 0;
 
     const uint8_t side = bearing >= 0 ? kSidePositive : kSideNegative;
-    store<uint8_t>(frame[kOffsetSide], side);
     const uint32_t blended = static_cast<uint8_t>(call::match_blend_and_compare_slots(record, player));
-    store<uint32_t>(frame[kBlendResult], blended);
-    const auto side_is = [&](uint8_t wanted) { return load<uint8_t>(frame[kOffsetSide]) == wanted; };
-    const bool proceed = (blended == 1 && side_is(kSideNegative)) ||
-                         (load<uint32_t>(frame[kBlendResult]) == 0 && side_is(kSidePositive));
+    const bool proceed = (blended == 1 && side == kSideNegative) ||
+                         (blended == 0 && side == kSidePositive);
     if (!proceed) return 0;
 
     const uint32_t timing = call::snd_object_update(record, player);
-    store<uint32_t>(frame[kOffsetSide], load<uint32_t>(player + kPlayerHeading));  // the heading, restored on failure
-    copy_action_word(frame[kAction], load<uint32_t>(frame[kBlendResult]) == 0 ? kPresetPlain : kPresetBlended);
+    const uint32_t savedHeading = load<uint32_t>(player + kPlayerHeading);  // restored on failure
+    ActionWord action = action_word_at(blended == 0 ? kPresetPlain : kPresetBlended);
     store<uint32_t>(player + kPlayerHeading, load<uint32_t>(partner + kPlayerHeading) & 0xFFFF);
     const uint32_t applied = static_cast<uint8_t>(
-        call::ai_pipeline_apply_action(record, player, timing, frame[kAction], 1u, 0u, 0u, 1u));
+        call::ai_pipeline_apply_action(record, player, timing, action, 1u, 0u, 0u, 1u));
     if (applied > 1) {
-        store<uint32_t>(player + kPlayerHeading, load<uint32_t>(frame[kOffsetSide]) & 0xFFFF);
+        store<uint32_t>(player + kPlayerHeading, savedHeading & 0xFFFF);
         return 0;
     }
     call::ai_release_mode_flag(player, 1);

@@ -64,28 +64,15 @@ constexpr float kTeamDistanceLimit = 5.0f;
 constexpr float kNegativeZero = -0.0f;  // the original adds it to both coordinates
 constexpr uint32_t kMaxGap = 4095;
 constexpr int32_t kTurnStep = 8191;
-constexpr uint8_t kStepFirst = 1, kStepLast = 8;
+constexpr int8_t kStepFirst = 1, kStepLast = 8;
 constexpr uint8_t kDescriptorKindTurn = 3;
-
-uint32_t byte_word(uint32_t address) { return static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(address))); }
 
 }  // namespace
 
 // ai_step_turn_to_point
 int32_t step_turn_to_point(uint32_t record, uint32_t player, ContextPointer context) {
-    // Locals of the original's frame.
-    constexpr uint32_t kKind = 0;  // byte: kind for the animation dispatch; later the saved heading
-    constexpr uint32_t kWanted = 4;  // word: heading the bearing is compared with
-    constexpr uint32_t kTurned = 8;  // two floats: the anchor turned by the player's heading
-    constexpr uint32_t kPosition = 24;  // two floats: the player's position
-    constexpr uint32_t kAnchorPoint = 32;  // two floats: position plus turned anchor
-    constexpr uint32_t kAnchor = 40;  // three floats: the descriptor's anchor and -1
-    constexpr uint32_t kOffset = 56;  // three floats: the point minus the anchor point, and -1
-    constexpr uint32_t kStepCount = 72, kByte82 = 73;  // bytes: working copies of the record's +80 / +82
-    constexpr uint32_t kAction = 76;  // the resolved action word
-    constexpr uint32_t kPoint = 80;  // two floats: the point turned toward
     const uint32_t ctx = context.address;
-    GuestFrame frame(116);  // five saved registers, a saved float, return address and 88 bytes of locals
+    PointXZ point;  // the point turned toward
     const uint32_t team = load<uint32_t>(player + kPlayerTeam);
 
     if (load<uint8_t>(record + kRecordLinkedFlag) != 1) return 0;
@@ -95,88 +82,71 @@ int32_t step_turn_to_point(uint32_t record, uint32_t player, ContextPointer cont
 
     const uint8_t teamState = load<uint8_t>(team + kTeamState);
     if (!(load<float>(team + kTeamDistance) > kTeamDistanceLimit) && (teamState == 7 || teamState == 6)) {
-        const float z = load<float>(team + kTeamPointZ);
-        store<float>(frame[kPoint], load<float>(team + kTeamPointX));
-        store<float>(frame[kPoint + 4], z);
+        point = {load<float>(team + kTeamPointX), load<float>(team + kTeamPointZ)};
     } else if (teamState == 2 || teamState == 3 || teamState == 4) {
         const uint32_t stepId = load<uint16_t>(record + kRecordStepId);
         const uint32_t step = load<uint32_t>(kTrackSteps + 4 * stepId);
         const float stepLength = static_cast<float>(static_cast<int32_t>(load<uint16_t>(step)));
         const float remaining = stepLength - load<float>(record + kRecordStepTime);
         const uint32_t ahead = static_cast<uint32_t>(call::ratio_round_up(remaining, load<float>(record + kRecordStepRate)));
-        call::match_track_point(load<uint32_t>(ctx + kContextWorld), ahead, guest_ref<PointXZ>(frame[kPoint]));
+        call::match_track_point(load<uint32_t>(ctx + kContextWorld), ahead, point);
     } else {
         return 0;
     }
 
-    store<uint8_t>(frame[kByte82], load<uint8_t>(record + kRecordByte82));
-    store<uint8_t>(frame[kStepCount], load<uint8_t>(record + kRecordStepCount));
+    // Working copy of the record's pair; its zone is the step count.
+    ActionChoice choice{load<int8_t>(record + kRecordStepCount), load<int8_t>(record + kRecordByte82)};
     uint32_t ownTurn = load<uint32_t>(load<uint32_t>(record + kRecordDescriptor) + kDescriptorTurn);
     uint32_t linkedTurn = load<uint32_t>(load<uint32_t>(record + kRecordLinked) + kDescriptorTurn);
     if (((load<uint32_t>(player + kPlayerFlags) >> 1) & 1) != 0) ownTurn = 0 - ownTurn;
     if (load<uint8_t>(record + kRecordMirrorLinked) != 0) linkedTurn = 0 - linkedTurn;
     const uint32_t facing = (load<uint32_t>(player + kPlayerHeading) + ownTurn) & 0xFFFF;
-    store<uint32_t>(frame[kWanted], (facing + linkedTurn) & 0xFFFF);
+    const uint32_t wanted = (facing + linkedTurn) & 0xFFFF;
 
     const uint32_t linked = load<uint32_t>(record + kRecordLinked);
-    const float anchorZ = load<float>(linked + kDescriptorAnchorZ);
-    store<float>(frame[kAnchor], load<float>(linked + kDescriptorAnchorX));
-    store<float>(frame[kAnchor + 4], anchorZ);
-    store<float>(frame[kAnchor + 8], -1.0f);
+    PointXZ anchor{load<float>(linked + kDescriptorAnchorX), load<float>(linked + kDescriptorAnchorZ)};
     const float playerZ = load<float>(player + kPlayerZ);
     const float playerX = load<float>(player + kPlayerX);
-    store<float>(frame[kPosition], playerX);
-    store<float>(frame[kPosition + 4], playerZ);
     // The original leaves the player's z in the first float argument register; the action pipeline's callees read
     // whatever is there when the bearing is not computed below.
     set_last_float(playerZ);
-    call::vec_rotate2_angle(guest_ref<PointXZ>(frame[kTurned]), guest_ref<PointXZ>(frame[kAnchor]), facing);
-    call::vec_add2(frame[kAnchorPoint], frame[kPosition], frame[kTurned]);
-    store<float>(frame[kOffset], load<float>(frame[kPoint]) - load<float>(frame[kAnchorPoint]));
-    store<float>(frame[kOffset + 4], load<float>(frame[kPoint + 4]) - load<float>(frame[kAnchorPoint + 4]));
-    store<float>(frame[kOffset + 8], -1.0f);
-
-    // The third component is always -1; the original tests it anyway, and its other arm reads the word after the
-    // offset, which this function never writes.
-    uint32_t bearing;
-    if (0.0f > load<float>(frame[kOffset + 8])) {
-        const float z = load<float>(frame[kOffset + 4]) + kNegativeZero;
-        const float x = load<float>(frame[kOffset]) + kNegativeZero;
-        bearing = static_cast<uint16_t>(static_cast<int16_t>(call::math_atan2_fixed(x, z)));
-    } else {
-        bearing = load<uint32_t>(frame[kOffset + 12]);
-    }
-    const int32_t gap = static_cast<int16_t>(bearing - load<uint32_t>(frame[kWanted]));
+    PointXZ turned;
+    call::vec_rotate2_angle(turned, anchor, facing);
+    const float x = point.x - (playerX + turned.x), z = point.z - (playerZ + turned.z);
+    const uint32_t bearing =
+        static_cast<uint16_t>(static_cast<int16_t>(call::math_atan2_fixed(x + kNegativeZero, z + kNegativeZero)));
+    const int32_t gap = static_cast<int16_t>(bearing - wanted);
     const uint32_t gapSize = static_cast<uint32_t>(gap >= 0 ? gap : -gap) & 0xFFFF;
     if (!(gapSize > kMaxGap)) return 0;
-    if (load<int8_t>(frame[kStepCount]) == 0) return 0;
+    if (choice.zone == 0) return 0;
 
-    const uint8_t count = load<uint8_t>(frame[kStepCount]);
+    const int8_t count = choice.zone;
     int32_t turn;
     if (gap >= 0) {
-        store<uint8_t>(frame[kStepCount], count == kStepLast ? kStepFirst : static_cast<uint8_t>(count + 1));
+        choice.zone = count == kStepLast ? kStepFirst : static_cast<int8_t>(count + 1);
         turn = kTurnStep;
     } else {
-        store<uint8_t>(frame[kStepCount], count == kStepFirst ? kStepLast : static_cast<uint8_t>(count - 1));
+        choice.zone = count == kStepFirst ? kStepLast : static_cast<int8_t>(count - 1);
         turn = -kTurnStep;
     }
     store<uint32_t>(team + kTeamHeading, load<uint32_t>(team + kTeamHeading) + static_cast<uint32_t>(turn));
 
-    store<uint8_t>(frame[kKind], load<uint8_t>(record + kRecordKindByte));
+    uint8_t kind = load<uint8_t>(record + kRecordKindByte);
+    ActionWord action;
     const uint32_t value =
-        call::anim_key_dispatch(record, player, load<uint32_t>(record + kRecordDescriptor), 1u, frame[kKind]);
-    call::ai_pipeline_resolve_action_word(record, player, frame[kAction], value, frame[kStepCount]);
-    store<uint8_t>(record + kRecordStepCount, load<uint8_t>(frame[kStepCount]));
-    store<uint8_t>(record + kRecordByte82, load<uint8_t>(frame[kByte82]));
+        call::anim_key_dispatch(record, player, load<uint32_t>(record + kRecordDescriptor), 1u, kind);
+    call::ai_pipeline_resolve_action_word(record, player, action, value, choice);
+    store<int8_t>(record + kRecordStepCount, choice.zone);
+    store<int8_t>(record + kRecordByte82, choice.half);
 
     const uint32_t current = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(player + kPlayerAction)));
-    if (action_index(frame[kAction]) == current &&
+    if (action.index() == current &&
         (load<uint8_t>(load<uint32_t>(record + kRecordDescriptor) + kDescriptorFlags) & 0x20) != 0) {
         call::ai_reset_on_state_entry(record, player, 0u);
         return 1;
     }
-    call::ai_pipeline_apply_action(record, player, value, frame[kAction], byte_word(frame[kStepCount]),
-                                   byte_word(frame[kByte82]), 12u, 1u);
+    call::ai_pipeline_apply_action(record, player, value, action, widen_byte(choice.zone),
+                                   widen_byte(choice.half), 12u, 1u);
     return 1;
 }
 

@@ -6,6 +6,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "match/functions.h"
+#include "player/action_word.h"
 #include "player/functions.h"
 
 namespace vs2::game::player {
@@ -76,14 +77,13 @@ void reset_list_cursors() {
     }
 }
 
-// player_lookup_map_cell_value @0C062430: marks `out` (+1 = 1) and stores in its byte +0 the map cell value of the
+// player_lookup_map_cell_value @0C062430: fills the choice `out`: half 1 and as zone the map cell value of the
 // 16-bit gap between `a`'s word +28 and `b`'s word +44.
-void lookup_map_cell_value(uint32_t a, uint32_t b, uint32_t out) {
+void lookup_map_cell_value(uint32_t a, uint32_t b, ActionChoice& out) {
     const int16_t gap = static_cast<int16_t>(load<uint32_t>(a + kCellX) - load<uint32_t>(b + kCellOrigin));
-    store<uint8_t>(out + 1, 1);
-    const uint32_t target = out;  // read in the call's delay slot
+    out.half = 1;
     const uint32_t value = call::map_cell_lookup_value(static_cast<int32_t>(gap));
-    store<uint8_t>(target, static_cast<uint8_t>(value));
+    out.zone = static_cast<int8_t>(value);
 }
 
 // player_flag_test_table @0C0692C0: the reach of `player` for its entity (the object of its s16 +68 in the

@@ -40,8 +40,8 @@ bool one_mask(uint32_t ctx, uint32_t indexRecord, uint32_t which) {
 
 }  // namespace
 
-// ai_side_point @0C063534: stores the point for `player` into `out` (x +0, z +4).
-void side_point(uint32_t out, uint32_t /*unused*/, uint32_t player, ContextPointer context) {
+// ai_side_point @0C063534: stores the point for `player` into `out`.
+void side_point(PointXZ& out, uint32_t /*unused*/, uint32_t player, ContextPointer context) {
     const uint32_t ctx = context.address;
     const int32_t side = load<int8_t>(player + kPlayerTeam);
     const uint32_t team = load<uint32_t>(ctx + kContextTeams + 4 * side);
@@ -71,8 +71,7 @@ void side_point(uint32_t out, uint32_t /*unused*/, uint32_t player, ContextPoint
     } else {
         value = 0.0f;
     }
-    store<float>(out, load<float>(team + kTeamLineX));
-    store<float>(out + 4, value);
+    out = {load<float>(team + kTeamLineX), value};
 }
 
 }  // namespace vs2::game::player

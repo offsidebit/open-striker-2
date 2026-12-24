@@ -18,15 +18,15 @@ constexpr uint32_t kObjectTypeOffset = 0x11;
 // but 1 gives selector 6 and the table at 0x0C12B964. Mode 1 gives selector 1 (table 0x0C12B7A8) when the context's
 // byte at +0x3958 of its +4 record is 0, or when the +8 record's word at +0xCC names this player (byte +0x0C) and the
 // byte at +0x7D of the +0x14 record is at most 3; otherwise selector 2 (table 0x0C12B7C0).
-void pick_selector_table(uint32_t player, uint32_t mode, uint32_t outSelector, uint32_t outTable,
+void pick_selector_table(uint32_t player, uint32_t mode, uint8_t& outSelector, uint32_t& outTable,
                          ContextPointer context) {
     constexpr uint32_t kTableA = 0x0C12B7A8;
     constexpr uint32_t kTableB = 0x0C12B7C0;
     constexpr uint32_t kTableOther = 0x0C12B964;
     const uint32_t level = load<uint8_t>(load<uint32_t>(context.address + 20) + 125);
     if ((mode & 0xFF) != 1) {
-        store<uint8_t>(outSelector, 6);
-        store<uint32_t>(outTable, kTableOther);
+        outSelector = 6;
+        outTable = kTableOther;
         return;
     }
     bool first = false;
@@ -37,11 +37,11 @@ void pick_selector_table(uint32_t player, uint32_t mode, uint32_t outSelector, u
         first = level <= 3;
     }
     if (first) {
-        store<uint8_t>(outSelector, 1);
-        store<uint32_t>(outTable, kTableA);
+        outSelector = 1;
+        outTable = kTableA;
     } else {
-        store<uint8_t>(outSelector, 2);
-        store<uint32_t>(outTable, kTableB);
+        outSelector = 2;
+        outTable = kTableB;
     }
 }
 
@@ -110,7 +110,7 @@ int32_t roll_action(uint32_t progress, uint32_t player, uint8_t& out, ContextPoi
 // Whether a candidate qualifies: the player's state byte (+0xC7) is one of 74..76, 113, 114, the record's first byte is
 // 4, 5 or 6, no player is found in the zone (when the context's table entry byte +0x11 is 49), and the team
 // record's float at +0xFC exceeds 10. Sibling of chase_allowed.
-int32_t candidate_qualifies(uint32_t player, uint32_t other, uint32_t record, ContextPointer context) {
+int32_t candidate_qualifies(uint32_t player, uint32_t other, ActionChoice& choice, ContextPointer context) {
     constexpr float kFar = 2.5f;
     constexpr float kNear = 1.5f;
     constexpr float kThreshold = 10.0f;
@@ -123,7 +123,7 @@ int32_t candidate_qualifies(uint32_t player, uint32_t other, uint32_t record, Co
         case 114: break;
         default: return 0;
     }
-    switch (load<uint8_t>(record)) {
+    switch (choice.zone) {
         case 4:
         case 5:
         case 6: break;

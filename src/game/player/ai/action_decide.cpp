@@ -5,6 +5,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "match/functions.h"
+#include "player/action_word.h"
 #include "player/ai/functions.h"
 #include "player/functions.h"
 #include "player/motion/functions.h"
@@ -51,7 +52,7 @@ constexpr uint32_t kOutReady = 272, kOutReadyCopy = 276;  // words
 // event-track point 13 frames past the block's entry time, or (no track point) the context point. Passing that, the
 // AI's aim must be within 18431 of its heading and player_angle_inside_arc must be false for an arc of -45 degrees
 // (-23 when the player owns the ball and nothing is pending). Then the list is built and +272/+276 become 1; returns 1.
-int32_t ai_action_list_gate(uint32_t out, uint32_t player, uint32_t parameter, ContextPointer context) {
+int32_t ai_action_list_gate(uint32_t out, uint32_t player, ActionChoice& choice, ContextPointer context) {
     constexpr uint8_t kModeReady = 2;
     constexpr int8_t kLocked = 1, kOutOfPlay = 1;
     constexpr uint8_t kKindExcluded = 30;
@@ -123,7 +124,7 @@ int32_t ai_action_list_gate(uint32_t out, uint32_t player, uint32_t parameter, C
                            degrees) != 0)
         return 0;
 
-    call::ai_build_action_candidates(out, player, parameter);
+    call::ai_build_action_candidates(out, player, choice);
     store<uint32_t>(out + kOutReady, 1);
     store<uint32_t>(out + kOutReadyCopy, 1);
     return 1;

@@ -5,6 +5,7 @@
 #include "guest.h"
 #include "last_float.h"
 #include "math/functions.h"
+#include "player/action_word.h"
 #include "player/ai/functions.h"
 #include "player/ball/functions.h"
 #include "player/context.h"
@@ -162,7 +163,8 @@ void player_anim_state_update(uint32_t player, ContextPointer context) {
     const uint32_t partnerAnim = static_cast<uint16_t>(partnerAnimId);
     const auto reached = [&] { return ((load<uint32_t>(player + kPlayerFlags) >> kFlagReachedShift) & 1) != 0; };
     const auto applyAction = [&](uint32_t table) {
-        call::ai_pipeline_apply_action(ai + kAiPipeline, player, key, table, 1, 0, 0, 1);
+        ActionWord action = action_word_at(table);
+        call::ai_pipeline_apply_action(ai + kAiPipeline, player, key, action, 1, 0, 0, 1);
     };
     const auto setAnimTime = [&] {
         call::player_set_value_4a4_clear_flag_100(player, load<float>(player + kPlayerAnimTime));

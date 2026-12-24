@@ -4,7 +4,6 @@
 // through ai_pipeline_apply_action with the preset record at 0C12BE14.
 #include "abi.h"
 #include "guest.h"
-#include "libc/runtime.h"
 #include "player/action_word.h"
 #include "player/ai/functions.h"
 #include "player/functions.h"
@@ -32,18 +31,14 @@ constexpr uint32_t kMatchFlags = 44;  // word: its two low bits must be clear
 uint32_t apply_preset_after_action_479(uint32_t player, uint32_t other, ContextPointer context) {
     constexpr uint8_t kFlagBit = 0x80;
     constexpr uint32_t kMatchFlagMask = 0x3;
-    constexpr uint32_t kPlayerWord = 0, kAction = 4;
-    GuestFrame frame(16);  // saved register, return address, the player word and the action word
-    store<uint32_t>(frame[kPlayerWord], player);
     if ((load<uint8_t>(other + kOtherFlags) & kFlagBit) == 0) return 0;
     if (static_cast<int32_t>(call::player_test_flags_0x18(other)) != 1) return 0;
     if (load<int16_t>(other + kOtherActionIndex) != kRequiredAction) return 0;
     if ((load<uint32_t>(load<uint32_t>(context.address + kContextMatch) + kMatchFlags) & kMatchFlagMask) != 0) {
         return 0;
     }
-    const uint32_t action = frame[kAction];
-    copy_action_word(action, kPresetWord);
-    return static_cast<uint8_t>(call::ai_pipeline_apply_action(load<uint32_t>(frame[kPlayerWord]), other, kPresetRecord,
+    ActionWord action = action_word_at(kPresetWord);
+    return static_cast<uint8_t>(call::ai_pipeline_apply_action(player, other, kPresetRecord,
                                                                action, 1u, 0u, 0u, 1u));
 }
 

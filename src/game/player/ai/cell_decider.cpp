@@ -45,7 +45,6 @@ constexpr uint32_t kPlayerAi = 0xD00;
 constexpr uint32_t kAiStage = 24;
 
 // A direction as the game keeps it: x, z and a flag that is negative while the angle at +12 still has to be computed.
-constexpr uint32_t kDirectionX = 0, kDirectionZ = 4, kDirectionFlag = 8, kDirectionAngle = 12;
 
 constexpr uint8_t kNextCode = 20;                 // the slot's action code while the decider runs
 constexpr uint16_t kAgreeWindow = 5461;           // 30 degrees
@@ -66,19 +65,10 @@ uint32_t widen(int8_t value) { return static_cast<uint32_t>(static_cast<int32_t>
 // The apply step weighs some actions by the last float worked with before it, so each one is noted (last_float.h).
 int32_t action_decider_first(uint32_t slot, uint32_t player, ContextPointer context) {
     const uint32_t ctx = context.address;
-    GuestFrame frame(120);   // r8-r13, pr and 92 bytes of locals
-    const uint32_t kindByte = frame[0];        // dispatch kind (0)
-    const uint32_t contextPoint = frame[36];   // x, z of the slot's context point
-    const uint32_t partnerDirection = frame[44];
-    const uint32_t ballDirection = frame[60];
-    const uint32_t trackPoint = frame[76];     // x, z of the ball on the match track
-    const uint32_t prepared = frame[84];       // the prepared pair: cell value and flag
-    const uint32_t action = frame[88];
-
-    store<uint8_t>(kindByte, 0);
+    uint8_t dispatchKind = 0;
+    ActionChoice prepared{1, 0};
+    ActionWord action;
     const int8_t savedCode = load<int8_t>(slot + kSlotActionCode);
-    store<uint8_t>(prepared + 1, 0);
-    store<uint8_t>(prepared, 1);
     const uint8_t situation = static_cast<uint8_t>(static_cast<uint32_t>(call::ai_situation_code(slot, player)));
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     if (situation != 1 && situation != 2) return 0;
@@ -88,39 +78,32 @@ int32_t action_decider_first(uint32_t slot, uint32_t player, ContextPointer cont
     };
 
     set_last_float(0.0f);
-    store<float>(trackPoint, 0.0f);
-    store<float>(trackPoint + 4, 0.0f);
+    PointXZ trackPoint{0.0f, 0.0f};  // the ball on the match track
     uint32_t frames = 6;
     if (load<uint8_t>(slot + kSlotCode137) != 1) {
         const int32_t steps = call::ai_steps_until_entry(slot, player);
         frames = op_ftrc(static_cast<float>(steps) + kTrackLead);
     }
-    if (static_cast<uint32_t>(call::match_track_point(load<uint32_t>(ctx + kContextWorld), frames, guest_ref<PointXZ>(trackPoint))) == 0)
+    if (static_cast<uint32_t>(call::match_track_point(load<uint32_t>(ctx + kContextWorld), frames, trackPoint)) == 0)
         return give_up();
-    call::ai_copy_context_point(guest_ref<PointXZ>(contextPoint), slot, player);
+    PointXZ contextPoint;
+    call::ai_copy_context_point(contextPoint, slot, player);
 
     // The ball point seen from the context point and from the team partner (by the player's byte +15).
-    store<float>(ballDirection + kDirectionX, load<float>(trackPoint) - load<float>(contextPoint));
-    store<float>(ballDirection + kDirectionZ, load<float>(trackPoint + 4) - load<float>(contextPoint + 4));
-    store<float>(ballDirection + kDirectionFlag, -1.0f);
+    const PointXZ ballDirection{trackPoint.x - contextPoint.x, trackPoint.z - contextPoint.z};
     const uint32_t partnerTeam =
         load<uint32_t>(ctx + kContextTeams + 4 * widen(load<int8_t>(player + kPlayerPartnerTeam)));
     const uint32_t partner = load<uint32_t>(ctx + kContextPlayers + 4 * load<uint32_t>(partnerTeam + kTeamPartner));
-    store<float>(partnerDirection + kDirectionX, load<float>(trackPoint) - load<float>(partner + kPlayerX));
-    store<float>(partnerDirection + kDirectionZ, load<float>(trackPoint + 4) - load<float>(partner + kPlayerZ));
-    store<float>(partnerDirection + kDirectionFlag, -1.0f);
+    const PointXZ partnerDirection{trackPoint.x - load<float>(partner + kPlayerX),
+                                   trackPoint.z - load<float>(partner + kPlayerZ)};
     set_last_float(1.0f);
 
     const uint32_t entryCell = load<uint32_t>(load<uint32_t>(slot + kSlotEntry) + kEntryCell);
     const uint32_t cell = ((load<uint32_t>(player + kPlayerFlags) >> 1) & 1) == 0 ? entryCell : 0u - entryCell;
 
-    const auto angle_of = [&](uint32_t direction) -> uint32_t {
-        if (0.0f > load<float>(direction + kDirectionFlag)) {
-            return static_cast<uint32_t>(call::math_atan2_fixed(load<float>(direction + kDirectionX) + kMinusZero,
-                                       load<float>(direction + kDirectionZ) + kMinusZero)) &
-                   0xFFFF;
-        }
-        return load<uint32_t>(direction + kDirectionAngle);
+    const auto angle_of = [&](const PointXZ& direction) {
+        return static_cast<uint32_t>(call::math_atan2_fixed(direction.x + kMinusZero, direction.z + kMinusZero)) &
+               0xFFFF;
     };
     // The partner's angle less the ball's, as a signed half-word.
     const auto angle_difference = [&]() {
@@ -132,8 +115,8 @@ int32_t action_decider_first(uint32_t slot, uint32_t player, ContextPointer cont
     const int32_t magnitude = angle_difference() >= 0 ? angle_difference() : -angle_difference();
     const bool directionsAgree = static_cast<int32_t>(static_cast<uint32_t>(magnitude) & 0xFFFF) < kAgreeWindow;
 
-    store<uint8_t>(prepared, static_cast<uint8_t>(call::map_cell_lookup_value(cell)));
-    const int8_t cellValue = load<int8_t>(prepared);
+    const int8_t cellValue = static_cast<int8_t>(call::map_cell_lookup_value(cell));
+    prepared.zone = cellValue;
     if (cellValue == 0) return give_up();
 
     // A player who is not his team's partner only goes on when the directions disagree.
@@ -143,22 +126,19 @@ int32_t action_decider_first(uint32_t slot, uint32_t player, ContextPointer cont
     }
 
     const int32_t turn = static_cast<int16_t>(angle_of(ballDirection) - load<uint32_t>(slot + kSlotHeading));
-    int32_t neighbour = load<uint8_t>(prepared);
-    store<uint8_t>(prepared + 1, 0);
+    int32_t neighbour = static_cast<uint8_t>(prepared.zone);
+    prepared.half = 0;
     store<uint8_t>(slot + kSlotActionCode, kNextCode);
-    const uint32_t record = call::anim_key_dispatch(slot, player, load<uint32_t>(slot + kSlotEntry), 0u, kindByte);
+    const uint32_t record = call::anim_key_dispatch(slot, player, load<uint32_t>(slot + kSlotEntry), 0u, dispatchKind);
     if (directionsAgree) {
         neighbour += turn >= 0 ? 3 : -3;
     } else {
         // How far the ball point lies to the side of the player's heading, in units of the distance to it.
         const int32_t offHeading =
             static_cast<int16_t>(angle_of(ballDirection) - load<uint32_t>(player + kPlayerHeading));
-        float distance = load<float>(ballDirection + kDirectionFlag);
-        if (0.0f > distance) {
-            const float x = load<float>(ballDirection + kDirectionX), z = load<float>(ballDirection + kDirectionZ);
-            const float squared = x * x + z * z;
-            distance = kMinSquare > squared ? 0.0f : std::sqrt(x * x + z * z);
-        }
+        const float x = ballDirection.x, z = ballDirection.z;
+        const float squared = x * x + z * z;
+        const float distance = kMinSquare > squared ? 0.0f : std::sqrt(x * x + z * z);
         set_last_float(distance);
         const float side = math::fsca_sin_cos(static_cast<uint32_t>(offHeading) & 0xFFFF).sin * distance;
         if (side > 0.375f)
@@ -178,7 +158,7 @@ int32_t action_decider_first(uint32_t slot, uint32_t player, ContextPointer cont
     } else {
         neighbour += kCellCount;
     }
-    store<uint8_t>(prepared, static_cast<uint8_t>(neighbour));
+    prepared.zone = static_cast<int8_t>(neighbour);
 
     const uint32_t stageRecord = load<uint32_t>(player + kPlayerAi);
     // Resolves the action for the prepared pair; when the action has no object and the directions disagree, once
@@ -188,16 +168,16 @@ int32_t action_decider_first(uint32_t slot, uint32_t player, ContextPointer cont
             call::ai_pipeline_resolve_action_word(slot, player, action, record, prepared);
         };
         resolve_once();
-        if (!directionsAgree && bitfield_extract_s16(action, kActionIndexField) == 0) {
-            store<int8_t>(prepared, cellValue);
+        if (!directionsAgree && action.index() == 0) {
+            prepared.zone = cellValue;
             resolve_once();
         }
-        return bitfield_extract_s16(action, kActionIndexField) & 0xFFFF;
+        return action.index();
     };
     const auto apply = [&](uint32_t mode) {
         return static_cast<uint8_t>(static_cast<uint32_t>(
-            call::ai_pipeline_apply_action(slot, player, record, action, widen(load<int8_t>(prepared)),
-                                           widen(load<int8_t>(prepared + 1)), 0u, mode)));
+            call::ai_pipeline_apply_action(slot, player, record, action, widen(prepared.zone),
+                                           widen(prepared.half), 0u, mode)));
     };
     // The second apply (mode 2) after a refused first one: while the slot's word +272 is below 4, its code +137 is
     // 2, the entry's cell is 0 and the linked player faces away.
@@ -223,7 +203,7 @@ int32_t action_decider_first(uint32_t slot, uint32_t player, ContextPointer cont
         }
     }
 
-    store<uint8_t>(prepared + 1, 1);
+    prepared.half = 1;
     if (resolve() == 0) return give_up();
     const uint8_t applied = apply(1);
     if (applied == 0 && second_apply_allowed()) {

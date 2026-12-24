@@ -5,6 +5,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "match/functions.h"
+#include "player/action_word.h"
 #include "player/ai/functions.h"
 #include "player/functions.h"
 #include "player/player.h"
@@ -178,18 +179,17 @@ void start_formation_step(uint32_t player, uint32_t other) {
     store<uint32_t>(Player(other).team() + 124, heading);
 }
 
-// Writes two bytes to `out`. When the byte at +0x22C of the entry's record (found through the context's table at
-// +0x54, indexed by the other player's signed byte at +0x0E) is 1: out[0] = 0, out[1] = 1. Otherwise out[1] is 1 when
-// the entry's byte at +0x10 is non-zero, and out[0] is the map cell value at a signed 16-bit coordinate: the record's
+// Fills the choice `out`. When the byte at +0x22C of the entry's record (found through the context's table at
+// +0x54, indexed by the other player's signed byte at +0x0E) is 1: zone 0, half 1. Otherwise the half is 1 when
+// the entry's byte at +0x10 is non-zero, and the zone is the map cell value at a signed 16-bit coordinate: the record's
 // field at +0x84 minus the other player's word at +0x2C (entry word +0x24 clear and the player's byte at +0x8A is 75
 // or 76), else the record's field at +0x21C minus its field at +0xCC.
-void zone_cell_pair(uint32_t player, uint32_t other, uint32_t out, ContextPointer context) {
+void zone_cell_pair(uint32_t player, uint32_t other, ActionChoice& out, ContextPointer context) {
     const int32_t index = load<int8_t>(other + 14);
     const uint32_t entry = load<uint32_t>(context.address + 84 + 4 * static_cast<uint32_t>(index));
     const uint32_t record = load<uint32_t>(entry + 4);
     if (load<int8_t>(record + 556) == 1) {
-        store<uint8_t>(out + 1, 1);
-        store<uint8_t>(out, 0);
+        out = {0, 1};
         return;
     }
     int32_t difference;
@@ -203,9 +203,9 @@ void zone_cell_pair(uint32_t player, uint32_t other, uint32_t out, ContextPointe
     }
     difference = static_cast<int16_t>(difference);
     const uint8_t flag = load<int8_t>(entry + 16) == 0 ? 0 : 1;
-    store<uint8_t>(out + 1, flag);
+    out.half = static_cast<int8_t>(flag);
     const uint32_t cell = call::map_cell_lookup_value(static_cast<uint32_t>(difference));
-    store<uint8_t>(out, static_cast<uint8_t>(cell));
+    out.zone = static_cast<int8_t>(cell);
 }
 
 // Fills a table of 17 midpoints: for each slot i, the pair-midpoint lookup against the two players at +8 and +12

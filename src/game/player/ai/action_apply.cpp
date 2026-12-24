@@ -18,7 +18,6 @@
 #include "abi.h"
 #include "guest.h"
 #include "last_float.h"
-#include "libc/runtime.h"
 #include "player/action_word.h"
 #include "player/ai/functions.h"
 #include "player/functions.h"
@@ -120,7 +119,7 @@ constexpr float kDirectionDown = -1.0f;
 // ai_pipeline_apply_action: see the file comment. `argument0` and `argument1` are two bytes copied into the
 // slot (+80, +82; the first also goes to the tests), `mode` goes to +86 (choosing the slot's +64) and `wanted` is the
 // wanted kind for ai_action_allowed (non-zero runs the tests).
-int32_t pipeline_apply_action(uint32_t slot, uint32_t player, uint32_t record, uint32_t action,
+int32_t pipeline_apply_action(uint32_t slot, uint32_t player, uint32_t record, ActionWord& action,
                               uint32_t argument0, uint32_t argument1, uint8_t mode, int32_t wanted,
                               ContextPointer context) {
     // r8-r13, fr15, pr and 28 bytes of locals (the candidate at +12).
@@ -131,18 +130,18 @@ int32_t pipeline_apply_action(uint32_t slot, uint32_t player, uint32_t record, u
 
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     const uint32_t object =
-        load<uint32_t>(load<uint32_t>(ctx + kContextObjects) + 4 * bitfield_extract_s16(action, kActionIndexField));
+        load<uint32_t>(load<uint32_t>(ctx + kContextObjects) + 4 * action.index());
     uint8_t aiState = load<uint8_t>(ai + kAiState);
     store<uint8_t>(slot + kSlotState, kStateUntested);
     uint32_t offset = load<uint32_t>(load<uint32_t>(slot + kSlotEntry) + kEntryOffset);
     if (((load<uint32_t>(player + kPlayerFlags) >> 1) & 1) != 0) offset = 0u - offset;
 
     // The candidate.
-    const uint32_t index = bitfield_extract_s16(action, kActionIndexField);
+    const uint32_t index = action.index();
     store<uint16_t>(candidate + Candidate::kIndex, static_cast<uint16_t>(index));
-    const uint32_t actionMode = bitfield_extract_s16(action, kActionModeField) & 0xFFFF;
+    const uint32_t actionMode = action.mode();
     store<float>(candidate + Candidate::kMode, static_cast<float>(static_cast<int32_t>(actionMode)));
-    store<uint8_t>(candidate + Candidate::kSide, load<int8_t>(action) & 1);
+    store<uint8_t>(candidate + Candidate::kSide, static_cast<uint8_t>(action.side()));
     const bool flagged = (load<uint8_t>(object + kObjectFlags) & kObjectFlagCandidate) != 0;
     store<uint8_t>(candidate + Candidate::kFlag, flagged ? 1 : 0);
     store<uint8_t>(candidate + Candidate::kValid, 1);

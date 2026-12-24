@@ -45,14 +45,6 @@ constexpr uint32_t kRepeatFlagShift = 8;
 constexpr float kScaleSteps = 100.0f;  // the scale is rounded up to hundredths
 constexpr float kMaxScale = 0x1.e66666p+0f;  // game value 1.89999998 (0x3FF33333)
 
-// Locals of the original's frame (r8..r13, fr15, pr and 16 bytes): the kind byte the dispatch reads (and may
-// clear), a fixed choice pair, the choice pair the zone cell helper writes and the action word.
-constexpr uint32_t kFrameBytes = 48;
-constexpr uint32_t kKind = 0, kFixedChoice = 4, kChoice = 8, kAction = 12;
-
-// A sign-extended byte as a word argument.
-uint32_t byte_word(uint32_t address) { return static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(address))); }
-
 }  // namespace
 
 // ai_attempt_timed_contact_action @0C060920: always returns 1.
@@ -69,10 +61,10 @@ uint32_t byte_word(uint32_t address) { return static_cast<uint32_t>(static_cast<
 // The contact frame and the scale are computed in the float argument register, which ai_pipeline_apply_action's
 // weight may read: both are mirrored there where the original writes them.
 int32_t attempt_timed_contact_action(uint32_t player, uint32_t other, ContextPointer context) {
-    GuestFrame frame(kFrameBytes);
+    uint8_t dispatchKind = kKindPair;  // the dispatch may clear it
+    ActionChoice choice;
+    ActionWord action;
     const uint32_t ctx = context.address;
-    const uint32_t action = frame[kAction];
-    store<uint8_t>(frame[kKind], kKindPair);
     const uint32_t controller =
         load<uint32_t>(ctx + kContextControllers + 4 * static_cast<uint32_t>(load<int8_t>(other + kOtherTeamSlot)));
     const uint32_t world = load<uint32_t>(ctx + kContextWorld);
@@ -81,31 +73,30 @@ int32_t attempt_timed_contact_action(uint32_t player, uint32_t other, ContextPoi
     const uint32_t kind = load<uint8_t>(controller + kControllerKindType) == kKindTypeA ? kKindA : kKindB;
 
     const auto dispatch = [&](uint32_t mode) {
-        return call::anim_key_dispatch(player, other, load<uint32_t>(player), mode, frame[kKind]);
+        return call::anim_key_dispatch(player, other, load<uint32_t>(player), mode, dispatchKind);
     };
-    const auto resolve = [&](uint32_t record, uint32_t choice) {
-        call::ai_pipeline_resolve_action_word(player, other, action, record, choice);
+    const auto resolve = [&](uint32_t record, ActionChoice& pair) {
+        call::ai_pipeline_resolve_action_word(player, other, action, record, pair);
     };
 
     const uint32_t record = dispatch(kind);
-    call::ai_zone_cell_pair_offset(other, frame[kChoice], 0u);
-    resolve(record, frame[kChoice]);
+    call::ai_zone_cell_pair_offset(other, choice, 0u);
+    resolve(record, choice);
 
     uint32_t wanted = 0;
     if (load<int8_t>(controller + kControllerTimed) != 0) {
         const uint32_t objects = load<uint32_t>(ctx + kContextObjects);
-        const float contact = load<float>(load<uint32_t>(objects + 4 * action_index(action)) + kObjectContactFrame);
+        const float contact = load<float>(load<uint32_t>(objects + 4 * action.index()) + kObjectContactFrame);
         set_last_float(contact);
         if (frames > contact) {
             const uint32_t plainRecord = dispatch(kModePlain);
-            store<uint8_t>(frame[kFixedChoice], 0);
-            store<uint8_t>(frame[kFixedChoice + 1], 1);
-            resolve(plainRecord, frame[kFixedChoice]);
+            ActionChoice fixed{0, 1};
+            resolve(plainRecord, fixed);
             // Skipped when `other` repeats the action already in progress.
             const bool repeatTest = ((load<uint32_t>(other + kOtherFlags) >> kRepeatFlagShift) & 1) != 0;
             if (repeatTest) {
                 const int32_t inProgress = load<int16_t>(other + kOtherActionIndex);
-                if (action_index(action) == static_cast<uint32_t>(inProgress)) return 1;
+                if (action.index() == static_cast<uint32_t>(inProgress)) return 1;
             }
             call::ai_pipeline_apply_action(player, other, plainRecord, action, 0u, 2u, 0u, 1u);
             return 1;
@@ -127,8 +118,8 @@ int32_t attempt_timed_contact_action(uint32_t player, uint32_t other, ContextPoi
             }
         }
     }
-    call::ai_pipeline_apply_action(player, other, record, action, byte_word(frame[kChoice]),
-                                   byte_word(frame[kChoice + 1]), kModePlain, wanted);
+    call::ai_pipeline_apply_action(player, other, record, action, widen_byte(choice.zone),
+                                   widen_byte(choice.half), kModePlain, wanted);
     return 1;
 }
 

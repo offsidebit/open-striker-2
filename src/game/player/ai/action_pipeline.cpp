@@ -20,8 +20,6 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kLowIndexPreset = 0x0C0628AE;   // ai_apply_low_index_preset(action)
-constexpr uint32_t kHighIndexPreset = 0x0C062940;  // ai_apply_high_index_preset(action)
 
 // Match context (r14).
 constexpr uint32_t kContextMatch = 8;      // word: match record
@@ -43,8 +41,6 @@ constexpr uint32_t kAiHeading = 132;       // signed half-word
 constexpr uint32_t kObjectId = 0;          // word of an object record
 constexpr uint32_t kObjectKind = 17;       // byte of an object record
 
-constexpr uint8_t kModeBitsMask = 0xC1;    // the low byte of the action word without its mode
-constexpr uint8_t kSideBit = 0x01;
 constexpr int32_t kSideWindow = 5461;      // heading gap (binary angle) beyond which a side is chosen
 
 bool mirrored(uint32_t player) { return ((load<uint32_t>(player + kPlayerFlags) >> 1) & 1) != 0; }
@@ -55,23 +51,14 @@ int32_t heading_offset(uint32_t slot, uint32_t ai) {
                                 load<uint32_t>(slot + kSlotHeading));
 }
 
-// Replaces the object index of the action word, keeping its mode and side.
-void replace_index(uint32_t action, uint32_t index) {
-    store<uint16_t>(action, static_cast<uint16_t>((load<uint16_t>(action) & 0x003F) | (index << 6)));
-}
-
-void set_mode_bits(uint32_t action, uint8_t bits) {
-    store<uint8_t>(action, static_cast<uint8_t>((load<uint8_t>(action) & kModeBitsMask) | bits));
-}
-
 }  // namespace
 
-// ai_pipeline_prepare_action @0C062004: the first stage of the pipeline. Fills the two bytes at `out` - a zone
-// value or code for the candidate (+0) and a flag (+1) - for the action mode `mode` (0..11), and clears the slot's
+// ai_pipeline_prepare_action @0C062004: the first stage of the pipeline. Fills `out` - a zone
+// value or code for the candidate and a flag, the half of the table - for the action mode `mode` (0..11), and clears the slot's
 // word +180 (some codes store a signed lateral weight there). While the AI record's byte +556 is 1 and the player
 // is the match record's player (or the AI record is linked, +22 == 1 with +208 set), the modes other than 1, 4, 5,
 // 9, 10 and 11 just report zone 0 with the flag set.
-void pipeline_prepare_action(uint32_t slot, uint32_t player, uint32_t out, uint32_t mode, ContextPointer context) {
+void pipeline_prepare_action(uint32_t slot, uint32_t player, ActionChoice& out, uint32_t mode, ContextPointer context) {
     constexpr uint32_t kContextWorld = 4, kContextKick = 16, kContextPlayers = 196;
     constexpr uint32_t kMatchWord204 = 204;
     constexpr uint32_t kKickState = 0, kKickSide = 16, kKickTargetX = 32, kKickTargetZ = 36;
@@ -92,7 +79,6 @@ void pipeline_prepare_action(uint32_t slot, uint32_t player, uint32_t out, uint3
     constexpr uint32_t kHalfTurnBall = 32768, kWideGap = 30719, kLateralBase = 8191;
     constexpr int8_t kCodeQualified = 5;
     const uint32_t ctx = context.address;
-    GuestFrame frame(64);   // r8-r13, fr15, pr, macl and 28 bytes of locals (a point at +20)
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     store<int32_t>(slot + kSlotWeight, 0);
     mode &= 0xFF;
@@ -100,7 +86,7 @@ void pipeline_prepare_action(uint32_t slot, uint32_t player, uint32_t out, uint3
     const auto side_number = [&]() {
         return static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerNumber)));
     };
-    const auto set_flag = [&](uint8_t flag) { store<uint8_t>(out + 1, flag); };
+    const auto set_flag = [&](uint8_t flag) { out.half = static_cast<int8_t>(flag); };
     const auto angle_to = [&](float dx, float dz) {
         return static_cast<uint32_t>(call::math_atan2_fixed(dx, dz)) & 0xFFFF;
     };
@@ -108,21 +94,20 @@ void pipeline_prepare_action(uint32_t slot, uint32_t player, uint32_t out, uint3
     const auto cell_towards = [&](float dx, float dz) {
         const uint32_t angle = angle_to(dx + kNegativeZero, dz + kNegativeZero);
         const int32_t relative = static_cast<int16_t>(angle - load<uint32_t>(player + kPlayerHeading));
-        store<int8_t>(out, static_cast<int8_t>(call::map_cell_lookup_value(relative)));
+        out.zone = static_cast<int8_t>(call::map_cell_lookup_value(relative));
     };
     const auto zone_value = [&](uint32_t heading) {
-        store<int8_t>(out, static_cast<int8_t>(call::player_zone_value_rel(player, heading)));
+        out.zone = static_cast<int8_t>(call::player_zone_value_rel(player, heading));
     };
     const auto qualified = [&]() {
-        if (call::ai_candidate_qualifies(slot, player, out) == 1) store<int8_t>(out, kCodeQualified);
+        if (call::ai_candidate_qualifies(slot, player, out) == 1) out.zone = kCodeQualified;
     };
 
     if (load<int8_t>(ai + kAiForced) == 1) {
         const bool named = side_number() == load<uint32_t>(load<uint32_t>(ctx + kContextMatch) + kMatchWord204) ||
                            (load<uint8_t>(ai + kAiLinked) == 1 && load<uint8_t>(ai + kAiLinkedCount) > 0);
         if (named && mode != 1 && mode != 4 && mode != 9 && mode != 10 && mode != 5 && mode != 11) {
-            store<uint8_t>(out + 1, 1);
-            store<uint8_t>(out, 0);
+            out = {0, 1};
             return;
         }
     }
@@ -131,7 +116,7 @@ void pipeline_prepare_action(uint32_t slot, uint32_t player, uint32_t out, uint3
     switch (mode) {
         case 2:
             if (kMinPointRate > load<float>(ai + kAiPointRate)) {
-                store<uint8_t>(out, 0);
+                out.zone = 0;
                 set_flag(1);
                 return;
             }
@@ -152,7 +137,7 @@ void pipeline_prepare_action(uint32_t slot, uint32_t player, uint32_t out, uint3
             const uint32_t kick = load<uint32_t>(ctx + kContextKick);
             if (load<int32_t>(kick + kKickActive) == 0 ||
                 (load<int8_t>(ai + kAiCode) == 5 && load<int32_t>(kick + kKickWord112) == 0)) {
-                store<int8_t>(out, load<int8_t>(ai + kAiCode));
+                out.zone = load<int8_t>(ai + kAiCode);
                 qualified();
                 set_flag(0);
                 return;
@@ -167,10 +152,10 @@ void pipeline_prepare_action(uint32_t slot, uint32_t player, uint32_t out, uint3
             return;
         }
         case 11: {
-            const uint32_t point = frame[20];
+            PointXZ point;
             call::ai_side_point(point, slot, player);
-            const float dz = load<float>(point + 4) - load<float>(player + kPlayerZ);
-            const float dx = load<float>(point) - load<float>(player + kPlayerX);
+            const float dz = point.z - load<float>(player + kPlayerZ);
+            const float dx = point.x - load<float>(player + kPlayerX);
             cell_towards(dx, dz);
             set_flag(0);
             return;
@@ -251,11 +236,11 @@ void pipeline_prepare_action(uint32_t slot, uint32_t player, uint32_t out, uint3
     }
 
     const bool open = code == 0 && (load<uint8_t>(slot + kSlotByte202) == 1 || load<int8_t>(slot + kSlotByte82) == 0);
-    store<uint8_t>(out + 1, open ? 1 : 0);
+    out.half = open ? 1 : 0;
     if (load<int8_t>(slot + kSlotByte80) != 0 && code == 0)
-        store<int8_t>(out, load<int8_t>(slot + kSlotByte80));
+        out.zone = load<int8_t>(slot + kSlotByte80);
     else
-        store<int8_t>(out, code);
+        out.zone = code;
 }
 
 // The side bit for an action on `object` (ai_pipeline_choose_side @0C061AC6). The object's kind (bits 19..22 of
@@ -265,7 +250,7 @@ void pipeline_prepare_action(uint32_t slot, uint32_t player, uint32_t out, uint3
 // the slot comparison, and ids no rule covers keep the candidate's side (flipped for a mirrored player). Returns
 // 0 or 1.
 int32_t pipeline_choose_side(uint32_t slot, uint32_t player, uint32_t object, uint32_t record, uint32_t mirroredSide,
-                             uint32_t candidate, ContextPointer context) {
+                             ActionWord& candidate, ContextPointer context) {
     constexpr uint32_t kKindField = 0x1304;   // bits 19..22 of the object's word +24
     constexpr uint32_t kObjectFlags = 24;
     constexpr uint32_t kObjectTrackRate = 88, kObjectTrackLength = 116;   // floats
@@ -336,7 +321,7 @@ int32_t pipeline_choose_side(uint32_t slot, uint32_t player, uint32_t object, ui
             // track units, rounded up.
             const float rate = load<float>(object + kObjectTrackRate);
             const float mode =
-                static_cast<float>(static_cast<int32_t>(bitfield_extract_s16(candidate, kActionModeField) & 0xFFFF));
+                static_cast<float>(candidate.mode());
             const float length = load<float>(object + kObjectTrackLength) - mode;
             const int32_t lead = call::ratio_round_up(length, rate);
             const float extra = load<float>(player + kPlayerExtra);
@@ -402,7 +387,7 @@ int32_t pipeline_choose_side(uint32_t slot, uint32_t player, uint32_t object, ui
     }
     if (id == 900 || id == 904 || id == 905 || id == 282) return kick_bearing() >= 0 ? 1 : 0;
     if (id == 280 || id == 278 || id == 281) return kick_bearing() >= 0 ? 0 : 1;
-    const uint32_t side = static_cast<uint32_t>(load<int8_t>(candidate)) & 1;
+    const uint32_t side = candidate.side();
     if (mirroredSide == 0) return static_cast<int32_t>(side);
     return side == 0 ? 1 : 0;
 }
@@ -414,40 +399,31 @@ int32_t pipeline_choose_side(uint32_t slot, uint32_t player, uint32_t object, ui
 // ids 382..386 apply the index presets, the others ask kChooseSide). Some resulting indices are then specialised:
 // 66 and 351 become 360/361 and 362/363 by the heading gap, 196 and 201 the partner passes 907 and 908 under low
 // pressure, and 378..386 become 0 in phases 12 and 23.
-void pipeline_resolve_action_word(uint32_t slot, uint32_t player, uint32_t action, uint32_t record,
-                                  uint32_t choice, ContextPointer context) {
+void pipeline_resolve_action_word(uint32_t slot, uint32_t player, ActionWord& action, uint32_t record,
+                                  ActionChoice& choice, ContextPointer context) {
     constexpr uint32_t kIndexMode4 = 4, kIndexMode5 = 5, kIndexPartnerA = 196, kIndexPartnerB = 201;
     constexpr uint32_t kKindPreset = 23;
     constexpr int32_t kFirstHighPreset = 382, kLastHighPreset = 386;
     constexpr uint32_t kMirroredMode = 2;
-    constexpr uint8_t kModeBits2 = 0x04, kModeBits15 = 0x1E, kModeBits17 = 0x22;
     const uint32_t ctx = context.address;
-    GuestFrame frame(36);   // r9-r13, pr and three local words: the record, the AI record and the candidate
-    const uint32_t candidate = frame[8];
-    store<uint32_t>(frame[0], record);
     const bool flip = mirrored(player);
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
-    store<uint32_t>(frame[4], ai);
+    const uint32_t actionAddress = g_cpu.r[6];  // for the checker's note below
+    ActionWord candidate;
 
-    int32_t kind = load<int8_t>(choice);
+    int32_t kind = choice.zone;
     if (flip && kind != 0 && kind != 1) kind = 10 - kind;
-    call::util_bitfield_record_set(player, candidate, load<uint32_t>(frame[0]), load<int8_t>(choice + 1), kind);
+    call::util_bitfield_record_set(player, candidate, record, choice.half, kind);
 
-    const uint32_t index = bitfield_extract_s16(candidate, kActionIndexField);
+    const uint32_t index = candidate.index();
     const uint32_t object = load<uint32_t>(load<uint32_t>(ctx + kContextObjects) + 4 * index);
-    bitfield_store_u16(action, kActionIndexField, index);
+    action.set_index(index);
 
-    const auto copy_mode = [&]() {
-        bitfield_store_u16(action, kActionModeField, bitfield_extract_s16(candidate, kActionModeField));
-    };
-    const auto copy_side = [&]() {
-        bitfield_store_u16(action, kActionSideField, static_cast<uint32_t>(load<int8_t>(candidate)) & kSideBit);
-    };
-    const auto flip_side = [&]() {
-        bitfield_store_u16(action, kActionSideField, (load<int8_t>(candidate) & kSideBit) == 0 ? 1u : 0u);
-    };
-    const auto preset_side = [&](uint32_t preset) {
-        call_game(preset, action);
+    const auto copy_mode = [&]() { action.set_mode(candidate.mode()); };
+    const auto copy_side = [&]() { action.set_side(candidate.side()); };
+    const auto flip_side = [&]() { action.set_side(candidate.side() ^ 1); };
+    const auto preset_side = [&](const auto& preset) {
+        preset(action);
         if (flip)
             flip_side();
         else
@@ -455,33 +431,33 @@ void pipeline_resolve_action_word(uint32_t slot, uint32_t player, uint32_t actio
     };
 
     if (index == kIndexMode4 || index == kIndexMode5) {
-        store<uint8_t>(action, static_cast<uint8_t>(load<uint8_t>(action) & ~kSideBit));
+        action.set_side(0);
         if (!flip) {
             copy_mode();
-        } else if (bitfield_extract_s16(candidate, kActionModeField) == kMirroredMode) {
-            set_mode_bits(action, index == kIndexMode4 ? kModeBits17 : kModeBits15);
+        } else if (candidate.mode() == kMirroredMode) {
+            action.set_mode(index == kIndexMode4 ? 17 : 15);
         } else {
-            set_mode_bits(action, kModeBits2);
+            action.set_mode(2);
         }
     } else if (index == kIndexPartnerA || index == kIndexPartnerB) {
         // The original leaves the mode out here: the callers' action words are locals, so it was whatever the stack
         // held. The candidate's is meant, as everywhere else.
         copy_mode();
-        undefined_value(action, 4);
-        if ((heading_offset(slot, load<uint32_t>(frame[4])) >= 0) == flip)
+        undefined_value(actionAddress, 4);
+        if ((heading_offset(slot, ai) >= 0) == flip)
             copy_side();
         else
             flip_side();
     } else if (load<int8_t>(slot + kSlotByte47) == 1 && load<uint8_t>(object + kObjectKind) == kKindPreset) {
-        preset_side(kLowIndexPreset);
+        preset_side(call::ai_apply_low_index_preset);
     } else if (load<int8_t>(slot + kSlotByte47) == 1 && load<int32_t>(object + kObjectId) >= kFirstHighPreset &&
                load<int32_t>(object + kObjectId) <= kLastHighPreset) {
-        preset_side(kHighIndexPreset);
+        preset_side(call::ai_apply_high_index_preset);
     } else {
         copy_mode();
         const uint32_t side = static_cast<uint32_t>(
-            call::ai_pipeline_choose_side(slot, player, object, load<uint32_t>(frame[0]), flip ? 1u : 0u, candidate));
-        bitfield_store_u16(action, kActionSideField, side);
+            call::ai_pipeline_choose_side(slot, player, object, record, flip ? 1u : 0u, candidate));
+        action.set_side(side);
     }
 
     const auto choose_by_gap = [&](uint32_t base) {
@@ -493,8 +469,8 @@ void pipeline_resolve_action_word(uint32_t slot, uint32_t player, uint32_t actio
             return;
         else
             towards = false;
-        const bool sideSet = (load<int8_t>(action) & kSideBit) != 0;
-        replace_index(action, sideSet == towards ? base + 1 : base);
+        const bool sideSet = action.side() != 0;
+        action.set_index(sideSet == towards ? base + 1 : base);
     };
     const auto partner_pass = [&](uint32_t passIndex) {
         constexpr float kLowPressure = 4.0f;
@@ -505,11 +481,11 @@ void pipeline_resolve_action_word(uint32_t slot, uint32_t player, uint32_t actio
             return;
         }
         if (kLowPressure > load<float>(load<uint32_t>(ctx + kContextMatch) + kMatchPressure)) {
-            replace_index(action, passIndex);
+            action.set_index(passIndex);
         }
     };
 
-    const uint32_t result = bitfield_extract_s16(action, kActionIndexField);
+    const uint32_t result = action.index();
     if (result == 66) {
         if (static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerNumber))) ==
             load<uint32_t>(load<uint32_t>(ctx + kContextMatch) + kMatchPlayer)) {
@@ -526,7 +502,7 @@ void pipeline_resolve_action_word(uint32_t slot, uint32_t player, uint32_t actio
         partner_pass(908);
     } else if (result >= 378 && result <= 386) {
         const int16_t phase = load<int16_t>(load<uint32_t>(ctx + kContextPhase) + kPhaseCode);
-        if (phase == 12 || phase == 23) replace_index(action, 0);
+        if (phase == 12 || phase == 23) action.set_index(0);
     }
 }
 

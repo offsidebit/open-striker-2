@@ -1,11 +1,12 @@
 // AI veto on starting an action (tentative from the original analysis: player_check_action_allowed). Returns 1 when
 // the action is vetoed, 0 when it may go ahead. `player` is the acting player's AI record, `other` the player
-// record whose profile (+3328) is compared, `pair` two signed bytes, `mode` a code (only its low byte is used). The
+// record whose profile (+3328) is compared, `choice` the zone and half, `mode` a code (only its low byte is used). The
 // context object (r14) gives the match record (+8) and the team records (+76). Field meanings are not established
 // beyond what the code shows; offsets are written out.
 #include "abi.h"
 #include "guest.h"
 #include "math/heading.h"
+#include "player/action_word.h"
 
 namespace vs2::game::player {
 namespace {
@@ -46,7 +47,7 @@ uint8_t entry_kind(uint32_t player) { return load<uint8_t>(load<uint32_t>(player
 enum class Step { Veto, Allow, CheckEntry, CheckProfile };
 
 // The part that runs while the player is linked (+208 == 1).
-Step linked_checks(uint32_t player, uint32_t other, uint32_t profile, uint32_t pair, uint8_t mode, uint32_t ctx) {
+Step linked_checks(uint32_t player, uint32_t other, uint32_t profile, const ActionChoice& choice, uint8_t mode, uint32_t ctx) {
     if (load<uint8_t>(player + kPlayerFlag85) == 0) {
         if (load<uint8_t>(player + kPlayerKind86) == 7 && load<int32_t>(load<uint32_t>(player + kPlayerEntry)) == 6) {
             return Step::Allow;
@@ -56,8 +57,8 @@ Step linked_checks(uint32_t player, uint32_t other, uint32_t profile, uint32_t p
         if (load<int32_t>(match + kMatchSideC) == side) return Step::Allow;
         if (load<int32_t>(match + kMatchSideD) == side) return Step::Allow;
 
-        const bool samePair = load<int8_t>(player + kPlayerByte80) == load<int8_t>(pair) &&
-                              load<int8_t>(player + kPlayerByte82) == load<int8_t>(pair + 1);
+        const bool samePair = load<int8_t>(player + kPlayerByte80) == choice.zone &&
+                              load<int8_t>(player + kPlayerByte82) == choice.half;
         if (!samePair) {
             if (mode == 1 && load<int8_t>(player + kPlayerFlag87) == 1) return Step::Veto;
             if (load<uint8_t>(profile + kProfileSlot) == 1) return Step::Veto;
@@ -100,13 +101,13 @@ Step linked_checks(uint32_t player, uint32_t other, uint32_t profile, uint32_t p
 }  // namespace
 
 // ai_action_vetoed @0C0629B4: 1 when the action is vetoed, else 0.
-int32_t action_vetoed(uint32_t player, uint32_t other, uint32_t pair, uint32_t modeWord, ContextPointer context) {
+int32_t action_vetoed(uint32_t player, uint32_t other, ActionChoice& choice, uint32_t modeWord, ContextPointer context) {
     const uint32_t profile = load<uint32_t>(other + kOtherProfile);
     if (load<int8_t>(player + kPlayerState) != load<int8_t>(profile + kProfileState)) return 1;
 
     Step step = Step::CheckProfile;
     if (load<uint8_t>(player + kPlayerLinked) == 1) {
-        step = linked_checks(player, other, profile, pair, static_cast<uint8_t>(modeWord), context.address);
+        step = linked_checks(player, other, profile, choice, static_cast<uint8_t>(modeWord), context.address);
         if (step == Step::Veto) return 1;
         if (step == Step::Allow) return 0;
     }

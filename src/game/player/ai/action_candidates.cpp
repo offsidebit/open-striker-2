@@ -8,6 +8,7 @@
 #include "match/functions.h"
 #include "math/functions.h"
 #include "math/heading.h"
+#include "player/action_word.h"
 #include "player/fields.h"
 #include "player/functions.h"
 
@@ -32,7 +33,6 @@ constexpr uint32_t kCtxAnimRecords = 56;  // pointer: animation record per anima
 constexpr uint32_t kAnimTurn = 84;        // word: the animation's turn
 constexpr uint32_t kTeamDirection = 72;   // float: +1 or -1
 constexpr uint32_t kWorldReference = 14488;  // pointer: record with x +8
-constexpr uint32_t kParameterFlag = 1;    // byte of the parameter record, cleared at the end
 
 constexpr int32_t kPoints = 4;
 constexpr float kFirstPoint = 41.5f, kPointStep = 2.75f;
@@ -54,9 +54,9 @@ constexpr uint32_t kStraightAim = 4187, kSmallTurn = 1456, kMiddleTurn = 12196;
 // 2..3 with point 1 as the default. The candidate with the smallest facing turn among those within the gap wins,
 // else the smallest among all. When the player looks almost straight down the pitch (within 4187 of its aim), the
 // angle to the chosen point is snapped to 0, 45 or 90 degrees off the aim; map_cell_lookup_pair then gets the angle
-// relative to the aim plus the animation's turn (+84, negated when mirrored), with `parameter`, whose byte +1 is
-// cleared.
-void ai_build_action_candidates(uint32_t out, uint32_t player, uint32_t parameter, ContextPointer context) {
+// relative to the aim plus the animation's turn (+84, negated when mirrored), for the zone of `choice`,
+// whose half is 0.
+void ai_build_action_candidates(uint32_t out, uint32_t player, ActionChoice& choice, ContextPointer context) {
     const SavedCalleeSavedFloats savedFloats;
     const SavedMacl savedMacl;
     const MatchContext ctx(context);
@@ -159,8 +159,9 @@ void ai_build_action_candidates(uint32_t out, uint32_t player, uint32_t paramete
     uint32_t angleKept = angle;
     const int16_t offAim = static_cast<int16_t>(angleKept - aim);
     const int16_t lookup = static_cast<int16_t>(offAim + animTurn);
-    call::map_cell_lookup_pair(static_cast<int32_t>(lookup), guest_ref<uint8_t>(parameter), angleKept);
-    store<uint8_t>(parameter + kParameterFlag, 0);
+    uint8_t zone = 0;
+    call::map_cell_lookup_pair(static_cast<int32_t>(lookup), zone, angleKept);
+    choice = {static_cast<int8_t>(zone), 0};
 }
 
 }  // namespace vs2::game::player

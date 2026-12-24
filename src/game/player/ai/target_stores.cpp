@@ -8,6 +8,7 @@
 #include "guest.h"
 #include "libc/runtime.h"
 #include "math/functions.h"
+#include "player/action_word.h"
 #include "player/ai/functions.h"
 #include "player/motion/functions.h"
 
@@ -31,7 +32,6 @@ int32_t apply_action_target(uint32_t player, ContextPointer context) {
     constexpr int32_t kActionHold = 615, kActionHoldOther = 618;
     constexpr uint32_t kFlagsSet = 0x50;
     constexpr float kLineFactor = 10.0f, kLineBehind = -34.0f;
-    const GuestFrame frame(16);   // r13, r12, pr and the halfword local
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     const int32_t action = load<int16_t>(player + kPlayerAction);
     store<uint32_t>(player + kPlayerFlags, load<uint32_t>(player + kPlayerFlags) | kFlagsSet);
@@ -43,10 +43,8 @@ int32_t apply_action_target(uint32_t player, ContextPointer context) {
         source = kBitSourceB;
     }
     if (source != 0) {
-        bitfield_store_u16(frame[0], 10, bitfield_extract_s16(source, 10));
-        bitfield_store_u16(frame[0], 2565, bitfield_extract_s16(source, 2565));
-        bitfield_store_u16(frame[0], 3841, static_cast<uint32_t>(load<int8_t>(source)) & 1);
-        call::ai_pipeline_apply_action(ai + kAiArea, player, kActionSource, frame[0], 1, 0, 0, 1);
+        ActionWord word = action_word_at(source);
+        call::ai_pipeline_apply_action(ai + kAiArea, player, kActionSource, word, 1, 0, 0, 1);
     }
     const uint32_t team = load<uint32_t>(context.address + kCtxTeams +
                                          4 * static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerTeam))));

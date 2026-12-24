@@ -71,7 +71,7 @@ int32_t turn_from(int32_t angle, uint32_t reference) {
 
 // ai_kind4_target_search(record, player, pass, out turn): 1 when the pass finds the aim point reachable. The turn
 // toward the aim point (relative to the record's heading) is stored first, whatever the outcome of the later checks.
-int32_t kind4_target_search(uint32_t record, uint32_t player, uint32_t pass, uint32_t outTurn, ContextPointer context) {
+int32_t kind4_target_search(uint32_t record, uint32_t player, uint32_t pass, int32_t& outTurn, ContextPointer context) {
     const uint32_t ctx = context.address;
     const uint32_t passIndex = pass & 0xFF;
     const uint32_t passEntry = kPassTable + kPassEntrySize * passIndex;
@@ -105,10 +105,10 @@ int32_t kind4_target_search(uint32_t record, uint32_t player, uint32_t pass, uin
     const uint32_t heading = static_cast<uint16_t>(
         static_cast<int16_t>(call::math_atan2_fixed(deltaX + kNegativeZero, deltaZ + kNegativeZero)));
     const uint32_t reversed = (heading + kHalfTurn) & 0xFFFF;
-    store<int32_t>(outTurn, static_cast<int16_t>(heading - load<uint32_t>(record + kRecordHeading)));
+    outTurn = static_cast<int16_t>(heading - load<uint32_t>(record + kRecordHeading));
     const uint32_t ball = load<uint32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldBall);
     const int32_t ballTurn = static_cast<int16_t>(reversed - static_cast<uint32_t>(load<int16_t>(ball + kBallHeading)));
-    const int32_t aimTurn = load<int32_t>(outTurn);
+    const int32_t aimTurn = outTurn;
     if (magnitude16(ballTurn) + magnitude16(aimTurn) >= kTurnBudget) return 0;
 
     const uint32_t activeIndex = load<uint32_t>(load<uint32_t>(ctx + kContextMatch) + kMatchActive);

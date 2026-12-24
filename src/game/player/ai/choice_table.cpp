@@ -4,6 +4,7 @@
 #include "abi.h"
 #include "engine/functions.h"
 #include "guest.h"
+#include "player/action_word.h"
 #include "player/player.h"
 
 namespace vs2::game::player {
@@ -57,7 +58,7 @@ void pick_choice_table(uint32_t record, ContextPointer context) {
     store<uint8_t>(record + kRecordMark, 0);
 }
 
-// ai_pick_pass_code @0C06249E: decides the pair {code, flag} of bytes written to `result` for `player`, from its side
+// ai_pick_pass_code @0C06249E: decides the choice {code, flag} for `player`, from its side
 // record S (the context's side record for the player's slot, +14) and the match phase. `table_owner` is only read
 // at +137 (a byte that, when 1, marks the side record's byte +23).
 //   * S word +36 zero: {0, 1}.
@@ -65,7 +66,7 @@ void pick_choice_table(uint32_t record, ContextPointer context) {
 //   * Phase 2 and the player beyond |x| 51.8: {5, slot != 0}.
 //   * Phase 2 otherwise: S word +40 zero picks a random code 4..6 (or S byte +68 when the player's role says so),
 //     non-zero picks 1/2/8 by S byte +35 and the sign of two match halfwords.
-void pick_pass_code(uint32_t table_owner, uint32_t player, uint32_t result, ContextPointer context) {
+void pick_pass_code(uint32_t table_owner, uint32_t player, ActionChoice& result, ContextPointer context) {
     constexpr uint32_t kContextSides = 84;
     constexpr uint32_t kContextState = 52;
     constexpr uint32_t kContextRoles = 12;
@@ -90,8 +91,7 @@ void pick_pass_code(uint32_t table_owner, uint32_t player, uint32_t result, Cont
     const int32_t slot = load<int8_t>(player + kPlayerSlot);
     const uint32_t side = load<uint32_t>(context.address + kContextSides + 4 * static_cast<uint32_t>(slot));
     const auto put = [&](int8_t code, int8_t flag) {
-        store<int8_t>(result, code);
-        store<int8_t>(result + 1, flag);
+        result = {code, flag};
     };
     if (load<uint32_t>(side + kSideEnabled) == 0) {
         put(0, 1);
@@ -103,8 +103,8 @@ void pick_pass_code(uint32_t table_owner, uint32_t player, uint32_t result, Cont
         return;
     }
     if (beyond) {
-        store<int8_t>(result, kCodeEdge);
-        store<int8_t>(result + 1, load<int8_t>(player + kPlayerSlot) != 0 ? 1 : 0);
+        result.zone = kCodeEdge;
+        result.half = load<int8_t>(player + kPlayerSlot) != 0 ? 1 : 0;
         return;
     }
     if (load<uint32_t>(side + kSideMode) == 0) {
@@ -113,8 +113,8 @@ void pick_pass_code(uint32_t table_owner, uint32_t player, uint32_t result, Cont
         const uint32_t role_row = roles + kRoleRowSize * static_cast<uint32_t>(slot);
         if (load<int8_t>(role_row + kRoleFlag) == 0 || (static_cast<uint32_t>(stored) & 0xFF) == kStoredSpecial) {
             const uint32_t draw = op_ftrc(call::rand_float_abs() * kRandomRange);
-            store<int8_t>(result, static_cast<int8_t>(draw + kCodeBase));
-            store<int8_t>(result + 1, load<int8_t>(player + kPlayerSlot) != 0 ? 1 : 0);
+            result.zone = static_cast<int8_t>(draw + kCodeBase);
+            result.half = load<int8_t>(player + kPlayerSlot) != 0 ? 1 : 0;
         } else {
             put(static_cast<int8_t>(stored), 0);
         }

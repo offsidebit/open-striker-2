@@ -3,6 +3,7 @@
 // established, so they are named by the case that selects them.
 #include "abi.h"
 #include "guest.h"
+#include "player/ai/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -40,19 +41,19 @@ constexpr uint32_t kBallState = 125;  // u8: 0..3 allow the kind-7 block
 //    case 2 with the default block;
 //  - any other mode: kind 7, 1, 2, 3 give cases 6..9; any other kind writes nothing to `blocks`, stores `code` in
 //    the AI record and `value` at `out`, and returns 0.
-int32_t select_action_blocks(uint32_t out, uint32_t player, uint32_t value, uint32_t blocks, uint8_t mode,
+int32_t select_action_blocks(uint32_t out, uint32_t player, uint32_t value, OptionBlocks& blocks, uint8_t mode,
                              uint8_t kind, uint8_t code, ContextPointer context) {
     constexpr uint32_t kModeOne = 1;
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     const uint32_t ballState = load<uint8_t>(load<uint32_t>(context.address + kContextBall) + kBallState);
-    store<uint32_t>(blocks + 4, 0);
+    blocks.rows = 0;
     if (mode == kModeOne) {
         switch (kind) {
-            case 1: store<uint32_t>(blocks, kBlockMode1Kind1); return 3;
-            case 2: store<uint32_t>(blocks, kBlockMode1Kind2); return 4;
+            case 1: blocks.options = kBlockMode1Kind1; return 3;
+            case 2: blocks.options = kBlockMode1Kind2; return 4;
             case 3:
-                store<uint32_t>(blocks, kBlockMode1Kind3);
-                store<uint32_t>(blocks + 4, kBlockMode1Kind3Second);
+                blocks.options = kBlockMode1Kind3;
+                blocks.rows = kBlockMode1Kind3Second;
                 return 5;
             case 7: {
                 bool allowed = true;
@@ -66,23 +67,23 @@ int32_t select_action_blocks(uint32_t out, uint32_t player, uint32_t value, uint
                     }
                 }
                 if (allowed) {
-                    store<uint32_t>(blocks, kBlockKind7Allowed);
+                    blocks.options = kBlockKind7Allowed;
                     return 1;
                 }
                 break;
             }
             default: break;
         }
-        store<uint32_t>(blocks, kBlockDefault);
+        blocks.options = kBlockDefault;
         return 2;
     }
     switch (kind) {
-        case 7: store<uint32_t>(blocks, kBlockKind7); return 6;
-        case 1: store<uint32_t>(blocks, kBlockKind1); return 7;
-        case 2: store<uint32_t>(blocks, kBlockKind2); return 8;
+        case 7: blocks.options = kBlockKind7; return 6;
+        case 1: blocks.options = kBlockKind1; return 7;
+        case 2: blocks.options = kBlockKind2; return 8;
         case 3:
-            store<uint32_t>(blocks, kBlockKind3);
-            store<uint32_t>(blocks + 4, kBlockKind3Second);
+            blocks.options = kBlockKind3;
+            blocks.rows = kBlockKind3Second;
             return 9;
         default:
             store<uint8_t>(ai + kAiStoredCode, code);

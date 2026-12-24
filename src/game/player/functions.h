@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "player/action_word.h"
 
 // action_codes.cpp
 namespace vs2::game::player {
@@ -66,7 +67,7 @@ inline constexpr GameFunction<0x0C0CA338, game::player::anim_step_helper> player
 // cell_lookups.cpp
 namespace vs2::game::player {
 int32_t player_zone_value_rel(uint32_t record, uint32_t coordinate);
-void player_zone_pair_rel(uint32_t record, uint32_t coordinate, uint32_t outA, uint32_t outB);
+void player_zone_pair_rel(uint32_t record, uint32_t coordinate, uint8_t& outA, uint32_t& outB);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0E6E88, game::player::player_zone_value_rel> player_zone_value_rel{};
@@ -109,7 +110,7 @@ inline constexpr GameFunction<0x0C0E4C18, game::player::player_set_target_if_fre
 
 // field_steps.cpp
 namespace vs2::game::player {
-void lookup_map_cell_value(uint32_t a, uint32_t b, uint32_t out);
+void lookup_map_cell_value(uint32_t a, uint32_t b, ActionChoice& out);
 void entity_reach_values(uint32_t out, uint32_t player, ContextPointer context);
 void count_down_timers(uint32_t record);
 void reset_list_cursors();
@@ -471,7 +472,7 @@ inline constexpr GameFunction<0x0C06B038, game::player::player_reset_to_default>
 
 // state_entry.cpp
 namespace vs2::game::player {
-void cell_difference(uint32_t a, uint32_t b, uint32_t out);
+void cell_difference(uint32_t a, uint32_t b, ActionChoice& out);
 float entry_time(uint32_t first, uint32_t second);
 void clear_player_flags(ContextPointer context);
 void set_state(uint32_t player, uint32_t state);

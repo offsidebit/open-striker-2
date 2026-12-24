@@ -97,17 +97,13 @@ void cue_command_8() {
     call::sound_command.tail(kCommandCue8, 0u);
 }
 
-// Calls the sound object update 0x0C0ED614 with a small local record
-// (byte 0 = 0, byte 4 = the object's byte at +199); the callee may change
-// the local's second byte, which is written back to the object. Returns the
+// Calls the sound object update 0x0C0ED614 // (kind 0). The object's byte at +199 is put back afterwards. Returns the
 // callee's result.
 uint32_t object_update(uint32_t object, uint32_t second) {
-    GuestFrame frame(16);  // saved r13 and pr, and 8 bytes of locals
-    const uint32_t local = frame[0];
-    store<uint8_t>(local + 4, load<uint8_t>(object + kObjectByteOffset));
-    store<uint8_t>(local, 0);
-    const uint32_t result = call::anim_key_dispatch(object, second, load<uint32_t>(object), 0u, local);
-    store<uint8_t>(object + kObjectByteOffset, load<uint8_t>(local + 4));
+    const uint8_t saved = load<uint8_t>(object + kObjectByteOffset);
+    uint8_t kind = 0;
+    const uint32_t result = call::anim_key_dispatch(object, second, load<uint32_t>(object), 0u, kind);
+    store<uint8_t>(object + kObjectByteOffset, saved);
     return result;
 }
 

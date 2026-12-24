@@ -3,6 +3,7 @@
 #include <cstdint>
 #include "abi.h"
 #include "guest.h"
+#include "player/action_word.h"
 #include "player/ai/entry_refs.h"
 #include "player/ai/functions.h"
 #include "player/player.h"
@@ -75,10 +76,10 @@ int32_t slot_from_id(uint32_t id) {
 // Needs the record's first byte to be 4, 5 or 6 and the player's byte +0xC7 to be one of 74..76, 113, 114. When the
 // byte +0x11 of the context's +4 record's entry is 49 it also asks the zone scan (with 2.5 and 1.5) and returns 0 if
 // that reports 1. Returns 1 when it gets through; failing the early tests gives 0.
-uint32_t chase_allowed(uint32_t player, uint32_t other, uint32_t record, ContextPointer context) {
+uint32_t chase_allowed(uint32_t player, uint32_t other, ActionChoice& choice, ContextPointer context) {
     constexpr float kFar = 2.5f;
     constexpr float kNear = 1.5f;
-    switch (load<uint8_t>(record)) {
+    switch (choice.zone) {
         case 4:
         case 5:
         case 6: break;

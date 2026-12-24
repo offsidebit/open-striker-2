@@ -1,26 +1,33 @@
-// The 16-bit action word of the player code: a 10-bit object index at the top, a 5-bit mode and a side bit (bit 0 of
-// the low byte). The field descriptors are those the compiler's bitfield helpers take: the bit offset from the top in
-// the high byte, the width in the low byte.
+// The action word of the player code and the pair its choice starts from. Both are kept in the original's 16-bit
+// layout, because player records and the program's preset tables hold them too.
 #pragma once
 #include <cstdint>
 
 #include "guest.h"
-#include "libc/runtime.h"
 
 namespace vs2::game::player {
 
-constexpr uint32_t kActionIndexField = 0x000A;
-constexpr uint32_t kActionModeField = 0x0A05;
-constexpr uint32_t kActionSideField = 0x0F01;
+inline uint32_t widen_byte(int8_t value) { return static_cast<uint32_t>(static_cast<int32_t>(value)); }
 
-// The object index of the action word at `action`.
-inline uint32_t action_index(uint32_t action) { return bitfield_extract_s16(action, kActionIndexField); }
+// What a player is told to do: an object (the action, 10 bits at the top), a mode (5 bits) and a side bit.
+struct ActionWord {
+    uint16_t bits = 0;
 
-// Copies an action word field by field (index, mode, side), as the original does with bfswu.
-inline void copy_action_word(uint32_t to, uint32_t from) {
-    bitfield_store_u16(to, kActionIndexField, bitfield_extract_s16(from, kActionIndexField));
-    bitfield_store_u16(to, kActionModeField, bitfield_extract_s16(from, kActionModeField));
-    bitfield_store_u16(to, kActionSideField, static_cast<uint32_t>(load<int8_t>(from)) & 1);
-}
+    uint32_t index() const { return bits >> 6; }
+    uint32_t mode() const { return (bits >> 1) & 0x1F; }
+    uint32_t side() const { return bits & 1; }
+    void set_index(uint32_t index) { bits = static_cast<uint16_t>((bits & 0x003F) | (index << 6)); }
+    void set_mode(uint32_t mode) { bits = static_cast<uint16_t>((bits & 0xFFC1) | ((mode & 0x1F) << 1)); }
+    void set_side(uint32_t side) { bits = static_cast<uint16_t>((bits & 0xFFFE) | (side & 1)); }
+};
+
+// The action word stored at an address: a preset of the program or an entry of a table.
+inline ActionWord action_word_at(uint32_t address) { return {load<uint16_t>(address)}; }
+
+// The pair that picks an action from a table: a zone code (the direction, 0 to 8) and which half of the table.
+struct ActionChoice {
+    int8_t zone = 0;
+    int8_t half = 0;
+};
 
 }  // namespace vs2::game::player

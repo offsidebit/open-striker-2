@@ -2,8 +2,8 @@
 #include "abi.h"
 #include "engine/functions.h"
 #include "guest.h"
-#include "libc/runtime.h"
 #include "math/functions.h"
+#include "player/action_word.h"
 #include "player/ai/functions.h"
 #include "player/functions.h"
 #include "player/motion/functions.h"
@@ -70,7 +70,6 @@ private:
 // the action is 615. The result is always 7.
 int32_t player_hold_line_step(uint32_t player, ContextPointer context) {
     SavedLineConstants constants;
-    GuestFrame frame(52);  // 8 registers, pr and 16 bytes of locals
     const uint32_t state = load<uint32_t>(player + kPlayerState);
     const int16_t action_index = load<int16_t>(player + kPlayerAction);
     const uint32_t action = load<uint32_t>(load<uint32_t>(context.address + kContextActionTable) +
@@ -96,18 +95,18 @@ int32_t player_hold_line_step(uint32_t player, ContextPointer context) {
     if (action_index != kActionHold && timer() > kTimerLow && timer() < kTimerHigh) {
         // Approach: the angle from the player's position to the team's line point.
         const uint32_t area = state + kStateArea;
-        store<uint8_t>(frame[0], 0);
+        uint8_t kind = 0;
         const float behind = -load<float>(player + kPlayerZ) + kLineBehind;
         const float ahead = team_line() * kLineFactor;
         const int32_t angle =
             static_cast<int16_t>(call::math_atan2_fixed(ahead - load<float>(player + kPlayerX), behind));
         const uint32_t heading = static_cast<uint32_t>(angle) & 0xFFFF;
-        store<uint32_t>(frame[4], call::anim_key_dispatch(area, player, load<uint32_t>(area), 2u, frame[0]));
+        const uint32_t record = call::anim_key_dispatch(area, player, load<uint32_t>(area), 2u, kind);
         store<uint32_t>(player + kPlayerFlags, load<uint32_t>(player + kPlayerFlags) | kFlagsSet);
         const uint32_t zone = static_cast<uint32_t>(call::player_zone_value_rel(player, heading));
-        store<uint8_t>(frame[8], static_cast<uint8_t>(zone));
-        store<uint8_t>(frame[9], 0);
-        call::ai_pipeline_resolve_action_word(area, player, frame[12], load<uint32_t>(frame[4]), frame[8]);
+        ActionChoice choice{static_cast<int8_t>(zone), 0};
+        ActionWord word;
+        call::ai_pipeline_resolve_action_word(area, player, word, record, choice);
         call::player_set_target_pos(state, kForceMove, heading, load<float>(player + kPlayerX),
                         load<float>(player + kPlayerZ));
         return kStateResult;
@@ -123,12 +122,10 @@ int32_t player_hold_line_step(uint32_t player, ContextPointer context) {
         return kStateResult;
     }
 
-    // Past the upper timer limit: build the packed action word in frame[12] and apply it.
+    // Past the upper timer limit: apply the preset action word.
     store<uint32_t>(player + kPlayerFlags, load<uint32_t>(player + kPlayerFlags) | kFlagsSet);
-    bitfield_store_u16(frame[12], 10, bitfield_extract_s16(kBitSource, 10));
-    bitfield_store_u16(frame[12], 2565, bitfield_extract_s16(kBitSource, 2565));
-    bitfield_store_u16(frame[12], 3841, static_cast<uint32_t>(load<int8_t>(kBitSource)) & 1);
-    call::ai_pipeline_apply_action(state + kStateArea, player, kActionSource, frame[12], 1, 0, 0, 1);
+    ActionWord word = action_word_at(kBitSource);
+    call::ai_pipeline_apply_action(state + kStateArea, player, kActionSource, word, 1, 0, 0, 1);
     call::player_set_target_pos(state, kForceMove, load<uint32_t>(player + kPlayerHeading),
                     team_line() * kLineFactor, kLineBehind);
     return kStateResult;

@@ -5,6 +5,7 @@
 #include "gfx/functions.h"
 #include "guest.h"
 #include "match/functions.h"
+#include "player/action_word.h"
 #include "player/functions.h"
 #include "player/player.h"
 #include "sound/functions.h"
@@ -102,13 +103,13 @@ float entry_time(uint32_t first, uint32_t second) {
     return static_cast<float>(load<uint16_t>(entry + 4));
 }
 
-// Map cell value for the 16-bit difference of two fields (a +0x1C, b +0x28); also stores a 1 at out[1] and the cell
-// value at out[0].
-void cell_difference(uint32_t a, uint32_t b, uint32_t out) {
+// Map cell value for the 16-bit difference of two fields (a +0x1C, b +0x28); fills the choice with it and
+// half 1.
+void cell_difference(uint32_t a, uint32_t b, ActionChoice& out) {
     const uint32_t difference = static_cast<uint32_t>(
         static_cast<int32_t>(static_cast<int16_t>(load<uint32_t>(a + 28) - load<uint32_t>(b + 40))));
-    store<uint8_t>(out + 1, 1);
-    store<uint8_t>(out, static_cast<uint8_t>(call::map_cell_lookup_value(difference)));
+    out.half = 1;
+    out.zone = static_cast<int8_t>(call::map_cell_lookup_value(difference));
 }
 
 // Whether the object type of the entry for `id` (table at the context's +0x38) has trait 1 in the type trait table,

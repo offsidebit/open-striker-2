@@ -4,10 +4,11 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "player/action_word.h"
 
 // action_allowed.cpp
 namespace vs2::game::player {
-int32_t action_vetoed(uint32_t player, uint32_t other, uint32_t pair, uint32_t modeWord, ContextPointer context);
+int32_t action_vetoed(uint32_t player, uint32_t other, ActionChoice& choice, uint32_t modeWord, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0629B4, game::player::action_vetoed> ai_action_vetoed{};
@@ -15,7 +16,7 @@ inline constexpr GameFunction<0x0C0629B4, game::player::action_vetoed> ai_action
 
 // action_apply.cpp
 namespace vs2::game::player {
-int32_t pipeline_apply_action(uint32_t slot, uint32_t player, uint32_t record, uint32_t action, uint32_t argument0,
+int32_t pipeline_apply_action(uint32_t slot, uint32_t player, uint32_t record, ActionWord& action, uint32_t argument0,
                               uint32_t argument1, uint8_t mode, int32_t wanted, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
@@ -24,7 +25,11 @@ inline constexpr GameFunction<0x0C061078, game::player::pipeline_apply_action> a
 
 // action_blocks.cpp
 namespace vs2::game::player {
-int32_t select_action_blocks(uint32_t out, uint32_t player, uint32_t value, uint32_t blocks, uint8_t mode, uint8_t kind,
+// Addresses of the option table and the row table of an action.
+struct OptionBlocks {
+    uint32_t options, rows;
+};
+int32_t select_action_blocks(uint32_t out, uint32_t player, uint32_t value, OptionBlocks& blocks, uint8_t mode, uint8_t kind,
                              uint8_t code, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
@@ -33,7 +38,7 @@ inline constexpr GameFunction<0x0C05B8DA, game::player::select_action_blocks> ai
 
 // action_candidates.cpp
 namespace vs2::game::player {
-void ai_build_action_candidates(uint32_t out, uint32_t player, uint32_t parameter, ContextPointer context);
+void ai_build_action_candidates(uint32_t out, uint32_t player, ActionChoice& choice, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0AE0EA, game::player::ai_build_action_candidates> ai_build_action_candidates{};
@@ -73,7 +78,7 @@ inline constexpr GameFunction<0x0C065028, game::player::pick_action_code_store_i
 
 // action_decide.cpp
 namespace vs2::game::player {
-int32_t ai_action_list_gate(uint32_t out, uint32_t player, uint32_t parameter, ContextPointer context);
+int32_t ai_action_list_gate(uint32_t out, uint32_t player, ActionChoice& choice, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0ADF18, game::player::ai_action_list_gate> ai_action_list_gate{};
@@ -115,11 +120,11 @@ inline constexpr GameFunction<0x0C06AD10, game::player::action_field_conflict> a
 
 // action_pipeline.cpp
 namespace vs2::game::player {
-void pipeline_resolve_action_word(uint32_t slot, uint32_t player, uint32_t action, uint32_t record, uint32_t choice,
+void pipeline_resolve_action_word(uint32_t slot, uint32_t player, ActionWord& action, uint32_t record, ActionChoice& choice,
                                   ContextPointer context);
 int32_t pipeline_choose_side(uint32_t slot, uint32_t player, uint32_t object, uint32_t record, uint32_t mirroredSide,
-                             uint32_t candidate, ContextPointer context);
-void pipeline_prepare_action(uint32_t slot, uint32_t player, uint32_t out, uint32_t mode, ContextPointer context);
+                             ActionWord& candidate, ContextPointer context);
+void pipeline_prepare_action(uint32_t slot, uint32_t player, ActionChoice& out, uint32_t mode, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0616AE, game::player::pipeline_resolve_action_word> ai_pipeline_resolve_action_word{};
@@ -173,9 +178,9 @@ inline constexpr GameFunction<0x0C070798, game::player::take_matching_entry> ai_
 
 // aim.cpp
 namespace vs2::game::player {
-void pick_selector_table(uint32_t player, uint32_t mode, uint32_t outSelector, uint32_t outTable,
+void pick_selector_table(uint32_t player, uint32_t mode, uint8_t& outSelector, uint32_t& outTable,
                          ContextPointer context);
-int32_t candidate_qualifies(uint32_t player, uint32_t other, uint32_t record, ContextPointer context);
+int32_t candidate_qualifies(uint32_t player, uint32_t other, ActionChoice& choice, ContextPointer context);
 int32_t clamp_aim_offset(uint32_t player, ContextPointer context);
 void snap_heading(uint32_t player);
 int32_t roll_action(uint32_t progress, uint32_t player, uint8_t& out, ContextPointer context);
@@ -256,7 +261,7 @@ inline constexpr GameFunction<0x0C067E10, game::player::bounds_by_type> ai_bound
 
 // candidate_gate.cpp
 namespace vs2::game::player {
-int32_t candidate_gate_by_kind(uint32_t slot, uint32_t player, uint32_t prepared, uint32_t entry, uint32_t row,
+int32_t candidate_gate_by_kind(uint32_t slot, uint32_t player, ActionChoice& prepared, uint32_t entry, uint32_t row,
                                ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
@@ -302,7 +307,8 @@ inline constexpr GameFunction<0x0C0A45D4, game::player::ai_chase_world_point> ai
 // checks.cpp
 namespace vs2::game::player {
 int32_t action_allowed(uint32_t player, uint32_t owner, uint32_t candidate, uint32_t mode);
-void zone_cell_pair(uint32_t player, uint32_t other, uint32_t out, ContextPointer context);
+void zone_cell_pair(uint32_t player, uint32_t other, ActionChoice& out, ContextPointer context);
+void pick_pass_code(uint32_t table_owner, uint32_t player, ActionChoice& result, ContextPointer context);
 int32_t situation_code(uint32_t player, uint32_t other, ContextPointer context);
 int32_t collision_radii(uint32_t player, float& outFirst, float& outSecond);
 int32_t zone_limit_reached(uint32_t player, float& out, ContextPointer context);
@@ -313,6 +319,7 @@ void collect_pair_midpoints(uint32_t player);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C061600, game::player::action_allowed> ai_action_allowed{};
+inline constexpr GameFunction<0x0C06249E, game::player::pick_pass_code> ai_pick_pass_code{};
 inline constexpr GameFunction<0x0C0625C2, game::player::zone_cell_pair> ai_zone_cell_pair{};
 inline constexpr GameFunction<0x0C06459A, game::player::situation_code> ai_situation_code{};
 inline constexpr GameFunction<0x0C06553A, game::player::collision_radii> player_get_collision_radii{};
@@ -752,7 +759,7 @@ inline constexpr GameFunction<0x0C06492C, game::player::kind4_best_option_index>
 
 // kind4_target.cpp
 namespace vs2::game::player {
-int32_t kind4_target_search(uint32_t record, uint32_t player, uint32_t pass, uint32_t outTurn, ContextPointer context);
+int32_t kind4_target_search(uint32_t record, uint32_t player, uint32_t pass, int32_t& outTurn, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0641AE, game::player::kind4_target_search> ai_kind4_target_search{};
@@ -850,7 +857,7 @@ inline constexpr GameFunction<0x0C0A43E6, game::player::player_scan_nearest_two_
 
 // object_types.cpp
 namespace vs2::game::player {
-uint32_t chase_allowed(uint32_t player, uint32_t other, uint32_t record, ContextPointer context);
+uint32_t chase_allowed(uint32_t player, uint32_t other, ActionChoice& choice, ContextPointer context);
 int32_t classify_by_type(uint32_t record, uint32_t second);
 void mark_contact(uint32_t player, uint32_t owner, uint32_t other, ContextPointer context);
 int32_t slot_from_id(uint32_t id);
@@ -1303,7 +1310,7 @@ inline constexpr GameFunction<0x0C07C004, game::player::side_angle> ai_side_angl
 
 // side_point.cpp
 namespace vs2::game::player {
-void side_point(uint32_t out, uint32_t /*unused*/, uint32_t player, ContextPointer context);
+void side_point(PointXZ& out, uint32_t /*unused*/, uint32_t player, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C063534, game::player::side_point> ai_side_point{};
@@ -1637,7 +1644,7 @@ inline constexpr GameFunction<0x0C060ADC, game::player::attempt_zone_cell_action
 
 // zone_cell_offset.cpp
 namespace vs2::game::player {
-void zone_cell_pair_offset(uint32_t player, uint32_t out, uint32_t mode, ContextPointer context);
+void zone_cell_pair_offset(uint32_t player, ActionChoice& out, uint32_t mode, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C06263C, game::player::zone_cell_pair_offset> ai_zone_cell_pair_offset{};
@@ -1651,4 +1658,14 @@ int32_t keeper_zone_check(uint32_t player, uint32_t partner, ContextPointer cont
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C06FCC0, game::player::zone_entry_check> ai_zone_entry_check{};
 inline constexpr GameFunction<0x0C06FE5C, game::player::keeper_zone_check> ai_keeper_zone_check{};
+}  // namespace vs2::game::call
+
+// index_presets.cpp
+namespace vs2::game::player {
+void apply_low_index_preset(ActionWord& action);
+void apply_high_index_preset(ActionWord& action);
+}  // namespace vs2::game::player
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C0628AE, game::player::apply_low_index_preset> ai_apply_low_index_preset{};
+inline constexpr GameFunction<0x0C062940, game::player::apply_high_index_preset> ai_apply_high_index_preset{};
 }  // namespace vs2::game::call

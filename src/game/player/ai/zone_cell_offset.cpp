@@ -12,6 +12,7 @@
 #include "guest.h"
 #include "match/functions.h"
 #include "math/functions.h"
+#include "player/action_word.h"
 
 namespace vs2::game::player {
 
@@ -41,7 +42,7 @@ constexpr uint8_t kLowLimit = 3, kHighLimit = 7;
 
 }  // namespace
 
-void zone_cell_pair_offset(uint32_t player, uint32_t out, uint32_t mode, ContextPointer context) {
+void zone_cell_pair_offset(uint32_t player, ActionChoice& out, uint32_t mode, ContextPointer context) {
     float pointZ = 0.0f, pointX = 0.0f;
     mode &= 0xFF;
     const uint32_t entry =
@@ -69,33 +70,33 @@ void zone_cell_pair_offset(uint32_t player, uint32_t out, uint32_t mode, Context
     }
 
     // The flag byte is stored before the lookup runs; the cell value after it.
-    store<uint8_t>(out + 1, load<uint8_t>(entry + kEntryFlag) == 0 ? 0 : 1);
+    out.half = load<uint8_t>(entry + kEntryFlag) == 0 ? 0 : 1;
     const uint32_t cell = call::map_cell_lookup_value(static_cast<uint32_t>(coordinate));
-    store<uint8_t>(out, static_cast<uint8_t>(cell));
+    out.zone = static_cast<int8_t>(cell);
 
     if (mode != 0) {
         if (!(load<uint8_t>(entry + kEntryLevel) > 2)) return;
         if (load<uint8_t>(entry + kEntryMark) != 1) return;
-        const uint8_t value = load<uint8_t>(out);
+        const uint8_t value = static_cast<uint8_t>(out.zone);
         if (value > kMid) {
-            store<uint8_t>(out, kHigh);
+            out.zone = kHigh;
         } else if (value >= kMid) {
-            store<uint8_t>(out, kMid);
+            out.zone = kMid;
         } else {
-            store<uint8_t>(out, kLow);
+            out.zone = kLow;
         }
         return;
     }
 
     if (load<uint32_t>(entry + kEntryWord) == 0) return;
-    if (load<int8_t>(entry + kEntryMark) == 0 || load<uint8_t>(out) == 1) {
-        store<uint8_t>(out, kMid);
+    if (load<int8_t>(entry + kEntryMark) == 0 || static_cast<uint8_t>(out.zone) == 1) {
+        out.zone = kMid;
         return;
     }
-    if (load<uint8_t>(out) > kLowLimit) {
-        if (load<uint8_t>(out) >= kHighLimit) store<uint8_t>(out, kClassHigh);
+    if (static_cast<uint8_t>(out.zone) > kLowLimit) {
+        if (static_cast<uint8_t>(out.zone) >= kHighLimit) out.zone = kClassHigh;
     } else {
-        store<uint8_t>(out, kClassLow);
+        out.zone = kClassLow;
     }
 }
 

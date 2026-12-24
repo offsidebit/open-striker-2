@@ -102,19 +102,16 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
     const uint32_t ctx = context.address;
     SavedCalleeSavedFloats savedFloats;
     SavedMacl savedMacl;
-    GuestFrame frame(184);  // r8-r13, fr12-fr15, pr, macl and 136 bytes of locals
-    const uint32_t kindByte = frame[4];  // stage handed to the animation key dispatch
-    const uint32_t selectorByte = frame[8];  // option table selector
-    const uint32_t optionCursor = frame[12];  // word: current 12-byte option entry
-    const uint32_t passY = frame[28], passX = frame[60], passZ = frame[64];  // track point of a later option
-    const uint32_t firstX = frame[76], firstY = frame[80], firstZ = frame[84];
-    const uint32_t bestAction = frame[116];  // action word of the best option
-    const uint32_t action = frame[120];  // action word being resolved
-    const uint32_t blocks = frame[124];  // option list and row list chosen by ai_select_action_blocks
-    const uint32_t prepared = frame[132];  // the prepared pair (two signed bytes)
+    uint8_t kind = 0;            // stage handed to the animation key dispatch
+    uint8_t selector = 0;        // option table selector
+    uint32_t optionCursor = 0;   // current 12-byte option entry
+    float passX = 0.0f, passY = 0.0f, passZ = 0.0f;     // track point of a later option
+    float firstX = 0.0f, firstY = 0.0f, firstZ = 0.0f;  // track point of the first option
+    ActionWord bestAction;       // of the best option
+    ActionWord action;           // being resolved
+    ActionChoice prepared;
 
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
-    store<uint32_t>(frame[0], ai);
     const int8_t savedStage = load<int8_t>(ai + kAiStage);
     const int8_t savedRequest = load<int8_t>(slot + kSlotRequestedKind);
     const auto finish = [&](int32_t result) {
@@ -156,13 +153,13 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
         return finish(0);
     }
 
-    const uint8_t selector = static_cast<uint8_t>(static_cast<uint32_t>(
+    OptionBlocks blocks{0, 0};
+    selector = static_cast<uint8_t>(static_cast<uint32_t>(
         call::ai_select_action_blocks(slot, player, savedEntry, blocks, widen(categoryByte),
                                       static_cast<uint32_t>(stage), widen(savedStage))));
-    store<uint8_t>(selectorByte, selector);
     if (selector == 0) return finish(0);
-    store<uint32_t>(optionCursor, load<uint32_t>(blocks));
-    uint32_t rowCursor = load<uint32_t>(blocks + 4);
+    optionCursor = blocks.options;
+    uint32_t rowCursor = blocks.rows;
     float timeLeft = 0.0f;
 
     const auto ball_speed = [&]() {
@@ -176,17 +173,16 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
     // (stage 7) of category 2 dispatches kind 0.
     const auto request_stage_kind = [&]() {
         const uint8_t stageByte = static_cast<uint8_t>(stage);
-        const uint8_t kind = (stageByte == kStageRetry && static_cast<uint8_t>(categoryByte) == 2) ? 0 : stageByte;
-        store<uint8_t>(kindByte, kind);
-        store<int8_t>(slot + kSlotRequestedKind, load<int8_t>(kindByte));
+        kind = (stageByte == kStageRetry && static_cast<uint8_t>(categoryByte) == 2) ? 0 : stageByte;
+        store<uint8_t>(slot + kSlotRequestedKind, kind);
     };
     const auto action_object = [&]() {
-        return load<uint32_t>(load<uint32_t>(ctx + kContextObjects) + 4 * action_index(action));
+        return load<uint32_t>(load<uint32_t>(ctx + kContextObjects) + 4 * action.index());
     };
     const auto action_mode = [&]() {
-        return static_cast<float>(static_cast<int32_t>(bitfield_extract_s16(action, kActionModeField) & 0xFFFF));
+        return static_cast<float>(action.mode());
     };
-    const auto action_side = [&]() { return widen(load<int8_t>(action)) & 1; };
+    const auto action_side = [&]() { return action.side(); };
     // The object's row: chosen by the AI record when bit 0 of the object's byte +25 is set, else by the player.
     const auto row_height = [&](uint32_t object, uint8_t row) {
         return load<float>(object + kObjectRows + kObjectRowSize * row + kObjectRowHeight);
@@ -197,16 +193,16 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
     };
     const auto frames = [&](float value,
                             float step) { return static_cast<uint32_t>(call::ratio_round_up(value, step)); };
-    const auto sample_track = [&](uint32_t time, uint32_t x, uint32_t y, uint32_t z) {
-        call::match_track_sample_at(load<uint32_t>(ctx + kContextWorld), time, guest_ref<float>(x), guest_ref<float>(y), guest_ref<float>(z));
+    const auto sample_track = [&](uint32_t time, float& x, float& y, float& z) {
+        call::match_track_sample_at(load<uint32_t>(ctx + kContextWorld), time, x, y, z);
     };
     const auto passes_gate = [&](uint32_t object, uint32_t passTime) {
         return static_cast<uint32_t>(call::ai_option_gate(slot, player, object, action_side(),
-                                                          widen(load<int8_t>(selectorByte)), passTime)) != 0;
+                                                          widen(static_cast<int8_t>(selector)), passTime)) != 0;
     };
-    const auto squared_distance = [&](uint32_t x, uint32_t z) {
-        const float dx = load<float>(x) - load<float>(player + kPlayerX);
-        const float dz = load<float>(z) - load<float>(player + kPlayerZ);
+    const auto squared_distance = [&](float x, float z) {
+        const float dx = x - load<float>(player + kPlayerX);
+        const float dz = z - load<float>(player + kPlayerZ);
         const float dzSquared = dz * dz;
         return dx * dx + dzSquared;
     };
@@ -222,26 +218,26 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
         // Selectors 3 to 5 are not searched while the AI record's byte +23 is 1 and its word +76 clear: a slow
         // ball ends the attempt, a fast one retries with the table ai_pick_selector_table gives.
         if (load<uint8_t>(ai + kAiByte23) == 1 && load<uint32_t>(ai + kAiWord76) == 0) {
-            const uint8_t current = load<uint8_t>(selectorByte);
+            const uint8_t current = selector;
             if (current == 3 || current == 4 || current == 5) {
                 if (kFastBall > ball_speed()) {
                     stage = kStageNone;
                     continue;
                 }
                 stage = kStageRetry;
-                call::ai_pick_selector_table(player, widen(categoryByte), selectorByte, optionCursor);
+                call::ai_pick_selector_table(player, widen(categoryByte), selector, optionCursor);
                 continue;
             }
         }
 
         // The option ai_option_code_by_distance_or_edge prefers is tried first: it only needs to reach the ball's
         // track point within its row's tolerance and its own reach.
-        store<uint8_t>(kindByte, static_cast<uint8_t>(stage));
+        kind = static_cast<uint8_t>(stage);
         const int8_t firstOption = static_cast<int8_t>(call::ai_option_code_by_distance_or_edge(
-            slot, player, widen(load<int8_t>(kindByte)), widen(categoryByte)));
+            slot, player, widen(static_cast<int8_t>(kind)), widen(categoryByte)));
         const auto try_first_option = [&]() {
             if (static_cast<uint8_t>(firstOption) == kNoOption) return;
-            const uint32_t entry = load<uint32_t>(optionCursor) + kOptionSize * widen(firstOption);
+            const uint32_t entry = optionCursor + kOptionSize * widen(firstOption);
             store<int8_t>(slot + kSlotActionCode, load<int8_t>(entry + kOptionCode));
             const uint32_t row = rowCursor + kRowSize * widen(firstOption);
             request_stage_kind();
@@ -253,7 +249,7 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
                 return;
             }
             const uint32_t record =
-                call::anim_key_dispatch(slot, player, load<uint32_t>(slot + kSlotEntry), 0u, kindByte);
+                call::anim_key_dispatch(slot, player, load<uint32_t>(slot + kSlotEntry), 0u, kind);
             store<int8_t>(slot + kSlotRequestedKind, savedRequest);
             timeLeft = call::ai_time_left_for_entry(player, record, load<float>(player + kPlayerActionTime));
             call::ai_pipeline_resolve_action_word(slot, player, action, record, prepared);
@@ -269,16 +265,16 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
                                     : is_header_object(id) ? kHeaderTolerance
                                                            : kDefaultTolerance;
             set_last_float(tolerance);
-            if (std::fabs(row_height(object, row_of(object)) - load<float>(firstY)) > tolerance) return;
-            const float dx = load<float>(firstX) - load<float>(player + kPlayerX);
+            if (std::fabs(row_height(object, row_of(object)) - firstY) > tolerance) return;
+            const float dx = firstX - load<float>(player + kPlayerX);
             set_last_float(dx);
             const float reach = load<float>(entry);
-            const float dz = load<float>(firstZ) - load<float>(player + kPlayerZ);
+            const float dz = firstZ - load<float>(player + kPlayerZ);
             const float dzSquared = dz * dz;
             if (dx * dx + dzSquared > reach) return;
             bestRecord = record;
             bestCode = load<uint8_t>(slot + kSlotActionCode);
-            store<uint16_t>(bestAction, load<uint16_t>(action));
+            bestAction = action;
         };
         try_first_option();
 
@@ -290,18 +286,18 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
             bool aboveRowSeen = false;
             const auto try_option = [&](int32_t option) {
                 if (option == static_cast<int32_t>(firstOption)) return;
-                const uint32_t entry = load<uint32_t>(optionCursor);
+                const uint32_t entry = optionCursor;
                 store<int8_t>(slot + kSlotActionCode, load<int8_t>(entry + kOptionCode));
                 request_stage_kind();
                 prepare_if_requested();
                 const uint32_t gate = static_cast<uint32_t>(call::ai_candidate_gate_by_kind(
-                    slot, player, prepared, load<uint32_t>(optionCursor), rowCursor));
+                    slot, player, prepared, optionCursor, rowCursor));
                 if (gate == 0) {
                     store<int8_t>(slot + kSlotRequestedKind, savedRequest);
                     return;
                 }
                 const uint32_t record =
-                    call::anim_key_dispatch(slot, player, load<uint32_t>(slot + kSlotEntry), 0u, kindByte);
+                    call::anim_key_dispatch(slot, player, load<uint32_t>(slot + kSlotEntry), 0u, kind);
                 store<int8_t>(slot + kSlotRequestedKind, savedRequest);
                 call::ai_pipeline_resolve_action_word(slot, player, action, record, prepared);
                 const uint32_t object = action_object();
@@ -309,7 +305,7 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
                 // The lead this option aims with: its own, or with the shared-lead selector the shared one when
                 // the track point at the shared (or own) timing is not below the option's row.
                 float optionLead;
-                if (load<uint8_t>(selectorByte) == kSelectorSharedLead) {
+                if (selector == kSelectorSharedLead) {
                     const uint8_t row = row_of(object);
                     const bool noSharedLead = sharedLead == kNoLead;
                     const uint32_t waitFrames = frames(timeLeft, load<float>(player + kPlayerTimeStep));
@@ -322,7 +318,7 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
                                             load<float>(leadSource + kObjectStep));
                     }
                     sample_track(waitFrames + leadFrames, passX, passY, passZ);
-                    if (row_height(object, row) > load<float>(passY) || sharedLead == kNoLead) {
+                    if (row_height(object, row) > passY || sharedLead == kNoLead) {
                         optionLead = load<float>(object + kObjectLead);
                     } else {
                         optionLead = sharedLead;
@@ -355,7 +351,7 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
                 }
                 set_last_float(tolerance);
                 const uint8_t row = row_of(object);
-                const float passHeight = load<float>(passY);
+                const float passHeight = passY;
                 if (std::fabs(row_height(object, row) - passHeight) > tolerance) {
                     // Out of tolerance: a pass point above the row while the track sample's height is negative
                     // counts as an above-row miss; any other miss clears that mark.
@@ -374,18 +370,18 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
                     sharedLead = load<float>(object + kObjectLead);
                     leadSource = object;
                 }
-                float reach = load<float>(load<uint32_t>(optionCursor));
+                float reach = load<float>(optionCursor);
                 if (is_header_object(id)) reach = reach + kHeaderExtraReach;
                 if (distance > reach) return;
                 if (distance > bestDistance) return;
                 bestDistance = distance;
                 bestRecord = record;
                 bestCode = load<uint8_t>(slot + kSlotActionCode);
-                store<uint16_t>(bestAction, load<uint16_t>(action));
+                bestAction = action;
             };
-            for (int32_t option = 0; option < load<uint8_t>(kOptionCounts + load<uint8_t>(selectorByte)); ++option) {
+            for (int32_t option = 0; option < load<uint8_t>(kOptionCounts + selector); ++option) {
                 try_option(option);
-                store<uint32_t>(optionCursor, load<uint32_t>(optionCursor) + kOptionSize);
+                optionCursor += kOptionSize;
                 rowCursor += kRowSize;
             }
 
@@ -394,7 +390,7 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
             // flags - unless the entry's byte +19 is 3.
             const uint32_t kick = load<uint32_t>(ctx + kContextKick);
             if (load<int8_t>(load<uint32_t>(ctx + kContextWorld) + kWorldFlag14680) == 1 &&
-                load<uint8_t>(selectorByte) == kSelectorSharedLead && !aboveRowSeen && sharedLead == kNoLead &&
+                selector == kSelectorSharedLead && !aboveRowSeen && sharedLead == kNoLead &&
                 load<uint32_t>(kick + kKickSide) == widen(load<int8_t>(player + kPlayerNumber)) &&
                 load<uint8_t>(savedEntry + kEntryKindByte19) != 3) {
                 store<uint8_t>(ai + kAiByte214, 1);
@@ -406,8 +402,8 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
             store<int8_t>(slot + kSlotActionCode, static_cast<int8_t>(bestCode));
             prepare_if_requested();
             applied = static_cast<uint8_t>(static_cast<uint32_t>(
-                call::ai_pipeline_apply_action(slot, player, bestRecord, bestAction, widen(load<int8_t>(prepared)),
-                                               widen(load<int8_t>(prepared + 1)), widen(mode), 1u)));
+                call::ai_pipeline_apply_action(slot, player, bestRecord, bestAction, widen(prepared.zone),
+                                               widen(prepared.half), widen(mode), 1u)));
             if (applied == kApplied) break;
         }
 
@@ -438,7 +434,7 @@ int32_t select_and_run_action(uint32_t slot, uint32_t player, ContextPointer con
         } else {
             stage = kStageRetry;
         }
-        call::ai_pick_selector_table(player, widen(categoryByte), selectorByte, optionCursor);
+        call::ai_pick_selector_table(player, widen(categoryByte), selector, optionCursor);
     }
 
     const auto restore_entry_and_finish = [&](int32_t result) {

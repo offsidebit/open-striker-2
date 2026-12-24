@@ -23,10 +23,9 @@ int32_t player_zone_value_rel(uint32_t record, uint32_t coordinate) {
     return static_cast<int32_t>(call::map_cell_lookup_value.tail(relative_coordinate(record, coordinate)));
 }
 
-// map_cell_lookup_pair at `coordinate` relative to the record's origin, writing through the two pointers. A tail
-// jump in the original.
-void player_zone_pair_rel(uint32_t record, uint32_t coordinate, uint32_t outA, uint32_t outB) {
-    call::map_cell_lookup_pair.tail(relative_coordinate(record, coordinate), guest_ref<uint8_t>(outA), guest_ref<uint32_t>(outB));
+// map_cell_lookup_pair at `coordinate` relative to the record's origin.
+void player_zone_pair_rel(uint32_t record, uint32_t coordinate, uint8_t& outA, uint32_t& outB) {
+    call::map_cell_lookup_pair(relative_coordinate(record, coordinate), outA, outB);
 }
 
 }  // namespace vs2::game::player

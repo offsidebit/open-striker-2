@@ -412,8 +412,6 @@ int32_t player_act_aim_submit_then_mark(uint32_t player) {
 // record's word +0x24 lies strictly between 60 and 90; the player's flag word +0x18 gains 0x50 then. Either way the
 // record's target becomes the player's own position (mode 1, with the player's word +0x2C as the value).
 int32_t player_act_apply_preset_and_hold(uint32_t player, ContextPointer context) {
-    constexpr uint32_t kSavedBytes = 12, kLocalBytes = 4;  // two registers, the return address; the action word
-    constexpr uint32_t kLocalAction = 0;
     constexpr uint32_t kPlayerObjectId = 0x44;  // s16: index into the context's object array
     constexpr uint32_t kObjectType = 17;  // u8
     constexpr uint8_t kExcludedType = 16;
@@ -428,7 +426,6 @@ int32_t player_act_apply_preset_and_hold(uint32_t player, ContextPointer context
     constexpr uint32_t kHoldMode = 1;
     constexpr uint32_t kPositionX = 0x470, kPositionZ = 0x478;
     const MatchContext ctx(context);
-    const GuestFrame frame(kSavedBytes + kLocalBytes);
     const uint32_t record = action_record(player);
     const int16_t id = load<int16_t>(player + kPlayerObjectId);
     const uint32_t object = load<uint32_t>(ctx.object_array() + 4 * static_cast<uint32_t>(static_cast<int32_t>(id)));
@@ -436,8 +433,8 @@ int32_t player_act_apply_preset_and_hold(uint32_t player, ContextPointer context
     if (load<uint8_t>(object + kObjectType) != kExcludedType && id != kExcludedId && match_timer() > kTimerAbove &&
         !(match_timer() >= kTimerBelow)) {
         store<uint32_t>(player + kPlayerFlags, load<uint32_t>(player + kPlayerFlags) | kHoldFlags);
-        copy_action_word(frame[kLocalAction], kPresetActionWord);
-        call::ai_pipeline_apply_action(record + kRecordApplyTarget, player, kPresetRecord, frame[kLocalAction], 1, 0, 0,
+        ActionWord action = action_word_at(kPresetActionWord);
+        call::ai_pipeline_apply_action(record + kRecordApplyTarget, player, kPresetRecord, action, 1, 0, 0,
                                        1);
     }
     set_target(record, kHoldMode, load<uint32_t>(player + kPlayerValue), load<float>(player + kPositionX),

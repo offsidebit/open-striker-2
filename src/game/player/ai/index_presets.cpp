@@ -19,23 +19,21 @@ constexpr uint32_t kLowFirst = 35, kLowLast = 41;
 constexpr uint32_t kHighFirst = 383, kHighLast = 386;
 
 // The preset for `index` from a family starting at `first`: entry index - first + 1, or the fallback entry 0.
-uint32_t preset_word(uint32_t presets, uint32_t index, uint32_t first, uint32_t last) {
+ActionWord preset_word(uint32_t presets, uint32_t index, uint32_t first, uint32_t last) {
     const uint32_t entry = index >= first && index <= last ? index - first + 1 : 0;
-    return presets + 2 * entry;
+    return action_word_at(presets + 2 * entry);
 }
-
-void replace_action_word(uint32_t action, uint32_t preset) { store<uint16_t>(action, load<uint16_t>(preset)); }
 
 }  // namespace
 
 // ai_apply_low_index_preset: the low family (indices 35..41).
-void apply_low_index_preset(uint32_t action) {
-    replace_action_word(action, preset_word(kLowPresets, action_index(action), kLowFirst, kLowLast));
+void apply_low_index_preset(ActionWord& action) {
+    action = preset_word(kLowPresets, action.index(), kLowFirst, kLowLast);
 }
 
 // ai_apply_high_index_preset: the high family (indices 383..386).
-void apply_high_index_preset(uint32_t action) {
-    replace_action_word(action, preset_word(kHighPresets, action_index(action), kHighFirst, kHighLast));
+void apply_high_index_preset(ActionWord& action) {
+    action = preset_word(kHighPresets, action.index(), kHighFirst, kHighLast);
 }
 
 }  // namespace vs2::game::player

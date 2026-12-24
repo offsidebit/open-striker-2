@@ -5,10 +5,11 @@
 
 #include "abi.h"
 #include "gfx/sprite_info.h"
+#include "player/action_word.h"
 
 // anim_key_dispatch.cpp
 namespace vs2::game::engine {
-uint32_t dispatch_anim_kind(uint32_t first, uint32_t second, uint32_t owner, uint32_t fourth, uint32_t state);
+uint32_t dispatch_anim_kind(uint32_t first, uint32_t second, uint32_t owner, uint32_t fourth, uint8_t& kind);
 }  // namespace vs2::game::engine
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0ED614, game::engine::dispatch_anim_kind> anim_key_dispatch{};
@@ -132,7 +133,7 @@ inline constexpr GameFunction<0x0C093090, game::engine::bcd_time_scale> bcd_time
 
 // bitfield_record.cpp
 namespace vs2::game::engine {
-void set_action_word(uint32_t source, uint32_t action, uint32_t table, uint32_t side, uint8_t index,
+void set_action_word(uint32_t source, player::ActionWord& action, uint32_t table, uint32_t side, uint8_t index,
                      ContextPointer context);
 }  // namespace vs2::game::engine
 namespace vs2::game::call {
