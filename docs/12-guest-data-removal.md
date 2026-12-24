@@ -129,6 +129,15 @@ the sprite routines read about an image), `TeamCell&` (who plays a team of a mat
 wants an address. With them, and with the pairing, marking, event and menu routines written with variables, 291
 frames are left.
 
+Where they are: gfx 71, player 72 (ai 40, motion 17, team 9, ball 4, the rest 2), save 46, engine 22, match 20,
+competition 14, libc 12, hud 12, input 11, sdk 6, sound 3, stadium 1, camera 1. The order for the next stages:
+
+1. The action words of the players (`anim_key_dispatch`, `ai_pipeline_*`, the attempts, option search): most of what is
+   left in player/ai shares one structure, so it changes as a whole, with the checker on full matches.
+2. gfx: vectors and matrices handed to the math routines, and parameter blocks of the drawing calls.
+3. save and input: message and file blocks of the memory card. They go with a native memory card, not one by one.
+4. engine, libc and sdk: they disappear with the routines they serve.
+
 ## Values the original never wrote (2026-12-24)
 
 Two routines use a local that no path has written, so the original got whatever its stack held: the mode of an action
