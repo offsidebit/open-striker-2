@@ -16,7 +16,7 @@ constexpr uint32_t kVertexParameter = 0, kVertexX = 4, kVertexY = 8, kVertexInve
 constexpr uint32_t kVertexColour = 16, kVertexOffsetColour = 24;
 constexpr uint32_t kVertexWord = 0xE0000000, kLastVertexWord = 0xF0000000;   // vertex, end of strip
 
-// The original's frame: r12 and pr over 108 bytes of locals - three vertex pointers at +0, the vertices from +12.
+// Its locals in game memory: three vertex pointers at +0, the vertices from +12.
 constexpr uint32_t kFrameBytes = 116;
 constexpr uint32_t kVertices = 12;
 
@@ -42,8 +42,6 @@ void gfx_set_two_bit_mode_word_1_maps_to_0(uint32_t mode) {
 // (width doubled when +10 is set) with the colours `topLeft`, `topRight` and `bottomLeft`, which are also kept.
 void gfx_set_background_plane_with_corner_colours(uint32_t topLeft, uint32_t topRight, uint32_t bottomLeft, float w) {
     const GuestFrame frame(kFrameBytes);
-    bus::store<uint32_t>(frame[112], g_cpu.r[12]);
-    bus::store<uint32_t>(frame[108], g_cpu.pr);
     const float inverseW = 1.0f / w;
     const uint32_t first = frame[kVertices], second = first + kVertexBytes, third = second + kVertexBytes;
     bus::store<uint32_t>(kBackgroundColours + 0, topLeft);

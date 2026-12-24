@@ -42,19 +42,16 @@ constexpr uint8_t kResultMet = 1;
 // the AI record's +552 word into the zone and the zone point into the record (+0x1C vector, +40/+44).
 int32_t evaluate_target_move(uint32_t player, uint32_t a, uint32_t /*unused*/, uint32_t b, uint32_t entry,
                              uint32_t result, ContextPointer context) {
-    constexpr uint32_t kLocalB = 0, kLocalA = 4, kLocalObject = 8, kLocalPoint = 12;
+    constexpr uint32_t kLocalPoint = 12;   // the zone's point: the planner takes its address
     GuestFrame frame(56);  // five saved registers, two saved floats, the return address and 24 bytes of locals
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     const uint32_t zone = ai + kAiZone;
-    store<uint32_t>(frame[kLocalA], a);
-    store<uint32_t>(frame[kLocalB], b);
     store<float>(frame[kLocalPoint], load<float>(zone + kZonePointX));
     store<float>(frame[kLocalPoint + 4], 0.0f);
     store<float>(frame[kLocalPoint + 8], load<float>(zone + kZonePointZ));
 
     const uint32_t objects = load<uint32_t>(context.address + kContextObjects);
     const uint32_t object = load<uint32_t>(objects + 4 * load<uint16_t>(entry + kEntryObject));
-    store<uint32_t>(frame[kLocalObject], object);
     const float start = load<float>(entry + kEntryStart);
     const int32_t steps =
         call::ratio_round_up(load<float>(object + kObjectTime) - start, load<float>(entry + kEntryStep));
@@ -71,8 +68,7 @@ int32_t evaluate_target_move(uint32_t player, uint32_t a, uint32_t /*unused*/, u
         store<float>(result + kResultValue, 0.0f);
         outcome = kResultRestricted;
     } else {
-        outcome = call::ai_plan_pair_contact(player, load<uint32_t>(frame[kLocalA]), load<uint32_t>(frame[kLocalB]),
-                                             entry, time, frame[kLocalPoint], result);
+        outcome = call::ai_plan_pair_contact(player, a, b, entry, time, frame[kLocalPoint], result);
         store<float>(zone + kZoneResultX, load<float>(result + kResultX));
         store<float>(zone + kZoneResultZ, load<float>(result + kResultZ));
     }
