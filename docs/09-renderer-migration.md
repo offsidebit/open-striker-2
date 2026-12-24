@@ -277,7 +277,7 @@ texture-id sub-drawers.
 `render::SceneState` (`src/render/scene_state.h`) holds fog (table, density, colours), the punch-through reference,
 the shadow shade and the presort flag, set in `pvr_write_reg` where the game configures the display; the clear colour
 is recorded per TA context when the game places the background polygon (`ta_place_background_polygon`). The renderer
-reads only this. `VS2_CHECK_SCENE=1` compares it with the registers and the background plane in texture memory:
+reads only this. `VS2_CHECK_SCENE=1` compares it with the registers (until 2026-12-24 also with the background plane):
 no difference over seeds 77, 303 and 7. The renderer still selects the context from PARAM_BASE and TA_ISP_BASE.
 
 ### Texture-id sub-drawers: the common path is native
@@ -343,7 +343,16 @@ stood still for 40 pictures once per session. Main thread -3.8%, process -2.5%.
 
 Under the checker (`VS2_CHECK_REWRITES`, `VS2_DISABLE_REWRITES`) every list is written as bytes and nothing is drawn.
 
-Left outside the renderer: textures are still decoded from texture memory (cached; 0.8% of the profile).
+### No texture memory (2026-12-24)
+
+Textures were already decoded when the game loads them (`render/texture_uploads.h`); the console's 8 MB of texture memory
+were still written, and a second decoder could read them. Both are gone, with the page counters that watched the memory.
+Writes there are ignored and reads give 0. The game still allocates and compacts that memory and its loads still take
+their time on the DMA queue, so nothing it decides changes. A texture that was never loaded would be drawn white and named
+in the log.
+
+Checked before the removal (`VS2_CHECK_TEXTURES=1`, four long sessions): 5,720 textures decoded both ways, none
+different; 70 million lookups, none missed. After it: 1,184 rendered pictures of those sessions identical.
 
 ## Main objective: as native as possible (restated 2026-11-23)
 
@@ -353,8 +362,8 @@ between the game and the host, roughly from the most tractable to the most work:
 
 1. **Render submission shim** (done 2026-12-24): lists are objects, geometry is never bytes. The game still counts the
    bytes its lists would take, and the end of each list still raises the console's interrupt (time model, below).
-2. **Textures** are decoded from emulated texture memory (twiddled, VQ, palettised) at draw time. Native: decode when
-   the game loads a texture, keyed by the game's own texture id.
+2. **Textures** (done 2026-12-24): decoded when the game loads them; the texture memory is gone. They are still named by the
+   place they would have in it.
 3. **Sound**: the AICA register file, an ARM7 interpreter and the game's own sound-driver image (ARM code) run per
    sample. Native: a mixer that takes the game's commands directly (the command queue in sound RAM is the interface),
    no ARM7. The DSP and the final mix already run on a thread of their own (`VS2_AUDIO_THREAD=0` turns it off).

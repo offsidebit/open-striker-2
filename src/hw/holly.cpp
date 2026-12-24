@@ -185,9 +185,7 @@ static void ch2_dma_start() {
             ta_write_block(blk);
         }
     } else if (dst >= 0x11000000 && dst < 0x12000000) {
-        std::vector<uint8_t> tmp(len);
-        for (uint32_t i = 0; i < len; ++i) tmp[i] = R8(src + i);
-        ta_texture_write(dst, tmp.data(), len);
+        // Texels: the renderer took them from the game's memory when it loaded the texture (render/texture_uploads.h).
         SB(reg::kSbC2dDestination) = dst + len;
     } else {
         note_unhandled("ch2dst", dst, len, 4, true);
@@ -312,7 +310,7 @@ void pvr_write(uint32_t a, uint32_t v) {
     if (a == reg::kPvrId || a == reg::kPvrRevision || a == reg::kPvrSpgStatus) return;
     PVR(a) = v;
     if (a == reg::kPvrPaletteControl || (a >= reg::kPvrPaletteRam && a < reg::kPvrEnd))
-        ++g_texEpoch;   // palette format / entries
+        ++g_paletteEpoch;   // palette format / entries
     switch (a) {
         case reg::kPvrStartRender:                                    // STARTRENDER
             pvr_start_render();

@@ -1,4 +1,4 @@
-// PVR texture decoding and the GL texture cache (see texture_cache.h).
+// The GL textures of the textures the game loaded (see texture_cache.h).
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -26,18 +26,6 @@ namespace vs2 {
 // ---------------------------------------------------------------------------
 // textures
 uint64_t g_texUploads = 0;   // diagnostics: textures decoded + uploaded
-extern uint64_t g_texEpoch;   // src/hw/mem.cpp: bumped on VRAM / palette writes
-struct TexEntry {
-    GLuint id = 0;
-    uint64_t gen = 0;
-    int w = 0, h = 0;
-    uint32_t palHash = 0;
-    uint64_t lastUse = 0;
-    uint64_t epoch = 0;
-    uint64_t upscalePending = 0;   // --tex-upscale: the upscaled texture being made (texture_upscale.h)
-};
-static std::unordered_map<uint64_t, TexEntry> g_tex;
-
 static uint32_t pal_entry(uint32_t idx) {
     const uint32_t* regs = pvr_regs();
     const uint32_t v = regs[(0x1000 >> 2) + (idx & 1023)];
@@ -47,27 +35,6 @@ static uint32_t pal_entry(uint32_t idx) {
         case 2: return c4444((uint16_t)v);
         default: return (v & 0xFF00FF00u) | ((v >> 16) & 0xFF) | ((v & 0xFF) << 16);
     }
-}
-static uint16_t vr16(uint32_t a) {
-    uint16_t v;
-    std::memcpy(&v, g_vram + (a & (kVramSize - 2)), 2);
-    return v;
-}
-static uint8_t vr8(uint32_t a) { return g_vram[a & (kVramSize - 1)]; }
-
-static void decode_texture(uint32_t tcw, uint32_t tsp, std::vector<uint32_t>& out, int& w, int& h) {
-    decode_pvr_texture(tcw, tsp, out, w, h, vr8, vr16, pal_entry, [] { return (pvr_regs()[0xE4 >> 2] & 31) * 32; });
-}
-
-static uint64_t tex_gen(uint32_t tcw, uint32_t tsp) {
-    const int w = 8 << ((tsp >> 3) & 7), h = 8 << (tsp & 7);
-    const uint32_t addr = (tcw & 0x1FFFFF) << 3;
-    uint32_t bytes = (uint32_t)w * h * 2 * ((tcw & (1u << 31)) ? 2 : 1) + 4096;
-    if (bytes > kVramSize) bytes = kVramSize;
-    uint64_t g = 0;
-    for (uint32_t p = addr / 4096; p <= (addr + bytes) / 4096 && p < kVramSize / 4096; ++p)
-        g = g * 31 + g_vramPageGen[p];
-    return g;
 }
 static uint32_t pal_hash(uint32_t tcw) {
     const int fmt = (tcw >> 27) & 7;
@@ -208,7 +175,7 @@ static void release_stored(render::GpuTexture& gpu) {
 
 // A texture the game loaded (render/texture_uploads.h): made once from its decoded rows, and again for a palettised
 // one when its palette changed.
-static GLuint stored_texture(render::StoredTexture& stored, uint32_t tcw, uint32_t tsp) {
+static GLuint stored_texture(render::StoredTexture& stored, uint32_t tcw) {
     render::GpuTexture* made = nullptr;
     for (render::GpuTexture& candidate : stored.gpu)
         if (candidate.control == tcw) made = &candidate;
@@ -220,9 +187,9 @@ static GLuint stored_texture(render::StoredTexture& stored, uint32_t tcw, uint32
     if (gpu.upscalePending) finish_upscale(gpu.id, gpu.w, gpu.h, gpu.upscalePending);
     uint32_t paletteHash = 0;
     if (gpu.id) {
-        if (!stored.palettised || gpu.paletteEpoch == g_texEpoch) return gpu.id;
+        if (!stored.palettised || gpu.paletteEpoch == g_paletteEpoch) return gpu.id;
         paletteHash = pal_hash(tcw);
-        gpu.paletteEpoch = g_texEpoch;
+        gpu.paletteEpoch = g_paletteEpoch;
         if (paletteHash == gpu.paletteHash) return gpu.id;
     } else if (stored.palettised) {
         paletteHash = pal_hash(tcw);
@@ -234,49 +201,32 @@ static GLuint stored_texture(render::StoredTexture& stored, uint32_t tcw, uint32
     }
     std::vector<uint32_t> px;
     render::texture_rgba(stored, tcw, pal_entry, px);
-    if (render::texture_check_enabled()) {
-        std::vector<uint32_t> fromMemory;
-        int mw, mh;
-        decode_texture(tcw, tsp, fromMemory, mw, mh);
-        auto& stats = render::texture_upload_stats();
-        ++stats.checked;
-        if (mw != stored.w || mh != stored.h || fromMemory != px) {
-            ++stats.mismatched;
-            std::fprintf(stderr, "[tex] MISMATCH tcw=%08x tsp=%02x\n", tcw, tsp & 0x3F);
-        }
-    }
     upload(gpu.id, gpu.w, gpu.h, gpu.upscalePending, px, stored.w, stored.h);
     gpu.paletteHash = paletteHash;
-    gpu.paletteEpoch = g_texEpoch;
+    gpu.paletteEpoch = g_paletteEpoch;
     return gpu.id;
 }
 
-GLuint get_texture(uint32_t tcw, uint32_t tsp) {
-    // A texture the game loaded through kmLoadTexture: one lookup, no texture memory read.
-    if (render::StoredTexture* stored = render::texture_stored(tcw, tsp & 0x3F))
-        return stored_texture(*stored, tcw, tsp);
-    // Anything else is decoded from texture memory, again when its pages or the palette changed.
-    const uint64_t key = ((uint64_t)tcw << 32) | (tsp & 0x3F);
-    TexEntry& e = g_tex[key];
-    if (e.upscalePending) finish_upscale(e.id, e.w, e.h, e.upscalePending);
-    if (e.id && e.epoch == g_texEpoch) return e.id;
-    const uint64_t gen = tex_gen(tcw, tsp);
-    const uint32_t ph = pal_hash(tcw);
-    if (e.id && e.gen == gen && e.palHash == ph) {
-        e.epoch = g_texEpoch;
-        return e.id;
+// A plain white texture, for a texture the game never loaded (no session has shown one; the log says so if it happens).
+static GLuint missing_texture(uint32_t tcw, uint32_t sizeBits) {
+    static GLuint white = 0;
+    if (!white) {
+        LOGI("texture %08x (size %02x) was never loaded", tcw, sizeBits);
+        const uint32_t texel = 0xFFFFFFFF;
+        glGenTextures(1, &white);
+        glBindTexture(GL_TEXTURE_2D, white);
+        glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, 1, 1);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &texel);
     }
-    std::vector<uint32_t> px;
-    int w, h;
-    decode_texture(tcw, tsp, px, w, h);
-    upload(e.id, e.w, e.h, e.upscalePending, px, w, h);
-    e.gen = gen;
-    e.palHash = ph;
-    e.epoch = g_texEpoch;
-    return e.id;
+    return white;
+}
+
+GLuint get_texture(uint32_t tcw, uint32_t tsp) {
+    if (render::StoredTexture* stored = render::texture_stored(tcw, tsp & 0x3F)) return stored_texture(*stored, tcw);
+    return missing_texture(tcw, tsp & 0x3F);
 }
 
 }  // namespace vs2
 
-// The renderer's texture lookup: a material's texture is the cached decode of texture memory.
+// The renderer's texture lookup: the texture a material names.
 GLuint vs2::render::texture_for(const TextureKey& key) { return get_texture(key.control, key.sizeBits); }

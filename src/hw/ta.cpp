@@ -388,17 +388,4 @@ void ta_write_block(const uint8_t* p) {
     }
 }
 
-void ta_texture_write(uint32_t addr, const uint8_t* p, uint32_t len) {
-    const bool path32 = (addr & 0x02000000) ? holly_sb(reg::kSbLmmode1) & 1 : holly_sb(reg::kSbLmmode0) & 1;
-    for (uint32_t i = 0; i < len; ++i) {
-        uint32_t off = (addr + i) & 0x7FFFFF;
-        const uint32_t o = path32 ? vram32_to_64(off) : off;
-        if ((i & 63) == 0 || ((o & 4095) == 0)) {
-            ++g_vramPageGen[o >> 12];
-            ++g_texEpoch;
-        }
-        g_vram[o] = p[i];
-    }
-}
-
 }  // namespace vs2

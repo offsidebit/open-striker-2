@@ -189,7 +189,7 @@ void hand_texture_to_renderer(uint32_t surface, std::initializer_list<LoadRun> r
         hostRuns[count++] = {run.vramOffset, g_ram + (physical - kRamBase), run.bytes};
     }
     if (widthCode < 0 || heightCode < 0 || count <= 0) {
-        // Not something the store can take: the renderer decodes it from texture memory.
+        // Not something the store can take. The game has no such texture.
         ++render::texture_upload_stats().rejected;
         return;
     }

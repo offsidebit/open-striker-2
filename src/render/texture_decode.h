@@ -1,6 +1,5 @@
-// Decoding PVR textures (twiddled, VQ, palettised, YUV, stride) into RGBA, from any copy of texture memory: the
-// renderer's texture cache reads emulated texture memory, the upload store (texture_uploads.cpp) the texels the game
-// loaded. One decoder, so both give the same pixels.
+// Decoding PVR textures (twiddled, VQ, palettised, YUV, stride) into RGBA, from the texels the game loads
+// (texture_uploads.cpp).
 #pragma once
 #include <algorithm>
 #include <cstdint>

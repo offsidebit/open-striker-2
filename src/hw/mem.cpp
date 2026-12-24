@@ -13,7 +13,6 @@ Sh4Ctx g_cpu;
 // is a single instruction. Aligned for the kernel's 2 MB pages.
 void (*g_discDataArrived)(uint32_t address, uint32_t bytes) = nullptr;
 alignas(2u << 20) uint8_t g_ram[kRamSize + kMemoryMargin];
-alignas(2u << 20) uint8_t g_vram[kVramSize + kMemoryMargin];
 alignas(2u << 20) uint8_t g_aram[kAramSize + kMemoryMargin];
 static uint8_t g_ocram[0x2000];
 int g_logLevel = 1;
@@ -47,13 +46,6 @@ void print_unhandled() {
 }
 
 // ---------------------------------------------------------------------------
-// VRAM: stored in 64-bit-path order. 32-bit path addresses interleave banks.
-uint32_t vram32_to_64(uint32_t off32) {
-    off32 &= 0x7FFFFF;
-    return ((off32 & 0x3FFFFC) << 1) | ((off32 & 0x400000) ? 4 : 0) | (off32 & 3);
-}
-
-// ---------------------------------------------------------------------------
 // on-chip registers
 static std::unordered_map<uint32_t, uint32_t> g_p4;   // plain storage for P4 regs
 uint32_t g_sq[2][8];
@@ -80,8 +72,7 @@ std::vector<uint32_t>* g_hwWriteLog = nullptr;
 bool g_hwWritesSuppressed = false;
 // Bumped on every VRAM write and palette change: while it is unchanged, a
 // texture the renderer validated at this epoch is still current.
-uint64_t g_texEpoch = 1;
-uint32_t g_vramPageGen[kVramSize / 4096];   // per-4 KB generation counters of texture memory
+uint64_t g_paletteEpoch = 1;
 uint32_t g_qacr[2];   // store-queue address control (QACR0/1): CPU state the rewrite checker restores
 
 struct Tmu {
@@ -312,10 +303,7 @@ void mem_sq_flush(uint32_t a) {
         // interrupt) cannot be withheld in a replay.
         const bool windowBefore = interrupt_window();
         const auto pendingBefore = g_cpu.pendingIrq;
-        if (toTileAccelerator)
-            ta_write_block(src);
-        else
-            ta_texture_write(dst, src, 32);
+        if (toTileAccelerator) ta_write_block(src);
         if (raises_interrupt(windowBefore, pendingBefore)) ++g_hwOpaqueAccesses;
         return;
     }
@@ -358,14 +346,7 @@ static uint32_t read_any(uint32_t a, int size) {
         return size == 1 ? *p : size == 2 ? rd<uint16_t>(p) : rd<uint32_t>(p);
     }
     const uint32_t p = a & 0x1FFFFFFF;
-    if (p >= 0x04000000 && p < 0x05000000) {        // VRAM 64-bit path
-        uint8_t* q = g_vram + (p & 0x7FFFFF);
-        return size == 1 ? *q : size == 2 ? rd<uint16_t>(q) : rd<uint32_t>(q);
-    }
-    if (p >= 0x05000000 && p < 0x06000000) {        // VRAM 32-bit path
-        uint8_t* q = g_vram + vram32_to_64(p);
-        return size == 1 ? *q : size == 2 ? rd<uint16_t>(q) : rd<uint32_t>(q);
-    }
+    if (p >= 0x04000000 && p < 0x06000000) return 0;   // texture memory: there is none (render/texture_uploads.h)
     if (p >= 0x00800000 && p < 0x00A00000) {        // AICA sound RAM
         aica_aram_access(p & 0x1FFFFF);
         uint8_t* q = g_aram + (p & 0x1FFFFF);
@@ -436,19 +417,7 @@ static void write_device(uint32_t a, uint32_t v, int size) {
         else
             wr<uint32_t>(q, v);
     };
-    if (p >= 0x04000000 && p < 0x05000000) {
-        ++g_vramPageGen[(p & 0x7FFFFF) >> 12];
-        ++g_texEpoch;
-        put(g_vram + (p & 0x7FFFFF));
-        return;
-    }
-    if (p >= 0x05000000 && p < 0x06000000) {
-        uint32_t o = vram32_to_64(p);
-        ++g_vramPageGen[o >> 12];
-        ++g_texEpoch;
-        put(g_vram + o);
-        return;
-    }
+    if (p >= 0x04000000 && p < 0x06000000) return;   // texture memory: there is none (render/texture_uploads.h)
     if (p >= 0x00800000 && p < 0x00A00000) {
         aica_aram_written(p & 0x1FFFFF);
         put(g_aram + (p & 0x1FFFFF));
@@ -481,12 +450,7 @@ static void write_device(uint32_t a, uint32_t v, int size) {
         }
         return;
     }
-    if (p >= 0x11000000 && p < 0x12000000) {
-        uint8_t tmp[4];
-        std::memcpy(tmp, &v, 4);
-        ta_texture_write(p, tmp, size);
-        return;
-    }
+    if (p >= 0x11000000 && p < 0x12000000) return;   // texture memory
     note_unhandled("mem", a, v, size, true);
 }
 

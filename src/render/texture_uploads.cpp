@@ -22,9 +22,6 @@ struct Run {
 struct Entry {
     StoredTexture texture;
     std::vector<Run> runs;
-    // VS2_CHECK_TEXTURES: the page generation of the runs when texture memory last matched them.
-    uint64_t checkedGeneration = 0;
-    bool checked = false;
 };
 
 std::unordered_map<uint64_t, Entry> g_stored;          // by key()
@@ -66,12 +63,10 @@ struct StatsPrinter {
         if (!std::getenv("VS2_TEX_STATS")) return;
         std::fprintf(stderr,
                      "[tex] loads decoded at load: %llu stored, %llu not taken; lookups: %llu served, %llu missed; "
-                     "VS2_CHECK_TEXTURES: %llu lookups not matching texture memory, %llu textures compared, %llu "
-                     "differ; %llu texture memory moves moved %llu stored textures\n",
+                     "%llu texture memory moves moved %llu stored textures\n",
                      (unsigned long long)stats.stored, (unsigned long long)stats.rejected,
                      (unsigned long long)stats.served, (unsigned long long)stats.missed,
-                     (unsigned long long)stats.notMatching, (unsigned long long)stats.checked,
-                     (unsigned long long)stats.mismatched, (unsigned long long)stats.moves,
+                     (unsigned long long)stats.moves,
                      (unsigned long long)stats.moved);
         for (int format = 0; format < 8; ++format)
             if (stats.missedByFormat[format])
@@ -122,32 +117,19 @@ void forget_overlapping(uint32_t offset, uint32_t bytes) {
     for (const uint64_t k : overlapped) forget(k);
 }
 
-uint64_t page_generation(const std::vector<Run>& runs) {
-    uint64_t g = 0;
-    for (const Run& run : runs)
-        for (uint32_t page = run.offset / 4096; page <= (run.offset + run.texels.size() - 1) / 4096; ++page)
-            g = g * 31 + g_vramPageGen[page];
-    return g;
-}
-
 }  // namespace
 
 TextureUploadStats& texture_upload_stats() { return g_stats.stats; }
-
-bool texture_check_enabled() {
-    static const bool enabled = std::getenv("VS2_CHECK_TEXTURES") != nullptr;
-    return enabled;
-}
 
 void texture_store_set_release(void (*release)(GpuTexture&)) { g_release = release; }
 
 void texture_upload(uint32_t tcw, uint32_t sizeBits, const TexelRun* runs, int count) {
     for (int i = 0; i < count; ++i) {
-        if (runs[i].bytes == 0 || (runs[i].vramOffset & (kVramSize - 1)) + runs[i].bytes > kVramSize) {
+        if (runs[i].bytes == 0 || (runs[i].vramOffset & (kTextureMemoryBytes - 1)) + runs[i].bytes > kTextureMemoryBytes) {
             ++g_stats.stats.rejected;
             return;
         }
-        forget_overlapping(runs[i].vramOffset & (kVramSize - 1), runs[i].bytes);
+        forget_overlapping(runs[i].vramOffset & (kTextureMemoryBytes - 1), runs[i].bytes);
     }
     const int format = (tcw >> 27) & 7;
     const bool stride = tcw & (1u << 25);
@@ -157,7 +139,7 @@ void texture_upload(uint32_t tcw, uint32_t sizeBits, const TexelRun* runs, int c
     }
     Entry e;
     for (int i = 0; i < count; ++i)
-        e.runs.push_back({runs[i].vramOffset & (kVramSize - 1),
+        e.runs.push_back({runs[i].vramOffset & (kTextureMemoryBytes - 1),
                           std::vector<uint8_t>(runs[i].texels, runs[i].texels + runs[i].bytes)});
     // The decoder reads texture memory addresses; here they must fall inside the loaded runs.
     bool outside = false;
@@ -168,12 +150,12 @@ void texture_upload(uint32_t tcw, uint32_t sizeBits, const TexelRun* runs, int c
         return nullptr;
     };
     const auto read8 = [&](uint32_t a) -> uint8_t {
-        const uint8_t* p = at(a & (kVramSize - 1), 1);
+        const uint8_t* p = at(a & (kTextureMemoryBytes - 1), 1);
         return p ? *p : 0;
     };
     const auto read16 = [&](uint32_t a) -> uint16_t {
         uint16_t v = 0;
-        if (const uint8_t* p = at(a & (kVramSize - 2), 2)) std::memcpy(&v, p, 2);
+        if (const uint8_t* p = at(a & (kTextureMemoryBytes - 2), 2)) std::memcpy(&v, p, 2);
         return v;
     };
     // Palettised: decoded with palette selection 0 and an "entry i is i" palette, which leaves every texel's index.
@@ -191,8 +173,8 @@ void texture_upload(uint32_t tcw, uint32_t sizeBits, const TexelRun* runs, int c
 
 void texture_memory_moved(uint32_t destination, uint32_t source, uint32_t bytes) {
     ++g_stats.stats.moves;
-    destination &= kVramSize - 1;
-    source &= kVramSize - 1;
+    destination &= kTextureMemoryBytes - 1;
+    source &= kTextureMemoryBytes - 1;
     if (bytes == 0 || destination == source) return;
     // The textures that move: every run inside the source range.
     std::vector<std::pair<uint64_t, Entry>> moving;
@@ -224,7 +206,6 @@ void texture_memory_moved(uint32_t destination, uint32_t source, uint32_t bytes)
         for (Run& run : e.runs) run.offset += delta;
         // Its GL textures stay good (same texels); they are found by the control word they were made for.
         for (GpuTexture& gpu : e.texture.gpu) gpu.control = (gpu.control & ~0x1FFFFFu) | (movedTcw & 0x1FFFFF);
-        e.checked = false;
         put((uint64_t)movedTcw << 32 | (oldKey & 0x3F), std::move(e));
         ++g_stats.stats.moved;
     }
@@ -238,25 +219,8 @@ StoredTexture* texture_stored(uint32_t tcw, uint32_t sizeBits) {
         ++g_stats.stats.missedByFormat[(tcw >> 27) & 7];
         return nullptr;
     }
-    Entry& e = *found;
-    if (texture_check_enabled()) {
-        // Every write of these texels goes through texture_upload, so texture memory still holds them; checked when
-        // anything wrote their pages since.
-        const uint64_t generation = page_generation(e.runs);
-        if (!e.checked || generation != e.checkedGeneration) {
-            bool same = true;
-            for (const Run& run : e.runs)
-                same = same && std::memcmp(g_vram + run.offset, run.texels.data(), run.texels.size()) == 0;
-            if (!same) {
-                ++g_stats.stats.notMatching;
-                std::fprintf(stderr, "[tex] NOT MATCHING texture memory: tcw=%08x size=%02x\n", tcw, sizeBits & 0x3F);
-            }
-            e.checked = true;
-            e.checkedGeneration = generation;
-        }
-    }
     ++g_stats.stats.served;
-    return &e.texture;
+    return &found->texture;
 }
 
 void texture_rgba(const StoredTexture& texture, uint32_t tcw, uint32_t (*palette)(uint32_t),

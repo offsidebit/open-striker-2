@@ -1,6 +1,6 @@
 // STARTRENDER: the frame the game asked the PowerVR to render, handed to the native renderer. The frame of the
 // TA context for the parameter base was built as its parameters arrived (ta_decoder.cpp); the frame settings are
-// read here from the PVR registers and the background plane in texture memory.
+// taken from render::SceneState.
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -23,7 +23,7 @@ namespace {
 
 // VS2_CHECK_SCENE=1: report when the native scene state differs from the registers (a write that did not go through
 // pvr_write_reg).
-void checkScene(const render::SceneState& scene, uint32_t paramBase) {
+void checkScene(const render::SceneState& scene) {
     static const bool on = std::getenv("VS2_CHECK_SCENE") != nullptr;
     if (!on) return;
     bool bad =
@@ -32,15 +32,6 @@ void checkScene(const render::SceneState& scene, uint32_t paramBase) {
         scene.fogColourVertex != pvr_reg(reg::kPvrFogColorVertex) || scene.fogDensity != pvr_reg(reg::kPvrFogDensity) ||
         scene.alphaReference != pvr_reg(reg::kPvrPunchThroughRef);
     for (int i = 0; i < 128; ++i) bad |= scene.fogTable[i] != pvr_reg(reg::kPvrFogTable + i * 4);
-    {   // the background colour as the hardware finds it: through ISP_BACKGND_T, in texture memory
-        const uint32_t tag = pvr_reg(reg::kPvrIspBackground);
-        const uint32_t address = (paramBase & 0xF00000) + ((tag >> 3) & 0x1FFFFF) * 4;
-        uint32_t isp, colour;
-        std::memcpy(&isp, g_vram + vram32_to_64(address), 4);
-        const bool textured = isp & (1u << 25), uv16 = isp & (1u << 22);
-        std::memcpy(&colour, g_vram + vram32_to_64(address + 24 + (textured ? (uv16 ? 4 : 8) : 0)), 4);
-        bad |= colour != scene.backgroundColour[(ta_context_key(paramBase) >> 20) & 15];
-    }
     static bool reported = false;
     if (bad && !reported) {
         reported = true;
@@ -65,7 +56,7 @@ render::FrameSetup frame_setup(uint32_t paramBase) {
     setup.alphaReference = (scene.alphaReference & 0xFF) / 255.0f;
     setup.shadowShade = (scene.shadowScale & 0x100) ? (uint8_t)(scene.shadowScale & 0xFF) : 128;
     setup.sortTranslucent = !(scene.feedConfig & 1);   // presort bit clear: the chip sorts
-    checkScene(scene, paramBase);
+    checkScene(scene);
     return setup;
 }
 

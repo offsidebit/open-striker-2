@@ -7,12 +7,10 @@
 
 namespace vs2 {
 
-constexpr uint32_t kVramSize = 8u << 20;
 constexpr uint32_t kAramSize = 2u << 20;
 constexpr uint64_t kCpuHz = 200000000ull;
 constexpr uint64_t kCyclesPerFrame = kCpuHz / 60;
 
-extern uint8_t g_vram[kVramSize + kMemoryMargin];     // 64-bit-path layout (what the PVR reads textures from)
 extern uint8_t g_aram[kAramSize + kMemoryMargin];
 
 // logging ----------------------------------------------------------------
@@ -46,8 +44,7 @@ void sh4_raise_exception(Sh4Ctx* c, uint32_t vector_offset, uint32_t intevt, uin
 // memory map bookkeeping (mem.cpp) ------------------------------------------------
 extern uint64_t g_hwAccesses;        // accesses that left main RAM
 extern uint64_t g_hwOpaqueAccesses;  // ... whose effect the rewrite checker cannot replay
-extern uint32_t g_vramPageGen[];     // per-4 KB generation counters of texture memory
-extern uint64_t g_texEpoch;          // bumped on any texture-memory or palette write
+extern uint64_t g_paletteEpoch;      // bumped on any palette write
 
 // timing ---------------------------------------------------------------------
 void hw_advance(uint64_t cycles);  // run timers / scanline events up to cpu.cycles
@@ -61,7 +58,6 @@ void holly_write(uint32_t a, uint32_t v, int size);
 uint32_t pvr_read(uint32_t a);
 void pvr_write(uint32_t a, uint32_t v);
 void ta_write_block(const uint8_t* p32);          // 32-byte TA FIFO block
-void ta_texture_write(uint32_t addr, const uint8_t* p, uint32_t len);
 uint32_t aica_read(uint32_t a, int size);
 double aica_rtc_base();   // Unix seconds of the RTC at cycle 0 (see aica.cpp)
 void aica_advance();
@@ -70,7 +66,6 @@ void aica_aram_written(uint32_t address);  // before the game writes sound RAM
 void aica_aram_access(uint32_t address);   // before a sound RAM access: mixes the samples that wait if it is in the effects memory
 void aica_write(uint32_t a, uint32_t v, int size);
 void schedule_device_answers();   // raises the "device answers arrived" interrupt shortly
-uint32_t vram32_to_64(uint32_t off32);
 
 // BIOS / disc --------------------------------------------------------------
 bool disc_open(const std::string& path);
