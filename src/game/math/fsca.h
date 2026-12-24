@@ -13,6 +13,9 @@ struct SineCosine {
     float sin, cos;
 };
 
-inline SineCosine fsca_sin_cos(uint32_t angle) { return {fsca_sine(angle), fsca_cosine(angle)}; }
+inline SineCosine fsca_sin_cos(uint32_t angle) {
+    const FscaResult result = fsca(angle);
+    return {result.sine, result.cosine};
+}
 
 }  // namespace vs2::game::math

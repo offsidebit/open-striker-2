@@ -19,7 +19,10 @@ constexpr uint32_t kAngleMask = 0xFFFF;
 struct SinCos {
     float sin, cos;
 };
-SinCos sin_cos_fsca(uint32_t angle) { return {fsca_sine(angle), fsca_cosine(angle)}; }
+SinCos sin_cos_fsca(uint32_t angle) {
+    const FscaResult result = fsca(angle);
+    return {result.sine, result.cosine};
+}
 
 }  // namespace
 

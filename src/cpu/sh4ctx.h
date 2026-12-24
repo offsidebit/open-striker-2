@@ -275,21 +275,38 @@ inline void op_ftrv(Sh4Ctx* c, int n) {
 // guards (a CPU pass straight down the pitch then got a reach of -4e17 m and the ball teleported). The signs
 // follow the table's odd symmetry, sin(a + half turn) = -sin(a), as Flycast's hardware table has them. Other
 // angles keep the double-precision value, which can differ from the hardware table in the last bit.
-inline float fsca_sine(uint32_t angle) {
-    angle &= 0xFFFF;
-    if (angle == 0x8000) return -0.0f;
-    return (float)std::sin((double)angle * (2.0 * 3.14159265358979323846 / 65536.0));
+//
+// Computed from the nearest quarter turn, which gives those zeros and signs by itself, with fdlibm's polynomials for
+// up to an eighth of a turn: the same floats as std::sin and std::cos for each of the 65536 angles
+// (tools/fsca_check.cpp).
+struct FscaResult {
+    float sine, cosine;
+};
+inline FscaResult fsca(uint32_t angle) {
+    const uint32_t quarters = ((angle & 0xFFFF) + 0x2000) >> 14;
+    const double x = static_cast<int32_t>((angle & 0xFFFF) - (quarters << 14)) * (3.14159265358979323846 / 32768.0);
+    const double z = x * x;
+    const double s = x + x * z * (-1.66666666666666324348e-01 + z * (8.33333333332248946124e-03 +
+                     z * (-1.98412698298579493134e-04 + z * (2.75573137070700676789e-06 +
+                     z * -2.50507602534068634195e-08))));
+    const double c = 1.0 - 0.5 * z + z * z * (4.16666666666666019037e-02 + z * (-1.38888888888741095749e-03 +
+                     z * (2.48015872894767294178e-05 + z * (-2.75573143513906633035e-07 +
+                     z * 2.08757232129817482790e-09))));
+    const float sine = static_cast<float>(s), cosine = static_cast<float>(c);
+    switch (quarters & 3) {
+        case 0: return {sine, cosine};
+        case 1: return {cosine, -sine};
+        case 2: return {-sine, -cosine};
+        default: return {-cosine, sine};
+    }
 }
-inline float fsca_cosine(uint32_t angle) {
-    angle &= 0xFFFF;
-    if (angle == 0x4000) return -0.0f;   // sin of the half turn
-    if (angle == 0xC000) return 0.0f;    // sin of a full turn
-    return (float)std::cos((double)angle * (2.0 * 3.14159265358979323846 / 65536.0));
-}
+inline float fsca_sine(uint32_t angle) { return fsca(angle).sine; }
+inline float fsca_cosine(uint32_t angle) { return fsca(angle).cosine; }
 // FSCA FPUL,DRn: sine and cosine of the 16-bit angle in FPUL.
 inline void op_fsca(Sh4Ctx* c, int n) {          // n even
-    c->fr.f[n] = fsca_sine(c->fpul);
-    c->fr.f[n + 1] = fsca_cosine(c->fpul);
+    const FscaResult result = fsca(c->fpul);
+    c->fr.f[n] = result.sine;
+    c->fr.f[n + 1] = result.cosine;
 }
 // FTRC FRm,FPUL: float to int32, truncating; out-of-range values and NaN saturate as on the SH-4.
 inline uint32_t op_ftrc(float f) {

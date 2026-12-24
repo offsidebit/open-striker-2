@@ -66,6 +66,7 @@ Main-thread CPU per frame during a match (unthrottled, 16:9, MSAA off):
 | flat shaded strips of one colour (nine in ten) share their vertices like the Gouraud ones (2026-12-24) | `src/render/frame_builder.cpp` | −3.0% (process −3.2%) |
 | model meshes kept in the port's own form: each vertex once (29% are repeated), four at a time, with a triangle list, instead of read from the disc's records every frame (2026-12-24) | `src/game/gfx/native_mesh.cpp`, `model_drawer.cpp`, `src/render/frame_builder.cpp` | −2.7% and −2.2% (seeds 77, 303; process −2.4%, −2.6%) |
 | each of those meshes in one piece of memory, in large pages, found through the mesh drawn before it (the order repeats from frame to frame) and fetched ahead (2026-12-24) | `src/game/gfx/native_mesh.cpp` | −2.7% and −2.1% (seeds 77, 303; process −1.2%, −2.3%; control −0.6%) |
+| sine and cosine of the game's 16-bit angles from a polynomial around the nearest quarter turn instead of two calls to the C library; `tools/fsca_check.cpp` finds all 65536 angles identical, and the results no longer depend on the C library's version (2026-12-24) | `src/cpu/sh4ctx.h` | −2.9% and −1.8% (seeds 77, 303, 5 rounds; process −2.7%, −2.9%; control +0.1%, +0.5%) |
 
 **Real-time play** (60 fps, 16:9, 4x MSAA, 40 s from boot into a match):
 CPU time went from 16.8 s (42% of one core) to 9.2 s (23%), with identical
@@ -76,6 +77,7 @@ Tried, measured, reverted (each slower, so not kept):
 
 | experiment | result |
 |---|---|
+| the next mesh's header fetched while a mesh is drawn (2026-12-24) | −0.5% and +0.2% (seeds 77, 303): within the noise |
 | model vertices built and strips culled a block at a time (2026-12-23) | +2.4% main thread, +4% process: strips are short, about three to a block |
 | frames built directly in memory the GPU reads (five or ten persistently mapped buffers with fences, 2026-12-23) | main thread +0.8% at 60 fps, −1.0% to +1.2% unthrottled; process +3% to +5%, although the copy it saves is 4% of the main thread's samples. Unthrottled, about half of the frames or more find no free buffer and are copied as before |
 | opaque draws of one material submitted together (`glMultiDrawElements`; 463 opaque draws, 105 materials per frame, 2026-12-23) | at 60 fps: main +2.7%, process −2.2% (same binary twice: within 0.4%); unthrottled: main +0.1%, process −5.2%. It also changes which of two surfaces at the same depth wins (single pixels in 3 of 30 screenshots) |
