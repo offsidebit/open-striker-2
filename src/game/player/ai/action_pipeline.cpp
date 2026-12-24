@@ -465,6 +465,10 @@ void pipeline_resolve_action_word(uint32_t slot, uint32_t player, uint32_t actio
             set_mode_bits(action, kModeBits2);
         }
     } else if (index == kIndexPartnerA || index == kIndexPartnerB) {
+        // The original leaves the mode out here: the callers' action words are locals, so it was whatever the stack
+        // held. The candidate's is meant, as everywhere else.
+        copy_mode();
+        undefined_value(action, 4);
         if ((heading_offset(slot, load<uint32_t>(frame[4])) >= 0) == flip)
             copy_side();
         else

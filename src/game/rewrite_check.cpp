@@ -203,9 +203,24 @@ std::string first_difference(const MachineState& want, uint32_t entrySp, uint32_
         const bool isRam = got == g_ram;
         const size_t deadFrom = isRam ? std::min<size_t>(deadBegin, w.size()) : w.size();
         const size_t deadTo = isRam ? std::min<size_t>(deadEnd, w.size()) : w.size();
-        size_t i = first_mismatch(w.data(), got, 0, deadFrom);
-        if (i == deadFrom) i = first_mismatch(w.data(), got, deadTo, w.size());
-        if (i == w.size()) return false;
+        // A word that points into that stack in both is the address of a local the function left behind (the AI record
+        // keeps one at +0xAC): it means nothing any more, and the rewrite's locals lie elsewhere.
+        const auto dangling = [&](size_t at) {
+            const auto dead = [&](const uint8_t* bytes) {
+                uint32_t word;
+                std::memcpy(&word, bytes + (at & ~size_t{3}), 4);
+                return is_ram(word) && (word & 0xFFFFFF) >= deadFrom && (word & 0xFFFFFF) < deadTo;
+            };
+            return isRam && dead(w.data()) && dead(got);
+        };
+        const auto mismatch_between = [&](size_t from, size_t to) {
+            size_t at = first_mismatch(w.data(), got, from, to);
+            while (at < to && dangling(at)) at = first_mismatch(w.data(), got, std::min((at & ~size_t{3}) + 4, to), to);
+            return at;
+        };
+        size_t i = mismatch_between(0, deadFrom);
+        if (i >= deadFrom) i = mismatch_between(deadTo, w.size());
+        if (i >= w.size()) return false;
         std::snprintf(buf, sizeof buf, "%s byte at %08zx: original %02x, rewrite %02x", what, base + i, w[i], got[i]);
         return true;
     };

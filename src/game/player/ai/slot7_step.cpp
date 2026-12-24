@@ -239,6 +239,9 @@ void slot7_step(uint32_t record, ContextPointer context) {
         if (load<int8_t>(record + kRecordRequest) != 0) store<uint32_t>(frame[kLocalPending], 1);
         store<int8_t>(record + kRecordRequest, 0);
 
+        // The original stores the heading even when neither a search nor the fallback chose one, and then takes what its
+        // stack held. Here the record keeps the heading it has.
+        store<uint32_t>(frame[kLocalHeading], load<uint32_t>(ai + kAiHeading));
         bool found = false;
         search_targets(record, player, context, ctx, frame, found);
         if (found || (load<uint32_t>(ctx.world() + kWorldOwner) == player_id(player) &&
@@ -248,8 +251,7 @@ void slot7_step(uint32_t record, ContextPointer context) {
                    load<uint32_t>(ctx.world() + kWorldOwner) == player_id(player)) {
             load_fallback_heading(record, player, ai, frame);
         }
-        // The heading word is stored whenever the step got this far - also when no search wrote it, in which case
-        // it is whatever the frame held, as in the original.
+        if (load<uint32_t>(frame[kLocalHeading]) == load<uint32_t>(ai + kAiHeading)) undefined_value(ai + kAiHeading, 4);
         store<uint32_t>(ai + kAiHeading, load<uint32_t>(frame[kLocalHeading]) & 0xFFFF);
         store<uint8_t>(ai + kAiTargetSet, 1);
     }

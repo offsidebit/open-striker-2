@@ -117,3 +117,14 @@ gets a copy of the value there and the copy goes back when it returns; a `GameFu
 address lends a C++ variable room on the game's stack. A caller whose value really is in guest memory writes
 `guest_ref<float>(address)`. With that, 172 more stack frames became variables; 382 are left, most of them structures
 (action words, lists, text) that several functions read.
+
+## Values the original never wrote (2026-12-24)
+
+Two routines use a local that no path has written, so the original got whatever its stack held: the mode of an action
+word for object indices 196 and 201 (`ai_pipeline_resolve_action_word`), and the heading of slot step 7 when no search
+chose one. Every frame that leaves the emulated stack changes that garbage, which showed as different matches in 3 of
+17 long sessions. Both have a value now: the mode of the candidate, and the heading the record already has.
+
+Found by filling each new `GuestFrame` with a pattern: with these two fixed, 158,000 frames are the same for three
+different patterns, so nothing else the sessions reach depends on the old contents of the stack. About 60 more lines
+read such words, all harmless (they copy a structure whose unused fields were never set).
