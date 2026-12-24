@@ -81,9 +81,6 @@ int32_t cell_code(int8_t cell, int8_t band, bool belowA, bool aboveB, bool alter
 // Otherwise, for the attacking team with play running, picks two targets for the named player's situation and hands
 // them over.
 void team_update_action_targets(uint32_t team, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 44;  // five registers, fr15, pr and four words of locals
-    const GuestFrame frame(kFrameBytes);
-    constexpr uint32_t kLocalTargets = 12;
     const MatchContext match(context);
 
     if (load<uint32_t>(team + kTeamSlotCount) != 0) {
@@ -146,30 +143,30 @@ void team_update_action_targets(uint32_t team, ContextPointer context) {
     }
     const int32_t set = load<int8_t>(team + kTeamTableSet);
     const uint32_t rows = load<uint32_t>(kTargetTables + 4 * (3 * static_cast<uint32_t>(set) + table));
-    const uint32_t targets = frame[kLocalTargets];
+    int8_t targets[2];
     for (uint32_t i = 0; i < 2; ++i) {
-        store<uint8_t>(targets + i, load<uint8_t>(rows + 2 * static_cast<uint32_t>(code) + i));
+        targets[i] = load<int8_t>(rows + 2 * static_cast<uint32_t>(code) + i);
     }
-    if (load<int8_t>(targets) == kNoTarget) return;
+    if (targets[0] == kNoTarget) return;
 
     // Map the codes through the team's table.
     for (uint32_t i = 0; i < 2; ++i) {
-        if (load<int8_t>(targets + i) == kNoTarget) continue;
-        const uint32_t entry = team + kTeamTargetMap + static_cast<uint32_t>(load<int8_t>(targets + i));
-        store<uint8_t>(targets + i, load<uint8_t>(entry));
+        if (targets[i] == kNoTarget) continue;
+        const uint32_t entry = team + kTeamTargetMap + static_cast<uint32_t>(targets[i]);
+        targets[i] = load<int8_t>(entry);
     }
 
     // Targets 12 and 13 depend on the owner (and are dropped near the middle or for the wrong kind).
     if (load<int8_t>(team + kTeamTargetRule) == 2) {
         for (uint32_t i = 0; i < 2; ++i) {
-            const int8_t target = load<int8_t>(targets + i);
+            const int8_t target = targets[i];
             if (target != 12 && target != 13) continue;
             if (std::fabs(load<float>(match.world() + kWorldBallZ)) > kNearCentre || kind_flag(kStateKindA)) {
-                store<int8_t>(targets + i, kNoTarget);
+                targets[i] = kNoTarget;
             } else if (load<int8_t>(team + kTeamOwnerMode) == kNoOwner) {
-                if (i == 1) store<int8_t>(targets + i, kNoTarget);
+                if (i == 1) targets[i] = kNoTarget;
             } else {
-                store<int8_t>(targets + i, load<int8_t>(team + kTeamOwnerMode) != 0 ? 13 : 12);
+                targets[i] = load<int8_t>(team + kTeamOwnerMode) != 0 ? 13 : 12;
             }
         }
     }
@@ -177,14 +174,14 @@ void team_update_action_targets(uint32_t team, ContextPointer context) {
     // A slot whose player is special blocks the hand-over.
     if (load<int8_t>(team + kTeamCheckSlots) != 0) {
         for (uint32_t i = 0; i < 2; ++i) {
-            if (load<int8_t>(targets + i) == kNoTarget) continue;
+            if (targets[i] == kNoTarget) continue;
             const uint32_t player = match.player(load<int32_t>(team + kTeamSlotPlayers + 4 * i));
             if (load<int8_t>(load<uint32_t>(player + kPlayerState) + kStateSpecial) == 1) return;
         }
     }
     call::player_set_action_target(team, stateCode,
-                    static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(targets))),
-                    static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(targets + 1))));
+                    static_cast<uint32_t>(static_cast<int32_t>(targets[0])),
+                    static_cast<uint32_t>(static_cast<int32_t>(targets[1])));
 }
 
 }  // namespace vs2::game::player

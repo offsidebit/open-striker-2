@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "math/vector.h"
 #include "player/action_word.h"
 
 // action_allowed.cpp
@@ -253,7 +254,16 @@ inline constexpr GameFunction<0x0C0A10E2, game::player::intercept_step> ai_inter
 
 // bounds.cpp
 namespace vs2::game::player {
-void bounds_by_type(uint32_t player, uint32_t /*unused*/, uint32_t bounds);
+// A turn bound: an angle bound, the turn's step and the divisor of its growth.
+struct TurnBound {
+    int32_t angle = 0, step = 0;
+    float divisor = 0.0f;
+};
+// The bounds toward the wanted heading and away from it.
+struct TurnBounds {
+    TurnBound same, opposite;
+};
+void bounds_by_type(uint32_t player, uint32_t /*unused*/, TurnBounds& bounds);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C067E10, game::player::bounds_by_type> ai_bounds_by_type{};
@@ -368,8 +378,8 @@ inline constexpr GameFunction<0x0C07F7EA, game::player::target_ahead_of_ball> ai
 
 // clear_target_heading.cpp
 namespace vs2::game::player {
-uint32_t find_clear_target_heading(uint32_t record, uint32_t out, ContextPointer context, float x, float z);
-uint32_t find_clear_target_narrow(uint32_t record, uint32_t out, ContextPointer context, float x, float z);
+uint32_t find_clear_target_heading(uint32_t record, uint32_t& out, ContextPointer context, float x, float z);
+uint32_t find_clear_target_narrow(uint32_t record, uint32_t& out, ContextPointer context, float x, float z);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0A3878, game::player::find_clear_target_heading> ai_find_clear_target_heading{};
@@ -444,8 +454,8 @@ inline constexpr GameFunction<0x0C07702C, game::player::advance_state_counters> 
 
 // drop_point_choice.cpp
 namespace vs2::game::player {
-int32_t choose_drop_point(uint32_t player, uint32_t row, uint32_t nowArg, uint32_t outSequence, float x, float z,
-                          uint32_t outX, uint32_t outZ, ContextPointer context);
+int32_t choose_drop_point(uint32_t player, uint32_t row, uint32_t nowArg, uint32_t& outSequence, float x, float z,
+                          float& outX, float& outZ, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0E2330, game::player::choose_drop_point> ai_choose_drop_point{};
@@ -715,9 +725,22 @@ inline constexpr GameFunction<0x0C07061E, game::player::active_intent> ai_has_ac
 
 // intercept.cpp
 namespace vs2::game::player {
-int32_t ai_intercept_test(uint32_t player, float time, uint32_t pair, uint32_t candidate, float rate,
+// How a player reaches a point of the ball's track, as the AI record keeps it.
+struct InterceptCandidate {
+    uint32_t steps = 0;                  // frames until the point is reached
+    uint8_t usable = 0;
+    uint8_t unused[3] = {};
+    PointXZ velocity;                    // the speed needed along the heading
+    float speed = 0.0f;
+    uint32_t heading = 0;                // binary angle
+    float height = 0.0f;
+    float x = 0.0f, y = 0.0f, z = 0.0f;  // the point
+    PointXZ offset;                      // where the player stands to reach it
+    uint32_t lead = 0;
+};
+int32_t ai_intercept_test(uint32_t player, float time, uint32_t pair, InterceptCandidate& candidate, float rate,
                           ContextPointer context);
-int32_t ai_point_target_test(uint32_t player, uint32_t candidate, float time, float rate, ContextPointer context);
+int32_t ai_point_target_test(uint32_t player, InterceptCandidate& candidate, float time, float rate, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C065874, game::player::ai_intercept_test> ai_intercept_test{};
@@ -726,7 +749,7 @@ inline constexpr GameFunction<0x0C065A38, game::player::ai_point_target_test> ai
 
 // intercept_judge.cpp
 namespace vs2::game::player {
-int32_t intercept_point_judge(uint32_t player, uint32_t pair, uint32_t point, uint32_t candidate, float time,
+int32_t intercept_point_judge(uint32_t player, uint32_t pair, PointXZ& point, InterceptCandidate& candidate, float time,
                               float rate, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
@@ -1161,7 +1184,7 @@ inline constexpr GameFunction<0x0C0A2C86, game::player::ai_target_wins_race> ai_
 
 // range_message.cpp
 namespace vs2::game::player {
-int32_t message_in_range(uint32_t /*unused*/, uint32_t player, uint32_t point, uint32_t message,
+int32_t message_in_range(uint32_t /*unused*/, uint32_t player, math::Vec3& point, uint32_t message,
                          ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
@@ -1409,7 +1432,10 @@ namespace vs2::game::player {
 int32_t ai_heading_may_stand(uint32_t step, uint32_t player, ContextPointer context);
 int32_t late_phase_fast_check(uint32_t step, uint32_t player, ContextPointer context);
 int32_t nudged_step_heading(uint32_t step, uint32_t player, ContextPointer context);
-void choose_turn_headings(uint32_t step, uint32_t player, uint32_t out);
+struct TurnHeadings {
+    uint32_t primary = 0, secondary = 0;
+};
+void choose_turn_headings(uint32_t step, uint32_t player, TurnHeadings& out);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C07E85E, game::player::ai_heading_may_stand> ai_heading_may_stand{};
@@ -1502,7 +1528,7 @@ inline constexpr GameFunction<0x0C06F7B6, game::player::resolve_target> ai_resol
 
 // target_choice.cpp
 namespace vs2::game::player {
-uint32_t choose_target_point(uint32_t player, uint32_t outX, uint32_t outZ, uint32_t outWeight, ContextPointer context);
+uint32_t choose_target_point(uint32_t player, float& outX, float& outZ, uint32_t& outWeight, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0E1D94, game::player::choose_target_point> ai_choose_target_point{};

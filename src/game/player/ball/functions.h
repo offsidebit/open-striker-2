@@ -59,8 +59,8 @@ inline constexpr GameFunction<0x0C0B9A3C, game::player::request_close_to_active>
 
 // approach.cpp
 namespace vs2::game::player {
-int32_t ball_approach_choice(uint32_t player, uint32_t angle, uint32_t value, uint32_t passed, float x, float z,
-                             uint32_t fifth, ContextPointer context);
+int32_t ball_approach_choice(uint32_t player, uint32_t angle, uint32_t& sequence, float& outX, float x, float z,
+                             float& outZ, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0E21C0, game::player::ball_approach_choice> ball_approach_choice{};
@@ -174,7 +174,7 @@ inline constexpr GameFunction<0x0C0750AC, game::ball::collide_goal_frame> ball_c
 
 // goal_line_target.cpp
 namespace vs2::game::player {
-int32_t goal_line_target(uint32_t ai, uint32_t player, uint32_t outX, uint32_t outZ, ContextPointer context);
+int32_t goal_line_target(uint32_t ai, uint32_t player, float& outX, float& outZ, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0B3E90, game::player::goal_line_target> ball_goal_line_target{};

@@ -41,10 +41,9 @@ constexpr int32_t kQuarterTurn = 16383;
 
 }  // namespace
 
-// `angle` (as a 16-bit value) and `value` go to the prediction helper as its third and fourth arguments, (x, z) as
-// its floats, `passed` and `fifth` as its last two.
-int32_t ball_approach_choice(uint32_t player, uint32_t angle, uint32_t value, uint32_t passed, float x, float z,
-                             uint32_t fifth, ContextPointer context) {
+// The chosen point and its sequence number are the outputs, untouched without a choice.
+int32_t ball_approach_choice(uint32_t player, uint32_t angle, uint32_t& sequence, float& outX, float x, float z,
+                             float& outZ, ContextPointer context) {
     const MatchContext ctx(context);
     const uint16_t angleKept = static_cast<uint16_t>(angle);
     const uint32_t ai = load<uint32_t>(player + kAiRecord);
@@ -86,8 +85,7 @@ int32_t ball_approach_choice(uint32_t player, uint32_t angle, uint32_t value, ui
     }
 
     return call::ai_choose_drop_point(player, table, static_cast<int32_t>(static_cast<int16_t>(angleKept)),
-                                      value, x, z, passed,
-                                      fifth);
+                                      sequence, x, z, outX, outZ);
 }
 
 }  // namespace vs2::game::player

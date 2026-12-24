@@ -203,7 +203,7 @@ int32_t ai_test_option_contact(uint32_t player, uint32_t entry, uint32_t /*unuse
                     load<int8_t>(load<uint32_t>(savedAi) + kAiExclusive) == 1;
     if (!excluded) {
         excluded = call::ai_side_relation_check(stateRecord, player) == 1 &&
-                   call::ai_message_in_range(stateRecord, player, track, option) == 1;
+                   call::ai_message_in_range(stateRecord, player, guest_ref<math::Vec3>(track), option) == 1;
     }
     if (excluded) {
         store<uint8_t>(candidate + kCandidateUsable, 0);

@@ -14,11 +14,6 @@
 namespace vs2::game::player {
 namespace {
 
-// Saved r8..r13, fr12..fr15, pr and MACL, plus 184 bytes of locals (the ranked id lists among them).
-constexpr uint32_t kFrameBytes = 6 * 4 + 4 * 4 + 4 + 4 + 184;
-constexpr uint32_t kRankedIds = 96;   // two rows of 11 player ids (44 bytes each)
-constexpr uint32_t kRankScores = 8;
-constexpr uint32_t kRowBytes = 44;
 constexpr int32_t kPlayersPerTeam = 11, kPlayers = 22;
 
 constexpr uint32_t kCtxPlayers = 196;
@@ -69,24 +64,19 @@ uint32_t pick(const uint32_t (&anims)[3], float roll) {
     return anims[2];
 }
 
-uint32_t ranked_player(ContextPointer context, uint32_t rowAddress, uint32_t slot) {
-    return load<uint32_t>(context.address + kCtxPlayers + 4 * load<uint32_t>(rowAddress + 4 * slot));
-}
-
 }  // namespace
 
 // scene_line_up_players @0C0C1590 (no arguments; called by the scripted scene at its frame 660).
 void scene_line_up_players(ContextPointer context) {
     // The original saves MACL around its row multiplies (mul.l), and fr12..fr15 / r8..r13 as usual.
     const SavedMacl savedMacl;
-    const GuestFrame frame(kFrameBytes);
-    call::team_rank_players_by_level(frame[kRankedIds], frame[kRankScores]);
+    TeamLists ids = {}, scores = {};
+    call::team_rank_players_by_level(ids, scores);
 
     for (int32_t index = 0; index < kPlayers; ++index) {
         const int32_t team = game_div(index, kPlayersPerTeam);
         const int32_t slot = game_mod(index, kPlayersPerTeam);
-        const uint32_t row = frame[kRankedIds] + multiply_32(kRowBytes, static_cast<uint32_t>(team));
-        const uint32_t player = ranked_player(context, row, static_cast<uint32_t>(slot));
+        const uint32_t player = load<uint32_t>(context.address + kCtxPlayers + 4 * ids.of[team][slot]);
 
         store<uint32_t>(player + kPlayerActive, 1);
         store<uint32_t>(player + kPlayerHeading, 0);
@@ -125,9 +115,8 @@ void scene_line_up_players(ContextPointer context) {
             case 1: anim = pick(kAnimClass1, roll); break;
             case 2: {
                 // The part value for the pair (this player, the next-ranked one; the last slot pairs with itself).
-                const uint32_t rowAgain = frame[kRankedIds] + multiply_32(kRowBytes, static_cast<uint32_t>(team));
-                const uint32_t partner = slot == 10 ? ranked_player(context, rowAgain, static_cast<uint32_t>(slot))
-                                                    : ranked_player(context, rowAgain, static_cast<uint32_t>(slot) + 1);
+                const uint32_t partner =
+                    load<uint32_t>(context.address + kCtxPlayers + 4 * ids.of[team][slot == 10 ? slot : slot + 1]);
                 const uint32_t mask = team == 0 ? kPartMaskTeam0 : kPartMaskTeam1;
                 const uint32_t partRow = static_cast<uint32_t>(load<int8_t>(player + kPlayerPartRow));
                 const uint32_t partColumn = static_cast<uint32_t>(load<int8_t>(partner + kPlayerPartRow));

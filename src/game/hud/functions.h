@@ -190,7 +190,7 @@ inline constexpr GameFunction<0x0C116A08, game::hud::bind_clock_asset_block> hud
 // clock_word.cpp
 namespace vs2::game::hud {
 int32_t bcd_weekday(uint32_t yearDigits, uint32_t monthDigits, uint32_t dayDigits);
-void clock_word(uint32_t out);
+void clock_word(uint32_t& out);
 }  // namespace vs2::game::hud
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C10A0A8, game::hud::bcd_weekday> util_bcd_weekday{};
@@ -460,6 +460,7 @@ namespace vs2::game::hud {
 void draw_marker_a(ContextPointer context);
 void draw_marker_b(ContextPointer context);
 void draw_marker_c(ContextPointer context);
+uint32_t place_blend_sprite(uint32_t layer, uint32_t x, uint32_t y, int32_t frame);
 uint32_t draw_sprite_at(uint32_t record);
 }  // namespace vs2::game::hud
 namespace vs2::game::call {

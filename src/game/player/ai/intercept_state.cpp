@@ -60,11 +60,9 @@ constexpr uint32_t kRecordPair = 332;                // word: pair number
 
 // The candidate record (52 bytes).
 constexpr uint32_t kCandidateBytes = 52;
-constexpr uint32_t kCandidateSample = 0;             // word: track sample
 constexpr uint32_t kCandidateUsable = 4;             // byte
 constexpr uint32_t kCandidateDirection = 8;          // two floats
 constexpr uint32_t kCandidateHeight = 24;            // float
-constexpr uint32_t kCandidatePoint = 28;             // three floats
 constexpr uint32_t kCandidateLead = 48;              // word
 
 constexpr uint32_t kEntryMode = 24;                  // u8 of an entry
@@ -75,11 +73,6 @@ constexpr int32_t kRolePairA = 16, kRolePairB = 12;   // pairs that intercept wi
 constexpr int32_t kNoHolder = -2;
 constexpr uint8_t kKindKeepLatch = 4;
 constexpr float kHalf = 0.5f;
-
-// Locals of the original frame (the callees write the candidate and the track point there).
-constexpr uint32_t kLocalReferenceB = 0, kLocalReferenceA = 4, kLocalPlaced = 8, kLocalPairOffset = 12;
-constexpr uint32_t kLocalCandidate = 16;
-constexpr uint32_t kLocalTrackX = 56, kLocalTrackZ = 64;
 
 // Distance from the reference x to `x`, measured on the reference's side: the plain difference when it is not
 // negative, else the difference from the mirrored reference.
@@ -96,7 +89,7 @@ void set_side_flag(uint32_t ctx, uint32_t player, uint8_t value) {
 
 // An idle record of `player` looks for a new intercept at its time; on success the record becomes active with the
 // found candidate and goes through the state-entry reset.
-void start_intercept(uint32_t record, uint32_t player, uint32_t ctx, const GuestFrame& frame) {
+void start_intercept(uint32_t record, uint32_t player, uint32_t ctx) {
     if (load<int8_t>(player + kPlayerFlag13) == 0 && load<uint8_t>(record + kRecordKind) >= kKindLowFirst &&
         !(load<uint8_t>(record + kRecordKind) > kKindLowLast)) {
         return;
@@ -116,31 +109,32 @@ void start_intercept(uint32_t record, uint32_t player, uint32_t ctx, const Guest
     if (!search) {
         // The x of the pair's anchor in the placed record after probing the pair's pose, against the two world
         // references: searched when it is farther from the second and outside both.
-        store<uint32_t>(frame[kLocalPlaced], load<uint32_t>(ctx + kContextPlaced));
-        store<uint32_t>(frame[kLocalPairOffset], 4 * static_cast<uint32_t>(pair));
+        const uint32_t placed = load<uint32_t>(ctx + kContextPlaced);
         call::player_probe_pose(player, load<uint32_t>(kPairPoses + 4 * static_cast<uint32_t>(pair)), time);
-        const uint32_t anchorIndex = load<uint32_t>(kPairAnchors + load<uint32_t>(frame[kLocalPairOffset]));
-        const uint32_t anchor = load<uint32_t>(frame[kLocalPlaced]) + kPlacedAnchors + kAnchorSize * anchorIndex;
+        const uint32_t anchorIndex = load<uint32_t>(kPairAnchors + 4 * static_cast<uint32_t>(pair));
+        const uint32_t anchor = placed + kPlacedAnchors + kAnchorSize * anchorIndex;
         const float x = load<float>(anchor + kAnchorX);
         const uint32_t world = load<uint32_t>(ctx + kContextWorld);
         const uint32_t referenceA = load<uint32_t>(world + kWorldReferenceA);
-        store<uint32_t>(frame[kLocalReferenceA], referenceA);
         const float ax = load<float>(referenceA + kReferenceX);
         const float gapA = reference_gap(ax, x);
         const uint32_t referenceB = load<uint32_t>(world + kWorldReferenceB);
-        store<uint32_t>(frame[kLocalReferenceB], referenceB);
         const float bx = load<float>(referenceB + kReferenceX);
         const float gapB = reference_gap(bx, x);
         if (gapB > gapA) search = (ax > x && bx > x) || (x > ax && x > bx);
     }
     if (!search) return;
-    const uint32_t localCandidate = frame[kLocalCandidate];
-    if (call::ai_intercept_test(player, time, static_cast<uint32_t>(pair), localCandidate,
+    InterceptCandidate candidate;
+    if (call::ai_intercept_test(player, time, static_cast<uint32_t>(pair), candidate,
                            load<float>(player + kPlayerFrameRate)) != 1) {
         return;
     }
     store<uint8_t>(record + kRecordActive, 1);
-    copy_struct_words(record + kRecordCandidate, localCandidate, kCandidateBytes);
+    abi::store_value(record + kRecordCandidate, candidate);
+    // Not found by the test: the original keeps what its stack held.
+    undefined_value(record + kRecordCandidate + kCandidateUsable + 1, 3);
+    undefined_value(record + kRecordCandidate + kCandidateHeight, 4);
+    undefined_value(record + kRecordCandidate + kCandidateLead, 4);
     store<uint8_t>(record + kRecordByte45, 0);
     call::ai_reset_on_state_entry(record, player, 0u);
 }
@@ -156,9 +150,6 @@ void start_intercept(uint32_t record, uint32_t player, uint32_t ctx, const Guest
 // pairs 16 and 12).
 void ai_refresh_intercept(uint32_t record, uint32_t player, ContextPointer context) {
     const uint32_t ctx = context.address;
-    // Six saved registers, a saved float, the return address and 68 bytes of locals (see kLocal*).
-    GuestFrame frame(100);
-    const uint32_t localCandidate = frame[kLocalCandidate];
 
     const auto drop_candidate = [&](uint32_t flagOffset) {
         store<uint8_t>(record + flagOffset, 0);
@@ -171,7 +162,7 @@ void ai_refresh_intercept(uint32_t record, uint32_t player, ContextPointer conte
             int32_t accepted = 0;
             if (!(load<float>(player + kPlayerFrame) > load<float>(record + kRecordTime))) {
                 accepted = call::ai_intercept_test(player, load<float>(record + kRecordTime),
-                                              load<uint32_t>(record + kRecordPair), record + kRecordCandidate,
+                                              load<uint32_t>(record + kRecordPair), guest_ref<InterceptCandidate>(record + kRecordCandidate),
                                               load<float>(player + kPlayerFrameRate));
                 if (call::ai_state_code_check(record, player) == 1) {
                     const uint32_t direction = record + kRecordCandidate + kCandidateDirection;
@@ -193,9 +184,10 @@ void ai_refresh_intercept(uint32_t record, uint32_t player, ContextPointer conte
             }
         } else if (mode == kEntryModePoint) {
             const float time = load<float>(record + kRecordTime);
+            InterceptCandidate candidate;
             bool keep = false, usable = false;
             if (!(load<float>(player + kPlayerFrame) > time)) {
-                usable = call::ai_point_target_test(player, localCandidate, time,
+                usable = call::ai_point_target_test(player, candidate, time,
                                           load<float>(player + kPlayerFrameRate)) == 1;
                 keep = usable;
                 if (!keep) {
@@ -206,13 +198,16 @@ void ai_refresh_intercept(uint32_t record, uint32_t player, ContextPointer conte
             }
             if (keep) {
                 const uint32_t stored = record + kRecordCandidate;
-                store<uint32_t>(stored + kCandidateSample, load<uint32_t>(localCandidate + kCandidateSample));
-                store<int8_t>(stored + kCandidateUsable, load<int8_t>(localCandidate + kCandidateUsable));
-                for (const uint32_t offset : {kCandidateDirection, kCandidateDirection + 4, kCandidateHeight,
-                                              kCandidatePoint, kCandidatePoint + 4, kCandidatePoint + 8}) {
-                    store<uint32_t>(stored + offset, load<uint32_t>(localCandidate + offset));  // float bits
-                }
-                store<uint32_t>(stored + kCandidateLead, load<uint32_t>(localCandidate + kCandidateLead));
+                InterceptCandidate kept = abi::load_value<InterceptCandidate>(stored);
+                kept.steps = candidate.steps;
+                kept.usable = candidate.usable;
+                kept.velocity = candidate.velocity;
+                kept.height = candidate.height;
+                kept.x = candidate.x;
+                kept.y = candidate.y;
+                kept.z = candidate.z;
+                kept.lead = candidate.lead;
+                abi::store_value(stored, kept);
                 // The test writes neither the height nor the lead, and an entry kept although it failed takes over a
                 // candidate that nobody filled in.
                 undefined_value(stored + kCandidateHeight, 4);
@@ -223,10 +218,10 @@ void ai_refresh_intercept(uint32_t record, uint32_t player, ContextPointer conte
             }
         }
     } else if (load<int8_t>(record + kRecordLatched) == 0) {
-        start_intercept(record, player, ctx, frame);
+        start_intercept(record, player, ctx);
     } else {
         // A latched record waits for its message: released once the message is in range of the tracked point.
-        const uint32_t trackX = frame[kLocalTrackX];
+        math::Vec3 track{};
         const bool release =
             load<uint8_t>(record + kRecordMessage) == 1 &&
             load<uint8_t>(load<uint32_t>(record + kRecordLatchEntry) + kEntryMode) == 1 &&
@@ -235,8 +230,8 @@ void ai_refresh_intercept(uint32_t record, uint32_t player, ContextPointer conte
             load<int8_t>(load<uint32_t>(ctx + kContextWorld) + kWorldHold) == 0 &&
             load<uint8_t>(record + kRecordByte197) != kKindKeepLatch &&
             call::match_track_pos(load<uint32_t>(ctx + kContextWorld),
-                               load<uint32_t>(record + kRecordCandidate), guest_ref<float>(trackX), guest_ref<float>(frame[kLocalTrackZ])) == 1 &&
-            call::ai_message_in_range(record, player, trackX, record + kRecordMessage) == 1;
+                               load<uint32_t>(record + kRecordCandidate), track.x, track.z) == 1 &&
+            call::ai_message_in_range(record, player, track, record + kRecordMessage) == 1;
         if (release) {
             store<uint8_t>(record + kRecordByte114, 0);
             store<uint8_t>(record + kRecordActive, 0);

@@ -16,14 +16,6 @@ namespace {
 constexpr int32_t kNotFound = -1;
 
 // Parsed entry layout written by copy_entry_fields.
-constexpr uint32_t kParsedType = 4;          // word
-constexpr uint32_t kParsedFirstBlock = 12;   // word
-constexpr uint32_t kParsedName = 16;         // 12 bytes plus a terminating zero at +28
-constexpr uint32_t kParsedNameEnd = 28;
-constexpr uint32_t kParsedTimestamp = 32;    // 8 bytes
-constexpr uint32_t kParsedSize = 40;         // word
-constexpr uint32_t kParsedCopyProtect = 10;  // byte
-constexpr uint32_t kParsedHeaderOffset = 8;  // halfword
 
 uint32_t drive_record(uint32_t drive) {
     const int16_t offset = static_cast<int16_t>(multiply_s16(drive, kDriveRecordBytes));
@@ -152,30 +144,22 @@ int32_t read_drive_blocks(uint32_t drive) {
     return 0;
 }
 
-// Parses a 32-byte directory entry into the 44-byte record `parsed`: type,
-// first block, name (zero-terminated), timestamp, size, copy-protect byte
-// and header offset.
-void copy_entry_fields(uint32_t entry, uint32_t parsed) {
-    store<uint32_t>(parsed + kParsedType, load<uint8_t>(entry + kEntryType));
-    for (uint32_t i = 0; i < kNameBytes; ++i) {
-        store<uint8_t>(parsed + kParsedName + i, load<uint8_t>(entry + kEntryName + i));
-    }
-    store<uint8_t>(parsed + kParsedNameEnd, 0);
-    for (uint32_t i = 0; i < kDateBytes; ++i) {
-        store<uint8_t>(parsed + kParsedTimestamp + i, load<uint8_t>(entry + kEntryDate + i));
-    }
-    store<uint32_t>(parsed + kParsedFirstBlock,
-                    call_game<uint32_t>(read_handler(), entry, kEntryFirstBlock) & 0xFFFF);
-    store<uint32_t>(parsed + kParsedSize, call_game<uint32_t>(read_handler(), entry, kEntrySize) & 0xFFFF);
-    store<uint8_t>(parsed + kParsedCopyProtect, load<uint8_t>(entry + kEntryCopyProtect));
-    // The original releases its local before this last read.
-    store<uint16_t>(parsed + kParsedHeaderOffset, call_game<uint32_t>(read_handler(), entry, kEntryHeaderOffset));
+// Parses a 32-byte directory entry: everything of `parsed` but its first word.
+void copy_entry_fields(uint32_t entry, ParsedEntry& parsed) {
+    parsed.type = load<uint8_t>(entry + kEntryType);
+    for (uint32_t i = 0; i < kNameBytes; ++i) parsed.name[i] = load<char>(entry + kEntryName + i);
+    parsed.name[kNameBytes] = 0;
+    for (uint32_t i = 0; i < kDateBytes; ++i) parsed.date.bcd[i] = load<uint8_t>(entry + kEntryDate + i);
+    parsed.firstBlock = call_game<uint32_t>(read_handler(), entry, kEntryFirstBlock) & 0xFFFF;
+    parsed.blocks = call_game<uint32_t>(read_handler(), entry, kEntrySize) & 0xFFFF;
+    parsed.copyProtect = load<uint8_t>(entry + kEntryCopyProtect);
+    parsed.headerOffset = static_cast<uint16_t>(call_game<uint32_t>(read_handler(), entry, kEntryHeaderOffset));
 }
 
 // Index of the file entry (data or game type) whose name equals `name`
 // (compared over up to 12 characters); its fields are copied to `parsed`.
 // -1 when there is none.
-int32_t find_entry_by_name(uint32_t drive, uint32_t name, uint32_t parsed) {
+int32_t find_entry_by_name(uint32_t drive, uint32_t name, ParsedEntry& parsed) {
     const uint32_t record = drive_record(drive);
     uint32_t entry = DriveRecord(record).directory();
     for (uint32_t index = 0; static_cast<int32_t>(index) < static_cast<int32_t>(entry_count(record)); ++index) {

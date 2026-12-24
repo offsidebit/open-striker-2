@@ -65,15 +65,10 @@ int32_t block_loop(uint32_t handle_address, uint32_t buffer, int32_t count, uint
 // file may have that name (-250) and no game file may exist yet (-247); otherwise -248 (also when the name is
 // refused or the directory is full), -249 when no handle is free, -255/-253 when the drive is not usable. The handle
 // is set up as a game file (kind 1, mode 2) with no block yet, header offset 1, and `date_source`'s time stamp.
-int32_t vmu_create_game_file(uint32_t drive, uint32_t name, uint32_t date_source, uint32_t handle_out) {
-    GuestFrame frame(84);  // five saved registers, pr, four locals and the parsed entry
-    store<uint32_t>(frame[8], date_source);
-    store<uint32_t>(frame[4], handle_out);
-    const int32_t offset = static_cast<int16_t>(multiply_s16(kDriveRecordBytes, drive));
-    store<int32_t>(frame[12], offset);
-    store<uint32_t>(frame[0], kDriveRecords + static_cast<uint32_t>(offset));
-    store<uint32_t>(load<uint32_t>(frame[4]), 0);
-    const DriveRecord record(load<uint32_t>(frame[0]));
+int32_t vmu_create_game_file(uint32_t drive, uint32_t name, uint32_t date_source, uint32_t& handle_out) {
+    ParsedEntry parsed = {};
+    handle_out = 0;
+    const DriveRecord record = drive_record(drive);
     if (record.enabled() == 0) return kErrorNoDrive;
     if (call::io_port_is_ready(drive) == 0) {
         call::vmu_slot_entry_flag_check(drive);
@@ -85,8 +80,8 @@ int32_t vmu_create_game_file(uint32_t drive, uint32_t name, uint32_t date_source
 
     if (DriveHeader(record.header()).leading_limit() == 0) return kErrorCannotCreate;
     if (call::vmu_noop_zero() < 0) return kErrorCannotCreate;
-    if (call::vmu_find_entry_by_name(drive, name, frame[16]) >= 0) return kErrorNameTaken;
-    if (call::vmu_parse_entry_fields(drive, frame[16]) >= 0) return kErrorGameFileExists;
+    if (call::vmu_find_entry_by_name(drive, name, parsed) >= 0) return kErrorNameTaken;
+    if (call::vmu_parse_entry_fields(drive, parsed) >= 0) return kErrorGameFileExists;
     if ((call::vmu_call_mode_handler(drive, 0u) & 0xFFFF) != kFreeBlock) return kErrorCannotCreate;
     const int32_t entry = call::vmu_find_free_entry(drive);
     if (entry < 0) return kErrorCannotCreate;
@@ -108,8 +103,8 @@ int32_t vmu_create_game_file(uint32_t drive, uint32_t name, uint32_t date_source
         store<int8_t>(destination++, load<int8_t>(source));
     }
     store<uint8_t>(destination, 0);
-    call::rtc_read_date_bcd(handle.date(), load<uint32_t>(frame[8]));
-    store<uint32_t>(load<uint32_t>(frame[4]), handle.address());
+    call::rtc_read_date_bcd(handle.date(), date_source);
+    handle_out = handle.address();
     return 0;
 }
 
@@ -177,25 +172,22 @@ int32_t vmu_read_file_blocks(uint32_t handle_address, uint32_t destination, int3
 // vmu_slot_next_entry_open: reads `count` blocks (0 = up to the end of the file) of the file
 // `name` from its block `first` into `destination`, and closes it. Returns 0 or the first error.
 int32_t vmu_read_file_part(uint32_t drive, uint32_t name, uint32_t destination, uint32_t first, uint32_t count) {
-    GuestFrame frame(40);  // five saved registers, pr, the handle word and copies of the arguments
-    store<uint32_t>(frame[8], name);
-    store<uint32_t>(frame[12], destination);
-    store<uint32_t>(frame[4], first);
+    uint32_t handle = 0;
     if (count == 0) {
-        const int32_t blocks = call::vmu_slot_next_entry(drive, load<uint32_t>(frame[8]));
+        const int32_t blocks = call::vmu_slot_next_entry(drive, name);
         if (blocks < 0) return blocks;
-        count = static_cast<uint32_t>(blocks) - load<uint32_t>(frame[4]);
+        count = static_cast<uint32_t>(blocks) - first;
     }
-    int32_t status = call::vmu_slot_open_entry(drive, load<uint32_t>(frame[8]), frame[0]);
+    int32_t status = call::vmu_slot_open_entry(drive, name, handle);
     if (status < 0) return status;
     const DriveRecord record = drive_record(drive);
     record.set_steps_done(1);
     record.set_steps_total(count);
-    call::vmu_call_mode_handler_clear_65530(load<uint32_t>(frame[0]), load<uint32_t>(frame[4]));
+    call::vmu_call_mode_handler_clear_65530(handle, first);
     status = 0;
-    uint32_t buffer = load<uint32_t>(frame[12]);
+    uint32_t buffer = destination;
     for (uint32_t i = 0; i < count;) {
-        const int32_t read = call::vmu_read_next_chain_block(load<uint32_t>(frame[0]), buffer);
+        const int32_t read = call::vmu_read_next_chain_block(handle, buffer);
         if (read < 0) {
             status = read;
             break;
@@ -204,7 +196,7 @@ int32_t vmu_read_file_part(uint32_t drive, uint32_t name, uint32_t destination, 
         buffer += kBlockBytes;
         if (i < count) loop_back_edge(0x0C036CEC);
     }
-    call::vmu_write_dir_entry(load<uint32_t>(frame[0]), 0u);
+    call::vmu_write_dir_entry(handle, 0u);
     return status;
 }
 
@@ -217,39 +209,35 @@ int32_t vmu_write_game_file_verified(uint32_t drive, uint32_t name, uint32_t dat
                                      uint32_t handleByte) {
     constexpr uint32_t kReadBuffers = 0x0C1B53C8;
     constexpr uint32_t kReadBufferShift = 11;       // 2 KB per drive
-    GuestFrame frame(44);  // seven saved registers, pr, the handle word and copies of `name` and `data`
-    store<uint32_t>(frame[4], name);
-    store<uint32_t>(frame[8], data);
-    const uint32_t handleWord = frame[0];
-    const auto handle = [handleWord] { return load<uint32_t>(handleWord); };
+    uint32_t handle = 0;
 
-    int32_t status = call::vmu_slot_open_entry_checked(drive, load<uint32_t>(frame[4]), dateSource, handleWord);
+    int32_t status = call::vmu_slot_open_entry_checked(drive, name, dateSource, handle);
     if (status < 0) return status;
-    FileHandle(handle()).set_copy_protect(static_cast<uint8_t>(handleByte));
+    FileHandle(handle).set_copy_protect(static_cast<uint8_t>(handleByte));
     const DriveRecord record = drive_record(drive);
     record.set_steps_done(1);
     record.set_steps_total(kind_steps(record, kKindBlockSteps) + 2 * blocks);
 
     const auto finish = [&](int32_t result) {
-        call::vmu_write_dir_entry(handle(), 0u);
+        call::vmu_write_dir_entry(handle, 0u);
         return result;
     };
-    uint32_t source = load<uint32_t>(frame[8]);
+    uint32_t source = data;
     for (uint32_t block = 0; block < blocks;) {
-        status = call::vmu_write_next_chain_block_checked(handle(), source);
+        status = call::vmu_write_next_chain_block_checked(handle, source);
         if (status < 0) return finish(status);
         ++block;
         source += kBlockBytes;
         if (block < blocks) loop_back_edge(0x0C036B64);
     }
-    call::vmu_write_dir_entry(handle(), 0u);
+    call::vmu_write_dir_entry(handle, 0u);
 
-    status = call::vmu_slot_open_entry(drive, load<uint32_t>(frame[4]), handleWord);
+    status = call::vmu_slot_open_entry(drive, name, handle);
     if (status < 0) return status;
     const uint32_t buffer = kReadBuffers + (drive << kReadBufferShift);
-    uint32_t expected = load<uint32_t>(frame[8]);
+    uint32_t expected = data;
     for (uint32_t block = 0; block < blocks;) {
-        status = call::vmu_read_next_chain_block(handle(), buffer);
+        status = call::vmu_read_next_chain_block(handle, buffer);
         if (status < 0) return finish(status);
         if (static_cast<uint32_t>(call::vmsfs_memcmp(buffer, expected)) != 0) return finish(kErrorMismatch);
         ++block;
@@ -264,27 +252,24 @@ int32_t vmu_write_game_file_verified(uint32_t drive, uint32_t name, uint32_t dat
 // byte). There must be `blocks` free blocks (-252). Returns 0 or a negative error.
 int32_t vmu_write_game_file(uint32_t drive, uint32_t name, uint32_t data, uint32_t blocks, uint32_t dateSource,
                             uint32_t flags) {
-    GuestFrame frame(36);  // five saved registers, pr, the handle word and copies of `name` and `data`
-    store<uint32_t>(frame[8], name);
-    store<uint32_t>(frame[4], data);
-    const uint32_t handleWord = frame[0];
+    uint32_t handle = 0;
     const int32_t free = call::vmu_count_free_blocks(drive, 1u);
     if (free < 0) return free;
     if (static_cast<uint32_t>(free) < blocks) return kErrorNoSpace;
     if ((flags & kVerifiedWrite) != 0) {
-        return call::vmu_read_file_verify_compare(drive, load<uint32_t>(frame[8]), load<uint32_t>(frame[4]), blocks,
+        return call::vmu_read_file_verify_compare(drive, name, data, blocks,
                                                   dateSource, flags);
     }
-    int32_t status = call::vmu_slot_open_entry_checked(drive, load<uint32_t>(frame[8]), dateSource, handleWord);
+    int32_t status = call::vmu_slot_open_entry_checked(drive, name, dateSource, handle);
     if (status < 0) return status;
-    FileHandle(load<uint32_t>(handleWord)).set_copy_protect(static_cast<uint8_t>(flags));
+    FileHandle(handle).set_copy_protect(static_cast<uint8_t>(flags));
     const DriveRecord record = drive_record(drive);
     record.set_steps_done(1);
     record.set_steps_total(kind_steps(record, kKindBlockSteps) + blocks);
     status = 0;
-    uint32_t source = load<uint32_t>(frame[4]);
+    uint32_t source = data;
     for (uint32_t block = 0; block < blocks;) {
-        const int32_t written = call::vmu_write_next_chain_block_checked(load<uint32_t>(handleWord), source);
+        const int32_t written = call::vmu_write_next_chain_block_checked(handle, source);
         if (written < 0) {
             status = written;
             break;
@@ -293,7 +278,7 @@ int32_t vmu_write_game_file(uint32_t drive, uint32_t name, uint32_t data, uint32
         source += kBlockBytes;
         if (block < blocks) loop_back_edge(0x0C036AAC);
     }
-    call::vmu_write_dir_entry(load<uint32_t>(handleWord), 0u);
+    call::vmu_write_dir_entry(handle, 0u);
     return status;
 }
 

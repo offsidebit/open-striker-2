@@ -46,10 +46,7 @@ int32_t signed_low_bits(int32_t value, uint32_t mask) {
 // screen.
 void draw_group_standings(uint32_t record, int32_t group, int32_t progress, ContextPointer context) {
     SavedMacl macl;
-    // r8..r13, fr12..fr15, pr, MACL and 48 bytes of locals; the two 4-byte tables indexed by rank stay in it.
-    constexpr uint32_t kFrameBytes = 96, kTeamByRank = 44, kEntryByRank = 40;
-    GuestFrame frame(kFrameBytes);
-    const uint32_t team_by_rank = frame[kTeamByRank], entry_by_rank = frame[kEntryByRank];
+    int32_t entry_by_rank[kTeamsPerGroup] = {};   // the ranks of a group are 0..3, one each
 
     float x = 16.0f;
     {
@@ -63,12 +60,9 @@ void draw_group_standings(uint32_t record, int32_t group, int32_t progress, Cont
     for (int32_t i = 0; i < kTeamsPerGroup; ++i) {
         const int32_t team = byte_at(entries + 2 * static_cast<uint32_t>(i) + 1);
         team_record[i] = kTeamRecords + static_cast<uint32_t>(team * static_cast<int32_t>(kTeamRecordBytes));
-        store<uint8_t>(team_by_rank + static_cast<uint32_t>(byte_at(team_record[i] + kRankField)),
-                       static_cast<uint8_t>(team));
     }
     for (int32_t i = 0; i < kTeamsPerGroup; ++i) {
-        store<uint8_t>(entry_by_rank + static_cast<uint32_t>(byte_at(team_record[i] + kRankField)),
-                       static_cast<uint8_t>(i));
+        entry_by_rank[byte_at(team_record[i] + kRankField) & (kTeamsPerGroup - 1)] = i;
     }
 
     const float name_x = x + 8.0f, mark_x = x + 72.0f, blink_x = x + 120.0f;
@@ -81,7 +75,7 @@ void draw_group_standings(uint32_t record, int32_t group, int32_t progress, Cont
         const int32_t blink = signed_low_bits(ticks >> 4, 1);
 
         const uint32_t entry = record + kGroupEntries +
-                               2 * static_cast<uint32_t>(byte_at(entry_by_rank + static_cast<uint32_t>(rank)) +
+                               2 * static_cast<uint32_t>(entry_by_rank[rank] +
                                                          4 * group);
         const int32_t mark = byte_at(entry), code = byte_at(entry + 1);
         const int32_t row_start = rank * 40;

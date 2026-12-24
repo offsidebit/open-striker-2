@@ -80,15 +80,11 @@ constexpr int32_t kStampCopyEnd = 8, kStampCopyStep = 2, kStampDelay = 24;
 constexpr float kStampShrink = 4.0f, kStampFadeFrames = 30.0f;
 constexpr float kStampCentreX = 320.0f, kStampHalfWidth = 48.0f, kStampCentreY = 116.0f, kStampHalfHeight = 44.0f;
 
-// The four figures ranked to find the weakest, in the original's locals (rank_words_descending reads and writes
-// them there).
-constexpr uint32_t kRanks = 36, kScores = 52;
+// The four figures ranked to find the weakest.
 constexpr uint32_t kFigures = 4;
-constexpr uint32_t kWeakestRank = 3;
+constexpr int32_t kWeakestRank = 3;
 constexpr int32_t kFigureOffset = 50, kFigureDOffset = 100, kFigureDScale = 10;
 constexpr uint32_t kFigureAScale = 5, kNoFigureAScore = 1000;
-
-constexpr uint32_t kFrameBytes = 112;   // r8..r13, fr12..fr15, pr and 68 bytes of locals
 
 // Picking the reward: the first four rows are averaged into row 4 for the meter, then row 4 is cleared again.
 constexpr int32_t kRowsBeforeReward = 4;
@@ -134,7 +130,6 @@ uint32_t grade_of_level(int32_t level) { return load<uint8_t>(kGradeOfLevel + st
 // flags in mode 5 or taking 5 from the saved counter (down to 0) otherwise - nothing when the run earned no flags.
 int32_t draw_rating_screen(uint32_t screen, ContextPointer context) {
     const SavedCalleeSavedFloats savedFloats;   // the original saves and restores fr12..fr15
-    const GuestFrame frame(kFrameBytes);
     const auto byte = [screen](uint32_t field) { return static_cast<int32_t>(load<int8_t>(screen + field)); };
     const auto u = [](int32_t value) { return static_cast<uint32_t>(value); };
 
@@ -199,15 +194,15 @@ int32_t draw_rating_screen(uint32_t screen, ContextPointer context) {
 
     // The weakest of four scores: the averages of +5 and +8 less 50, five per row not counted in the other side's
     // +4 total (1000 when that total is 0) and a tenth of the +16 average less 100. The last figure ranked 3 wins.
-    store<uint32_t>(frame[kScores + 0], u(averageB - kFigureOffset));
-    store<uint32_t>(frame[kScores + 4], u(averageC - kFigureOffset));
-    store<uint32_t>(frame[kScores + 8], (u(byte(kLastRow)) - otherTotalA) * kFigureAScale);
-    store<uint32_t>(frame[kScores + 12], u(game_div(averageD - kFigureDOffset, kFigureDScale)));
-    if (otherTotalA == 0) store<uint32_t>(frame[kScores + 8], kNoFigureAScore);
-    call::rank_words_descending(frame[kScores], frame[kRanks], kFigures);
+    const int32_t scores[kFigures] = {
+        averageB - kFigureOffset, averageC - kFigureOffset,
+        static_cast<int32_t>(otherTotalA == 0 ? kNoFigureAScore : (u(byte(kLastRow)) - otherTotalA) * kFigureAScale),
+        game_div(averageD - kFigureDOffset, kFigureDScale)};
+    int32_t ranks[kFigures];
+    player::rank_descending(scores, ranks, kFigures);
     uint32_t weakest = 0;
     for (uint32_t figure = 0; figure < kFigures; ++figure) {
-        if (load<uint32_t>(frame[kRanks + 4 * figure]) == kWeakestRank) weakest = figure;
+        if (ranks[figure] == kWeakestRank) weakest = figure;
     }
     draw_unit(kRemarkLabelSprite, kRemarkLabelX, kRemarkLabelY, kBodyDepth);
     draw_unit(sprite(kRemarkSprites, grade + kGradeRemarks), kLeftX, kGradeRemarkY, kBodyDepth);

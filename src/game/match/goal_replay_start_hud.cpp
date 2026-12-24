@@ -29,7 +29,6 @@ void goal_replay_start_hud(ContextPointer context) {
 
     const SavedMacl savedMacl;
     const SavedCalleeSavedFloats savedFloats;
-    GuestFrame frame(228);   // r8..r13, fr12..fr15, pr, macl and 180 bytes of locals
     const auto mode = [&]() { return load<int16_t>(load<uint32_t>(context.address + kCtxState) + 4); };
     call::match_set_state_bytes(0, 0, 0, 0);
     call::sprite_layer_clear_flag0_all(0);
@@ -54,15 +53,12 @@ void goal_replay_start_hud(ContextPointer context) {
     int32_t steps = 3;
     if (mode() == 1) {
         call::match_set_state_bytes(1, 0, 0, 0);
-        // Two 44-byte rank tables (player numbers) at +92, and the scores at +4.
-        const uint32_t ranks = frame[92];
-        call::team_rank_players_by_level(ranks, frame[4]);
+        player::TeamLists ranks = {}, scores = {};
+        call::team_rank_players_by_level(ranks, scores);
         for (int32_t index = 0;;) {
             const int32_t team = game_div(index, kTeamSize);
-            const uint32_t row = ranks + multiply_32(static_cast<uint32_t>(team), 44);
             const int32_t place = game_mod(index, kTeamSize);
-            store<int32_t>(frame[0], place);
-            const uint32_t number = load<uint32_t>(row + 4 * static_cast<uint32_t>(place));
+            const uint32_t number = ranks.of[team][place];
             const uint32_t player = load<uint32_t>(context.address + kCtxObjects + 4 * number);
             const float teamFloat = static_cast<float>(team);
             store<uint32_t>(player + kPlayerHeading, 0);
@@ -71,7 +67,7 @@ void goal_replay_start_hud(ContextPointer context) {
             float x = 0x1.999998p+0f * teamFloat + spread;
             x += -0x1.e66664p-1f;
             store<float>(player + kPlayerX, x);
-            const float depth = static_cast<float>(load<int32_t>(frame[0])) * 0x1.199998p+0f;
+            const float depth = static_cast<float>(place) * 0x1.199998p+0f;
             store<float>(player + kPlayerZ, -((-0x1.63333p+3f - depth) * 1.0f));
             store<uint32_t>(player + kPlayerFlags, load<uint32_t>(player + kPlayerFlags) & kClearedFlags);
             store<uint32_t>(player + kPlayerFlags, load<uint32_t>(player + kPlayerFlags) | kSetFlags);

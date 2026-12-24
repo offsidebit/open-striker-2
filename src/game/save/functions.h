@@ -39,15 +39,27 @@ inline constexpr GameFunction<0x0C11B152, game::save::draw_choice_buttons> save_
 namespace vs2::game::save {
 int32_t rtc_init();
 void rtc_tick();
-uint32_t rtc_get_datetime(uint32_t date);
-void rtc_date_to_seconds(uint32_t date_address, uint32_t& seconds_out);
-void rtc_seconds_to_date(uint32_t seconds, uint32_t date_address);
+// A date and time as the game computes it from the clock.
+struct ClockTime {
+    int16_t year;
+    uint8_t month, day, hour, minute, second;
+    uint8_t weekday;
+    uint8_t moonAge;   // days
+    uint8_t unused;   // the record is ten bytes
+};
+uint32_t rtc_get_datetime(ClockTime& date);
+void rtc_date_to_seconds(ClockTime& date, uint32_t& seconds_out);
+void rtc_seconds_to_date(uint32_t seconds, ClockTime& date);
 uint32_t rtc_read_stable(uint32_t fallback);
 int32_t rtc_read_raw(uint32_t& seconds_out);
 uint32_t rtc_weekday_formula(uint32_t year, uint32_t month, uint32_t day);
-uint32_t rtc_moon_age_days(uint32_t date);
+uint32_t rtc_moon_age_days(ClockTime& date);
 void rtc_read_date_bcd(uint32_t output, uint32_t date_address);
-void rtc_decode_date(uint32_t output, uint32_t input);
+// A date as the memory card keeps it: century, year, month, day, hour, minute, second and weekday in BCD.
+struct CardDate {
+    uint8_t bcd[8];
+};
+void rtc_decode_date(uint32_t output, CardDate& input);
 }  // namespace vs2::game::save
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0237A4, game::save::rtc_init> rtc_init{};
@@ -473,8 +485,19 @@ inline constexpr GameFunction<0x0C11D830, game::save::count_present> vmu_count_p
 // vmu_directory.cpp
 namespace vs2::game::save {
 int32_t vmu_read_dir_blocks(uint32_t drive);
-void copy_entry_fields(uint32_t entry, uint32_t parsed);
-int32_t find_entry_by_name(uint32_t drive, uint32_t name, uint32_t parsed);
+// A file's directory entry, parsed.
+struct ParsedEntry {
+    uint32_t index;          // not written by the parser
+    uint32_t type;
+    uint16_t headerOffset;
+    uint8_t copyProtect, unused;
+    uint32_t firstBlock;
+    char name[16];           // 12 characters and a terminator
+    CardDate date;
+    uint32_t blocks;
+};
+void copy_entry_fields(uint32_t entry, ParsedEntry& parsed);
+int32_t find_entry_by_name(uint32_t drive, uint32_t name, ParsedEntry& parsed);
 int32_t read_drive_blocks(uint32_t drive);
 int32_t vmu_write_fat_blocks(uint32_t drive);
 int32_t find_last_table_value(uint32_t drive, uint32_t value);
@@ -582,7 +605,7 @@ int32_t vmu_delete_file_range(uint32_t drive, uint32_t names, int32_t count);
 int32_t vmu_rename_file(uint32_t drive, uint32_t old_name, uint32_t new_name);
 int32_t vmu_set_file_attributes(uint32_t drive, uint32_t name, uint32_t header_offset, uint32_t copy_protect);
 int32_t vmu_get_game_file_name(uint32_t drive, uint32_t name_out);
-int32_t vmu_find_game_file_entry(uint32_t drive, uint32_t parsed);
+int32_t vmu_find_game_file_entry(uint32_t drive, ParsedEntry& parsed);
 }  // namespace vs2::game::save
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C022FD2, game::save::vmu_get_file_info_unless_busy> vmu_get_file_info_by_name_unless_busy{};
@@ -652,7 +675,7 @@ inline constexpr GameFunction<0x0C033B16, game::save::vmu_count_free_blocks> vmu
 
 // vmu_game_file.cpp
 namespace vs2::game::save {
-int32_t vmu_create_game_file(uint32_t drive, uint32_t name, uint32_t date_source, uint32_t handle_out);
+int32_t vmu_create_game_file(uint32_t drive, uint32_t name, uint32_t date_source, uint32_t& handle_out);
 int32_t vmu_write_file_blocks(uint32_t handle_address, uint32_t source, int32_t count);
 int32_t vmu_write_next_game_block(uint32_t handle_address, uint32_t source);
 int32_t vmu_read_file_blocks(uint32_t handle_address, uint32_t destination, int32_t count);
@@ -763,7 +786,7 @@ inline constexpr GameFunction<0x0C11DDEC, game::save::vmu_screen_transition_step
 
 // vmu_slot_check.cpp
 namespace vs2::game::save {
-int32_t vmu_slot_open_entry(uint32_t slot, uint32_t name, uint32_t handle);
+int32_t vmu_slot_open_entry(uint32_t slot, uint32_t name, uint32_t& handle);
 int32_t vmu_slot_next_entry(uint32_t slot, uint32_t argument);
 int32_t vmu_slot_check_ready(uint32_t slot);
 }  // namespace vs2::game::save

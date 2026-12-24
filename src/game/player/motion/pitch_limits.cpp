@@ -49,8 +49,6 @@ constexpr uint32_t kWorldCacheState = 14756;  // word: -2 when the cached point 
 // was moved.
 int32_t limit_target_point(uint32_t record, float& xAddress, float& zAddress, uint32_t kindArgument,
                            ContextPointer context) {
-    constexpr uint32_t kSavedBytes = 80;  // six registers, fr12..fr15, pr and 36 bytes of locals
-    constexpr uint32_t kLocalX = 0, kLocalZ = 4, kLocalHeight = 32, kLocalHeightOther = 28;
     constexpr int8_t kKindNoLine = 1, kKindWide = 2, kKindNarrow = 0;
     constexpr int8_t kModeLimited = 2;
     constexpr int32_t kCacheInvalid = -2, kNoHolder = -2;
@@ -62,7 +60,6 @@ int32_t limit_target_point(uint32_t record, float& xAddress, float& zAddress, ui
     constexpr float kSegmentHalfLength = 52.5f;  // the side-line segment runs from x = 52.5 to -52.5
     constexpr uint8_t kResultLine = 2, kResultEndLine = 4, kResultSideLine = 8;
 
-    const GuestFrame frame(kSavedBytes);
     const MatchContext ctx(context);
     const int8_t kind = static_cast<int8_t>(kindArgument);
     const uint32_t own = ctx.team(load<int8_t>(record + kOwnTeam));
@@ -78,21 +75,21 @@ int32_t limit_target_point(uint32_t record, float& xAddress, float& zAddress, ui
     float limitX = is_active_player() ? 52.5f : 52.1f;
     float limitZ = load<uint8_t>(record + kMoveState) == kMoveStateCloserSideLine ? 33.0f : 33.6f;
 
-    const auto take_point = [&] {
-        xAddress = float_from_bits(load<uint32_t>(frame[kLocalX]));
-        zAddress = float_from_bits(load<uint32_t>(frame[kLocalZ]));
+    const auto take_cached_point = [&] {
+        uint32_t x = 0, height = 0, z = 0;
+        call::obj_get_cached_pos_3978(ctx.world(), x, height, z);
+        xAddress = float_from_bits(x);
+        zAddress = float_from_bits(z);
     };
     if (load<int32_t>(ctx.world() + kWorldCacheState) != kCacheInvalid) {
         if (load<uint32_t>(ctx.state()) == kMatchStateNoLimits) {
             if (!is_active_player()) return 0;
             if (!(kCentreWindow > std::fabs(load<float>(body + kBodyZ)))) return 0;
-            call::obj_get_cached_pos_3978(ctx.world(), guest_ref<uint32_t>(frame[kLocalX]), guest_ref<uint32_t>(frame[kLocalHeight]), guest_ref<uint32_t>(frame[kLocalZ]));
-            take_point();
+            take_cached_point();
             return 0;
         }
         if (load<int32_t>(ctx.world() + kWorldCacheState) != kCacheInvalid && is_active_player()) {
-            call::obj_get_cached_pos_3978(ctx.world(), guest_ref<uint32_t>(frame[kLocalX]), guest_ref<uint32_t>(frame[kLocalHeightOther]), guest_ref<uint32_t>(frame[kLocalZ]));
-            take_point();
+            take_cached_point();
             return 0;
         }
     }
@@ -125,9 +122,10 @@ int32_t limit_target_point(uint32_t record, float& xAddress, float& zAddress, ui
     // meet the target becomes the intersection, otherwise `fallback` runs.
     const auto clip = [&](float x1, float z1, float x2, float z2, auto fallback) {
         const float x = xAddress, z = zAddress;
-        if (call::math_segment_intersection(guest_ref<float>(frame[kLocalX]), guest_ref<float>(frame[kLocalZ]), x1, z1, x2, z2, fromX, fromZ, x,
-                               z) == 1) {
-            take_point();
+        float meetX = 0.0f, meetZ = 0.0f;
+        if (call::math_segment_intersection(meetX, meetZ, x1, z1, x2, z2, fromX, fromZ, x, z) == 1) {
+            xAddress = meetX;
+            zAddress = meetZ;
         } else {
             fallback();
         }

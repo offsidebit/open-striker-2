@@ -33,8 +33,7 @@ constexpr int32_t kErrorNoNameSlot = -249;
 constexpr int32_t kErrorCompactFailed = -191;
 constexpr int32_t kErrorNoMarker = -245;
 constexpr int32_t kErrorReadFailed = -251;
-constexpr uint32_t kEntryBufferBytes = 44;
-constexpr uint32_t kEntryResultOffset = 40;        // last word of the buffer, returned to the caller
+
 
 constexpr int32_t kErrorNotAvailable = -255;
 constexpr int32_t kErrorBadMarker = -253;
@@ -49,12 +48,11 @@ constexpr uint8_t kMarkerByte = 0x55;
 
 }  // namespace
 
-// Reads the next directory entry of `slot` into a local buffer after the readiness checks of
-// vmu_slot_check_ready (repeated here on the record bytes) and returns the buffer's last word, or a negative
+// Reads the next directory entry of `slot` after the readiness checks of
+// vmu_slot_check_ready (repeated here on the record bytes) and returns its size in blocks, or a negative
 // error: -255 slot unavailable, -253 slot check failed, -245 argument check failed, -251 read failed.
 int32_t vmu_slot_next_entry(uint32_t slot, uint32_t argument) {
-    GuestFrame frame(8 + 4 + kEntryBufferBytes);  // saved register, return address, spilled argument, buffer
-    store<uint32_t>(frame[0], argument);
+    ParsedEntry parsed = {};
     const int32_t offset = static_cast<int16_t>(multiply_s16(slot, kDriveRecordBytes));
     if (load<uint8_t>(kRecordsReady + offset) == 0) return kErrorNotAvailable;
     if (static_cast<uint32_t>(call::io_port_is_ready(slot)) == 0) {
@@ -68,19 +66,18 @@ int32_t vmu_slot_next_entry(uint32_t slot, uint32_t argument) {
     if (static_cast<int32_t>(static_cast<uint32_t>(call::vmu_slot_check_ready_thunk(slot))) < 0) return kErrorBadMarker;
     if (static_cast<int32_t>(static_cast<uint32_t>(call::vmu_noop_zero())) < 0) return kErrorNoMarker;
     const int32_t read =
-        static_cast<int32_t>(static_cast<uint32_t>(call::vmu_find_entry_by_name(slot, load<uint32_t>(frame[0]), frame[4])));
+        static_cast<int32_t>(static_cast<uint32_t>(call::vmu_find_entry_by_name(slot, argument, parsed)));
     if (read < 0) return kErrorReadFailed;
-    return load<int32_t>(frame[4 + kEntryResultOffset]);
+    return static_cast<int32_t>(parsed.blocks);
 }
 
 // Opens the named file of `slot`: after the readiness checks it claims a name slot, searches the directory
 // for `name` and fills the slot from the directory entry. `*handle` receives the name slot (0 on failure).
 // Returns 0 or a negative error: -255 unavailable, -253 slot check failed, -249 argument check failed or no
 // name slot, -191 compaction failed, -251 name not found.
-int32_t vmu_slot_open_entry(uint32_t slot, uint32_t name, uint32_t handle) {
-    GuestFrame frame(20 + 48);  // four saved registers, the return address and 48 bytes of locals
-    store<uint32_t>(frame[0], handle);
-    store<uint32_t>(handle, 0);
+int32_t vmu_slot_open_entry(uint32_t slot, uint32_t name, uint32_t& handle) {
+    ParsedEntry parsed = {};
+    handle = 0;
     const int32_t offset = static_cast<int16_t>(multiply_s16(slot, kDriveRecordBytes));
     if (load<uint8_t>(kRecordsReady + offset) == 0) return kErrorNotAvailable;
     if (static_cast<uint32_t>(call::io_port_is_ready(slot)) == 0) {
@@ -97,23 +94,22 @@ int32_t vmu_slot_open_entry(uint32_t slot, uint32_t name, uint32_t handle) {
     const uint32_t claimed = call::vmu_claim_name_slot();
     if (claimed == 0) return kErrorNoNameSlot;
 
-    const int32_t found = static_cast<int32_t>(static_cast<uint32_t>(call::vmu_find_entry_by_name(slot, name, frame[4])));
+    const int32_t found = static_cast<int32_t>(static_cast<uint32_t>(call::vmu_find_entry_by_name(slot, name, parsed)));
     store<int32_t>(kLastFindResult, found);
     if (found < 0) {
         call::vmu_clear_slot_table(claimed);
         return kErrorReadFailed;
     }
-    // Directory entry fields (offsets within the 44-byte buffer at frame[4]).
     const NameSlot record(claimed);
     record.set_word_4(0);
-    record.set_word_52(load<uint32_t>(frame[44]));
-    const uint32_t size = load<uint32_t>(frame[16]);
+    record.set_word_52(parsed.blocks);
+    const uint32_t size = parsed.firstBlock;
     record.set_size(size);
     record.set_size_copy(size);
     record.set_slot(slot);
-    record.set_half_2(load<uint16_t>(frame[12]));
-    record.set_byte_1(load<uint8_t>(frame[14]));
-    store<uint32_t>(load<uint32_t>(frame[0]), claimed);
+    record.set_half_2(parsed.headerOffset);
+    record.set_byte_1(parsed.copyProtect);
+    handle = claimed;
     return 0;
 }
 

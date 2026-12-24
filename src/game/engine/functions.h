@@ -819,14 +819,12 @@ inline constexpr GameFunction<0x0C035CF8, game::engine::string_length> str_lengt
 // stub_calls.cpp
 namespace vs2::game::engine {
 uint32_t gd_call_5(uint32_t a, uint32_t b);
-uint32_t call_wide_core_mode_1(uint32_t a, uint32_t b, uint32_t c);
 void empty_return();
 uint32_t bios_vector_e0_call();
 int32_t vmu_begin_operation_7_thunk(uint32_t slot, uint32_t name);
 }  // namespace vs2::game::engine
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C02FD54, game::engine::gd_call_5> engine_bios_vector_jump_5{};
-inline constexpr GameFunction<0x0C03CE80, game::engine::call_wide_core_mode_1> engine_clear_block_helper{};
 inline constexpr GameFunction<0x0C03ED28, game::engine::empty_return> engine_empty_return{};
 inline constexpr GameFunction<0x0C049570, game::engine::bios_vector_e0_call> engine_jump_via_8c0000e0{};
 inline constexpr GameFunction<0x0C1222BC, game::engine::vmu_begin_operation_7_thunk> engine_gd_sys_call_thunk_22eb2{};

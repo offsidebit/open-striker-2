@@ -21,30 +21,32 @@ int32_t clear_listed_flags(ContextPointer context) {
     return 0;
 }
 
-// rank_words_descending @0C084988: ranks `count` signed words in descending order, writing each rank to the parallel array
-// `ranks` (0 for the largest value, equal values share a rank, ranks increase by one per distinct value). The
-// search walks down from the maximum one unit at a time, so it relies on the values being integers.
-void rank_words_descending(uint32_t values, uint32_t ranks, uint32_t count) {
-    const int32_t n = static_cast<int8_t>(count);  // only the low byte is used, as a signed count
-    int32_t level = load<int32_t>(values);
-    int32_t ranked = 0;
-    int32_t rank = 0;
-    for (int32_t i = 0; i < n; ++i) {
-        const int32_t word = load<int32_t>(values + 4 * static_cast<uint32_t>(i));
-        if (!(level >= word)) level = load<int32_t>(values + 4 * static_cast<uint32_t>(i));
-    }
-    while (!(ranked >= n)) {
-        bool found = false;
-        for (int32_t j = 0; j < n; ++j) {
-            if (load<int32_t>(values + 4 * static_cast<uint32_t>(j)) == level) {
-                ++ranked;
-                store<int32_t>(ranks + 4 * static_cast<uint32_t>(j), static_cast<uint32_t>(rank));
-                found = true;
-            }
+// Ranks `count` values in descending order: ranks[i] is 0 for the largest value, equal values share a rank and ranks
+// increase by one per distinct value. The search walks down from the maximum one unit at a time.
+void rank_descending(const int32_t* values, int32_t* ranks, int32_t count) {
+    if (count <= 0) return;
+    int32_t level = values[0];
+    for (int32_t i = 1; i < count; ++i) level = values[i] > level ? values[i] : level;
+    for (int32_t ranked = 0, rank = 0; ranked < count; level = static_cast<int32_t>(static_cast<uint32_t>(level) - 1u)) {
+        const int32_t before = ranked;
+        for (int32_t i = 0; i < count; ++i) {
+            if (values[i] != level) continue;
+            ranks[i] = rank;
+            ++ranked;
         }
-        level = static_cast<int32_t>(static_cast<uint32_t>(level) - 1u);
-        if (found) ++rank;
+        if (ranked != before) ++rank;
     }
+}
+
+// rank_words_descending @0C084988: the same over two arrays in game memory. Only the low byte of `count` is used, as
+// a signed count.
+void rank_words_descending(uint32_t values, uint32_t ranks, uint32_t count) {
+    constexpr int32_t kMostValues = 127;
+    const int32_t n = static_cast<int8_t>(count);
+    int32_t valueWords[kMostValues], rankWords[kMostValues];
+    for (int32_t i = 0; i < n; ++i) valueWords[i] = load<int32_t>(values + 4 * static_cast<uint32_t>(i));
+    rank_descending(valueWords, rankWords, n);
+    for (int32_t i = 0; i < n; ++i) store<int32_t>(ranks + 4 * static_cast<uint32_t>(i), rankWords[i]);
 }
 
 // Empties player event list B (its byte count).

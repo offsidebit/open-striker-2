@@ -29,8 +29,7 @@ DriveRecord drive_record(uint32_t drive) {
 // a handle for writing it in *handle_out. `date_source` is passed to the time-stamp reader.
 // Returns 0 or a negative error.
 int32_t vmu_create_file(uint32_t drive, uint32_t name, uint32_t date_source, uint32_t& handle_out) {
-    GuestFrame frame(76);  // five saved registers, pr and 13 locals
-    const uint32_t parsed = frame[8];
+    ParsedEntry parsed = {};
     handle_out = 0;
     if (drive_record(drive).enabled() == 0) return kErrorNoDrive;
     if (call::io_port_is_ready(drive) == 0) {
@@ -80,13 +79,11 @@ int32_t vmu_write_file_verified(uint32_t drive, uint32_t name, uint32_t data, ui
     constexpr uint32_t kReadBufferShift = 11;          // 2 KB per drive
     constexpr int32_t kErrorMismatch = -240;
 
-    GuestFrame frame(44);   // seven saved registers, pr, the handle word and copies of `name` and `data`
-    const uint32_t handleWord = frame[0];
-    const auto handle = [handleWord] { return load<uint32_t>(handleWord); };
+    uint32_t handle = 0;
 
-    int32_t status = call::vmu_create_file(drive, name, dateSource, guest_ref<uint32_t>(handleWord));
+    int32_t status = call::vmu_create_file(drive, name, dateSource, handle);
     if (status < 0) return status;
-    FileHandle(handle()).set_copy_protect(static_cast<uint8_t>(handleByte));
+    FileHandle(handle).set_copy_protect(static_cast<uint8_t>(handleByte));
     const DriveRecord record = drive_record(drive);
     record.set_steps_done(1);
     const int32_t kindOffset = static_cast<int16_t>(record.kind() * kKindEntryBytes);
@@ -94,20 +91,20 @@ int32_t vmu_write_file_verified(uint32_t drive, uint32_t name, uint32_t data, ui
     record.set_steps_total(kindBase + 2 * blocks);
 
     const auto finish = [&](int32_t result) {
-        call::vmu_write_dir_entry(handle(), 0u);
+        call::vmu_write_dir_entry(handle, 0u);
         return result;
     };
     for (uint32_t block = 0; block < blocks; ++block) {
-        status = call::vmu_write_next_chain_block(handle(), data + kBlockBytes * block);
+        status = call::vmu_write_next_chain_block(handle, data + kBlockBytes * block);
         if (status < 0) return finish(status);
     }
-    call::vmu_write_dir_entry(handle(), 0u);
+    call::vmu_write_dir_entry(handle, 0u);
 
-    status = call::vmu_slot_open_entry(drive, name, handleWord);
+    status = call::vmu_slot_open_entry(drive, name, handle);
     if (status < 0) return status;
     const uint32_t buffer = kReadBuffers + (drive << kReadBufferShift);
     for (uint32_t block = 0; block < blocks; ++block) {
-        status = call::vmu_read_next_chain_block(handle(), buffer);
+        status = call::vmu_read_next_chain_block(handle, buffer);
         if (status < 0) return finish(status);
         if (static_cast<uint32_t>(call::vmsfs_memcmp(buffer,
                                                      data + kBlockBytes * block)) != 0) return finish(kErrorMismatch);

@@ -1,11 +1,10 @@
 // The Maple driver's error report: a printf-style message (a format and its values) formatted into a
 // buffer and handed to a hook, both only while reporting is enabled in the driver's context.
 #include <cstdint>
-#include <iterator>
 
 #include "abi.h"
-#include "engine/functions.h"
 #include "guest.h"
+#include "libc/format_text.h"
 #include "records.h"
 
 namespace vs2::game::input {
@@ -22,9 +21,7 @@ constexpr uint32_t kReportHook = 0x0C18AB38;      // word: hook(buffer), 0 when 
 void maple_report(PrintfWords message) {
     const uint32_t enabled = load<uint32_t>(MapleContext::current().address() + kReportEnabled);
     if (enabled == 0) return;
-    const GuestFrame values(sizeof message.values);   // the formatter takes the values' address
-    for (uint32_t i = 0; i < std::size(message.values); ++i) store<uint32_t>(values[4 * i], message.values[i]);
-    call::engine_clear_block_helper(kReportBuffer, message.format, values[0]);
+    libc::store_text(kReportBuffer, libc::format_text(message));
     const uint32_t hook = load<uint32_t>(kReportHook);
     if (hook == 0) return;
     const LentRegister held(14, hook);   // the original calls the hook through r14

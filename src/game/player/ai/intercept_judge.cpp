@@ -48,13 +48,6 @@ constexpr uint32_t kObjectKind = 17;         // u8
 constexpr uint32_t kObjectSpeed = 28;        // float
 constexpr uint32_t kFastObjectId = 397;
 
-// The candidate record.
-constexpr uint32_t kCandidateSteps = 0;      // word
-constexpr uint32_t kCandidateFarther = 4;    // u8: 1 when the player is farther from the reference than the point
-constexpr uint32_t kCandidateVelocity = 8;   // x, z: the needed speed along the heading
-constexpr uint32_t kCandidateSpeed = 16;     // float
-constexpr uint32_t kCandidateHeading = 20;   // word: u16 binary angle
-
 constexpr float kTinySquare = 0x1.ad7f28p-24f;  // game value 9.99999941e-08 (0x33D6BF94)
 
 // The situation factor applied to the object's speed: 0 makes every point unreachable.
@@ -84,9 +77,9 @@ float speed_factor(uint32_t player, uint32_t object, uint32_t ctx) {
 
 }  // namespace
 
-// ai_intercept_point_judge(player, pair, point, candidate, time, rate): 1 when the track point (x +0, z +4) is
+// ai_intercept_point_judge(player, pair, point, candidate, time, rate): 1 when the track point is
 // reachable. `pair` 0 measures from the context's reference point, otherwise from the pair row's midpoint.
-int32_t intercept_point_judge(uint32_t player, uint32_t pair, uint32_t point, uint32_t candidate, float time,
+int32_t intercept_point_judge(uint32_t player, uint32_t pair, PointXZ& point, InterceptCandidate& candidate, float time,
                               float rate, ContextPointer context) {
     const uint32_t ctx = context.address;
     float refZ = 0.0f, refX = 0.0f;
@@ -102,15 +95,15 @@ int32_t intercept_point_judge(uint32_t player, uint32_t pair, uint32_t point, ui
     }
 
     {
-        const float dz = load<float>(point + 4) - refZ;
-        const float dx = load<float>(point) - refX;
+        const float dz = point.z - refZ;
+        const float dx = point.x - refX;
         headingKept = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
     }
     using gfx::vector_unit::planar_length_squared;
     const float toReference = planar_length_squared(load<float>(player + kPlayerX) - refX,
                                                     load<float>(player + kPlayerZ) - refZ);
-    const float toPoint = planar_length_squared(load<float>(player + kPlayerX) - load<float>(point),
-                                                load<float>(player + kPlayerZ) - load<float>(point + 4));
+    const float toPoint = planar_length_squared(load<float>(player + kPlayerX) - point.x,
+                                                load<float>(player + kPlayerZ) - point.z);
     const float steps = static_cast<float>(
         call::ratio_round_up(time - load<float>(player + kPlayerWindow), rate));
 
@@ -119,8 +112,8 @@ int32_t intercept_point_judge(uint32_t player, uint32_t pair, uint32_t point, ui
     float speed;
     if (steps > 0.0f) {
         const auto distance_square = [&] {
-            const float dx = refX - load<float>(point);
-            const float dz = refZ - load<float>(point + 4);
+            const float dx = refX - point.x;
+            const float dz = refZ - point.z;
             const float dzSquare = dz * dz;
             return dx * dx + dzSquare;
         };
@@ -130,18 +123,15 @@ int32_t intercept_point_judge(uint32_t player, uint32_t pair, uint32_t point, ui
         speed = 0.0f;
     }
 
-    store<uint8_t>(candidate + kCandidateFarther, toReference > toPoint ? 1 : 0);
+    candidate.usable = toReference > toPoint ? 1 : 0;
     const uint32_t heading = static_cast<uint16_t>(headingKept);
     const math::SineCosine direction = math::fsca_sin_cos(heading);
     const uint32_t wholeSteps = op_ftrc(steps);
     g_cpu.fpul = wholeSteps;
-    store<float>(candidate + kCandidateVelocity, direction.sin);
-    store<float>(candidate + kCandidateVelocity + 4, direction.cos);
-    store<float>(candidate + kCandidateVelocity, load<float>(candidate + kCandidateVelocity) * speed);
-    store<float>(candidate + kCandidateVelocity + 4, load<float>(candidate + kCandidateVelocity + 4) * speed);
-    store<float>(candidate + kCandidateSpeed, speed);
-    store<uint32_t>(candidate + kCandidateHeading, heading);
-    store<uint32_t>(candidate + kCandidateSteps, wholeSteps);
+    candidate.velocity = {direction.sin * speed, direction.cos * speed};
+    candidate.speed = speed;
+    candidate.heading = heading;
+    candidate.steps = wholeSteps;
 
     const uint32_t objectSlot = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(player + kPlayerObjectId)));
     const uint32_t object = load<uint32_t>(load<uint32_t>(ctx + kContextObjects) + 4 * objectSlot);

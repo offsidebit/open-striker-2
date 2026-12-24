@@ -125,7 +125,7 @@ bool recode_margin_win(uint32_t margin) {
 // both sides then score the same (0 when a draw of 5 * random is below 1e-7, else sqrt(5 * random)), and the draw is
 // settled for one side when setting A is 4, or - when it is non-zero - half the time. Otherwise each side's squared
 // strength times a random value decides the winner, and decided_score the goals.
-void simulate_match(uint32_t first, uint32_t second, uint32_t firstResult, uint32_t secondResult) {
+void simulate_match(uint32_t first, uint32_t second, MatchResult& firstResult, MatchResult& secondResult) {
     const float firstStrength = team_strength(static_cast<int8_t>(first));
     const float secondStrength = team_strength(static_cast<int8_t>(second));
     store<uint8_t>(load<uint32_t>(kCompetitionRecord) + kCompetitionRules, 1);
@@ -150,19 +150,19 @@ void simulate_match(uint32_t first, uint32_t second, uint32_t firstResult, uint3
                 settle = kHalf > random_float();
             }
             if (!settle) {
-                store<uint8_t>(secondResult + kOutcome, kOutcomeDraw);
-                store<uint8_t>(firstResult + kOutcome, kOutcomeDraw);
+                secondResult.outcome = kOutcomeDraw;
+                firstResult.outcome = kOutcomeDraw;
             } else if (kHalf > random_float()) {
-                store<uint8_t>(firstResult + kOutcome, kOutcomeLevelWin);
-                store<uint8_t>(secondResult + kOutcome, kOutcomeLevelLoss);
+                firstResult.outcome = kOutcomeLevelWin;
+                secondResult.outcome = kOutcomeLevelLoss;
             } else {
-                store<uint8_t>(secondResult + kOutcome, kOutcomeLevelWin);
-                store<uint8_t>(firstResult + kOutcome, kOutcomeLevelLoss);
+                secondResult.outcome = kOutcomeLevelWin;
+                firstResult.outcome = kOutcomeLevelLoss;
             }
-            store<uint8_t>(secondResult + kGoalsAgainst, goals);
-            store<uint8_t>(secondResult + kGoalsFor, goals);
-            store<uint8_t>(firstResult + kGoalsAgainst, goals);
-            store<uint8_t>(firstResult + kGoalsFor, goals);
+            secondResult.goalsAgainst = goals;
+            secondResult.goalsFor = goals;
+            firstResult.goalsAgainst = goals;
+            firstResult.goalsFor = goals;
             return;
         }
     }
@@ -173,28 +173,28 @@ void simulate_match(uint32_t first, uint32_t second, uint32_t firstResult, uint3
     const float secondChance = secondSquare * random_float();
 
     if (firstChance > secondChance) {
-        store<uint8_t>(firstResult + kOutcome, kOutcomeWin);
-        store<uint8_t>(secondResult + kOutcome, kOutcomeLoss);
+        firstResult.outcome = kOutcomeWin;
+        secondResult.outcome = kOutcomeLoss;
         const DecidedScore score = decided_score(firstStrength - secondStrength);
-        store<uint8_t>(firstResult + kGoalsFor, static_cast<uint8_t>(score.winner));
-        store<uint8_t>(firstResult + kGoalsAgainst, static_cast<uint8_t>(score.loser));
-        store<uint8_t>(secondResult + kGoalsFor, static_cast<uint8_t>(score.loser));
-        store<uint8_t>(secondResult + kGoalsAgainst, static_cast<uint8_t>(score.winner));
+        firstResult.goalsFor = static_cast<uint8_t>(score.winner);
+        firstResult.goalsAgainst = static_cast<uint8_t>(score.loser);
+        secondResult.goalsFor = static_cast<uint8_t>(score.loser);
+        secondResult.goalsAgainst = static_cast<uint8_t>(score.winner);
         if (recode_margin_win(score.margin)) {
-            store<uint8_t>(firstResult + kOutcome, kOutcomeMarginWin);
-            store<uint8_t>(secondResult + kOutcome, kOutcomeMarginLoss);
+            firstResult.outcome = kOutcomeMarginWin;
+            secondResult.outcome = kOutcomeMarginLoss;
         }
     } else {
-        store<uint8_t>(firstResult + kOutcome, kOutcomeLoss);
-        store<uint8_t>(secondResult + kOutcome, kOutcomeWin);
+        firstResult.outcome = kOutcomeLoss;
+        secondResult.outcome = kOutcomeWin;
         const DecidedScore score = decided_score(secondStrength - firstStrength);
-        store<uint8_t>(firstResult + kGoalsFor, static_cast<uint8_t>(score.loser));
-        store<uint8_t>(firstResult + kGoalsAgainst, static_cast<uint8_t>(score.winner));
-        store<uint8_t>(secondResult + kGoalsFor, static_cast<uint8_t>(score.winner));
-        store<uint8_t>(secondResult + kGoalsAgainst, static_cast<uint8_t>(score.loser));
+        firstResult.goalsFor = static_cast<uint8_t>(score.loser);
+        firstResult.goalsAgainst = static_cast<uint8_t>(score.winner);
+        secondResult.goalsFor = static_cast<uint8_t>(score.winner);
+        secondResult.goalsAgainst = static_cast<uint8_t>(score.loser);
         if (recode_margin_win(score.margin)) {
-            store<uint8_t>(secondResult + kOutcome, kOutcomeMarginWin);
-            store<uint8_t>(firstResult + kOutcome, kOutcomeMarginLoss);
+            secondResult.outcome = kOutcomeMarginWin;
+            firstResult.outcome = kOutcomeMarginLoss;
         }
     }
 }
@@ -231,9 +231,6 @@ void draw_groups(uint32_t record, uint32_t source, ContextPointer context) {
 // only the first team's result is kept - and the position moves to the next group, wrapping to the next round after
 // the eighth. It stops at the first group with an unmarked cell or after the last round.
 void simulate_marked_groups(uint32_t record) {
-    // Six saved registers, pr and three local words; the second team's result goes to the third one.
-    const GuestFrame frame(40);
-    constexpr uint32_t kScratchResult = 8;
     bool allMarked = true;
     while (allMarked && load<int8_t>(record + kRound) < kRoundCount) {
         for (int32_t member = 0; member < kGroupSize; ++member) {
@@ -257,8 +254,9 @@ void simulate_marked_groups(uint32_t record) {
                 load<int8_t>(record + kCells + static_cast<uint32_t>(kCellSize * secondCell) + kCellTeam);
             const int32_t firstTeam =
                 load<int8_t>(record + kCells + static_cast<uint32_t>(kCellSize * firstCell) + kCellTeam);
-            call::group_simulate_match(static_cast<uint32_t>(firstTeam), static_cast<uint32_t>(secondTeam), result,
-                            frame[kScratchResult]);
+            MatchResult secondResult = {};   // not kept
+            call::group_simulate_match(static_cast<uint32_t>(firstTeam), static_cast<uint32_t>(secondTeam),
+                                       guest_ref<MatchResult>(result), secondResult);
         }
 
         store<int8_t>(record + kNextGroup, static_cast<int8_t>(load<int8_t>(record + kNextGroup) + 1));

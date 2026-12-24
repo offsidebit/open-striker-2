@@ -116,7 +116,11 @@ inline constexpr GameFunction<0x0C08AF46, game::competition::store_pairing_resul
 
 // group_stage.cpp
 namespace vs2::game::competition {
-void simulate_match(uint32_t first, uint32_t second, uint32_t firstResult, uint32_t secondResult);
+// A match result as one side sees it (outcomes in group_stage.cpp).
+struct MatchResult {
+    uint8_t goalsFor, goalsAgainst, outcome;
+};
+void simulate_match(uint32_t first, uint32_t second, MatchResult& firstResult, MatchResult& secondResult);
 void draw_groups(uint32_t record, uint32_t source, ContextPointer context);
 void simulate_marked_groups(uint32_t record);
 void prepare_group_match(uint32_t record, ContextPointer context);

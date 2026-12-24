@@ -5,6 +5,8 @@
 // (match_ring_mark_drops). A point table (20-byte rows, chosen by ai_choose_target_point and ball_approach_choice)
 // names the candidates: a threshold index, then two lists of record indexes - the first in the group of the
 // player's state (+624), the second in the group of the player's byte +17.
+#include <algorithm>
+
 #include "abi.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
@@ -41,7 +43,6 @@ constexpr float kNoDistance = 1000000.0f;         // an empty slot of the distan
 constexpr uint32_t kDistanceSlots = 4;
 constexpr int32_t kNoDrop = 8;                    // the result when no drop point qualifies
 // Six saved registers, four saved floats, pr, MACL and 64 bytes of locals; the distance list is at +48.
-constexpr uint32_t kFrameBytes = 112, kLocalDistances = 48;
 
 }  // namespace
 
@@ -56,10 +57,9 @@ constexpr uint32_t kFrameBytes = 112, kLocalDistances = 48;
 // The original writes the distance list with one word per first-list entry and the second-list slot after them,
 // in its four-slot local array; the game's point tables (0C163760..0C163838) list at most three first-list
 // entries, so it stays inside the array.
-int32_t choose_drop_point(uint32_t player, uint32_t row, uint32_t nowArg, uint32_t outSequence, float x, float z,
-                          uint32_t outX, uint32_t outZ, ContextPointer context) {
+int32_t choose_drop_point(uint32_t player, uint32_t row, uint32_t nowArg, uint32_t& outSequence, float x, float z,
+                          float& outX, float& outZ, ContextPointer context) {
     const SavedMacl savedMacl;    // the group products are muls.w / mulu.w; MACL is saved and restored
-    GuestFrame frame(kFrameBytes);
     const uint32_t now = nowArg & 0xFFFF;
 
     const uint32_t state = load<uint32_t>(player + kPlayerState);
@@ -70,8 +70,8 @@ int32_t choose_drop_point(uint32_t player, uint32_t row, uint32_t nowArg, uint32
     const float playerZ = load<float>(player + kPlayerZ);
     const float heightScale = (load<uint32_t>(state + kStateFlags) & kFlagsNoHeightScale) == 0 ? 2.0f : 1.0f;
 
-    const uint32_t distances = frame[kLocalDistances];
-    for (uint32_t slot = kDistanceSlots; slot-- > 0;) store<float>(distances + 4 * slot, kNoDistance);
+    float distances[kDistanceSlots];
+    std::fill_n(distances, kDistanceSlots, kNoDistance);
 
     auto squared_distance = [&](float dropX, float dropY, float dropZ) {
         const gfx::vector_unit::Vec4 d{playerX - dropX, eyeHeight - dropY * heightScale, playerZ - dropZ, 0.0f};
@@ -89,7 +89,7 @@ int32_t choose_drop_point(uint32_t player, uint32_t row, uint32_t nowArg, uint32
         if (load<int32_t>(drop + kDropSequence) > static_cast<int32_t>(now)) {
             const float dz = load<float>(drop + kDropZ);
             const float dy = load<float>(drop + kDropY);
-            store<float>(distances + 4 * slots, squared_distance(load<float>(drop + kDropX), dy, dz));
+            distances[slots] = squared_distance(load<float>(drop + kDropX), dy, dz);
         }
     }
 
@@ -108,7 +108,7 @@ int32_t choose_drop_point(uint32_t player, uint32_t row, uint32_t nowArg, uint32
             secondZ = load<float>(drop + kDropZ);
             secondSequence = load<uint32_t>(drop + kDropSequence);
             secondIndex = load<int8_t>(row + kRowSecondIndexes + i);
-            store<float>(distances + 4 * slots, squared_distance(secondX, dy, secondZ));
+            distances[slots] = squared_distance(secondX, dy, secondZ);
             break;
         }
     }
@@ -116,32 +116,32 @@ int32_t choose_drop_point(uint32_t player, uint32_t row, uint32_t nowArg, uint32
     int32_t best = 0;
     if (load<int32_t>(row + kRowFirstCount) != 0) {
         const int32_t count = load<int32_t>(row + kRowFirstCount) + (secondFound ? 1 : 0);
-        best = call::math_argmin_float(distances, count);
+        best = math::argmin(distances, count);
     }
 
     if (secondFound && best == slots) {
-        store<float>(outX, secondX);
-        store<float>(outZ, secondZ);
-        store<uint32_t>(outSequence, secondSequence);
+        outX = secondX;
+        outZ = secondZ;
+        outSequence = secondSequence;
         return secondIndex;
     }
-    if (load<float>(distances + 4 * best) == kNoDistance) {
+    if (distances[best] == kNoDistance) {
         const uint32_t current = load<uint32_t>(player + kPlayerState);
         if (kNearReach > load<float>(current + kStateReach)) {
-            store<float>(outX, x);
-            store<float>(outZ, z);
-            store<uint32_t>(outSequence, now);
+            outX = x;
+            outZ = z;
+            outSequence = now;
         } else {
-            store<float>(outX, load<float>(current + kStateHomeX));
-            store<float>(outZ, load<float>(current + kStateHomeZ));
-            store<uint32_t>(outSequence, load<uint16_t>(current + kStateHomeSequence));
+            outX = load<float>(current + kStateHomeX);
+            outZ = load<float>(current + kStateHomeZ);
+            outSequence = load<uint16_t>(current + kStateHomeSequence);
         }
         return kNoDrop;
     }
     const uint32_t drop = drop_record(load<uint8_t>(state + kStateGroup), row + kRowFirstIndexes, best);
-    store<float>(outX, load<float>(drop + kDropX));
-    store<float>(outZ, load<float>(drop + kDropZ));
-    store<uint32_t>(outSequence, load<uint32_t>(drop + kDropSequence));
+    outX = load<float>(drop + kDropX);
+    outZ = load<float>(drop + kDropZ);
+    outSequence = load<uint32_t>(drop + kDropSequence);
     return load<int8_t>(row + kRowFirstIndexes + best);
 }
 

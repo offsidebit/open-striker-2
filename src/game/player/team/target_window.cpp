@@ -42,11 +42,8 @@ float clamp_as_game(float low, float high, Read read) {
 // moved by half the cosine of the direction from the reference point to it. In match states 8 and 9 a team whose
 // mode for its line is not 3 is not free: each end is then cut where the segment from (fromX, fromZ) to it crosses
 // the team's held line (x = +876, z from 34 to -34), when it does. Returns 1 when free, else 0.
-int32_t team_target_window(uint32_t /*unused*/, uint32_t teamIndex, uint32_t outX0, uint32_t outZ0, float fromX,
-                           float fromZ, uint32_t outX1, uint32_t outZ1, ContextPointer context) {
-    constexpr uint32_t kSavedBytes = 108;  // six registers, fr12..fr15, pr and 64 bytes of locals
-    constexpr uint32_t kLocalWindowZ = 32, kLocalWindowX = 40;    // two floats each
-    constexpr uint32_t kLocalClippedZ = 48, kLocalClippedX = 56;  // two floats each
+int32_t team_target_window(uint32_t /*unused*/, uint32_t teamIndex, float& outX0, float& outZ0, float fromX,
+                           float fromZ, float& outX1, float& outZ1, ContextPointer context) {
     constexpr float kHalfWindow = 0x1.a47ae0p+1f;  // 3.285 (0x40523D70)
     constexpr float kGoalLineScale = 51.875f;
     constexpr float kLineModeLimit = 41.5f;
@@ -55,7 +52,6 @@ int32_t team_target_window(uint32_t /*unused*/, uint32_t teamIndex, uint32_t out
     constexpr float kLineHalfWidth = 34.0f;
     constexpr int32_t kEnds = 2;
 
-    const GuestFrame frame(kSavedBytes);
     const MatchContext ctx(context);
     const uint32_t team = ctx.team(static_cast<int32_t>(teamIndex & 0xFF));
     const float lineX = load<float>(team + kLineXHeld);
@@ -71,38 +67,29 @@ int32_t team_target_window(uint32_t /*unused*/, uint32_t teamIndex, uint32_t out
     const int8_t side = load<int8_t>(team + (fromZ > 0.0f ? kSideFlagPositive : kSideFlagNegative));
     const float halfWidth =
         load<float>(team + kLaneWidths + 4 * static_cast<uint32_t>(static_cast<int32_t>(side))) * kHalfWindow;
-    store<float>(frame[kLocalWindowZ], halfWidth);
-    store<float>(frame[kLocalWindowZ + 4], -halfWidth);
+    float windowZ[kEnds] = {halfWidth, -halfWidth};
+    float clippedX[kEnds] = {}, clippedZ[kEnds] = {};
     const float goalX = load<float>(team + kGoalLine) * kGoalLineScale;
 
     for (int32_t end = 0; end < kEnds; ++end) {
-        const uint32_t offset = 4 * static_cast<uint32_t>(end);
-        const uint32_t windowX = frame[kLocalWindowX + offset], windowZ = frame[kLocalWindowZ + offset];
-        const uint32_t clippedX = frame[kLocalClippedX + offset], clippedZ = frame[kLocalClippedZ + offset];
-        store<float>(windowX, goalX);
-        const float dz = aimZ - load<float>(windowZ);
+        const float dz = aimZ - windowZ[end];
         const uint32_t reference = load<uint32_t>(ctx.world() + kWorldReference);
-        const float dx = load<float>(reference + 8) - load<float>(windowX);
+        const float dx = load<float>(reference + 8) - goalX;
         const uint16_t heading = static_cast<uint16_t>(call::math_atan2_fixed(dx, dz));
         const float cosine = math::fsca_sin_cos(heading).cos;
-        store<float>(windowZ, 0.5f * cosine + load<float>(windowZ));
+        windowZ[end] = 0.5f * cosine + windowZ[end];
 
-        const auto keep_end = [&] {
-            store<uint32_t>(clippedZ, load<uint32_t>(windowZ));
-            store<uint32_t>(clippedX, load<uint32_t>(windowX));
-        };
-        if (free) {
-            keep_end();
-        } else if (call::math_segment_intersection(guest_ref<float>(clippedX), guest_ref<float>(clippedZ), fromX, fromZ, load<float>(windowX),
-                                      load<float>(windowZ), lineX, kLineHalfWidth, lineX, -kLineHalfWidth) == 0) {
-            keep_end();
+        if (free || call::math_segment_intersection(clippedX[end], clippedZ[end], fromX, fromZ, goalX, windowZ[end], lineX,
+                                                    kLineHalfWidth, lineX, -kLineHalfWidth) == 0) {
+            clippedZ[end] = windowZ[end];
+            clippedX[end] = goalX;
         }
     }
 
-    store<uint32_t>(outZ0, load<uint32_t>(frame[kLocalClippedZ]));
-    store<uint32_t>(outX0, load<uint32_t>(frame[kLocalClippedX]));
-    store<uint32_t>(outZ1, load<uint32_t>(frame[kLocalClippedZ + 4]));
-    store<uint32_t>(outX1, load<uint32_t>(frame[kLocalClippedX + 4]));
+    outZ0 = clippedZ[0];
+    outX0 = clippedX[0];
+    outZ1 = clippedZ[1];
+    outX1 = clippedX[1];
     return free ? 1 : 0;
 }
 

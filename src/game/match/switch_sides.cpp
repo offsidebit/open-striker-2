@@ -67,27 +67,23 @@ void exchange_bytes(uint32_t a, uint32_t b) {
 }  // namespace
 
 // match_switch_sides @0C0BD6D4: when the match phase says so, switches the sides of the two teams: the two side records
-// of the side block trade places through a stack copy while team_swap_sides runs in between, two word pairs and two
+// of the side block trade places through a copy while team_swap_sides runs in between, two word pairs and two
 // toggle bytes of the block are changed, the label table is updated for both sides, the first and second half of the
 // 22 players swap their side bytes, the parts of all 22 player models are rebuilt and the word pairs, the swap pair
 // and the formations are redone. The follow-up routine runs for the leader of the other team when a flag word asks
 // for it and the other side record is full.
 void match_switch_sides(ContextPointer context) {
-    GuestFrame frame(72);  // 5 registers, pr and 48 bytes of locals: three pointers and a 36-byte side record copy
-    constexpr uint32_t kSavedRecord = 12;
     const auto sides = [&]() { return load<uint32_t>(context.address + kContextSides); };
 
     if (load<int16_t>(load<uint32_t>(context.address + kContextPhase) + 8) == 0) return;
 
-    copy_struct_words(frame[kSavedRecord], sides() + kFirstSide, kSideRecordSize);
+    uint32_t savedRecord[kSideRecordSize / 4];
+    for (uint32_t i = 0; i < kSideRecordSize / 4; ++i) savedRecord[i] = load<uint32_t>(sides() + kFirstSide + 4 * i);
     call::team_swap_sides();
-    store<uint32_t>(frame[8], sides());
     copy_struct_words(sides() + kFirstSide, sides() + kSecondSide, kSideRecordSize);
-    copy_struct_words(sides() + kSecondSide, frame[kSavedRecord], kSideRecordSize);
+    for (uint32_t i = 0; i < kSideRecordSize / 4; ++i) store<uint32_t>(sides() + kSecondSide + 4 * i, savedRecord[i]);
 
-    store<uint32_t>(frame[4], sides());
     exchange_words(sides() + kSidesWordsA, sides() + kSidesWordsA + 4);
-    store<uint32_t>(frame[0], sides());
     exchange_words(sides() + kSidesWordsB, sides() + kSidesWordsB + 4);
     if (load<int8_t>(sides() + kSidesToggle) != kNoToggle) {
         store<uint8_t>(sides() + kSidesToggle, static_cast<uint8_t>(load<int8_t>(sides() + kSidesToggle) ^ 1));

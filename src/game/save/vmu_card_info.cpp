@@ -91,9 +91,7 @@ void copy_name(uint32_t out, uint32_t entry, uint32_t loopHead) {
 // +38), the leading limit, the leading-run free count (mode 1), the header's word +44 + 1 and the root block's
 // byte +78. Returns 0, or the drive check's error.
 int32_t vmu_slot_read_card_info(uint32_t drive, uint32_t out) {
-    GuestFrame frame(28);   // r12..r14, pr and 12 bytes of locals
     const uint32_t offset = record_offset(drive);
-    store<uint32_t>(frame[0], offset);
     const DriveRecord record(kDriveRecords + offset);
     const int32_t status = check_drive(drive, record);
     if (status != 0) return status;
@@ -102,12 +100,13 @@ int32_t vmu_slot_read_card_info(uint32_t drive, uint32_t out) {
         loop_back_edge(0x0C033A64);
         store<uint8_t>(out + i, load<uint8_t>(record.root_block() + kTextOffset + i));
     }
+    CardDate date;
     uint32_t source = record.root_block() + kDateOffset;
     for (uint32_t i = 0; i < kDateBytes; ++i) {
         loop_back_edge(0x0C033AA0);
-        store<uint8_t>(frame[4] + i, load<uint8_t>(source++));
+        date.bcd[i] = load<uint8_t>(source++);
     }
-    call::rtc_decode_year(out + kDateOffset, frame[4]);
+    call::rtc_decode_year(out + kDateOffset, date);
     const DriveHeader header(record.header());
     constexpr uint32_t kTableLimit = 32, kBlocks = 34, kFreeCopy = 36, kFree = 38, kLeadingLimit = 40, kLeadingFree = 42,
                        kWord44 = 44, kRootByte = 46, kHeaderWord44 = 44;
@@ -126,12 +125,11 @@ int32_t vmu_slot_read_card_info(uint32_t drive, uint32_t out) {
 // vmu_slot_check_find_entry(drive, name) @0C03475A (formerly vmu_find_entry_then_read_chain): looks the directory entry
 // of `name` up (into a 44-byte local). Returns 0 when found, -251 when not, or the drive check's error.
 int32_t vmu_slot_check_find_entry(uint32_t drive, uint32_t name) {
-    GuestFrame frame(56);   // r14, pr and 48 bytes of locals: the name and the entry
-    store<uint32_t>(frame[0], name);
+    ParsedEntry parsed = {};
     const DriveRecord record(kDriveRecords + record_offset(drive));
     const int32_t status = check_drive(drive, record);
     if (status != 0) return status;
-    return call::vmu_find_entry_by_name(drive, load<uint32_t>(frame[0]), frame[4]) >= 0 ? 0 : kErrorNoEntry;
+    return call::vmu_find_entry_by_name(drive, name, parsed) >= 0 ? 0 : kErrorNoEntry;
 }
 
 // vmu_slot_first_file_name(drive, out) @0C03481C (formerly vmu_slot_addr_check_ready): restarts the file walk (the drive

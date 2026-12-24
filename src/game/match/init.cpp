@@ -27,7 +27,6 @@ void init_match(ContextPointer context) {
     constexpr int32_t kUnsetSide = -2, kFirstCountdown = -10;
 
     game::SavedMacl macl;    // pushed on entry, popped on exit
-    GuestFrame frame(36);    // r8..r13, pr, macl and the seed word
     const auto state = [&]() { return load<uint32_t>(context.address + kMatchState); };
 
     store<uint8_t>(0x0C2D82B2, 0);
@@ -45,8 +44,9 @@ void init_match(ContextPointer context) {
     call::match_init_state_block();
 
     store<int32_t>(0x0C25B758, kFirstCountdown);
-    call::hud_read_clock_word(frame[0]);
-    call::rand_seed_mul(load<uint32_t>(frame[0]));
+    uint32_t seed;
+    call::hud_read_clock_word(seed);
+    call::rand_seed_mul(seed);
     call::scene_fade_hook_noop();
     call::gfx_set_slot_position(2, 0, 0);
     call::gfx_set_slot_position(3, 0, 0);

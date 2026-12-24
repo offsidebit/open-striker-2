@@ -25,11 +25,6 @@ constexpr float kTinySquared = 0x1.ad7f28p-24f;       // below this a squared di
 constexpr float kSlack = 1.0f;                        // how far beyond the allowance a point may still be taken
 constexpr int32_t kMinimumSpan = 2;
 
-constexpr uint32_t kFrameBytes = 44 + 28;             // saved registers plus the point buffers
-constexpr uint32_t kMidX = 0, kMidZ = 4;
-constexpr uint32_t kHighX = 8, kHighZ = 12;
-constexpr uint32_t kLowX = 16, kLowZ = 20;
-
 // Squared distance from the player to a point, summed as the original's dot product.
 float distance_squared(float playerX, float playerZ, float x, float z) {
     return planar_length_squared(playerX - x, playerZ - z);
@@ -44,7 +39,6 @@ float excess_over(float squared, float allowance) {
 }  // namespace
 
 int32_t follow_track_index_for_allowance(uint32_t step, float allowance, ContextPointer context) {
-    GuestFrame frame(kFrameBytes);
     const float allowanceSquared = allowance * allowance;
     const uint32_t track = load<uint32_t>(context.address + kContextTrack);
     int32_t high = static_cast<int32_t>(load<uint32_t>(track + kTrackEnd));
@@ -52,26 +46,27 @@ int32_t follow_track_index_for_allowance(uint32_t step, float allowance, Context
     const uint32_t player = load<uint32_t>(step + kStepPlayer);
     const float playerX = load<float>(player + kPlayerX);
     const float playerZ = load<float>(player + kPlayerZ);
-    const auto point_distance = [&](int32_t index, uint32_t x, uint32_t z) {
+    const auto point_distance = [&](int32_t index) {
+        float x = 0.0f, z = 0.0f;
         const uint32_t current = load<uint32_t>(context.address + kContextTrack);
-        call::match_event_get_xz(current, static_cast<uint32_t>(index), guest_ref<float>(x), guest_ref<float>(z));
-        return distance_squared(playerX, playerZ, load<float>(x), load<float>(z));
+        call::match_event_get_xz(current, static_cast<uint32_t>(index), x, z);
+        return distance_squared(playerX, playerZ, x, z);
     };
 
     if (high - low < kMinimumSpan) {
         // A track too short to search: the end entry, when it is close enough.
-        const float squared = point_distance(high, frame[kHighX], frame[kHighZ]);
+        const float squared = point_distance(high);
         return excess_over(squared, allowance) > kSlack ? 0 : high;
     }
 
     if (((high - low) & 1) != 0) ++low;
-    const float lowSquared = point_distance(low, frame[kLowX], frame[kLowZ]);
-    const float highSquared = point_distance(high, frame[kHighX], frame[kHighZ]);
+    const float lowSquared = point_distance(low);
+    const float highSquared = point_distance(high);
     // True when the low end is farther from the player than the high end (distances fall along the track).
     const bool falling = lowSquared > highSquared;
 
     int32_t mid = (low + high) / 2;
-    float midSquared = point_distance(mid, frame[kMidX], frame[kMidZ]);
+    float midSquared = point_distance(mid);
     while (high - low > kMinimumSpan) {
         const bool moveLow = falling ? midSquared > allowanceSquared : allowanceSquared > midSquared;
         if (moveLow) {
@@ -80,7 +75,7 @@ int32_t follow_track_index_for_allowance(uint32_t step, float allowance, Context
             high = mid;
         }
         mid = (low + high) / 2;
-        midSquared = point_distance(mid, frame[kMidX], frame[kMidZ]);
+        midSquared = point_distance(mid);
     }
     return excess_over(midSquared, allowance) > kSlack ? 0 : mid;
 }

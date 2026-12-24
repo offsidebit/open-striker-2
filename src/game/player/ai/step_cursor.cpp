@@ -239,14 +239,13 @@ int32_t step_apply_entry(uint32_t step, uint32_t player) {
     constexpr uint32_t kEntryCode = 1;             // byte of a script entry
     constexpr uint32_t kEighthMask = 0xE000;
     constexpr uint32_t kHalfEighthShift = 12;  // half an eighth of a turn: 1 << 12
-    GuestFrame frame(28);  // four saved registers, return address and a copy of the current entry
     const uint32_t selector = load<uint32_t>(player + kPlayerTeam);
     call::ai_step_follow_cues(step, player);
     if (load<int8_t>(step + kStepCursor) == kFinished) return 0;
-    copy_struct_words(frame[0], current_entry(step), kEntrySize);
+    const uint8_t code = load<uint8_t>(current_entry(step) + kEntryCode);
     const int32_t heading = call::ai_script_entry_value(step);
     int32_t stage = 0;
-    switch (load<uint8_t>(frame[kEntryCode])) {
+    switch (code) {
         case 1: stage = 1; break;
         case 2: stage = 3; break;
         case 3: stage = 5; break;

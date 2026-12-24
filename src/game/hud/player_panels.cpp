@@ -65,18 +65,8 @@ uint32_t team(ContextPointer context, int32_t side) {
 class SpriteRecord : public GuestRecord {
 public:
     using GuestRecord::GuestRecord;
-    static constexpr uint32_t kFrames = 0x00;        // s16[3]
-    static constexpr uint32_t kX = 0x08;             // word
-    static constexpr uint32_t kY = 0x0C;             // word
     static constexpr uint32_t kFrameIndex = 0x10;    // word: 0..2
     static constexpr uint32_t kMode = 0x14;          // word
-    void set_position(uint32_t x, uint32_t y) const {   // util_set_xy
-        store<uint32_t>(at(kX), x);
-        store<uint32_t>(at(kY), y);
-    }
-    void set_frames(uint32_t source) const {             // util_copy_short3
-        for (uint32_t i = 0; i < 3; ++i) store<int16_t>(at(kFrames + 2 * i), load<int16_t>(source + 2 * i));
-    }
     void set_frame_index(uint32_t index) const { store<uint32_t>(at(kFrameIndex), index); }
     void set_mode(uint32_t mode) const { store<uint32_t>(at(kMode), mode); }
 };
@@ -258,13 +248,10 @@ void draw_bar_layout(ContextPointer context, uint32_t panel) {
     constexpr uint32_t kCellX = 0x0C192E80;          // word per cell
     constexpr uint32_t kCellFrames = 0x0C192EB4;     // s16[3] per cell
     constexpr uint32_t kBarY = 53;
-    constexpr uint32_t kSharedSprite = 12;           // local sprite record in the frame
 
-    // Seven saved registers and 44 bytes of locals.
-    GuestFrame frame(72);
-    const SpriteRecord shared(frame[kSharedSprite]);
     const uint32_t y = load<uint32_t>(kScreenOriginY) + kBarY;
-    call::player_set_slot_state_word(shared.address(), load<uint32_t>(panel + kPanelValue));
+    const uint32_t layer =
+        static_cast<uint32_t>(call::player_state_two_flag(load<int32_t>(panel + kPanelValue))) & 0xFF;
 
     for (int32_t side = 0; side < kSides; ++side) {
         const uint32_t sideTeam = team(context, side);
@@ -291,8 +278,6 @@ void draw_bar_layout(ContextPointer context, uint32_t panel) {
         const uint32_t sideX = kSideX + 4 * static_cast<uint32_t>(side);
         for (int32_t cell = 0; cell < kBarCells; ++cell) {
             const uint32_t index = static_cast<uint32_t>(cell);
-            shared.set_position(load<uint32_t>(kCellX + 4 * index) + load<uint32_t>(sideX), y);
-            shared.set_frames(kCellFrames + 6 * index);
             uint32_t frameIndex = 0;
             if (cell == load<int8_t>(sideTeam + kTeamCell181)) {
                 if (cell == load<int8_t>(sideTeam + kTeamCell180) || call::hud_cell_blink_on() != 0) {
@@ -301,8 +286,8 @@ void draw_bar_layout(ContextPointer context, uint32_t panel) {
             } else if (cell == load<int8_t>(sideTeam + kTeamCell180)) {
                 frameIndex = 2;
             }
-            shared.set_frame_index(frameIndex);
-            call::hud_alloc_blend_sprite(shared.address());
+            place_blend_sprite(layer, load<uint32_t>(kCellX + 4 * index) + load<uint32_t>(sideX), y,
+                               load<int16_t>(kCellFrames + 6 * index + 2 * frameIndex));
         }
     }
 }

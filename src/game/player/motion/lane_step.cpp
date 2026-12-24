@@ -20,11 +20,6 @@
 namespace vs2::game::player {
 namespace {
 
-// Saved r8..r13, fr14, fr15 and pr, plus 20 bytes of locals (the code word and two out-pairs).
-constexpr uint32_t kFrameBytes = 6 * 4 + 2 * 4 + 4 + 20;
-constexpr uint32_t kOffsetX = 4, kOffsetZ = 8;       // math_offset_point_by_angle's results
-constexpr uint32_t kLeadX = 12, kLeadZ = 16;         // match_queue_a_lead's results
-
 // The state record handed in.
 constexpr uint32_t kRecordPlayer = 0;     // word: the player record (position, side)
 constexpr uint32_t kRecordAi = 4;         // word: the player's AI record (receives the targets)
@@ -239,13 +234,14 @@ void enter_event_mode_on_reset(ContextPointer context, uint32_t record, uint32_t
 
 // The follow phase found the event point: counts a queue lead past the goal line once per side (team stat +2 and a
 // 20-frame side timer), then sends the player toward the event's side and places the record (phase 7).
-void place_at_event(ContextPointer context, const GuestFrame& frame, uint32_t record, uint32_t player, uint32_t ai) {
+void place_at_event(ContextPointer context, uint32_t record, uint32_t player, uint32_t ai) {
     const int32_t counter = drift(record);
     if (load<int8_t>(record + kRecordLeadSeen) == 0 &&
         load<int16_t>(kSideTimers + 2 * load<int8_t>(player + kPlayerSide)) == 0) {
+        float leadX = 0.0f, leadZ = 0.0f;
         const int32_t distance = call::match_queue_a_lead(load<uint32_t>(context.address + kCtxWorld), int32_t{0},
-                                                    guest_ref<float>(frame[kLeadX]), guest_ref<float>(frame[kLeadZ]));
-        if (distance > 0 && std::fabs(load<float>(frame[kLeadX])) > kHalfLength) {
+                                                    leadX, leadZ);
+        if (distance > 0 && std::fabs(leadX) > kHalfLength) {
             call::team_stat_inc_02(int32_t{load<int8_t>(player + kPlayerOtherSide)});
             store<uint8_t>(record + kRecordLeadSeen, 1);
             store<int16_t>(kSideTimers + 2 * load<int8_t>(player + kPlayerSide), kSideTimerStart);
@@ -283,16 +279,17 @@ void place_at_event(ContextPointer context, const GuestFrame& frame, uint32_t re
 
 // Once placed: waits for the pending move (until the AI record reports arrival), then the delay, then sends the
 // player 0.6 behind the event point along its heading. A changed world tag drops the record.
-void step_placed(const GuestFrame& frame, ContextPointer context, uint32_t record, uint32_t ai) {
+void step_placed(ContextPointer context, uint32_t record, uint32_t ai) {
     if (load<uint32_t>(record + kRecordSettle) != 0) {
         if (load<int8_t>(ai + kAiArrived) != 0) store<uint32_t>(record + kRecordSettle, 0);
     } else if (load<int8_t>(record + kRecordDelay) != 0) {
         store<int8_t>(record + kRecordDelay, static_cast<int8_t>(load<int8_t>(record + kRecordDelay) - 1));
     } else if (load<int8_t>(record + kRecordOffsetArmed) != 0) {
-        call::math_offset_point_by_angle(record, guest_ref<float>(frame[kOffsetX]), guest_ref<float>(frame[kOffsetZ]), load<float>(record + kRecordPointX),
+        float offsetX = 0.0f, offsetZ = 0.0f;
+        call::math_offset_point_by_angle(record, offsetX, offsetZ, load<float>(record + kRecordPointX),
                         load<float>(record + kRecordPointZ), kOffsetDistance);
         call::player_set_target_pos(ai, int32_t{kTargetMode}, load<uint32_t>(ai + kAiHeading),
-                        load<float>(frame[kOffsetX]), load<float>(frame[kOffsetZ]));
+                        offsetX, offsetZ);
         // The armed flag is never cleared here: the point is sent again every frame until the record is dropped.
         store<uint8_t>(record + kRecordPointSet, 1);
         store<uint8_t>(record + kRecordPointFlag, 0);
@@ -312,7 +309,6 @@ void step_placed(const GuestFrame& frame, ContextPointer context, uint32_t recor
 void slot12_step(uint32_t record, ContextPointer context) {
     const uint32_t player = load<uint32_t>(record + kRecordPlayer);
     const uint32_t ai = load<uint32_t>(record + kRecordAi);
-    const GuestFrame frame(kFrameBytes);
 
     if (load<int8_t>(record + kRecordEventMode) == 0) {
         if (load<uint8_t>(record + kRecordPhase) != kPhasePlaced) {
@@ -334,7 +330,7 @@ void slot12_step(uint32_t record, ContextPointer context) {
             if (load<int8_t>(record + kRecordPhase) == kPhaseFresh) call::ai_update_situation_code(record);
             if (load<uint8_t>(record + kRecordPhase) == kPhaseFollow) {
                 if (call::ai_follow_event_point_step(record) != 0) {
-                    place_at_event(context, frame, record, player, ai);
+                    place_at_event(context, record, player, ai);
                 } else {
                     call::player_clear_state_record(record);
                 }
@@ -342,7 +338,7 @@ void slot12_step(uint32_t record, ContextPointer context) {
                 call::player_clear_state_record(record);
             }
         }
-        if (load<uint8_t>(record + kRecordPhase) == kPhasePlaced) step_placed(frame, context, record, ai);
+        if (load<uint8_t>(record + kRecordPhase) == kPhasePlaced) step_placed(context, record, ai);
     }
     store<uint8_t>(ai + kAiStepCode, 7);
 }

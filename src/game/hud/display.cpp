@@ -221,7 +221,7 @@ int32_t display_reset(uint32_t recordAddress) {
 // hud_display_apply_clock (a tail call). No caller reads a result.
 void display_read_clock(uint32_t recordAddress) {
     const DisplayRecord record(recordAddress);
-    call::hud_read_clock_word(record.clock_address());
+    call::hud_read_clock_word(guest_ref<uint32_t>(record.clock_address()));
     call::hud_display_apply_clock.tail(recordAddress, load<uint32_t>(record.clock_address()));
 }
 

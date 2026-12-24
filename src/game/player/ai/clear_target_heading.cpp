@@ -35,9 +35,9 @@ int32_t aim_difference(uint32_t ai, uint32_t direction) {
     return static_cast<int16_t>(load<int16_t>(ai + kAiAimHeading) - direction);
 }
 
-uint32_t accept(uint32_t record, uint32_t direction, uint32_t out) {
+uint32_t accept(uint32_t record, uint32_t direction, uint32_t& out) {
     if (static_cast<uint32_t>(call::ai_cone_clear_both_sides(record, direction)) == 0) return 0;
-    store<uint32_t>(out, direction);
+    out = direction;
     return 1;
 }
 
@@ -46,7 +46,7 @@ uint32_t accept(uint32_t record, uint32_t direction, uint32_t out) {
 // ai_find_clear_target_heading @0C0A3878: towards the own team's nearest outfield player of (x, z), when that
 // player is within 20 of it, the other side's nearest is at least 12 from that mate, nobody of the other side is
 // in the lane to the mate, and the heading is within a quarter turn of the aim heading.
-uint32_t find_clear_target_heading(uint32_t record, uint32_t out, ContextPointer context, float x, float z) {
+uint32_t find_clear_target_heading(uint32_t record, uint32_t& out, ContextPointer context, float x, float z) {
     const uint32_t ai = load<uint32_t>(record + kRecordAi);
     const uint32_t player = load<uint32_t>(record + kRecordPlayer);
     const int32_t side = load<int8_t>(player + kPlayerSide);
@@ -72,7 +72,7 @@ uint32_t find_clear_target_heading(uint32_t record, uint32_t out, ContextPointer
 // ai_find_clear_target_narrow @0C0A393E: towards (x, z) itself, when the own team's nearest outfield player of it
 // is within 20, the heading is within 12287 of the aim heading and, by match_blend_and_compare_slots, at most 4095
 // past it on one side (result 1: above, else below).
-uint32_t find_clear_target_narrow(uint32_t record, uint32_t out, ContextPointer context, float x, float z) {
+uint32_t find_clear_target_narrow(uint32_t record, uint32_t& out, ContextPointer context, float x, float z) {
     const uint32_t player = load<uint32_t>(record + kRecordPlayer);
     const uint32_t ai = load<uint32_t>(record + kRecordAi);
     int32_t index = 0;

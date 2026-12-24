@@ -142,7 +142,7 @@ void ring_frame(uint32_t ringAddress);
 void queue_a_push(uint32_t ringAddress, uint32_t sequence);
 int32_t queue_a_peek(uint32_t ringAddress, int32_t offset);
 int32_t queue_a_lead(uint32_t ringAddress, int32_t offset, float& outX, float& outZ);
-int32_t queue_a_find(uint32_t ringAddress, int32_t offset, uint32_t outX, uint32_t outZ);
+int32_t queue_a_find(uint32_t ringAddress, int32_t offset, float& outX, float& outZ);
 int32_t queue_b_peek(uint32_t ringAddress, int32_t offset, float& outHeight);
 int32_t queue_b_lead(uint32_t ringAddress, int32_t offset, float& outHeight);
 int32_t track_sample_at(uint32_t ringAddress, int32_t offset, float& outX, float& outY, float& outZ);

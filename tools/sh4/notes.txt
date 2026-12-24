@@ -254,13 +254,13 @@ Native, as a method of RampedModelDrawer (src/game/gfx/model_drawer_ramped.cpp);
 What it does: Large triangle transform with op_fipr and op_ftrv.
 
 @0c0448fc
-Native, as decimal_exponent_estimate in src/game/libc/number_format.cpp: frexp's binary exponent times 0.301 (the constant at 0C044A38), truncated, computed with host doubles. This generated copy is only the SH-4 backup (the original switches to FPSCR.PR = 1, which the runtime does not model); nothing native reaches it.
+No longer used (src/game/libc/format_text.cpp formats with the host's library); it was frexp's binary exponent times 0.301 (the constant at 0C044A38), truncated, computed with host doubles. This generated copy is only the SH-4 backup (the original switches to FPSCR.PR = 1, which the runtime does not model); nothing native reaches it.
 What it does: formatting step (34 instructions) with two sub-calls, called from math_format_decimal_core
 
 @0c044946
-Native, as decimal_exponent_estimate in src/game/libc/number_format.cpp: frexp's binary exponent times 0.301 (the constant at 0C044A38), truncated, computed with host doubles. This generated copy is only the SH-4 backup (the original switches to FPSCR.PR = 1, which the runtime does not model); nothing native reaches it.
+No longer used (src/game/libc/format_text.cpp formats with the host's library); it was frexp's binary exponent times 0.301 (the constant at 0C044A38), truncated, computed with host doubles. This generated copy is only the SH-4 backup (the original switches to FPSCR.PR = 1, which the runtime does not model); nothing native reaches it.
 What it does: formatting step (153 instructions) using lsft, called from math_format_step_34
 
 @0c044ac4
-Native, as decimal_exponent_estimate in src/game/libc/number_format.cpp: frexp's binary exponent times 0.301 (the constant at 0C044A38), truncated, computed with host doubles. This generated copy is only the SH-4 backup (the original switches to FPSCR.PR = 1, which the runtime does not model); nothing native reaches it.
+No longer used (src/game/libc/format_text.cpp formats with the host's library); it was frexp's binary exponent times 0.301 (the constant at 0C044A38), truncated, computed with host doubles. This generated copy is only the SH-4 backup (the original switches to FPSCR.PR = 1, which the runtime does not model); nothing native reaches it.
 What it does: formatting step (116 instructions) with one sub-call, called from math_format_step_34

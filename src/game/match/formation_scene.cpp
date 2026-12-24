@@ -6,6 +6,9 @@
 #include <cmath>
 #include <cstdint>
 
+#include <array>
+#include <utility>
+
 #include "abi.h"
 #include "engine/functions.h"
 #include "guest.h"
@@ -39,15 +42,10 @@ constexpr float kSpacing = 0.7f, kTargetShift = -10.0f, kThirdRowChoices = 3.0f;
 
 }  // namespace
 
-// match_place_players_formation @0C0C1CB8: the shuffle table of the original's frame (22 words at +8) is used in
-// place: a draw of exactly 1 picks the word after it, the return address the original saved there, which counts as
+// match_place_players_formation @0C0C1CB8: a draw of exactly 1 in the shuffle picks the entry after the last one, which counts as
 // taken.
 void place_players_formation(ContextPointer context) {
-    const uint32_t returnAddress = g_cpu.pr;    // pushed by the original right after its locals
     SavedCalleeSavedFloats savedFloats;         // the original saves and restores fr12..fr15
-    GuestFrame frame(140);                      // six registers, fr12..fr15, pr and 96 bytes
-    const uint32_t order = frame[8];
-    store<uint32_t>(frame[96], returnAddress);
 
     const uint32_t owner = context.address;
     const auto player = [owner](uint32_t index) { return load<uint32_t>(owner + kObjects + 4 * index); };
@@ -63,31 +61,30 @@ void place_players_formation(ContextPointer context) {
         call::scene_line_up_players();
     } else if (frameNumber == 930) {
         // A random order of the 22 players...
-        for (uint32_t entry = 0; entry < kPlayers; ++entry) store<int32_t>(order + 4 * entry, -1);
+        constexpr uint32_t kFree = ~0u, kTaken = 0;
+        std::array<uint32_t, kPlayers + 1> order;
+        order.fill(kFree);
+        order[kPlayers] = kTaken;
         for (int32_t index = 0; index < static_cast<int32_t>(kPlayers); ++index) {
             uint32_t pick;
             do {
                 pick = op_ftrc(random() * 22.0f);
-            } while (load<int32_t>(order + 4 * pick) != -1);
-            store<int32_t>(order + 4 * pick, index);
+            } while (order[pick] != kFree);
+            order[pick] = static_cast<uint32_t>(index);
         }
         // ...bubble-sorted by (byte +17 + 1) mod 3.
         for (uint32_t pass = kPlayers; pass != 0; --pass) {
-            for (uint32_t entry = order; entry < order + 4 * (kPlayers - 1); entry += 4) {
-                const uint32_t a = player(load<uint32_t>(entry)), b = player(load<uint32_t>(entry + 4));
+            for (uint32_t entry = 0; entry < kPlayers - 1; ++entry) {
+                const uint32_t a = player(order[entry]), b = player(order[entry + 1]);
                 const int32_t rankA = game_mod(load<int8_t>(a + kPlayerByte17) + 1, 3);
                 const int32_t rankB = game_mod(load<int8_t>(b + kPlayerByte17) + 1, 3);
-                if (rankA > rankB) {
-                    const uint32_t next = load<uint32_t>(entry + 4), current = load<uint32_t>(entry);
-                    store<uint32_t>(entry, next);
-                    store<uint32_t>(entry + 4, current);
-                }
+                if (rankA > rankB) std::swap(order[entry], order[entry + 1]);
             }
         }
         // Rows: places 0..6 at z 25 (x from -2.1), 7..14 at z 25.5 (x from -2.45), 15..21 at z 26 (x from -2.1).
         for (uint32_t place = 0; place < kPlayers; ++place) {
             const int32_t index = static_cast<int32_t>(place);
-            const uint32_t body = player(load<uint32_t>(order + 4 * place));
+            const uint32_t body = player(order[place]);
             const auto place_at = [body](float x, float z) {
                 store<uint32_t>(body + kPlayerMode, kLineUpMode);
                 store<float>(body + kPlayerX, x);

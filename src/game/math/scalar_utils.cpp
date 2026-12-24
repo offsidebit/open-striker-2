@@ -1,5 +1,6 @@
 // Small scalar helpers: series sum, NaN test, offset clamp, smallest-element search and a 16-bit fraction lerp.
 #include <cmath>
+#include <vector>
 #include <cstdint>
 #include <cstring>
 #include "abi.h"
@@ -33,18 +34,25 @@ float clamp_offset_float(float target, float value, float limit) {
 }
 
 // Index of the smallest of `count` floats (the first one among equals; 0 when count <= 1).
-int32_t argmin_float(uint32_t array, int32_t count) {
+int32_t argmin(const float* values, int32_t count) {
     if (count <= 1) return 0;
-    float smallest = load<float>(array);
+    float smallest = values[0];
     int32_t index = 0;
     for (int32_t i = 1; i < count; ++i) {
-        const float candidate = load<float>(array + 4 * i);
+        const float candidate = values[i];
         if (smallest > candidate) {
             smallest = candidate;
             index = i;
         }
     }
     return index;
+}
+
+int32_t argmin_float(uint32_t array, int32_t count) {
+    if (count <= 1) return 0;
+    std::vector<float> values(static_cast<size_t>(count));
+    for (int32_t i = 0; i < count; ++i) values[i] = load<float>(array + 4 * i);
+    return argmin(values.data(), count);
 }
 
 // Linear interpolation from `from` to `to` by |fraction| (taken modulo 65536) / 32767.

@@ -2,6 +2,8 @@
 // order.
 #include <cstdint>
 
+#include <utility>
+
 #include "abi.h"
 #include "guest.h"
 #include "libc/runtime.h"
@@ -14,7 +16,6 @@ namespace {
 
 constexpr int32_t kTeams = 2;
 constexpr int32_t kTeamSize = 11;
-constexpr uint32_t kListBytes = 4 * kTeamSize;   // one 11-word list per team
 
 // The options record (context +0x0C) has a 36-byte block per team from +0x24; its s8 +0x08 is the team's code.
 constexpr uint32_t kCtxOptions = 0x0C;
@@ -43,41 +44,32 @@ uint32_t level_product(uint32_t record) {
     return product;
 }
 
-void swap_words(uint32_t first) {
-    const uint32_t kept = load<uint32_t>(first);
-    store<uint32_t>(first, load<uint32_t>(first + 4));
-    store<uint32_t>(first + 4, kept);
-}
-
 }  // namespace
 
 // Fills `ids` and `scores` (two 11-word lists each, one per team) with the player indices 11 * team + k and their
 // scores - the product of (level + 1) of the player's level record, plus 1000000 for the team code's favoured player -
 // then sorts each team's lists by ascending score (a bubble sort of 11 passes that swaps the ids along).
-void team_rank_players_by_level(uint32_t ids, uint32_t scores, ContextPointer context) {
+void team_rank_players_by_level(TeamLists& ids, TeamLists& scores, ContextPointer context) {
     const SavedMacl savedMacl;  // the original saves and restores MACL around its multiplications
     for (int32_t team = 0; team < kTeams; ++team) {
-        const uint32_t records = load<uint32_t>(kLevelRecordSets + 4 * static_cast<uint32_t>(team_code(context, team)));
-        const uint32_t teamIds = ids + kListBytes * static_cast<uint32_t>(team);
-        const uint32_t teamScores = scores + kListBytes * static_cast<uint32_t>(team);
+        const uint32_t code = static_cast<uint32_t>(team_code(context, team));
+        const uint32_t records = load<uint32_t>(kLevelRecordSets + 4 * code);
+        const uint32_t favoured = load<uint8_t>(kFavouredPlayers + 3 * code);
         for (int32_t k = 0; k < kTeamSize; ++k) {
-            store<uint32_t>(teamIds + 4 * k, static_cast<uint32_t>(kTeamSize * team + k));
-            store<uint32_t>(teamScores + 4 * k, level_product(records + kLevelRecordSize * static_cast<uint32_t>(k)));
-            const uint32_t favoured = 3 * static_cast<uint32_t>(team_code(context, team));
-            if (load<uint8_t>(kFavouredPlayers + favoured) == static_cast<uint32_t>(k)) {
-                store<uint32_t>(teamScores + 4 * k, load<uint32_t>(teamScores + 4 * k) + kFavouredBonus);
-            }
+            const uint32_t index = static_cast<uint32_t>(k);
+            ids.of[team][k] = static_cast<uint32_t>(kTeamSize * team + k);
+            scores.of[team][k] =
+                level_product(records + kLevelRecordSize * index) + (favoured == index ? kFavouredBonus : 0);
         }
     }
     for (int32_t team = 0; team < kTeams; ++team) {
-        const uint32_t teamIds = ids + kListBytes * static_cast<uint32_t>(team);
-        const uint32_t teamScores = scores + kListBytes * static_cast<uint32_t>(team);
-        for (int32_t pass = kTeamSize; pass != 0; --pass) {
-            for (uint32_t j = 0; j < kTeamSize - 1; ++j) {
-                if (load<int32_t>(teamScores + 4 * j) > load<int32_t>(teamScores + 4 * j + 4)) {
-                    swap_words(teamScores + 4 * j);
-                    swap_words(teamIds + 4 * j);
-                }
+        uint32_t* teamIds = ids.of[team];
+        uint32_t* teamScores = scores.of[team];
+        for (int32_t pass = 0; pass < kTeamSize; ++pass) {
+            for (int32_t j = 0; j < kTeamSize - 1; ++j) {
+                if (static_cast<int32_t>(teamScores[j]) <= static_cast<int32_t>(teamScores[j + 1])) continue;
+                std::swap(teamScores[j], teamScores[j + 1]);
+                std::swap(teamIds[j], teamIds[j + 1]);
             }
         }
     }
@@ -90,8 +82,6 @@ void team_rank_players_by_level(uint32_t ids, uint32_t scores, ContextPointer co
 //    (table 0C13A12C) by the per-rank step (0C13A184), added for the second team and subtracted for the first,
 //    unless it is already equal.
 void player_update_all(ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 204;  // r10..r13, fr15, pr, macl and the two 88-byte lists
-    constexpr uint32_t kScoresOffset = 0, kIdsOffset = 88;
     constexpr uint32_t kFrameCounter = 0x0C29E19E;  // u16
     constexpr uint32_t kHeadingTargets = 0x0C13A12C, kHeadingSteps = 0x0C13A184;  // words per rank
     constexpr uint32_t kPlayerActive = 0x44;        // s16
@@ -103,16 +93,13 @@ void player_update_all(ContextPointer context) {
     constexpr int32_t kStartFrame = 300;
 
     const SavedMacl savedMacl;
-    const GuestFrame frame(kFrameBytes);
     const MatchContext match(context);
-    const uint32_t ids = frame[kIdsOffset];
-    call::team_rank_players_by_level(ids, frame[kScoresOffset]);
+    TeamLists ids = {}, scores = {};
+    call::team_rank_players_by_level(ids, scores);
     for (int32_t i = 0; i < kTeams * kTeamSize; ++i) {
         const int32_t team = game_div(i, kTeamSize);
         const int32_t rank = game_mod(i, kTeamSize);
-        const uint32_t list = ids + kListBytes * static_cast<uint32_t>(team);
-        const uint32_t index = load<uint32_t>(list + 4 * static_cast<uint32_t>(rank));
-        const uint32_t player = match.player(static_cast<int32_t>(index));
+        const uint32_t player = match.player(static_cast<int32_t>(ids.of[team][rank]));
         if (load<int16_t>(player + kPlayerActive) == 0) continue;
         if (load<float>(player + kPlayerZ) > kLineZ) {
             store<float>(player + kPlayerZ, kLineZ);

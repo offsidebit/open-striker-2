@@ -45,7 +45,7 @@ constexpr int32_t kMaxTurn = 4095;       // binary angle units (about 22.5 degre
 
 // Writes the aim point to `outX` / `outZ` and returns 1, or returns 0 (outputs untouched) when the facing ray does
 // not cross the goal area or the goal-line point lies too far off the facing.
-int32_t goal_line_target(uint32_t ai, uint32_t player, uint32_t outX, uint32_t outZ, ContextPointer context) {
+int32_t goal_line_target(uint32_t ai, uint32_t player, float& outX, float& outZ, ContextPointer context) {
     const MatchContext match(context);
     const uint32_t team = match.team(load<int8_t>(player + kPlayerSide));
     const float sideSign = load<float>(player + kPlayerZ) > 0.0f ? 1.0f : -1.0f;
@@ -95,8 +95,8 @@ int32_t goal_line_target(uint32_t ai, uint32_t player, uint32_t outX, uint32_t o
 
     const float goalLineX = direction * kGoalLine;
     if (!(std::fabs(crossX) > std::fabs(goalLineX))) {
-        store<float>(outX, crossX);
-        store<float>(outZ, crossZ);
+        outX = crossX;
+        outZ = crossZ;
         return 1;
     }
 
@@ -118,8 +118,8 @@ int32_t goal_line_target(uint32_t ai, uint32_t player, uint32_t outX, uint32_t o
     }
     call::math_polar_offset16(toGoal, pulledX, pulledZ, load<float>(player + kPlayerX),
                     load<float>(player + kPlayerZ), radius);
-    store<float>(outX, pulledX);
-    store<float>(outZ, pulledZ);
+    outX = pulledX;
+    outZ = pulledZ;
     return 1;
 }
 

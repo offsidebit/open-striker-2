@@ -8,15 +8,14 @@
 
 namespace vs2::game::sdk {
 
-// syCfgGetDefaultLanguage: (out) -> 0 with the language (the information block's byte +11, sign-extended) stored at
-// out; -1 for a null out, or with out left at 0 when the block cannot be read.
-int32_t sy_cfg_get_default_language(uint32_t out) {
+// syCfgGetDefaultLanguage: (out) -> 0 with the language (the information block's byte +11, sign-extended) in
+// `out`; -1 with `out` at 0 when the block cannot be read.
+int32_t sy_cfg_get_default_language(int32_t& out) {
     constexpr uint32_t kLanguage = 11;            // s8 in the block
-    if (out == 0) return -1;
-    store<uint32_t>(out, 0);
+    out = 0;
     const uint32_t block = call::sys_cfg_get_block_info_if_ready();
     if (block == 0) return -1;
-    store<int32_t>(out, load<int8_t>(block + kLanguage));
+    out = load<int8_t>(block + kLanguage);
     return 0;
 }
 

@@ -301,8 +301,7 @@ void entry_update(uint32_t table, uint32_t side, ContextPointer context) {
 void name_entry_frame(uint32_t table, ContextPointer context) {
     constexpr int32_t kHudWidth = 80;
     SavedMacl macl;  // pushed on entry, popped on exit
-    GuestFrame frame(44);  // six saved registers, pr, macl and three local words
-    const uint32_t confirmed = frame[4];  // u32 per side
+    bool confirmed[2];
     const auto slot = [&](uint32_t side) { return load<uint32_t>(context.address + 0x0C) + 0x24 + 0x24 * side; };
     const auto character = [&](uint32_t side) { return table + kTableCharacters + side; };
     const auto move_cursor = [&](uint32_t side, uint32_t sound) {
@@ -329,7 +328,7 @@ void name_entry_frame(uint32_t table, ContextPointer context) {
     }
 
     for (uint32_t side = 0; side < 2; ++side) {
-        store<uint32_t>(confirmed + 4 * side, 1);
+        confirmed[side] = true;
         if (load<int8_t>(slot(side) + kSlotActive) == 0) continue;
         if (load<int8_t>(slot(side) + kSlotState) == kStateEntering) {
             call::hud_code_entry_sequence0(table, side);
@@ -341,7 +340,7 @@ void name_entry_frame(uint32_t table, ContextPointer context) {
             if ((load<uint32_t>(context.address + kPadWord) & confirmMask) != 0) {
                 call::hud_name_entry_update(table, side);
             } else {
-                store<uint32_t>(confirmed + 4 * side, 0);
+                confirmed[side] = false;
             }
             const uint32_t list = load<uint32_t>(context.address + kSideLists + 4 * side);
             const uint32_t counter = kSequenceCounters + side;
@@ -367,12 +366,11 @@ void name_entry_frame(uint32_t table, ContextPointer context) {
         call::sprite_layer_alloc(5u, 4u, 9u, 21159u);
     }
     const uint32_t record = load<uint32_t>(context.address + 0x0C);
-    store<uint32_t>(frame[0], record);
     if (load<int8_t>(record + 0x24 + kSlotActive) != 0 && load<int8_t>(record + 0x48 + kSlotActive) != 0) {
         const int32_t width = load<uint8_t>(kTitleLayout + 4);
         call::sprite_layer_alloc(0u, static_cast<uint32_t>((kHudWidth - width) / 2), 49u, 21203u);
     }
-    if (load<uint32_t>(confirmed) != 0 && load<uint32_t>(confirmed + 4) != 0) {
+    if (confirmed[0] && confirmed[1]) {
         store<uint32_t>(match::MatchContext(context).match_state() + kStateWord28, 0);
     }
 }

@@ -29,30 +29,22 @@ constexpr int32_t kErrorNoDrive = -255;
 constexpr int32_t kErrorWriteFailed = -192;      // passed on by the write operation only
 constexpr int32_t kErrorFailed = -65536;
 
-constexpr uint32_t kSavedBytes = 32;             // seven saved registers and the return address
-
-// Runs `worker(port, arguments...)` with the arguments held in stack words (re-read for every attempt), as the
+// Runs `worker(port, arguments...)` as the
 // game's three drive operations do; returns the worker's last status, or kErrorNoDrive straight away (no hook
 // call) when the card is removed and the game stops on that.
 template <uint32_t ArgumentCount>
 int32_t run_with_retries(uint32_t port, uint32_t worker, uint32_t first, uint32_t second, bool passWriteFailure) {
     static_assert(ArgumentCount == 1 || ArgumentCount == 2, "one or two worker arguments");
-    GuestFrame frame(kSavedBytes + 4 * ArgumentCount + 4);  // the arguments, then the record offset
-    store<uint32_t>(frame[0], first);
-    if (ArgumentCount == 2) store<uint32_t>(frame[4], second);
-    const uint32_t offsetWord = frame[4 * ArgumentCount];
-
     const uint32_t recordOffset = multiply_32(port, kDriveRecordBytes);
     uint32_t retriesLeft = load<uint32_t>(kRetryBudget);
-    store<uint32_t>(offsetWord, recordOffset);
     const uint32_t record = kDriveRecords + recordOffset;
 
     int32_t status;
     for (;;) {
         if (ArgumentCount == 1) {
-            status = call_game<int32_t>(worker, port, load<uint32_t>(frame[0]));
+            status = call_game<int32_t>(worker, port, first);
         } else {
-            status = call_game<int32_t>(worker, port, load<uint32_t>(frame[0]), load<uint32_t>(frame[4]));
+            status = call_game<int32_t>(worker, port, first, second);
         }
         if (status == kOk) break;
         if (load<uint32_t>(kStopWhenRemoved) != 0 && status == kErrorRemoved) return kErrorNoDrive;
@@ -62,12 +54,10 @@ int32_t run_with_retries(uint32_t port, uint32_t worker, uint32_t first, uint32_
         if (static_cast<int32_t>(load<uint32_t>(kRetryBudget)) != kRetryForever) break;
     }
 
-    const uint32_t progress = kDriveRecords + load<uint32_t>(offsetWord);
-    store<uint32_t>(frame[0], kSlotRecords + (port << kSlotRecordShift));
-    const uint32_t done = load<uint32_t>(progress + kStepsDone);
-    const uint32_t total = load<uint32_t>(progress + kStepsTotal);
-    store<uint32_t>(progress + kStepsDone, done + 1);
-    call::vmu_invoke_slot_hook(port, load<uint32_t>(load<uint32_t>(frame[0]) + kSlotWordB), done, total);
+    const uint32_t done = load<uint32_t>(record + kStepsDone);
+    const uint32_t total = load<uint32_t>(record + kStepsTotal);
+    store<uint32_t>(record + kStepsDone, done + 1);
+    call::vmu_invoke_slot_hook(port, load<uint32_t>(kSlotRecords + (port << kSlotRecordShift) + kSlotWordB), done, total);
 
     if (status == kErrorNoDrive) return kErrorNoDrive;
     if (passWriteFailure && status == kErrorWriteFailed) return kErrorWriteFailed;

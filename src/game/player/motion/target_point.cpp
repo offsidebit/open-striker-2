@@ -17,9 +17,6 @@ using layout::PlayerRecord;
 
 // The three point adjusters: (ai, &x, &z) with the requested point in (x, z) as float arguments; each writes the
 // refined point through the two pointers.
-constexpr uint32_t kAdjustNear = 0x0C0C8DCC;   // kinds 1 and 2
-constexpr uint32_t kAdjustClamp = 0x0C0C8C68;  // kind 3
-constexpr uint32_t kAdjustAngle = 0x0C0C8930;  // any other kind
 
 // World record (MatchContext::world) word at +0x3898: the ball record, whose floats +8 / +0x10 are its x / z; the
 // float at +0x14 is compared with a 1.1 floor before a point is refined.
@@ -46,12 +43,8 @@ void ai_set_target_point_refined(uint32_t ai, uint32_t mode, uint32_t value, uin
     const float kReachNear = 0x1.CCCCCCp+1f;     // 3.6 (0x40666666)
     const float kMinBallField14 = float_from_bits(0x3F8CCCCC);  // 1.1, one ulp below 1.1f
     const float kMinBallDistance = float_from_bits(0x3ECCCCCC);  // 0.4, one ulp below 0.4f
-    constexpr uint32_t kSavedBytes = 20;          // three registers, fr12 and the return address
-    constexpr uint32_t kLocalBytes = 8;           // the refined point
-    constexpr uint32_t kLocalX = 0, kLocalZ = 4;
 
     const MatchContext ctx(context);
-    const GuestFrame frame(kSavedBytes + kLocalBytes);
     const int8_t kind = static_cast<int8_t>(kindArgument);
     const PlayerRecord self(load<uint32_t>(ai));
     const float reach =
@@ -69,10 +62,15 @@ void ai_set_target_point_refined(uint32_t ai, uint32_t mode, uint32_t value, uin
                                                              z - load<float>(ball_record(ctx) + kBallZ)));
     if (!refine) return call::player_set_target_pos(ai, mode, value, x, z);
 
-    const uint32_t adjuster = kind == 1 || kind == 2 ? kAdjustNear : kind == 3 ? kAdjustClamp : kAdjustAngle;
-    call_game<void>(adjuster, ai, frame[kLocalX], frame[kLocalZ], x, z);
+    float refinedX = 0.0f, refinedZ = 0.0f;
+    if (kind == 1 || kind == 2)
+        call::player_adjust_point_near(ai, refinedX, refinedZ, x, z);
+    else if (kind == 3)
+        call::player_adjust_point_clamp(ai, refinedX, refinedZ, x, z);
+    else
+        call::player_adjust_point_angle(ai, refinedX, refinedZ, x, z);
     // The result in r0 is whatever the setter leaves there (incidental; it is passed through, never tested).
-    return call::player_set_target_pos(ai, mode, value, load<float>(frame[kLocalX]), load<float>(frame[kLocalZ]));
+    return call::player_set_target_pos(ai, mode, value, refinedX, refinedZ);
 }
 
 }  // namespace vs2::game::player

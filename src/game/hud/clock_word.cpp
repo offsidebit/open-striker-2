@@ -12,8 +12,6 @@
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kDateTimeBuffer = 4;            // offset of the record in the function's frame
-constexpr uint32_t kFields = 7;                    // frame offset of the record's four u8 fields (+3 of the record)
 constexpr int32_t kBase = 10;
 
 // One field as two packed decimal digits: tens in the high nibble, units in the low one, computed with
@@ -29,17 +27,17 @@ uint32_t packed_digits(uint32_t field) {
 // hud_read_clock_word @0C10CED4: reads the clock and stores a word at `out` whose bytes, from the most
 // significant, are the packed digits of the clock record's four bytes at +3, +4, +5 and +6 (offsets
 // from the start of the record; the first lies in the 0xFF000000 byte, the last in 0xFF).
-void clock_word(uint32_t out) {
-    GuestFrame frame(20);    // pr and the 16-byte frame: the output pointer and the clock record
-    store<uint32_t>(frame[0], out);
-    call::rtc_get_datetime(frame[kDateTimeBuffer]);
+void clock_word(uint32_t& out) {
+    save::ClockTime now = {};
+    call::rtc_get_datetime(now);
+    const uint8_t fields[4] = {now.day, now.hour, now.minute, now.second};
     uint32_t word = 0;
     constexpr uint32_t kMasks[4] = {0xFF000000u, 0x00FF0000u, 0x0000FF00u, 0x000000FFu};
     for (uint32_t i = 0; i < 4; ++i) {
-        const uint32_t digits = packed_digits(load<uint8_t>(frame[kFields + i]));
+        const uint32_t digits = packed_digits(fields[i]);
         word |= (digits << (24 - 8 * i)) & kMasks[i];
     }
-    store<uint32_t>(load<uint32_t>(frame[0]), word);
+    out = word;
 }
 
 // util_bcd_weekday (0C10A0A8): the day of the week (0 = Sunday .. 6 = Saturday) of the date given as packed

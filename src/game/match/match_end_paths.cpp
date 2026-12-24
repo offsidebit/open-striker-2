@@ -92,16 +92,15 @@ void rank_and_refresh_frame(ContextPointer context) {
     const float kColumnStep = bits(0x3F8CCCCC);    // 1.1
     const float kColumnBase = bits(0xC1A8CCCC);    // -21.1
     const float kFrames = bits(0x41A00000);        // 20
-    constexpr uint32_t kRanks = 96, kLevels = 8, kRankListSize = 44;
     constexpr uint32_t kFlagsKeep = 0xFFFFFF5A, kFlagsSet = 336;
     constexpr uint32_t kLineupAnim = 549;
 
-    GuestFrame frame(232);   // r8..r13, fr12..fr15, pr, macl and 184 bytes of locals
     call::player_refresh_poses();
     call::snd_channel_load_sound(491u, 11u, 4u);
     call::snd_play_track(39u);
     call::match_set_state_bytes(1u, 0u, 0u, 0u);
-    call::team_rank_players_by_level(frame[kRanks], frame[kLevels]);
+    player::TeamLists ranks = {}, levels = {};
+    call::team_rank_players_by_level(ranks, levels);
 
     for (uint32_t side = 0; side < 2; ++side) {
         const uint32_t teamRecord = team(context, side);
@@ -156,19 +155,16 @@ void rank_and_refresh_frame(ContextPointer context) {
 
     for (int32_t rank = 0;;) {
         const int32_t row = game_div(rank, static_cast<int32_t>(kTeamSize));
-        store<int32_t>(frame[0], row);
-        const uint32_t list = frame[kRanks] + kRankListSize * static_cast<uint32_t>(row);
         const int32_t column = game_mod(rank, static_cast<int32_t>(kTeamSize));
-        store<int32_t>(frame[4], column);
-        const uint32_t member = player(context, load<uint32_t>(list + 4 * static_cast<uint32_t>(column)));
+        const uint32_t member = player(context, ranks.of[row][column]);
         store<uint32_t>(member + kPlayerHeading, 0);
         store<float>(member + kPlayerY, 0.0f);
-        const float rowValue = static_cast<float>(load<int32_t>(frame[0]));
+        const float rowValue = static_cast<float>(row);
         float x = call::rand_float_abs() * kSpread;
         x = kRowStep * rowValue + x;
         x = x + kRowBase;
         store<float>(member + kPlayerX, x);
-        float z = static_cast<float>(load<int32_t>(frame[4]));
+        float z = static_cast<float>(column);
         z = z * kColumnStep;
         z = kColumnBase - z;
         z = z * 1.0f;
@@ -230,16 +226,12 @@ void release_slots_and_panels(ContextPointer context) {
     const float kSpread = bits(0x3F000000);                                // 0.5
     const float kRowZ = bits(0xC2500000), kFarZ = bits(0xC2480000);        // -52, -50
     const float kAnimFrames = bits(0x41A00000), kTenth = bits(0x41200000); // 20, 10
-    constexpr uint32_t kRanks = 100, kLevels = 12, kRankListSize = 44;
     constexpr uint32_t kDisplayClockDone = 173, kDisplayClockFlag = 172, kDisplayClock = 168;
     constexpr uint32_t kFlagsKeep = 0xFFFFFFFA, kFlagsSet = 256, kCreditsAnim = 614;
 
-    GuestFrame frame(236);   // r8..r13, fr12..fr15, pr, macl and 188 bytes of locals
     const int32_t side = load<int8_t>(options(context) + kOptionsSide);
     const uint32_t other = static_cast<uint32_t>(side) ^ 1u;
-    store<uint8_t>(frame[0], static_cast<uint8_t>(other));
     const uint32_t otherSigned = static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(other)));
-    store<uint32_t>(frame[8], otherSigned);
     call::snd_release_slots(otherSigned);
     {
         const uint32_t kind = load<uint8_t>(load<uint32_t>(context.address + kCtxStateBytes) + 10);
@@ -253,8 +245,7 @@ void release_slots_and_panels(ContextPointer context) {
     if (load<int8_t>(load<uint32_t>(context.address + kCtxDisplay) + kDisplayClockDone) == 0) {
         store<uint8_t>(load<uint32_t>(context.address + kCtxDisplay) + kDisplayClockFlag, 0);
         const uint32_t record = load<uint32_t>(context.address + kCtxDisplay);
-        store<uint32_t>(frame[0], record);
-        call::hud_display_apply_clock(load<uint32_t>(frame[0]), load<uint32_t>(record + kDisplayClock));
+        call::hud_display_apply_clock(record, load<uint32_t>(record + kDisplayClock));
         call::hud_display_state_step(load<uint32_t>(context.address + kCtxDisplay));
     }
     call::match_set_state_bytes(1u, 0u, 1u, 0u);
@@ -263,27 +254,23 @@ void release_slots_and_panels(ContextPointer context) {
     call::team_clear_pending_roles(teamRecord);
     const int32_t first = static_cast<int32_t>(static_cast<int16_t>(side) * static_cast<int16_t>(kTeamSize));
     const uint32_t sideOffset = kSideSize * static_cast<uint32_t>(side);
-    store<int32_t>(frame[4], first);
-    store<uint32_t>(frame[0], sideOffset);
     for (int32_t index = first; index < first + static_cast<int32_t>(kTeamSize);) {
         const int32_t slot = game_mod(index, static_cast<int32_t>(kTeamSize));
         const uint32_t member = player(context, load<uint32_t>(teamRecord + kTeamPlayers + 4 * static_cast<uint32_t>(slot)));
         store<int8_t>(member + kPlayerTeamId,
-                      load<int8_t>(options(context) + kOptionsSides + load<uint32_t>(frame[0]) + kSideTeam));
+                      load<int8_t>(options(context) + kOptionsSides + sideOffset + kSideTeam));
         call::player_setup_parts(member);
         if (++index >= first + static_cast<int32_t>(kTeamSize)) break;
         loop_back_edge(0x0C0C4E26);
     }
     {
-        const int32_t start = load<int32_t>(frame[4]);
-        store<int32_t>(frame[0], start + static_cast<int32_t>(kTeamSize));
-        for (int32_t index = start; index < start + static_cast<int32_t>(kTeamSize);) {
+        for (int32_t index = first; index < first + static_cast<int32_t>(kTeamSize);) {
             const int32_t slot = game_mod(index, static_cast<int32_t>(kTeamSize));
             const uint32_t member =
                 player(context, load<uint32_t>(teamRecord + kTeamPlayers + 4 * static_cast<uint32_t>(slot)));
             call::player_pose_record_init(member);
             call::player_reset_state(load<uint32_t>(member + kPlayerTeam));
-            if (++index >= load<int32_t>(frame[0])) break;
+            if (++index >= first + static_cast<int32_t>(kTeamSize)) break;
             loop_back_edge(0x0C0C4E6A);
         }
     }
@@ -298,16 +285,12 @@ void release_slots_and_panels(ContextPointer context) {
     call::match_set_all_players_state();
     store<uint32_t>(kEventMask, 255);
     call::match_begin_event_track(load<uint32_t>(context.address + 4), kTrackX, kTrackY, 1.0f);
-    call::team_rank_players_by_level(frame[kRanks], frame[kLevels]);
+    player::TeamLists ranks = {}, levels = {};
+    call::team_rank_players_by_level(ranks, levels);
 
-    const int32_t start = load<int32_t>(frame[4]);
-    store<int32_t>(frame[0], start + static_cast<int32_t>(kTeamSize));
-    const uint32_t list =
-        frame[kRanks] + static_cast<uint32_t>(static_cast<int32_t>(static_cast<int16_t>(side) * static_cast<int16_t>(kRankListSize)));
-    store<uint32_t>(frame[4], list);
-    for (int32_t index = start; index < start + static_cast<int32_t>(kTeamSize);) {
+    for (int32_t index = first; index < first + static_cast<int32_t>(kTeamSize);) {
         const int32_t slot = game_mod(index, static_cast<int32_t>(kTeamSize));
-        const uint32_t member = player(context, load<uint32_t>(load<uint32_t>(frame[4]) + 4 * static_cast<uint32_t>(slot)));
+        const uint32_t member = player(context, ranks.of[side][slot]);
         store<uint32_t>(member + kPlayerActive, 1);
         store<uint32_t>(member + kPlayerHeading, 0);
         store<float>(member + kPlayerY, 0.0f);
@@ -323,13 +306,13 @@ void release_slots_and_panels(ContextPointer context) {
         const float frameIndex =
             static_cast<float>(static_cast<int32_t>(op_ftrc(call::rand_float_abs() * kAnimFrames)));
         call::player_anim_set(member, kCreditsAnim, load<uint32_t>(member + kPlayerFlags), frameIndex, 1.0f);
-        if (++index >= load<int32_t>(frame[0])) break;
+        if (++index >= first + static_cast<int32_t>(kTeamSize)) break;
         loop_back_edge(0x0C0C4F6E);
     }
 
     call::snd_channel_load_sound(486u, 11u, 4u);
     call::snd_play_track(34u);
-    call::hud_bind_asset_block_28695(load<uint32_t>(frame[8]), kBlock);
+    call::hud_bind_asset_block_28695(otherSigned, kBlock);
     call::player_reset_motion_turn_limits(load<uint32_t>(context.address + kCtxMotion));
     store<uint32_t>(match_state(context) + kStateTimer, 6900);
     next_step(context);
@@ -339,7 +322,7 @@ void release_slots_and_panels(ContextPointer context) {
 // while the timer (match state +32) is below 1200 the camera looks at the motion record's object, the third marker
 // pair is drawn and the stadium models are drawn on the identity moved 45 along x and turned a quarter about y:
 // 28691 in match mode 13, 28692 in mode 14, else 28693 and (on a fresh such matrix) 28694. Then the four credit
-// sprites of 0C13A244 (copied to sp +36) slide up the screen: sprite n at y = timer + 600 n - 3300, drawn while
+// sprites of 0C13A244 slide up the screen: sprite n at y = timer + 600 n - 3300, drawn while
 // -600 < y < 600 (sprite 3 also once the timer passes 500, sprite 2 while y > -720). Sprites 0 and 1 are single
 // sprites; sprite 2 is drawn as four bands (y, +224, +352, +480); sprite 3 as two bands (y + 88 and its +368 copy,
 // at least 160, the second fading in over 40 frames from timer 500) and, while the timer is in (900, 1150), a third
@@ -354,7 +337,6 @@ void backdrop_camera_follow_frame(ContextPointer context) {
     constexpr uint32_t kLineupAnims = 0x0C139FF4;      // u32 animation ids: three back-row, then three front-row
     constexpr uint32_t kWideLineup = 0x0C2855CC;
     constexpr uint32_t kCreditsWord = 0x0C2D82B0;
-    constexpr uint32_t kSprites = 36, kAlphaA = 12, kAlphaB = 16;
     constexpr uint32_t kPlayerRole = 17, kPlayerTeamCode = 1228;
     const float kSpriteX = bits(0x41F00000);           // 30
     const float kSpriteScale = bits(0x3F960000);       // 1.171875
@@ -369,8 +351,7 @@ void backdrop_camera_follow_frame(ContextPointer context) {
     const float kBackOffset = bits(0xC0000000);        // -2
     constexpr uint32_t kHeadingAway = 49151;
 
-    GuestFrame frame(92);   // r8..r13, fr12..fr15, pr, macl and 44 bytes of locals
-    store<int8_t>(frame[4], load<int8_t>(options(context) + kOptionsSide));
+    const int8_t side = load<int8_t>(options(context) + kOptionsSide);
     call::backdrop_follow_camera();
     if (load<int32_t>(match_state(context) + kStateTimer) < 1200) {
         call::gfx_camera_look_at_obj_save(load<uint32_t>(context.address + kCtxMotion));
@@ -394,58 +375,52 @@ void backdrop_camera_follow_frame(ContextPointer context) {
         }
     }
 
-    for (uint32_t i = 0; i < 8; ++i) store<uint8_t>(frame[kSprites] + i, load<uint8_t>(kCreditSprites + i));   // slow_mvn
-    const auto sprite = [&](int32_t index) { return static_cast<uint32_t>(load<uint16_t>(frame[kSprites] + 2 * static_cast<uint32_t>(index))); };
+    const auto sprite = [&](int32_t index) { return static_cast<uint32_t>(load<uint16_t>(kCreditSprites + 2 * static_cast<uint32_t>(index))); };
     const auto band = [&](int32_t index, float y, float alpha, float first, float last) {
         call::hud_fill_asset_info_fields_pair(sprite(index), kSpriteX, y, kSpriteScale, kSpriteScale, kSpriteZ, alpha,
                                               first, last);
     };
     for (int32_t index = 0; index < 4; ++index) {
         const uint32_t state = match_state(context);
-        store<uint32_t>(frame[24], state);
         const int32_t timer = load<int32_t>(state + kStateTimer);
-        store<float>(frame[0], static_cast<float>(static_cast<int32_t>(600 * static_cast<uint32_t>(index) + static_cast<uint32_t>(timer) - 3300)));
-        bool shown = 600.0f > load<float>(frame[0]) && load<float>(frame[0]) > -600.0f;
+        float y = static_cast<float>(600 * index + timer - 3300);
+        bool shown = 600.0f > y && y > -600.0f;
         if (!shown && timer > 500 && index == 3) shown = true;
         if (!shown) {
-            if (!(load<float>(frame[0]) > -720.0f) || index != 2) continue;
+            if (!(y > -720.0f) || index != 2) continue;
         }
         if (index == 3) {
-            store<float>(frame[kAlphaA],
-                         static_cast<float>(load<int32_t>(match_state(context) + kStateTimer) - 500) / kFadeFrames);
-            store<float>(frame[0], load<float>(frame[0]) + bits(0x42B00000));   // + 88
-            if (load<float>(frame[kAlphaA]) > 1.0f) store<float>(frame[kAlphaA], 1.0f);
-            if (load<float>(frame[kAlphaB]) > 1.0f) store<float>(frame[kAlphaB], 1.0f);
-            band(index, load<float>(frame[0]), 1.0f, 0.0f, bits(0x3E700000));                 // 0 .. 0.234375
-            store<float>(frame[0], load<float>(frame[0]) + bits(0x43B80000));                   // + 368
-            if (bits(0x43200000) > load<float>(frame[0])) store<float>(frame[0], bits(0x43200000));   // at least 160
-            band(index, load<float>(frame[0]), load<float>(frame[kAlphaA]), bits(0x3E700000), bits(0x3EF00000));
+            float fadeIn = static_cast<float>(load<int32_t>(match_state(context) + kStateTimer) - 500) / kFadeFrames;
+            y += bits(0x42B00000);   // + 88
+            if (fadeIn > 1.0f) fadeIn = 1.0f;
+            band(index, y, 1.0f, 0.0f, bits(0x3E700000));                 // 0 .. 0.234375
+            y += bits(0x43B80000);                   // + 368
+            if (bits(0x43200000) > y) y = bits(0x43200000);   // at least 160
+            band(index, y, fadeIn, bits(0x3E700000), bits(0x3EF00000));
             const uint32_t again = match_state(context);
-            store<uint32_t>(frame[20], again);
             const int32_t now = load<int32_t>(again + kStateTimer);
             if (now >= 1150 || !(now > 900)) continue;
+            float alpha;
             if (load<int32_t>(match_state(context) + kStateTimer) > 1110) {
-                store<float>(frame[kAlphaB],
-                             static_cast<float>(1150 - load<int32_t>(match_state(context) + kStateTimer)) / kFadeFrames);
+                alpha = static_cast<float>(1150 - load<int32_t>(match_state(context) + kStateTimer)) / kFadeFrames;
             } else if (load<int32_t>(match_state(context) + kStateTimer) >= 940) {
-                store<float>(frame[kAlphaB], 1.0f);
+                alpha = 1.0f;
             } else {
-                store<float>(frame[kAlphaB],
-                             static_cast<float>(load<int32_t>(match_state(context) + kStateTimer) - 900) / kFadeFrames);
+                alpha = static_cast<float>(load<int32_t>(match_state(context) + kStateTimer) - 900) / kFadeFrames;
             }
-            band(index, bits(0x439C0000), load<float>(frame[kAlphaB]), bits(0x3F080000), bits(0x3F140000));   // y 312
+            band(index, bits(0x439C0000), alpha, bits(0x3F080000), bits(0x3F140000));   // y 312
         } else if (index == 2) {
-            band(index, load<float>(frame[0]), 1.0f, 0.0f, bits(0x3EC80000));
-            band(index, load<float>(frame[0]) + bits(0x43600000), 1.0f, bits(0x3EC80000), bits(0x3F0C0000));
-            band(index, load<float>(frame[0]) + bits(0x43B00000), 1.0f, bits(0x3F0C0000), bits(0x3F340000));
-            band(index, load<float>(frame[0]) + bits(0x43F00000), 1.0f, bits(0x3F340000), 1.0f);
+            band(index, y, 1.0f, 0.0f, bits(0x3EC80000));
+            band(index, y + bits(0x43600000), 1.0f, bits(0x3EC80000), bits(0x3F0C0000));
+            band(index, y + bits(0x43B00000), 1.0f, bits(0x3F0C0000), bits(0x3F340000));
+            band(index, y + bits(0x43F00000), 1.0f, bits(0x3F340000), 1.0f);
         } else {
-            call::hud_fill_asset_info_fields(sprite(index), kSpriteX, load<float>(frame[0]), kSpriteScale, kSpriteScale,
+            call::hud_fill_asset_info_fields(sprite(index), kSpriteX, y, kSpriteScale, kSpriteScale,
                       kSpriteZ, 1.0f);
         }
     }
 
-    const int32_t first = static_cast<int16_t>(load<int8_t>(frame[4])) * static_cast<int16_t>(kTeamSize);
+    const int32_t first = side * static_cast<int32_t>(kTeamSize);
     if (load<int32_t>(match_state(context) + kStateTimer) == 5600) {
         for (int32_t index = first; index < first + static_cast<int32_t>(kTeamSize);) {
             const float sign = (index & 1) != 0 ? -1.0f : 1.0f;
@@ -459,7 +434,7 @@ void backdrop_camera_follow_frame(ContextPointer context) {
     }
     const float two = 1.0f + 1.0f;
     if (load<int32_t>(match_state(context) + kStateTimer) == 4000) {
-        const float direction = load<int8_t>(frame[4]) == 0 ? 1.0f : -1.0f;
+        const float direction = side == 0 ? 1.0f : -1.0f;
         for (int32_t index = first; index < first + static_cast<int32_t>(kTeamSize);) {
             const uint32_t member = player(context, static_cast<uint32_t>(index));
             store<uint32_t>(member + kPlayerHeading, kHeadingAway);
@@ -474,12 +449,9 @@ void backdrop_camera_follow_frame(ContextPointer context) {
 
     if (load<int32_t>(match_state(context) + kStateTimer) == 1080) {
         const int32_t start = load<int8_t>(options(context) + kOptionsSide) == 0 ? 0 : static_cast<int32_t>(kTeamSize);
-        store<int32_t>(frame[32], start + 11);
-        store<int32_t>(frame[28], start + 6);
-        store<uint32_t>(frame[8], kLineupAnims);
         for (int32_t index = 0; index < 2 * static_cast<int32_t>(kTeamSize);) {
             const uint32_t member = player(context, static_cast<uint32_t>(index));
-            if (index < start || index >= load<int32_t>(frame[32])) {
+            if (index < start || index >= start + 11) {
                 store<float>(member + kPlayerX, bits(0x42C80000));   // 100
                 store<float>(member + kPlayerY, 0.0f);
                 store<float>(member + kPlayerZ, 0.0f);
@@ -498,7 +470,7 @@ void backdrop_camera_follow_frame(ContextPointer context) {
                 const uint32_t wide = load<uint32_t>(kWideLineup);
                 const int32_t position = index - start;
                 uint32_t anim;
-                if (index < load<int32_t>(frame[28])) {
+                if (index < start + 6) {
                     if (wide != 0) {
                         store<float>(member + kPlayerX, bits(0x4240CCCC));   // 48.2
                         if (load<float>(member + kPlayerX) > 0.0f) {
@@ -513,9 +485,8 @@ void backdrop_camera_follow_frame(ContextPointer context) {
                     } else {
                         anim = load<int8_t>(member + kPlayerRole) == 2 ? 1 : 0;
                     }
-                    store<uint32_t>(frame[4], anim);
                     call::player_anim_set(member,
-                                          load<uint32_t>(load<uint32_t>(frame[8]) + 4 * load<uint32_t>(frame[4]) + 12),
+                                          load<uint32_t>(kLineupAnims + 4 * anim + 12),
                               load<uint32_t>(member + kPlayerFlags), 1.0f, 1.0f);
                 } else {
                     if (wide != 0) {
@@ -526,12 +497,12 @@ void backdrop_camera_follow_frame(ContextPointer context) {
                     }
                     store<float>(member + kPlayerZ, (static_cast<float>(position - 6) + kBackOffset) * kLineSpacing);
                     if (load<int8_t>(member + kPlayerRole) == 2) {
-                        store<uint32_t>(frame[4], 0);
+                        anim = 0;
                     } else {
-                        store<uint32_t>(frame[4], op_ftrc(call::rand_float_abs() * two));
+                        anim = op_ftrc(call::rand_float_abs() * two);
                     }
                     call::player_anim_set(member,
-                                          load<uint32_t>(load<uint32_t>(frame[8]) + 4 * load<uint32_t>(frame[4])),
+                                          load<uint32_t>(kLineupAnims + 4 * anim),
                               load<uint32_t>(member + kPlayerFlags), 1.0f, 1.0f);
                 }
                 call::player_anim_frame(member);

@@ -1297,8 +1297,8 @@ inline constexpr GameFunction<0x0C0E8CE8, game::gfx::text_print_at> text_print_a
 // text_sprites.cpp
 namespace vs2::game::gfx {
 void hud_draw_number_alpha(int32_t x, int32_t y, int32_t value, uint32_t alternate, float alpha);
-void text_put_char(uint32_t x, uint32_t y, uint32_t text);
-void text_clear_char(uint32_t x, uint32_t y, uint32_t text);
+void text_put_char(uint32_t x, uint32_t y, int8_t& letter);
+void text_clear_char(uint32_t x, uint32_t y, int8_t& letter);
 }  // namespace vs2::game::gfx
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C081B8A, game::gfx::hud_draw_number_alpha> hud_draw_number_alpha{};

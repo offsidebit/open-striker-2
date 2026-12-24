@@ -20,16 +20,15 @@ constexpr int32_t kPlainFont = 20260;  // sprite id of character code 0 in the p
 
 uint32_t byte(uint32_t value) { return value & 0xFF; }
 
-// The glyph of the character at `text`: '.' and '!' have their own sprites; other characters come from the
+// The glyph of the character `code`: '.' and '!' have their own sprites; other characters come from the
 // letter table at 0C19313C (indexed from 'A') or, for the plain font, from consecutive ids.
-int32_t glyph(uint32_t text, bool plain_font) {
+int32_t glyph(int32_t code, bool plain_font) {
     constexpr uint32_t kLetterSprites = 0x0C19313C;
     constexpr int32_t kFirstLetter = 'A';
-    const int32_t code = load<int8_t>(text);
     if (code == '.') return kSpriteDot;
     if (code == '!') return kSpriteBang;
-    if (plain_font) return load<int8_t>(text) + kPlainFont;
-    return load<int32_t>(kLetterSprites + 4 * static_cast<uint32_t>(load<int8_t>(text) - kFirstLetter));
+    if (plain_font) return code + kPlainFont;
+    return load<int32_t>(kLetterSprites + 4 * static_cast<uint32_t>(code - kFirstLetter));
 }
 
 // Two digits when `value` (a byte) is 10 or more - tens one unit left, units one unit right - else one digit at
@@ -60,12 +59,12 @@ void text_clear_digit(uint32_t x, uint32_t y, uint32_t digit) {
                                              kDigitSprites + static_cast<int32_t>(byte(digit)));
 }
 
-// The character at `text` at (x, y).
-void text_put_char(uint32_t x, uint32_t y, uint32_t text) {
-    call::sprite_layer_alloc.tail(kTextLayer, byte(x), byte(y), glyph(text, false));
+// The character `letter` at (x, y).
+void text_put_char(uint32_t x, uint32_t y, int8_t& letter) {
+    call::sprite_layer_alloc.tail(kTextLayer, byte(x), byte(y), glyph(letter, false));
 }
-void text_clear_char(uint32_t x, uint32_t y, uint32_t text) {
-    call::sprite_layer_free_at_position.tail(kTextLayer, byte(x), byte(y), glyph(text, true));
+void text_clear_char(uint32_t x, uint32_t y, int8_t& letter) {
+    call::sprite_layer_free_at_position.tail(kTextLayer, byte(x), byte(y), glyph(letter, true));
 }
 
 // Label `index` at (x, y): its sprites from the tables 0C1930D8 (layer 5) and 0C193114 (layer 3), and the frame

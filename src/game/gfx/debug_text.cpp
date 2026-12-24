@@ -6,12 +6,12 @@
 // halfwords per character code (signed, the code is a signed byte). In the vertical screen mode (0C18A780 set) the
 // sprites are laid out rotated: x and y are swapped and y counts from the bottom of the screen (0C1BED48).
 #include <cstdint>
-#include <iterator>
 
 #include "abi.h"
 #include "engine/functions.h"
 #include "gfx/functions.h"
 #include "guest.h"
+#include "libc/format_text.h"
 
 namespace vs2::game::gfx {
 namespace {
@@ -153,9 +153,7 @@ uint32_t gfx_print_text(uint32_t text) {
 // gfx_fetch_state_block_and_apply_registers: printf for the debug text. The
 // text is formatted into the text buffer, which is then printed. Returns 0.
 uint32_t gfx_debug_printf(PrintfWords text) {
-    const GuestFrame values(sizeof text.values);   // the formatter takes the values' address
-    for (uint32_t i = 0; i < std::size(text.values); ++i) bus::store<uint32_t>(values[4 * i], text.values[i]);
-    call::engine_clear_block_helper(kTextBuffer, text.format, values[0]);
+    libc::store_text(kTextBuffer, libc::format_text(text));
     call::gfx_setup_store_queue_and_submit_sprite_header(kTextBuffer);
     return 0;
 }

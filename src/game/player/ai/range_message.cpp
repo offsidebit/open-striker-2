@@ -6,6 +6,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "math/vector.h"
 #include "math/functions.h"
 #include "player/zones/planar.h"
 
@@ -27,13 +28,12 @@ constexpr uint32_t kPlayerProfile = 3328;
 constexpr uint32_t kProfileStateRecord = 628;  // pointer; its byte +24 is a state
 constexpr uint32_t kRecordState = 24;
 constexpr uint32_t kEntryKind = 17;
-constexpr uint32_t kPointX = 0, kPointZ = 8;
 constexpr uint32_t kMessageCode = 2;          // u16 in the message
 
 }  // namespace
 
-// ai_message_in_range @0C067B0E: 1 when the message `message` is in range of the point `point` (x +0, z +8) for `player`.
-int32_t message_in_range(uint32_t /*unused*/, uint32_t player, uint32_t point, uint32_t message,
+// ai_message_in_range @0C067B0E: 1 when the message `message` is in range of the point `point` for `player`.
+int32_t message_in_range(uint32_t /*unused*/, uint32_t player, math::Vec3& point, uint32_t message,
                          ContextPointer context) {
     constexpr uint32_t kCodeNear = 275;
     constexpr float kNearRange = 1.5f;
@@ -47,8 +47,8 @@ int32_t message_in_range(uint32_t /*unused*/, uint32_t player, uint32_t point, u
     const uint32_t profile = load<uint32_t>(target + kPlayerProfile);
 
     if (load<uint16_t>(message + kMessageCode) == kCodeNear) {
-        const float dx = load<float>(point + kPointX) - load<float>(target + kPlayerX);
-        const float dz = load<float>(point + kPointZ) - load<float>(target + kPlayerZ);
+        const float dx = point.x - load<float>(target + kPlayerX);
+        const float dz = point.z - load<float>(target + kPlayerZ);
         return planar_distance(dx, dz) > kNearRange ? 0 : 1;
     }
 
@@ -56,8 +56,8 @@ int32_t message_in_range(uint32_t /*unused*/, uint32_t player, uint32_t point, u
     if (load<int32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldOwner) != load<int8_t>(target + kPlayerSide)) {
         return 0;
     }
-    const float dx = load<float>(point + kPointX) - load<float>(player + kPlayerX);
-    const float dz = load<float>(point + kPointZ) - load<float>(player + kPlayerZ);
+    const float dx = point.x - load<float>(player + kPlayerX);
+    const float dz = point.z - load<float>(player + kPlayerZ);
     const float distance = planar_distance(dx, dz);
     const uint32_t entry = load<uint32_t>(load<uint32_t>(ctx + kContextWorld) + kWorldEntry);
     if (load<uint8_t>(entry + kEntryKind) != 17) return 0;

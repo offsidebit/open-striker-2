@@ -20,6 +20,8 @@
 #include <cstdint>
 #include <initializer_list>
 
+#include <array>
+
 #include "abi.h"
 #include "engine/functions.h"
 #include "guest.h"
@@ -237,8 +239,8 @@ public:
 
 class GoalRecordBuilder {
 public:
-    GoalRecordBuilder(uint32_t context, uint32_t blockBuffer)
-        : context_(context), buffer_(blockBuffer), record_(kGoalRecord), previous_(kGoalRecord + kEvents) {}
+    explicit GoalRecordBuilder(uint32_t context)
+        : context_(context), record_(kGoalRecord), previous_(kGoalRecord + kEvents) {}
 
     void build() {
         roll_ = static_cast<int32_t>(op_ftrc(call::rand_float_abs() * kPercent));
@@ -264,16 +266,17 @@ private:
     // Each turn keeps the first block aside, moves every other block down one place and puts the kept block last,
     // once per whole block before the write position; then the frame limit is rebased and writing starts at 0.
     void rotate_capture_ring() const {
+        std::array<uint32_t, kBlockWords> kept;
         for (int32_t turn = 0; turn < frame_difference(kWritePosition, kRingStart) / kFramesPerBlock; ++turn) {
-            call::mem_copy_words(buffer_, call::replay_record_address(kBlockKind, word(kRingStart)),
-                      kBlockWords);
+            const uint32_t first = call::replay_record_address(kBlockKind, word(kRingStart));
+            for (uint32_t i = 0; i < kBlockWords; ++i) kept[i] = load<uint32_t>(first + 4 * i);
             for (int32_t block = 1; block < frame_difference(kRingEnd, kRingStart) / kFramesPerBlock; ++block) {
                 const uint32_t from = call::replay_record_address(kBlockKind, block_frame(block));
                 const uint32_t to = call::replay_record_address(kBlockKind, block_frame(block - 1));
                 call::mem_copy_words(to, from, kBlockWords);
             }
             const uint32_t last = call::replay_record_address(kBlockKind, load<uint32_t>(kRingEnd) - 16);
-            call::mem_copy_words(last, buffer_, kBlockWords);
+            for (uint32_t i = 0; i < kBlockWords; ++i) store<uint32_t>(last + 4 * i, kept[i]);
         }
         if (frame_difference(kFrameLimit, kWritePosition) < word(kRingStart)) {
             store<uint32_t>(kFrameLimit,
@@ -789,7 +792,7 @@ private:
     void set_shot(uint8_t code) const { store<uint8_t>(load<uint32_t>(context_ + kCamera) + kShotCode, code); }
     static float player_x(int32_t slot) { return load<float>(kFramePlayerX + 4 * static_cast<uint32_t>(slot)); }
 
-    const uint32_t context_, buffer_;
+    const uint32_t context_;
     const GoalRecord record_;
     int32_t roll_ = 0;                 // 0..99
     int32_t frame_ = 0;                // the frame scanned, from the window's start
@@ -802,13 +805,9 @@ private:
 
 }  // namespace
 
-// replay_build_goal_record @0C0CE7A8: the original pushes r8..r11 and pr and reserves 900 bytes. Its locals are
-// words of that frame; the only one whose address is taken is the 0x300-byte block buffer at +132, the capture ring
-// rotation's spare block.
+// replay_build_goal_record @0C0CE7A8: builds the goal record from the captured frames.
 void replay_build_goal_record(ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 920, kBlockBuffer = 132;
-    GuestFrame frame(kFrameBytes);
-    GoalRecordBuilder(context.address, frame[kBlockBuffer]).build();
+    GoalRecordBuilder(context.address).build();
 }
 
 }  // namespace vs2::game::match

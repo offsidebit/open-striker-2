@@ -137,13 +137,25 @@ pictures and the texture attributes of models work on C++ structures and arrays,
 of gfx that remain are the four model drawers, which still mirror the registers, and routines whose buffer the
 hardware side reads by address.
 
-Where they are: player 47, save 46, engine 21, match 20, competition 13, libc 12, hud 12, gfx 11, input 11, sdk 6,
+Then the artificial intelligence of the players, the ball interceptions, the free kick wall, the match, the competition
+lists and the first memory card routines: 107 are left. Values now go between routines as references to C++ variables
+and structures (`InterceptCandidate`, `TurnBounds`, `TurnHeadings`, `PlayerNumbers`). The 11 of player that remain pass
+addresses into the action pipeline's records (`ai_plan_pair_contact` and its callers) or are read before being written.
+
+The C library's text formatting (five files, 1,800 lines) is `libc/format_text.cpp`, a few lines on the host's
+`snprintf`: the game only formats `%04X`, `%06X`, `%s` and `%d`. 93 frames are left.
+
+A variable passed as input and output of the same call has two copies on the emulated stack when the call goes to the
+original (`abi::OnStack`). Only a copy the callee changed is stored back; before 2026-12-24 the unchanged input replaced
+the result. The game itself never took that path, only the checker, which reported it in `ai_intercept_test`.
+
+Where they are: engine 20, save 16, player 11, gfx 10, input 10, competition 7, sdk 6, hud 5, match 4,
 sound 2, stadium 1, camera 1. The order for the next stages:
 
 1. (Done) The action words of the players.
 2. (Done, but for the model drawers) gfx: vectors and matrices handed to the math routines, and parameter blocks of the drawing calls.
 3. save and input: message and file blocks of the memory card. They go with a native memory card, not one by one.
-4. engine, libc and sdk: they disappear with the routines they serve.
+4. engine and sdk: they disappear with the routines they serve.
 
 ## Values the original never wrote (2026-12-24)
 

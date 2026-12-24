@@ -123,16 +123,15 @@ int32_t vmu_write_game_file_blocks(uint32_t drive, uint32_t name, uint32_t sourc
     constexpr uint32_t kLoopHead = 0x0C036E28;
     GuestFrame frame(56);   // r9..r14, pr, the name and the 18-byte information record
     const uint32_t info = frame[4];
-    store<uint32_t>(frame[0], name);
     const DriveRecord record = drive_record(drive);
     record.set_steps_done(1);
     record.set_steps_total(count);
-    int32_t result = call::vmu_slot_validate_and_read(drive, load<uint32_t>(frame[0]), info);
+    int32_t result = call::vmu_slot_validate_and_read(drive, name, info);
     if (result < 0) return result;
     if (load<uint8_t>(info + kInfoIsGame) != 1) return kErrorNotGame;
     const uint32_t blocks = load<uint16_t>(info + kInfoSize);
     if (first >= blocks || count > blocks || first + count > blocks) return kErrorRange;
-    result = call::vmu_check_chain_links(drive, load<uint32_t>(frame[0]));
+    result = call::vmu_check_chain_links(drive, name);
     if (result < 0) return result;
     for (uint32_t i = 0; i < count;) {
         result = call::vmu_entry_write_blocks(drive, first + i, source);

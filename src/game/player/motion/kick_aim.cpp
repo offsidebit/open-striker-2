@@ -84,15 +84,6 @@ constexpr float kFarZ = 0x1.723d7p+2f;  // 5.785 (0x40B91EB8)
 constexpr float kRatingToAngle = 0x1.6c16cp+7f;  // 182.04443 = 65536 / 360 (0x43360B60)
 constexpr float kGoalAreaX = 0x1.a19998p+5f;  // 52.2 (0x4250CCCC)
 
-// Frame of the original (r8..r13, fr15, pr and 28 bytes of locals).
-constexpr uint32_t kFrameBytes = 60;
-constexpr uint32_t kLocalPostHeading = 0;  // out word of the first goal-post check (later the team heading)
-constexpr uint32_t kLocalAim = 4;  // the ball record, then the aim heading, then the class byte
-constexpr uint32_t kLocalRatedHeading = 8;  // out word of the rated goal-post check
-constexpr uint32_t kLocalLow = 12, kLocalHigh = 16;  // turn limits of a limited action
-constexpr uint32_t kLocalGoalCheck = 20;  // out word of the goal-heading check
-constexpr uint32_t kLocalWorld = 24;
-
 bool targets_goal(uint32_t kick) {
     const uint32_t kind = load<uint8_t>(kick + kKickTargetKind);
     return kind == 1 || kind == 2 || kind == 3;
@@ -100,8 +91,8 @@ bool targets_goal(uint32_t kick) {
 
 uint32_t abs16(int32_t value) { return static_cast<uint16_t>(value < 0 ? -value : value); }
 
-uint32_t within_goal_posts(uint32_t player, uint32_t heading, uint32_t out, uint32_t margin) {
-    return call::player_heading_within_goal_posts(player, heading, guest_ref<uint32_t>(out), margin);
+uint32_t within_goal_posts(uint32_t player, uint32_t heading, uint32_t& out, uint32_t margin) {
+    return call::player_heading_within_goal_posts(player, heading, out, margin);
 }
 
 uint32_t lerp_heading(uint32_t from, uint32_t to, float total, float part) {
@@ -118,7 +109,7 @@ void clamp_kick_heading(uint32_t kick, uint32_t player, uint32_t base, uint32_t 
 
 // Shots (classes 27/28) at the goal: slows the kick for a wide turn, clamps it, then, near enough, aims between the
 // posts - straight at the preferred heading when the player is in front of the goal and close, else a blend.
-void aim_shot(const GuestFrame& frame, uint32_t kick, uint32_t player, uint32_t desc, uint32_t ai, uint32_t base,
+void aim_shot(uint32_t aim, uint32_t kick, uint32_t player, uint32_t desc, uint32_t ai, uint32_t base,
               uint32_t mirrored) {
     const int32_t goalTurn =
         static_cast<int16_t>(load<int16_t>(ai + kAiGoalHeading) - load<int16_t>(ai + kAiReference));
@@ -143,15 +134,16 @@ void aim_shot(const GuestFrame& frame, uint32_t kick, uint32_t player, uint32_t 
     clamp_kick_heading(kick, player, base, mirrored, low, high);
 
     if (!(kShotReach > load<float>(ai + kAiReach))) return;
-    if (within_goal_posts(player, load<uint32_t>(kick + kKickHeading), frame[kLocalPostHeading], 0) != 0) return;
+    uint32_t postHeading = 0, unused = 0;
+    if (within_goal_posts(player, load<uint32_t>(kick + kKickHeading), postHeading, 0) != 0) return;
     const uint32_t goalHeading = load<uint32_t>(ai + kAiGoalHeading);
-    if (within_goal_posts(player, goalHeading, frame[kLocalGoalCheck], kPostMargin) == 1) {
+    if (within_goal_posts(player, goalHeading, unused, kPostMargin) == 1) {
         if (kHalfGoalWidth > std::fabs(load<float>(player + kPlayerZ)) && kCloseReach > load<float>(ai + kAiReach)) {
             store<uint32_t>(kick + kKickHeading, load<uint32_t>(ai + kAiGoalHeading));
             return;
         }
         const uint32_t blended =
-            lerp_heading(load<uint32_t>(ai + kAiGoalHeading), load<uint32_t>(frame[kLocalPostHeading]), kPowerDivisor,
+            lerp_heading(load<uint32_t>(ai + kAiGoalHeading), postHeading, kPowerDivisor,
                          load<float>(kick + kKickPower));
         store<uint32_t>(kick + kKickHeading, blended);
         return;
@@ -163,7 +155,7 @@ void aim_shot(const GuestFrame& frame, uint32_t kick, uint32_t player, uint32_t 
         static_cast<int32_t>(op_ftrc(kAngleBase + -((power + kPowerOffset) * kPowerToAngle / kPowerDivisor)));
     const int32_t spread = static_cast<int16_t>(load<int16_t>(ai + kAiReference) - load<int16_t>(ai + kAiGoalHeading));
     if (static_cast<int32_t>(abs16(spread)) >= limit) return;
-    const uint32_t blended = lerp_heading(load<uint32_t>(frame[kLocalAim]), load<uint32_t>(ai + kAiReference),
+    const uint32_t blended = lerp_heading(aim, load<uint32_t>(ai + kAiReference),
                                           kPowerDivisor, load<float>(kick + kKickPower));
     store<uint32_t>(kick + kKickHeading, blended);
 }
@@ -171,11 +163,10 @@ void aim_shot(const GuestFrame& frame, uint32_t kick, uint32_t player, uint32_t 
 // Classes 50/54 (and shots not aimed at the goal): with no kick word +92, 50 and 54 take the control record's
 // heading; otherwise the turn is clamped, 54 is kept just outside the posts and the others, near enough, blend
 // towards the preferred heading when both it and the kick point outside the posts.
-void aim_turn(const GuestFrame& frame, ContextPointer context, uint32_t kick, uint32_t player, uint32_t desc,
+void aim_turn(ContextPointer context, uint32_t kick, uint32_t player, uint32_t desc,
               uint32_t ai, uint32_t base, uint32_t mirrored) {
-    store<int8_t>(frame[kLocalAim], load<int8_t>(desc + kDescClass));
+    const uint32_t saved = load<uint8_t>(desc + kDescClass);
     if (load<uint32_t>(kick + kKickWord92) == 0) {
-        const uint32_t saved = load<uint8_t>(frame[kLocalAim]);
         if (saved == kClassTurnA || saved == kClassTurnB) {
             const uint32_t control = context_word(context, kCtxControlRecord);
             store<uint32_t>(kick + kKickHeading, load<uint16_t>(control + kControlHeading));
@@ -193,20 +184,21 @@ void aim_turn(const GuestFrame& frame, ContextPointer context, uint32_t kick, ui
     }
     clamp_kick_heading(kick, player, base, mirrored, kTurn8th, high);
 
-    const uint32_t saved = load<uint8_t>(frame[kLocalAim]);
     if (saved == kClassTurnA || saved == kClassTurnB) {
         if (load<uint8_t>(desc + kDescClass) != kClassTurnB) return;
         const uint32_t heading = load<uint32_t>(kick + kKickHeading);
-        if (within_goal_posts(player, heading, frame[kLocalPostHeading], kOutsidePostMargin) != 0) return;
-        store<uint32_t>(kick + kKickHeading, load<uint32_t>(frame[kLocalPostHeading]));
+        uint32_t postHeading = 0;
+        if (within_goal_posts(player, heading, postHeading, kOutsidePostMargin) != 0) return;
+        store<uint32_t>(kick + kKickHeading, postHeading);
         return;
     }
     if (!(kTurnReach > load<float>(ai + kAiReach))) return;
-    if (within_goal_posts(player, load<uint32_t>(kick + kKickHeading), frame[kLocalPostHeading], 0) != 0) return;
-    if (within_goal_posts(player, load<uint32_t>(ai + kAiGoalHeading), frame[kLocalGoalCheck], kPostMargin) != 1) {
+    uint32_t postHeading = 0, unused = 0;
+    if (within_goal_posts(player, load<uint32_t>(kick + kKickHeading), postHeading, 0) != 0) return;
+    if (within_goal_posts(player, load<uint32_t>(ai + kAiGoalHeading), unused, kPostMargin) != 1) {
         return;
     }
-    const uint32_t blended = lerp_heading(load<uint32_t>(ai + kAiGoalHeading), load<uint32_t>(frame[kLocalPostHeading]),
+    const uint32_t blended = lerp_heading(load<uint32_t>(ai + kAiGoalHeading), postHeading,
                                           kTurnBlend, load<float>(kick + kKickPower));
     store<uint32_t>(kick + kKickHeading, blended);
 }
@@ -214,11 +206,11 @@ void aim_turn(const GuestFrame& frame, ContextPointer context, uint32_t kick, ui
 // Classes 61/62: the turn limits come from the animation (variant 1); far up the pitch and wide, or for a turnable
 // action pitched down by a quarter turn or more, that is all. Otherwise the kick is kept outside the posts by a
 // margin of the player's rating in degrees.
-void aim_limited(const GuestFrame& frame, uint32_t kick, uint32_t player, uint32_t desc, uint32_t base,
+void aim_limited(uint32_t kick, uint32_t player, uint32_t desc, uint32_t base,
                  uint32_t mirrored) {
-    call::player_turn_limits(player, desc, frame[kLocalLow], frame[kLocalHigh], mirrored, 1u);
-    clamp_kick_heading(kick, player, base, mirrored, static_cast<int32_t>(load<uint32_t>(frame[kLocalLow])),
-                       static_cast<int32_t>(load<uint32_t>(frame[kLocalHigh])));
+    uint32_t low = 0, high = 0;
+    call::player_turn_limits(player, desc, low, high, mirrored, 1u);
+    clamp_kick_heading(kick, player, base, mirrored, static_cast<int32_t>(low), static_cast<int32_t>(high));
     if (load<uint32_t>(desc + kDescKind) == kTurnableKind && load<uint32_t>(desc + kDescPitch) != 0) {
         if (!(static_cast<int32_t>(load<uint32_t>(desc + kDescTurn)) > kMinusQuarter)) return;
         if (std::fabs(load<float>(player + kPlayerX)) > kFarX && std::fabs(load<float>(player + kPlayerZ)) > kFarZ) {
@@ -228,8 +220,9 @@ void aim_limited(const GuestFrame& frame, uint32_t kick, uint32_t player, uint32
     const int32_t rating = static_cast<int16_t>(call::match_player_rating(player));
     const uint32_t heading = load<uint32_t>(kick + kKickHeading);
     const uint32_t margin = op_ftrc(static_cast<float>(rating) * kRatingToAngle);
-    if (within_goal_posts(player, heading, frame[kLocalRatedHeading], margin) == 0) {
-        store<uint32_t>(kick + kKickHeading, load<uint32_t>(frame[kLocalRatedHeading]));
+    uint32_t rated = 0;
+    if (within_goal_posts(player, heading, rated, margin) == 0) {
+        store<uint32_t>(kick + kKickHeading, rated);
     }
 }
 
@@ -249,7 +242,6 @@ uint32_t player_team(ContextPointer context, uint32_t player) {
 // 3. Close to the goal line and between the posts' z, the kick takes the AI's preferred heading; finally a kick more
 //    than a quarter turn off the team's forward heading is cut back to one of the team's two limit headings.
 void kick_aim_heading(uint32_t kick, uint32_t player, ContextPointer context) {
-    GuestFrame frame(kFrameBytes);
     const MatchContext ctx(context);
     const uint32_t desc =
         load<uint32_t>(ctx.object_array() + 4 * static_cast<uint32_t>(load<int16_t>(player + kPlayerAnimation)));
@@ -272,28 +264,25 @@ void kick_aim_heading(uint32_t kick, uint32_t player, ContextPointer context) {
     }
 
     const uint32_t world = ctx.world();
-    store<uint32_t>(frame[kLocalWorld], world);
     const uint32_t ball = load<uint32_t>(world + kWorldBall);
-    store<uint32_t>(frame[kLocalAim], ball);
     const float dz = load<float>(kick + kKickAimZ) - load<float>(ball + kBallZ);
     const float dx = load<float>(kick + kKickAimX) - load<float>(ball + kBallX);
     const uint32_t aim = static_cast<uint16_t>(call::math_atan2_fixed(dx, dz));
     store<uint32_t>(kick + kKickHeading, aim);
-    store<uint32_t>(frame[kLocalAim], aim);
 
     switch (load<uint8_t>(desc + kDescClass)) {
         case kClassShotA:
         case kClassShotB:
             if (targets_goal(kick)) {
-                aim_shot(frame, kick, player, desc, ai, base, mirrored);
+                aim_shot(aim, kick, player, desc, ai, base, mirrored);
             } else {
-                aim_turn(frame, context, kick, player, desc, ai, base, mirrored);
+                aim_turn(context, kick, player, desc, ai, base, mirrored);
             }
             break;
         case kClassTurnA:
-        case kClassTurnB: aim_turn(frame, context, kick, player, desc, ai, base, mirrored); break;
+        case kClassTurnB: aim_turn(context, kick, player, desc, ai, base, mirrored); break;
         case kClassLimitedA:
-        case kClassLimitedB: aim_limited(frame, kick, player, desc, base, mirrored); break;
+        case kClassLimitedB: aim_limited(kick, player, desc, base, mirrored); break;
         default: break;
     }
 
@@ -303,7 +292,6 @@ void kick_aim_heading(uint32_t kick, uint32_t player, ContextPointer context) {
     }
 
     const uint32_t forward = load<uint32_t>(player_team(context, player) + kTeamForward);
-    store<uint32_t>(frame[kLocalPostHeading], forward);
     const int32_t offset = static_cast<int16_t>(load<uint32_t>(kick + kKickHeading) - forward);
     const int32_t goalOffset =
         static_cast<int16_t>(static_cast<uint32_t>(load<int16_t>(ai + kAiGoalHeading)) - forward);

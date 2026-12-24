@@ -55,15 +55,10 @@ int32_t team_send_window_runners(uint32_t unused, uint32_t teamIndex, ContextPoi
     constexpr int32_t kExcludedMax = 3;
     constexpr float kLineZoneX = 41.5f;
     const float kCutHalfWidth = 0x1.e47ae0p+1f;  // 3.785 (0x40723D70)
-    // The original's stack frame: lead point, kick cut, window ends (z then x, two each), and the two runners.
-    constexpr uint32_t kLeadX = 12, kLeadZ = 16, kCutX = 32, kCutZ = 36;
-    constexpr uint32_t kWindowZ = 64, kWindowX = 72, kRunners = 104;
-    constexpr uint32_t kFrameBytes = 156;  // r8-r13, fr12-fr15, pr and 112 bytes of locals
 
     const MatchContext ctx(context);
-    const GuestFrame frame(kFrameBytes);
-    const auto window_x = [&](uint32_t end) { return frame[kWindowX + 4 * end]; };
-    const auto window_z = [&](uint32_t end) { return frame[kWindowZ + 4 * end]; };
+    float windowX[2] = {}, windowZ[2] = {};   // the window's ends
+    uint32_t runners[2] = {};                 // the player nearest to each
     const uint32_t team = ctx.team(static_cast<uint8_t>(teamIndex));
     const auto mode = [&](bool beyond) { return load<int8_t>(team + (beyond ? kTeamModeBeyond : kTeamModeWithin)); };
     int32_t queued = 0;
@@ -81,8 +76,8 @@ int32_t team_send_window_runners(uint32_t unused, uint32_t teamIndex, ContextPoi
     const float ownerTargetX = load<float>(ownerAi + kAiTargetX);
     const float ownerTargetZ = load<float>(ownerAi + kAiTargetZ);
     const int8_t windowFree = static_cast<int8_t>(
-        call::team_target_window(unused, static_cast<int32_t>(static_cast<int8_t>(teamIndex)), window_x(0), window_z(0),
-                                 ownerTargetX, ownerTargetZ, window_x(1), window_z(1)));
+        call::team_target_window(unused, static_cast<int32_t>(static_cast<int8_t>(teamIndex)), windowX[0], windowZ[0],
+                                 ownerTargetX, ownerTargetZ, windowX[1], windowZ[1]));
 
     int32_t excluded[4] = {kNone, kNone, kNone, kNone};
     int32_t excludedCount = 0;
@@ -94,21 +89,20 @@ int32_t team_send_window_runners(uint32_t unused, uint32_t teamIndex, ContextPoi
 
     const uint32_t side = static_cast<uint8_t>(teamIndex);
     const auto nearest_to_end = [&](uint32_t end) {
-        const uint32_t slot = frame[kRunners + 4 * end];
         const int32_t number = call::team_nearest_member_excluding(
-            side, excluded[0], excluded[1], excluded[2], load<float>(window_x(end)), load<float>(window_z(end)),
+            side, excluded[0], excluded[1], excluded[2], windowX[end], windowZ[end],
             excluded[3], 1);
-        store<uint32_t>(slot, ctx.player(number));
+        runners[end] = ctx.player(number);
     };
-    const auto runner = [&](uint32_t end) { return load<uint32_t>(frame[kRunners + 4 * end]); };
+    const auto runner = [&](uint32_t end) { return runners[end]; };
     nearest_to_end(0);
     nearest_to_end(1);
     if (runner(0) == runner(1)) {
         const uint32_t both = runner(0);
-        const float toFirst = planar_distance(load<float>(both + kPlayerX) - load<float>(window_x(0)),
-                                              load<float>(both + kPlayerZ) - load<float>(window_z(0)));
-        const float toSecond = planar_distance(load<float>(both + kPlayerX) - load<float>(window_x(1)),
-                                               load<float>(both + kPlayerZ) - load<float>(window_z(1)));
+        const float toFirst = planar_distance(load<float>(both + kPlayerX) - windowX[0],
+                                              load<float>(both + kPlayerZ) - windowZ[0]);
+        const float toSecond = planar_distance(load<float>(both + kPlayerX) - windowX[1],
+                                               load<float>(both + kPlayerZ) - windowZ[1]);
         const uint32_t farther = toFirst > toSecond ? 0 : 1;
         excluded[3] = load<int8_t>(runner(0) + kPlayerNumber);
         nearest_to_end(farther);
@@ -133,19 +127,19 @@ int32_t team_send_window_runners(uint32_t unused, uint32_t teamIndex, ContextPoi
                 }
             }
             if (marker != kNone) {
-                // A marker stays with its attacker; the original then measures the runner's distances to its end and
-                // to the lead point but goes on the same way whichever is smaller.
-                call::player_receiver_lead_point(number_of(end),
-                                load<int32_t>(team + kTeamAttackers + 4 * pairIndex), guest_ref<uint32_t>(frame[kLeadX]), guest_ref<uint32_t>(frame[kLeadZ]));
+                // A marker stays with its attacker.
+                uint32_t leadX = 0, leadZ = 0;
+                call::player_receiver_lead_point(number_of(end), load<int32_t>(team + kTeamAttackers + 4 * pairIndex),
+                                                 leadX, leadZ);
                 continue;
             }
             if (windowBlocked && load<uint32_t>(ctx.state() + kStateCode) == kStateRestart) {
                 const uint32_t who = runner(end);
-                call::math_project_point_on_line(window_x(end), window_z(end), load<float>(who + kPlayerX),
-                                load<float>(who + kPlayerZ), ownerTargetX, ownerTargetZ, load<float>(window_x(end)),
-                                load<float>(window_z(end)));
+                call::math_project_point_on_line(windowX[end], windowZ[end], load<float>(who + kPlayerX),
+                                load<float>(who + kPlayerZ), ownerTargetX, ownerTargetZ, windowX[end],
+                                windowZ[end]);
             }
-            queue_run(end, load<float>(window_x(end)), load<float>(window_z(end)));
+            queue_run(end, windowX[end], windowZ[end]);
             queued = 1;
         }
         return queued;
@@ -164,8 +158,8 @@ int32_t team_send_window_runners(uint32_t unused, uint32_t teamIndex, ContextPoi
     if (windowFree == 1 && load<int32_t>(ctx.world() + kWorldKickTaker) != kNone) {
         const uint32_t world = ctx.world();
         const float kickZ = load<float>(world + kWorldKickZ);
-        const bool firstNearer = (0.0f > kickZ && load<float>(window_z(1)) > load<float>(window_z(0))) ||
-                                 (kickZ > 0.0f && load<float>(window_z(0)) > load<float>(window_z(1)));
+        const bool firstNearer = (0.0f > kickZ && windowZ[1] > windowZ[0]) ||
+                                 (kickZ > 0.0f && windowZ[0] > windowZ[1]);
         const uint32_t nearEnd = firstNearer ? 0 : 1;
         const uint32_t farEnd = firstNearer ? 1 : 0;
         const float runnerX = load<float>(runner(nearEnd) + kPlayerX);
@@ -173,13 +167,14 @@ int32_t team_send_window_runners(uint32_t unused, uint32_t teamIndex, ContextPoi
         const float kickPointX = load<float>(kick + kKickPointX);
         bool cut = false;
         if (mode(runnerX > kickPointX) == kModeLine && mode(runnerX > kLineZoneX) == kModeLine) {
-            const float endX = load<float>(window_x(nearEnd));
+            const float endX = windowX[nearEnd];
+            float cutX = 0.0f, cutZ = 0.0f;
             const int32_t crosses =
-                call::math_segment_intersection(guest_ref<float>(frame[kCutX]), guest_ref<float>(frame[kCutZ]), kickPointX,
+                call::math_segment_intersection(cutX, cutZ, kickPointX,
                                    load<float>(kick + kKickPointZ), load<float>(world + kWorldKickX),
                                    load<float>(world + kWorldKickZ), endX, kCutHalfWidth, endX, -kCutHalfWidth);
             if (crosses == 1) {
-                queue_run(nearEnd, load<float>(frame[kCutX]), load<float>(frame[kCutZ]));
+                queue_run(nearEnd, cutX, cutZ);
                 cut = true;
             }
         }
@@ -193,7 +188,7 @@ int32_t team_send_window_runners(uint32_t unused, uint32_t teamIndex, ContextPoi
             const uint32_t kick = load<uint32_t>(ctx.world() + kWorldKickRecord);
             if (mode(load<float>(runner(end) + kPlayerX) > load<float>(kick + kKickPointX)) == kModeLine &&
                 mode(load<float>(runner(end) + kPlayerX) > kLineZoneX) == kModeLine) {
-                queue_run(end, load<float>(window_x(end)), load<float>(window_z(end)));
+                queue_run(end, windowX[end], windowZ[end]);
                 continue;
             }
         }

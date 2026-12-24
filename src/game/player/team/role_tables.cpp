@@ -56,10 +56,6 @@ void team_build_role_tables(uint32_t team, ContextPointer context) {
     constexpr uint32_t kGroupTableC = 0x0C17AD6E;   // 3 bytes per row, by shape B - 1
     constexpr uint32_t kGroupTableD1 = 0x0C17AD50;  // 5 bytes per row, by shape D - 3 (shape B 1)
     constexpr uint32_t kGroupTableD2 = 0x0C17AD5F;  // the same for the other shapes B
-    // The original's stack frame: positions of the listed roles, of the members, the priority list and the placed
-    // flags.
-    constexpr uint32_t kRoleZ = 24, kRoleX = 68, kMemberZ = 112, kMemberX = 156, kPriority = 200, kPlaced = 212;
-    constexpr uint32_t kFrameBytes = 256;  // r8-r13, fr12, pr and 224 bytes of locals
 
     constexpr int8_t kNone = -2;
     constexpr int32_t kMemberCount = 11;
@@ -67,7 +63,6 @@ void team_build_role_tables(uint32_t team, ContextPointer context) {
     constexpr float kFarAway = 500.0f;
 
     const MatchContext ctx(context);
-    const GuestFrame frame(kFrameBytes);
     const auto member_ai = [&](uint32_t index) {
         return load<uint32_t>(ctx.player(load<int32_t>(team + kTeamMembers + 4 * index)) + kPlayerAi);
     };
@@ -144,11 +139,14 @@ void team_build_role_tables(uint32_t team, ContextPointer context) {
     }
 
     // The priority list of roles to fill (role bytes).
-    const uint32_t priority = frame[kPriority];
+    // The members' placed flags follow the list: a role that finds no member marks the byte two before them.
+    constexpr uint32_t kPlaced = 12;
+    int8_t bytes[kPlaced + kMemberCount] = {};
+    int8_t* const priority = bytes;
+    int8_t* const placed = bytes + kPlaced;
     int32_t listed = 0;
     const auto list_role = [&](uint32_t offset) {
-        store<uint8_t>(priority + static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(listed))),
-                       load<uint8_t>(team + offset));
+        priority[listed] = load<int8_t>(team + offset);
         ++listed;
     };
     const int8_t shapeC = load<int8_t>(team + kShapeC);
@@ -203,42 +201,39 @@ void team_build_role_tables(uint32_t team, ContextPointer context) {
     const int32_t count = static_cast<int8_t>(listed);
 
     // Formation positions of the listed roles.
-    const auto position = [&](uint32_t kind, int32_t row, uint32_t destination) {
-        const float value = call::player_table_byte_as_float(kind, row, kPositionColumn);
-        store<float>(destination, value);
+    const auto position = [&](uint32_t kind, int32_t row) {
+        return call::player_table_byte_as_float(kind, row, kPositionColumn);
     };
+    float roleX[kPlaced + kMemberCount] = {}, roleZ[kPlaced + kMemberCount] = {};
+    float memberX[kMemberCount] = {}, memberZ[kMemberCount] = {};
     for (int8_t k = 0; k < count; ++k) {
-        const int32_t code = load<int8_t>(priority + static_cast<uint32_t>(int32_t{k}));
-        position(0, code, frame[kRoleX + 4 * static_cast<uint32_t>(int32_t{k})]);
-        position(1, code, frame[kRoleZ + 4 * static_cast<uint32_t>(int32_t{k})]);
+        const int32_t code = priority[k];
+        roleX[k] = position(0, code);
+        roleZ[k] = position(1, code);
     }
     // Formation positions and placed flags of the members 1..10.
     for (int8_t i = 1; i < kMemberCount; ++i) {
         const uint32_t ai = member_ai(static_cast<uint32_t>(int32_t{i}));
         const int32_t role = load<int8_t>(ai + kAiRole);
-        position(0, role, frame[kMemberX + 4 * static_cast<uint32_t>(int32_t{i})]);
-        position(1, role, frame[kMemberZ + 4 * static_cast<uint32_t>(int32_t{i})]);
-        store<uint8_t>(frame[kPlaced + static_cast<uint32_t>(int32_t{i})], load<uint8_t>(ai + kAiPlaced));
+        memberX[i] = position(0, role);
+        memberZ[i] = position(1, role);
+        placed[i] = load<int8_t>(ai + kAiPlaced);
     }
 
     // Each listed role, in order, takes the nearest member not yet placed.
     for (int8_t k = 0; k < count; ++k) {
-        const float roleX = load<float>(frame[kRoleX + 4 * static_cast<uint32_t>(int32_t{k})]);
-        const float roleZ = load<float>(frame[kRoleZ + 4 * static_cast<uint32_t>(int32_t{k})]);
         float best = kFarAway;
         int8_t chosen = kNone;
         for (int8_t i = 1; i < kMemberCount; ++i) {
-            const uint32_t slot = 4 * static_cast<uint32_t>(int32_t{i});
-            const float distance = planar_distance(roleX - load<float>(frame[kMemberX + slot]),
-                                                   roleZ - load<float>(frame[kMemberZ + slot]));
-            if (load<int8_t>(frame[kPlaced + static_cast<uint32_t>(int32_t{i})]) == 0 && best > distance) {
+            const float distance = planar_distance(roleX[k] - memberX[i], roleZ[k] - memberZ[i]);
+            if (placed[i] == 0 && best > distance) {
                 best = distance;
                 chosen = i;
             }
         }
-        store<uint8_t>(frame[kPlaced] + static_cast<uint32_t>(int32_t{chosen}), 1);
+        placed[chosen] = 1;
         const uint32_t ai = member_ai(static_cast<uint32_t>(int32_t{chosen}));
-        const int8_t code = load<int8_t>(priority + static_cast<uint32_t>(int32_t{k}));
+        const int8_t code = priority[k];
         store<int8_t>(ai + kAiLatchedRole, code);
         for (const RoleGroup& group : kRoleGroups) {
             for (uint32_t j = 0; j < group.count; ++j) {

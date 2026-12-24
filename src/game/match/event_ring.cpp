@@ -253,7 +253,7 @@ int32_t queue_a_lead(uint32_t ringAddress, int32_t offset, float& outX, float& o
 // and its distance from the counter. When the wanted sequence is past the
 // ring's end (+8) or no entry qualifies, the current entry's x and z are
 // stored and -1 returned.
-int32_t queue_a_find(uint32_t ringAddress, int32_t offset, uint32_t outX, uint32_t outZ) {
+int32_t queue_a_find(uint32_t ringAddress, int32_t offset, float& outX, float& outZ) {
     const EventRing ring(ringAddress);
     int32_t entry = 0;
     bool searching = true;
@@ -269,12 +269,12 @@ int32_t queue_a_find(uint32_t ringAddress, int32_t offset, uint32_t outX, uint32
             }
         }
         if (!searching) {
-            call::match_event_get_xz(ringAddress, static_cast<uint32_t>(entry), guest_ref<float>(outX), guest_ref<float>(outZ));
+            call::match_event_get_xz(ringAddress, static_cast<uint32_t>(entry), outX, outZ);
             return wrap_sub(entry, ring.sequence());
         }
     }
-    store<float>(outX, load<float>(ring.current().x_address()));
-    store<float>(outZ, load<float>(ring.current().z_address()));
+    outX = load<float>(ring.current().x_address());
+    outZ = load<float>(ring.current().z_address());
     return -1;
 }
 

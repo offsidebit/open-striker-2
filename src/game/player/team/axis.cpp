@@ -22,9 +22,7 @@ constexpr uint32_t kPlayerOwner = 0xD00;
 // Evaluates player_step_axis(owner, level) for the owners of the roles 0, 1, 3 and 4 (formation table codes
 // +382/+383/+385/+386, or the fixed indices +157/+158/+160/+161) and stores the averages of roles 1 and 3, 1 and 0,
 // and 3 and 4 into the three floats `outA`, `outB`, `outC`.
-void team_role_axis_means(uint32_t team, uint32_t outA, uint32_t outB, uint32_t outC, ContextPointer context) {
-    // The original keeps the three output addresses in its frame across the calls.
-
+void team_role_axis_means(uint32_t team, float& outA, float& outB, float& outC, ContextPointer context) {
     const bool fromTables = load<int8_t>(team + kFixedRoles) == 0;
     const auto step = [&](uint32_t role) {
         uint32_t index;
@@ -44,9 +42,9 @@ void team_role_axis_means(uint32_t team, uint32_t outA, uint32_t outB, uint32_t 
     const float role1 = step(1);
     const float role3 = step(3);
     const float role4 = step(4);
-    store<float>(outA, (role1 + role3) / 2.0f);
-    store<float>(outB, (role1 + role0) / 2.0f);
-    store<float>(outC, (role3 + role4) / 2.0f);
+    outA = (role1 + role3) / 2.0f;
+    outB = (role1 + role0) / 2.0f;
+    outC = (role3 + role4) / 2.0f;
 }
 
 }  // namespace vs2::game::player

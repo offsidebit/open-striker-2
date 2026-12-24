@@ -70,12 +70,9 @@ void team_assign_attacker_marks(uint32_t team, ContextPointer context) {
     const float kNearScale = 0x1.e47ae0p+1f;    // 3.785 (0x40723D70)
     const float kShallowScale = 0x1.a47ae0p+1f;  // 3.285 (0x40523D70)
     constexpr float kLeadDistance = 4.0f;
-    constexpr uint32_t kFrameBytes = 116;  // r8-r13, fr12-fr15, pr and 72 bytes of locals
 
     const MatchContext ctx(context);
-    const GuestFrame frame(kFrameBytes);
-    const uint32_t meanA = frame[8], meanB = frame[12], meanC = frame[16];  // role means (1, 3), (1, 0), (3, 4)
-    const uint32_t leadX = frame[20], leadZ = frame[24];
+    float meanA = 0.0f, meanB = 0.0f, meanC = 0.0f;  // role means (1, 3), (1, 0), (3, 4)
 
     const int32_t otherIndex = load<int8_t>(team + kTeamOtherIndex);
     const uint32_t other = ctx.team(otherIndex);
@@ -175,8 +172,8 @@ void team_assign_attacker_marks(uint32_t team, ContextPointer context) {
     // Role bands from the side of the role means each attacker's z lies on (side byte 0 or 1).
     const uint32_t first = ctx.player(load<int32_t>(team + kTeamFirstAttacker));
     const uint32_t second = ctx.player(load<int32_t>(team + kTeamSecondAttacker));
-    const auto side = [&](uint32_t player, uint32_t mean) {
-        const bool above = load<float>(player + kPlayerZ) > load<float>(mean);
+    const auto side = [&](uint32_t player, float mean) {
+        const bool above = load<float>(player + kPlayerZ) > mean;
         return load<int8_t>(team + (above ? kTeamSlotAbove : kTeamSlotBelow));
     };
     if (side(first, meanB) == 0) {
@@ -219,11 +216,12 @@ void team_assign_attacker_marks(uint32_t team, ContextPointer context) {
         const uint32_t attacker = ctx.player(load<int32_t>(team + kTeamFirstAttacker));
         const uint32_t attackerAi = load<uint32_t>(attacker + kPlayerAi);
         const int32_t firstBand = band[0];
-        call::math_polar_offset16(load<uint32_t>(attackerAi + kAiHeading), guest_ref<float>(leadX), guest_ref<float>(leadZ),
+        float leadX = 0.0f, leadZ = 0.0f;
+        call::math_polar_offset16(load<uint32_t>(attackerAi + kAiHeading), leadX, leadZ,
                         load<float>(attacker + kPlayerX), load<float>(attacker + kPlayerZ), kLeadDistance);
         const auto lead_distance = [&](uint32_t player) {
-            return planar_distance(load<float>(player + kPlayerX) - load<float>(leadX),
-                                   load<float>(player + kPlayerZ) - load<float>(leadZ));
+            return planar_distance(load<float>(player + kPlayerX) - leadX,
+                                   load<float>(player + kPlayerZ) - leadZ);
         };
         const auto takes_over = [&](int32_t role) {
             const uint32_t taker = ctx.player(role_number(role));

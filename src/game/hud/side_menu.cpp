@@ -391,20 +391,11 @@ void rank_three_stat_columns(uint32_t record) {
     constexpr uint32_t kStandingBytes = 8, kNameBytes = 10, kScheduleBytes = 13, kGroupResultBytes = 18;
     constexpr int32_t kGroups = 8, kTeams = 4, kMatches = 6, kQualifiers = 2;
     constexpr int32_t kAllMatchdays = 3;
-    constexpr uint32_t kWin = 3, kDraw = 1;
-    // Locals of the original frame that rank_words_descending reads and writes (the positions are kept there as
-    // well: a team no rank matches keeps what the frame held).
-    constexpr uint32_t kPositions = 84, kDifferenceRanks = 88, kGoalsRanks = 104, kOrderScores = 120;
-    constexpr uint32_t kDifference = 136, kGoals = 152, kPoints = 168;
+    constexpr int32_t kWin = 3, kDraw = 1;
 
     const SavedMacl savedMacl;  // the original saves MACL on entry and restores it on exit
-    GuestFrame frame(216);  // r8..r13, pr, MACL and 184 bytes of locals
     const auto s8 = [](uint32_t address) { return static_cast<int32_t>(load<int8_t>(address)); };
     const auto u8 = [](uint32_t address) { return static_cast<uint32_t>(load<uint8_t>(address)); };
-    const auto word = [&](uint32_t local, int32_t team) { return frame[local] + 4 * static_cast<uint32_t>(team); };
-    const auto add_word = [](uint32_t address, uint32_t amount) {
-        store<uint32_t>(address, load<uint32_t>(address) + amount);
-    };
     const auto bump_byte = [](uint32_t address) {
         store<int8_t>(address, static_cast<int8_t>(load<int8_t>(address) + 1));
     };
@@ -427,9 +418,13 @@ void rank_three_stat_columns(uint32_t record) {
     } while (standing < record + kNames);
 
     for (int32_t group = 0; group < kGroups; ++group) {
-        copy_struct_words(frame[kPoints], kPointsStart, 16);
-        copy_struct_words(frame[kGoals], kGoalsStart, 16);
-        copy_struct_words(frame[kDifference], kDifferenceStart, 16);
+        int32_t points[kTeams], goals[kTeams], difference[kTeams];
+        for (int32_t team = 0; team < kTeams; ++team) {
+            const uint32_t offset = 4 * static_cast<uint32_t>(team);
+            points[team] = load<int32_t>(kPointsStart + offset);
+            goals[team] = load<int32_t>(kGoalsStart + offset);
+            difference[team] = load<int32_t>(kDifferenceStart + offset);
+        }
         const uint32_t results = record + kResults + kGroupResultBytes * static_cast<uint32_t>(group);
         const auto standing_of = [&](int32_t team) {
             return record + kStandings + kStandingBytes * static_cast<uint32_t>(team + 4 * group);
@@ -441,47 +436,46 @@ void rank_three_stat_columns(uint32_t record) {
             if (!(shownLimit > 8 * (match / 2) + group)) continue;
             const uint32_t teams = kMatchTeams + 2 * static_cast<uint32_t>(match);
             if (s8(result + 2) == 1) {
-                add_word(word(kPoints, s8(teams)), kWin);
+                points[s8(teams)] += kWin;
                 bump_byte(standing_of(s8(teams)) + 0);
                 bump_byte(standing_of(s8(teams + 1)) + 1);
             } else if (s8(result + 2) == 2) {
-                add_word(word(kPoints, s8(teams + 1)), kWin);
+                points[s8(teams + 1)] += kWin;
                 bump_byte(standing_of(s8(teams)) + 1);
                 bump_byte(standing_of(s8(teams + 1)) + 0);
             } else {
-                add_word(word(kPoints, s8(teams)), kDraw);
-                add_word(word(kPoints, s8(teams + 1)), kDraw);
+                points[s8(teams)] += kDraw;
+                points[s8(teams + 1)] += kDraw;
                 bump_byte(standing_of(s8(teams)) + 2);
                 bump_byte(standing_of(s8(teams + 1)) + 2);
             }
-            add_word(word(kGoals, s8(teams)), u8(result + 0));
-            add_word(word(kGoals, s8(teams + 1)), u8(result + 1));
-            add_word(word(kDifference, s8(teams)), u8(result + 0) - u8(result + 1));
-            add_word(word(kDifference, s8(teams + 1)), u8(result + 1) - u8(result + 0));
+            goals[s8(teams)] += static_cast<int32_t>(u8(result + 0));
+            goals[s8(teams + 1)] += static_cast<int32_t>(u8(result + 1));
+            difference[s8(teams)] += static_cast<int32_t>(u8(result + 0) - u8(result + 1));
+            difference[s8(teams + 1)] += static_cast<int32_t>(u8(result + 1) - u8(result + 0));
         }
 
         const uint32_t groupStandings = record + kStandings + 32 * static_cast<uint32_t>(group);
         for (int32_t team = 0; team < kTeams; ++team) {
             store<uint16_t>(groupStandings + kStandingBytes * team + 4,
-                            static_cast<uint16_t>(load<uint32_t>(word(kGoals, team))));
+                            static_cast<uint16_t>(goals[team]));
         }
         for (int32_t team = 0; team < kTeams; ++team) {
             store<uint16_t>(
                 groupStandings + kStandingBytes * team + 6,
-                static_cast<uint16_t>(load<uint32_t>(word(kGoals, team)) - load<uint32_t>(word(kDifference, team))));
+                static_cast<uint16_t>(goals[team] - difference[team]));
         }
 
-        call::rank_words_descending(frame[kPoints], frame[kOrderScores], 4u);
-        call::rank_words_descending(frame[kDifference], frame[kDifferenceRanks], 4u);
-        call::rank_words_descending(frame[kGoals], frame[kGoalsRanks], 4u);
+        int32_t byPoints[kTeams], byDifference[kTeams], byGoals[kTeams], scores[kTeams];
+        player::rank_descending(points, byPoints, kTeams);
+        player::rank_descending(difference, byDifference, kTeams);
+        player::rank_descending(goals, byGoals, kTeams);
         for (int32_t team = 0; team < kTeams; ++team) {
-            const uint32_t byDifference = 4 * (3 - load<uint32_t>(word(kDifferenceRanks, team)));
-            const uint32_t byPoints = 16 * (3 - load<uint32_t>(word(kOrderScores, team)));
-            store<uint32_t>(word(kOrderScores, team),
-                            byDifference + byPoints - load<uint32_t>(word(kGoalsRanks, team)) + 3);
+            scores[team] = 16 * (3 - byPoints[team]) + 4 * (3 - byDifference[team]) + 3 - byGoals[team];
         }
-        call::rank_words_descending(frame[kOrderScores], frame[kPoints], 4u);  // the final order, over the points
-        const auto order = [&](int32_t team) { return load<int32_t>(word(kPoints, team)); };
+        int32_t finalRank[kTeams];
+        player::rank_descending(scores, finalRank, kTeams);
+        const auto order = [&](int32_t team) { return finalRank[team]; };
 
         int32_t qualified = 0;
         for (int32_t place = 0; place < kTeams; ++place) {
@@ -530,6 +524,7 @@ void rank_three_stat_columns(uint32_t record) {
 
         // Positions: teams with the same order value share a place, the next ones move down.
         int8_t shared = 0;
+        int8_t positions[kTeams] = {};   // every team has a place
         for (int32_t place = 0; place < kTeams; ++place) {
             bool seen = false;
             int8_t position = static_cast<int8_t>(place + shared);
@@ -541,11 +536,11 @@ void rank_three_stat_columns(uint32_t record) {
                     shared = static_cast<int8_t>(shared + 1);
                     position = static_cast<int8_t>(position + 1);
                 }
-                store<int8_t>(frame[kPositions] + static_cast<uint32_t>(team), position);
+                positions[team] = position;
             }
         }
         const auto position_of = [&](uint32_t team) {
-            return static_cast<int8_t>(load<int8_t>(frame[kPositions] + team) % 4);
+            return static_cast<int8_t>(positions[team] % 4);
         };
         store<int8_t>(entry_of(id0) + 12, position_of(0));
         store<int8_t>(entry1 + 12, position_of(1));

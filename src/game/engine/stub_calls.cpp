@@ -4,7 +4,6 @@
 
 #include "abi.h"
 #include "guest.h"
-#include "libc/functions.h"
 #include "save/functions.h"
 
 namespace vs2::game::engine {
@@ -25,11 +24,6 @@ uint32_t gd_call_5(uint32_t a, uint32_t b) {
 // (back to the BIOS menu).
 uint32_t bios_vector_e0_call() { return call_game<uint32_t>(load<uint32_t>(kVectorE0), 1u); }
 
-// engine_clear_block_helper: math_divide_wide_core(1, 0, a, b, c).
-uint32_t call_wide_core_mode_1(uint32_t a, uint32_t b, uint32_t c) {
-    return static_cast<uint32_t>(call::math_divide_wide_core(1u, 0u, a, b, c));
-}
-
 // engine_gd_sys_call_thunk_22eb2: calls vmu_begin_operation_7_with_name and returns its result.
 int32_t vmu_begin_operation_7_thunk(uint32_t slot, uint32_t name) {
     return call::vmu_begin_operation_7_with_name(slot, name);
@@ -42,6 +36,5 @@ void empty_return() {}
 
 VS2_GAME_FUNCTION(0x0C02FD54, engine_bios_vector_jump_5, game::engine::gd_call_5)
 VS2_GAME_FUNCTION(0x0C049570, engine_jump_via_8c0000e0, game::engine::bios_vector_e0_call)
-VS2_GAME_FUNCTION(0x0C03CE80, engine_clear_block_helper, game::engine::call_wide_core_mode_1)
 VS2_GAME_FUNCTION(0x0C1222BC, engine_gd_sys_call_thunk_22eb2, game::engine::vmu_begin_operation_7_thunk)
 VS2_GAME_FUNCTION(0x0C03ED28, engine_empty_return, game::engine::empty_return)

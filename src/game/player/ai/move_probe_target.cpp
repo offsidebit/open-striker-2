@@ -43,15 +43,9 @@ constexpr uint32_t kKindNear = 2;              // its x offset is pulled in by 0
 constexpr float kNearPull = -0x1.eb851ep-6f;   // game value -0.0299999993 (0xBCF5C28F)
 constexpr float kMinHeight = 0x1.d3458cp-4f;   // game value 0.11408 (0x3DE9A2C6)
 
-// Locals of the original's frame (after six saved registers, fr14/fr15 and the return address).
-constexpr uint32_t kSlot0 = 0;                 // word: probe record, then the heading
-constexpr uint32_t kResultY = 4;
-constexpr uint32_t kResultYGroup = 8;          // y of the single-group-kind path
-constexpr uint32_t kSlot12 = 12;               // word: first group, then the second group's matrix offset
-constexpr uint32_t kResultZ = 16, kResultX = 20;
-constexpr uint32_t kGroupX = 24, kGroupZ = 28; // point of the single-group-kind path
-constexpr uint32_t kSecondX = 32, kSecondZ = 36, kFirstX = 40, kFirstZ = 44, kSecondY = 48, kFirstY = 52;
-constexpr uint32_t kStaged = 56;               // x, y, z on their way between the matrix and the result
+struct Point {
+    float x = 0.0f, y = 0.0f, z = 0.0f;
+};
 
 // The descriptor's offset, mirrored in x (or, for the near kind, pulled in and mirrored in y).
 vu::Vec4 descriptor_offset(uint32_t descriptor, float sign, bool nearKind) {
@@ -62,30 +56,24 @@ vu::Vec4 descriptor_offset(uint32_t descriptor, float sign, bool nearKind) {
     return {sign * x, y, z, 1.0f};
 }
 
-// XMTRX = identity with the translation staged at kStaged.
-void place_at_staged(const GuestFrame& frame) {
+// The current matrix = identity moved to `point`.
+void place_at(const Point& point) {
     vu::load_identity();
     float* m = math::current_matrix();
-    m[12] = load<float>(frame[kStaged]);
-    m[13] = load<float>(frame[kStaged + 4]);
-    m[14] = load<float>(frame[kStaged + 8]);
+    m[12] = point.x;
+    m[13] = point.y;
+    m[14] = point.z;
 }
 
-// The translation column of XMTRX staged, then copied to (x, y, z).
-void store_translation(const GuestFrame& frame, uint32_t x, uint32_t y, uint32_t z) {
+Point current_translation() {
     const float* m = math::current_matrix();
-    store<float>(frame[kStaged + 8], m[14]);
-    store<float>(frame[kStaged + 4], m[13]);
-    store<float>(frame[kStaged], m[12]);
-    store<float>(frame[x], load<float>(frame[kStaged]));
-    store<float>(frame[y], load<float>(frame[kStaged + 4]));
-    store<float>(frame[z], load<float>(frame[kStaged + 8]));
+    return {m[12], m[13], m[14]};
 }
 
-void stage(const GuestFrame& frame, uint32_t x, uint32_t y, uint32_t z) {
-    store<float>(frame[kStaged], load<float>(frame[x]));
-    store<float>(frame[kStaged + 4], load<float>(frame[y]));
-    store<float>(frame[kStaged + 8], load<float>(frame[z]));
+Point group_position(uint32_t record, uint32_t group) {
+    Point point;
+    call::vec_copy_xyz_0x30(record + kPoseGroups + (group << kGroupShift), point.x, point.y, point.z);
+    return point;
 }
 
 bool group_posed(uint32_t player, uint32_t group) {
@@ -102,86 +90,56 @@ void pose_probe(uint32_t player, uint32_t group) {
 int32_t start_move_probe_target(uint32_t player, uint32_t descriptor, ContextPointer context) {
     vu::require_single_moves("ai_start_move_probe_target entered with FPSCR.SZ=1");
     const uint32_t ctx = context.address;
-    GuestFrame frame(104);   // r8..r13, fr14, fr15, pr and 68 bytes of locals
 
     const bool mirrored = ((load<uint32_t>(player + kPlayerFlags) >> 1) & 1) == 1;
     const float sign = mirrored ? -1.0f : 1.0f;
     uint32_t kind = load<uint32_t>(descriptor + kDescriptorKind);
     if (mirrored) kind = load<uint32_t>(kMirroredKinds + 4 * kind);
 
+    const auto begin_at = [&](const Point& point) {
+        call::match_ring_begin_at_point(load<uint32_t>(ctx + kContextWorld), point.x,
+                                        kMinHeight > point.y ? kMinHeight : point.y, point.z);
+    };
+
     if (kind == kFixedGroupKindA || kind == kFixedGroupKindB) {
         // A fixed group, turned to the player's heading rather than the group's own orientation.
         const uint32_t group = kind == kFixedGroupKindA ? kGroupForKindA : kGroupForKindB;
-        uint32_t source;
+        uint32_t record = player;
         if (!group_posed(player, group)) {
-            store<uint32_t>(frame[kSlot0], load<uint32_t>(ctx + kContextProbe));
+            record = load<uint32_t>(ctx + kContextProbe);
             pose_probe(player, group);
-            source = load<uint32_t>(frame[kSlot0]) + kPoseGroups + (group << kGroupShift);
-        } else {
-            source = player + kPoseGroups + (group << kGroupShift);
         }
-        call::vec_copy_xyz_0x30(source, guest_ref<float>(frame[kGroupX]), guest_ref<float>(frame[kResultYGroup]),
-                                guest_ref<float>(frame[kGroupZ]));
-        store<uint32_t>(frame[kSlot0], load<uint32_t>(player + kPlayerHeading) & 0xFFFF);
-        stage(frame, kGroupX, kResultYGroup, kGroupZ);
-        place_at_staged(frame);
-        math::rotate_current_y(load<uint32_t>(frame[kSlot0]));
+        place_at(group_position(record, group));
+        math::rotate_current_y(load<uint32_t>(player + kPlayerHeading) & 0xFFFF);
         const vu::Vec4 offset = descriptor_offset(descriptor, sign, false);
         vu::translate(offset.x, offset.y, offset.z);
-        store_translation(frame, kGroupX, kResultYGroup, kGroupZ);
-        if (kMinHeight > load<float>(frame[kResultYGroup])) store<float>(frame[kResultYGroup], kMinHeight);
-        call::match_ring_begin_at_point(load<uint32_t>(ctx + kContextWorld), load<float>(frame[kGroupX]),
-                  load<float>(frame[kResultYGroup]), load<float>(frame[kGroupZ]));
+        begin_at(current_translation());
         return 1;
     }
 
     // Other kinds name one group or two (whose midpoint is used, turned to the direction from the first to the
     // second).
     const uint32_t pair = kGroupPairs + 8 * kind;
-    store<uint32_t>(frame[kSlot12], load<uint32_t>(pair));
-    store<uint32_t>(frame[kSlot0], load<uint32_t>(pair + 4));
-    const uint32_t second = load<uint32_t>(pair + 4);
-    const uint32_t firstOffset = load<uint32_t>(frame[kSlot12]) << kGroupShift;
-    if (load<uint32_t>(frame[kSlot12]) == second) {
+    const uint32_t first = load<uint32_t>(pair), second = load<uint32_t>(pair + 4);
+    uint32_t record = player;
+    if (!group_posed(player, second)) {
+        record = load<uint32_t>(ctx + kContextProbe);
+        pose_probe(player, second);
+    }
+    if (first == second) {
         // The group's own matrix, translated by the offset.
-        if (group_posed(player, load<uint32_t>(frame[kSlot12]))) {
-            vu::load_matrix(player + kPoseGroups + firstOffset);
-        } else {
-            store<uint32_t>(frame[kSlot0], load<uint32_t>(ctx + kContextProbe));
-            pose_probe(player, load<uint32_t>(frame[kSlot12]));
-            vu::load_matrix(load<uint32_t>(frame[kSlot0]) + kPoseGroups + firstOffset);
-        }
+        vu::load_matrix(record + kPoseGroups + (first << kGroupShift));
         const vu::Vec4 offset = descriptor_offset(descriptor, sign, kind == kKindNear);
         vu::set_column(3, vu::transform(offset));
-        store_translation(frame, kResultX, kResultY, kResultZ);
     } else {
-        store<uint32_t>(frame[kSlot12], second << kGroupShift);
-        uint32_t record = player;
-        if (!group_posed(player, load<uint32_t>(frame[kSlot0]))) {
-            record = load<uint32_t>(ctx + kContextProbe);
-            pose_probe(player, load<uint32_t>(frame[kSlot0]));
-        }
-        call::vec_copy_xyz_0x30(record + kPoseGroups + firstOffset, guest_ref<float>(frame[kFirstX]),
-                                guest_ref<float>(frame[kFirstY]), guest_ref<float>(frame[kFirstZ]));
-        call::vec_copy_xyz_0x30(record + kPoseGroups + load<uint32_t>(frame[kSlot12]), guest_ref<float>(frame[kSecondX]),
-                                guest_ref<float>(frame[kSecondY]), guest_ref<float>(frame[kSecondZ]));
-        const float dz = load<float>(frame[kSecondZ]) - load<float>(frame[kFirstZ]);
-        const float dx = load<float>(frame[kSecondX]) - load<float>(frame[kFirstX]);
-        store<uint32_t>(frame[kSlot0], static_cast<uint16_t>(static_cast<int16_t>(call::math_atan2_fixed(dx, dz))));
-        constexpr float kTwo = 2.0f;
-        store<float>(frame[kResultZ], (load<float>(frame[kFirstZ]) + load<float>(frame[kSecondZ])) / kTwo);
-        store<float>(frame[kResultX], (load<float>(frame[kFirstX]) + load<float>(frame[kSecondX])) / kTwo);
-        store<float>(frame[kResultY], (load<float>(frame[kFirstY]) + load<float>(frame[kSecondY])) / kTwo);
-        stage(frame, kResultX, kResultY, kResultZ);
-        place_at_staged(frame);
-        math::rotate_current_y(load<uint32_t>(frame[kSlot0]));
+        const Point from = group_position(record, first), to = group_position(record, second);
+        const uint32_t heading = static_cast<uint16_t>(call::math_atan2_fixed(to.x - from.x, to.z - from.z));
+        place_at({(from.x + to.x) / 2.0f, (from.y + to.y) / 2.0f, (from.z + to.z) / 2.0f});
+        math::rotate_current_y(heading);
         const vu::Vec4 offset = descriptor_offset(descriptor, sign, false);
         vu::translate(offset.x, offset.y, offset.z);
-        store_translation(frame, kResultX, kResultY, kResultZ);
     }
-    if (kMinHeight > load<float>(frame[kResultY])) store<float>(frame[kResultY], kMinHeight);
-    call::match_ring_begin_at_point(load<uint32_t>(ctx + kContextWorld), load<float>(frame[kResultX]),
-              load<float>(frame[kResultY]), load<float>(frame[kResultZ]));
+    begin_at(current_translation());
     return 1;
 }
 

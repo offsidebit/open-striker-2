@@ -77,7 +77,7 @@ inline constexpr GameFunction<0x0C0F49EA, game::player::player_commit_attempt> p
 
 // axis.cpp
 namespace vs2::game::player {
-void team_role_axis_means(uint32_t team, uint32_t outA, uint32_t outB, uint32_t outC, ContextPointer context);
+void team_role_axis_means(uint32_t team, float& outA, float& outB, float& outC, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C101C9E, game::player::team_role_axis_means> team_role_axis_means{};
@@ -137,7 +137,11 @@ inline constexpr GameFunction<0x0C0FF6E6, game::player::team_follow_active_slot>
 
 // level_ranking.cpp
 namespace vs2::game::player {
-void team_rank_players_by_level(uint32_t ids, uint32_t scores, ContextPointer context);
+// A word per player of both teams, the players in some order.
+struct TeamLists {
+    uint32_t of[2][11];
+};
+void team_rank_players_by_level(TeamLists& ids, TeamLists& scores, ContextPointer context);
 void player_update_all(ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
@@ -523,8 +527,8 @@ inline constexpr GameFunction<0x0C1010F0, game::player::player_search_target_slo
 
 // target_window.cpp
 namespace vs2::game::player {
-int32_t team_target_window(uint32_t /*unused*/, uint32_t teamIndex, uint32_t outX0, uint32_t outZ0, float fromX,
-                           float fromZ, uint32_t outX1, uint32_t outZ1, ContextPointer context);
+int32_t team_target_window(uint32_t /*unused*/, uint32_t teamIndex, float& outX0, float& outZ0, float fromX,
+                           float fromZ, float& outX1, float& outZ1, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C103EA4, game::player::team_target_window> team_target_window{};

@@ -178,6 +178,7 @@ inline constexpr GameFunction<0x0C0F58BA, game::player::ai_record_set_depth> ai_
 
 // list_helpers.cpp
 namespace vs2::game::player {
+void rank_descending(const int32_t* values, int32_t* ranks, int32_t count);
 void rank_words_descending(uint32_t values, uint32_t ranks, uint32_t count);
 int32_t clear_listed_flags(ContextPointer context);
 void player_event_queue_clear();

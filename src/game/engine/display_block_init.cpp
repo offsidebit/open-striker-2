@@ -21,7 +21,8 @@ void hud_init_display_block(ContextPointer object) {
     store<uint32_t>(object.address + kObjectDisplayPointer, block);
     store<uint8_t>(block, 0);
     // The pointer is re-read from the object before each use, as in the original.
-    call::hud_read_clock_word(load<uint32_t>(object.address + kObjectDisplayPointer) + kBlockLayer);
+    call::hud_read_clock_word(
+        guest_ref<uint32_t>(load<uint32_t>(object.address + kObjectDisplayPointer) + kBlockLayer));
     call::hud_clear_fields(load<uint32_t>(object.address + kObjectDisplayPointer));
     const uint32_t current = load<uint32_t>(object.address + kObjectDisplayPointer);
     call::hud_display_apply_clock.tail(current, load<uint32_t>(current + kBlockLayer));

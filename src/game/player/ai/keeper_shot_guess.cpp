@@ -196,8 +196,8 @@ void place_dive(uint32_t state, uint8_t cell, float side, float lateral, float h
     }
 }
 
-void decide(uint32_t state, uint32_t subject, uint32_t player, uint32_t cell, ContextPointer context,
-            const GuestFrame& frame) {
+void decide(uint32_t state, uint32_t subject, uint32_t player, ContextPointer context) {
+    uint8_t cell = 0;
     if (side_controlled(context, subject)) call::pose_cell_store(state, cell);
     const auto world = [&] { return load<uint32_t>(context.address + kContextWorld); };
     if (load<int32_t>(world() + kWorldNoShot) == -2 && load<int32_t>(world() + kWorldShotEvent) < 0) return;
@@ -223,9 +223,9 @@ void decide(uint32_t state, uint32_t subject, uint32_t player, uint32_t cell, Co
     if (!side_controlled(context, subject)) {
         const int32_t row = guess_row(history);
         const int32_t column = random_third();
-        store<int8_t>(cell, load<int8_t>(kGuessCells + static_cast<uint32_t>(3 * row + column)));
+        cell = load<uint8_t>(kGuessCells + static_cast<uint32_t>(3 * row + column));
         if (reads_shot(context)) {
-            const uint8_t guess = load<uint8_t>(cell);
+            const uint8_t guess = cell;
             if (lateral > kReadWide) {
                 if (guess >= 2 && !(guess > 4)) store<uint8_t>(state + kStateCommitted, 1);
             } else if (-kReadWide > lateral) {
@@ -234,12 +234,12 @@ void decide(uint32_t state, uint32_t subject, uint32_t player, uint32_t cell, Co
             committed = load<int8_t>(state + kStateCommitted) != 0;
         }
     }
-    if (!committed) place_dive(state, load<uint8_t>(cell), side, lateral, height);
+    if (!committed) place_dive(state, cell, side, lateral, height);
 
     store<uint8_t>(state + kStateStarted, 1);
     store<uint32_t>(state + kStateActive, 1);
     store<uint8_t>(state + kStateStance, 2);
-    if (load<int8_t>(state + kStateCommitted) != 0 && load<int8_t>(cell) == 0 && kStandHeight > height) {
+    if (load<int8_t>(state + kStateCommitted) != 0 && cell == 0 && kStandHeight > height) {
         store<uint8_t>(state + kStateStance, 1);
     } else if (load<uint8_t>(state + kStateCommitted) == 1) {
         read_event(context, state, event - 3);
@@ -248,11 +248,11 @@ void decide(uint32_t state, uint32_t subject, uint32_t player, uint32_t cell, Co
     call::player_set_target_pos(player, 4u, load<uint32_t>(player + kPlayerTargetWord),
                     load<float>(state + kStateTargetX), load<float>(state + kStateTargetZ));
     call::ai_store_speed_level(state);
-    const uint32_t aheadX = frame[8], aheadZ = frame[12];
-    call::math_offset_point_by_angle(state, guest_ref<float>(aheadX), guest_ref<float>(aheadZ), load<float>(subject + kSubjectX),
+    float aheadX = 0.0f, aheadZ = 0.0f;
+    call::math_offset_point_by_angle(state, aheadX, aheadZ, load<float>(subject + kSubjectX),
                     load<float>(subject + kSubjectZ), kAheadDistance);
-    const float dx = load<float>(aheadX) - load<float>(state + kStateTargetX);
-    const float dz = load<float>(aheadZ) - load<float>(state + kStateTargetZ);
+    const float dx = aheadX - load<float>(state + kStateTargetX);
+    const float dz = aheadZ - load<float>(state + kStateTargetZ);
     const float distance = gfx::vector_unit::planar_length_squared(dx, dz);
     uint8_t band;
     if (load<int8_t>(state + kStateCommitted) != 0) {
@@ -302,10 +302,8 @@ void release(uint32_t state, uint32_t subject, uint32_t player, ContextPointer c
 }  // namespace
 
 void keeper_shot_guess_step(uint32_t state, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 72;   // r8..r13, fr12..fr15, pr, macl and 24 bytes of locals
     constexpr uint8_t kCodeTargetSet = 7;
     const SavedMacl savedMacl;
-    const GuestFrame frame(kFrameBytes);
     const uint32_t subject = load<uint32_t>(state + kStateSubject);
     const uint32_t player = load<uint32_t>(state + kStatePlayer);
     if (load<uint8_t>(state + kStateCode) != kCodeTargetSet) {
@@ -314,10 +312,8 @@ void keeper_shot_guess_step(uint32_t state, ContextPointer context) {
         call::player_set_target_pos(player, 4u, static_cast<uint32_t>(load<uint16_t>(team + kTeamTargetValue)),
                         load<float>(team + kTeamDirection) * kTargetDepth, 0.0f);
     }
-    const uint32_t cell = frame[0];   // s8, also written by pose_cell_store
-    store<uint8_t>(cell, 0);
     switch (load<uint8_t>(state + kStatePhase)) {
-        case 0: decide(state, subject, player, cell, context, frame); break;
+        case 0: decide(state, subject, player, context); break;
         case 1: wait_for_event(state, subject, player, context); break;
         case 2: release(state, subject, player, context); break;
         default: break;

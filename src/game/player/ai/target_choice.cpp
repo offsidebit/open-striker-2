@@ -97,14 +97,16 @@ bool world_object_is_39(const MatchContext& match) {
 
 // Where the choice is written.
 struct Output {
-    uint32_t x, z, weight;
+    float& x;
+    float& z;
+    uint32_t& weight;
 };
 
 // The player's own reference point and weight.
 void choose_reference(uint32_t reference, const Output& out) {
-    store<uint32_t>(out.x, load<uint32_t>(reference + kRefX));
-    store<uint32_t>(out.z, load<uint32_t>(reference + kRefZ));
-    store<uint32_t>(out.weight, load<uint16_t>(reference + kRefWeight));
+    out.x = load<float>(reference + kRefX);
+    out.z = load<float>(reference + kRefZ);
+    out.weight = load<uint16_t>(reference + kRefWeight);
 }
 
 // The point table for a marking player: by the marked player's level, unless that level is unset or not below ours.
@@ -143,7 +145,7 @@ uint32_t free_table(const MatchContext& match, uint32_t player) {
 // its level at once. Otherwise the reference point is brought up to date and, by the situation, the approach helper
 // or the prediction helper with one of the point tables decides; a choice of mode 0 or 1 is finally weighed against
 // the reference point (when it is clearly better) and the world's per-player point.
-uint32_t choose_target_point(uint32_t player, uint32_t outX, uint32_t outZ, uint32_t outWeight,
+uint32_t choose_target_point(uint32_t player, float& outX, float& outZ, uint32_t& outWeight,
                              ContextPointer context) {
     const SavedMacl savedMacl;  // the original saves and restores its caller's MACL
     const MatchContext match(context);
@@ -161,9 +163,9 @@ uint32_t choose_target_point(uint32_t player, uint32_t outX, uint32_t outZ, uint
 
     float aKept = 0.0f, bKept = 0.0f;
     if (load<uint8_t>(state + kStateFixed) == 1) {
-        store<uint32_t>(outX, load<uint32_t>(state + kStateFixedPoint));
-        store<uint32_t>(outZ, load<uint32_t>(state + kStateFixedPoint + 4));
-        store<uint32_t>(outWeight, load<uint32_t>(state + kStateWeight));
+        outX = load<float>(state + kStateFixedPoint);
+        outZ = load<float>(state + kStateFixedPoint + 4);
+        outWeight = load<uint32_t>(state + kStateWeight);
         return static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(state + kStateLevel)));
     }
 
@@ -221,9 +223,9 @@ uint32_t choose_target_point(uint32_t player, uint32_t outX, uint32_t outZ, uint
                             if (load<int8_t>(other + kStateMarking) == 0 || world_object_is_39(match)) {
                                 table = kTableByLevel + kTableRow * static_cast<uint32_t>(static_cast<int32_t>(level));
                             } else {
-                                store<uint32_t>(outX, load<uint32_t>(state + kStatePoint));
-                                store<uint32_t>(outZ, load<uint32_t>(state + kStatePoint + 4));
-                                store<uint32_t>(outWeight, load<uint32_t>(state + kStateWeight));
+                                outX = load<float>(state + kStatePoint);
+                                outZ = load<float>(state + kStatePoint + 4);
+                                outWeight = load<uint32_t>(state + kStateWeight);
                                 mode = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(state + kStateLevel)));
                             }
                         }
@@ -252,22 +254,22 @@ uint32_t choose_target_point(uint32_t player, uint32_t outX, uint32_t outZ, uint
     }
 
     // Weigh the choice by the distance to it.
-    const float dz = load<float>(player + kPlayerZ) - load<float>(outZ);
-    const float dx = load<float>(player + kPlayerX) - load<float>(outX);
+    const float dz = load<float>(player + kPlayerZ) - outZ;
+    const float dx = load<float>(player + kPlayerX) - outX;
     const float dzSquared = dz * dz;
     const float squared = dx * dx + dzSquared;
     const float distance = kMinSquaredDistance > squared ? 0.0f : std::sqrt(squared);
     const int32_t weight = call::ai_action_weight_adjust(player, distance);
-    if (weight - kWeightMargin > load<int32_t>(outWeight)) {
+    if (weight - kWeightMargin > static_cast<int32_t>(outWeight)) {
         choose_reference(reference, out);
         return kOwnPoint;
     }
-    if (weight > load<int32_t>(outWeight)) {
+    if (weight > static_cast<int32_t>(outWeight)) {
         const int32_t position = load<int8_t>(player + kPlayerTablePosition);
         const uint32_t row = match.world() + kWorldPointTable + kWorldPointRow * static_cast<uint32_t>(position) + 32;
-        store<uint32_t>(outX, load<uint32_t>(row));
-        store<uint32_t>(outZ, load<uint32_t>(row + 8));
-        store<uint32_t>(outWeight, load<uint32_t>(row + 12));
+        outX = load<float>(row);
+        outZ = load<float>(row + 8);
+        outWeight = load<uint32_t>(row + 12);
         return kWorldPoint;
     }
     return mode;

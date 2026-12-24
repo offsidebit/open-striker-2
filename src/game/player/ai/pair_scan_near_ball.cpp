@@ -45,29 +45,18 @@ void pair_scan_mark_near_ball(uint32_t record, ContextPointer context) {
     constexpr float kLiftScale = 60.0f;
     const float kReachBase = 0x1.9d3458p+0f;        // 1.61408 (0x3FCE9A2C)
     constexpr uint32_t kPlayerLoop = 0x0C07ABB6, kRowLoop = 0x0C07AC64, kKeyLoop = 0x0C07ACB2;
-    // Locals: midpoint x/z +0/+4, cached x/z +8/+16, path end z +12, ball - path end +20 (z) / +24 (x), key * 4
-    // +28, lift +32, height +36, |ball - path end|^2 +40, path end +44, near-path entry +48, reach +52, cache +56.
-    constexpr uint32_t kMidX = 0, kMidZ = 4, kCachedX = 8, kEndZ = 12, kCachedZ = 16, kSpanZ = 20, kSpanX = 24;
-    constexpr uint32_t kKeyOffset = 28, kLift = 32, kHeight = 36, kSpanSquared = 40, kEnd = 44, kPathEntry = 48;
-    constexpr uint32_t kReach = 52, kCache = 56;
-    const GuestFrame frame(104);   // r8-r13, fr12-fr15, pr and 60 bytes of locals
 
     const uint32_t world = load<uint32_t>(context.address + kCtxWorld);
     const uint32_t ball = load<uint32_t>(world + kWorldBall);
     const float ballX = load<float>(ball + kObjectX);
     const float ballZ = load<float>(ball + kObjectZ);
     const float lift = load<float>(ball + kObjectLift) / kLiftScale;
-    store<float>(frame[kLift], lift);
-    store<float>(frame[kReach], lift + kReachBase);
+    const float reach = lift + kReachBase;
     const uint32_t pathEnd = load<uint32_t>(world + kWorldPathEnd);
     const float endX = load<float>(pathEnd + kObjectX);
-    store<float>(frame[kEndZ], load<float>(pathEnd + kObjectZ));
-    store<float>(frame[kSpanX], ballX - endX);
-    store<float>(frame[kSpanZ], ballZ - load<float>(frame[kEndZ]));
-    const float spanZ = load<float>(frame[kSpanZ]);
-    const float spanX = load<float>(frame[kSpanX]);
-    store<float>(frame[kSpanSquared], spanX * spanX + spanZ * spanZ);
-    const auto f = [&](uint32_t offset) { return load<float>(frame[offset]); };
+    const float endZ = load<float>(pathEnd + kObjectZ);
+    const float spanX = ballX - endX, spanZ = ballZ - endZ;
+    const float spanSquared = spanX * spanX + spanZ * spanZ;
     const auto world_now = [&] { return load<uint32_t>(context.address + kCtxWorld); };   // re-read as the original
 
     for (int32_t number = 0; number < kPlayerCount; ++number) {
@@ -77,14 +66,13 @@ void pair_scan_mark_near_ball(uint32_t record, ContextPointer context) {
         if (((load<uint32_t>(player + kPlayerFlags) >> 14) & 1) == 0) continue;
         if (((load<uint32_t>(player + kPlayerFlags) >> 13) & 1) == 0) continue;
         const float distance = guarded_length(load<float>(player + kPlayerX) - ballX, load<float>(player + kPlayerZ) - ballZ);
-        if (distance > f(kReach)) continue;
+        if (distance > reach) continue;
         if (call::ai_pair_mark_rows_near_ball(record, player) == 0) continue;
         uint32_t cache = 0;
         if (load<int32_t>(record + kRecordFirst) == number)
             cache = record + kCacheFirst;
         else if (load<int32_t>(record + kRecordSecond) == number)
             cache = record + kCacheSecond;
-        store<uint32_t>(frame[kCache], cache);
 
         const uint32_t maskAddress = record + kRecordMasks + 4 * static_cast<uint32_t>(number);
         const uint32_t heightAddress = record + kRecordHeights + 4 * static_cast<uint32_t>(number);
@@ -102,23 +90,23 @@ void pair_scan_mark_near_ball(uint32_t record, ContextPointer context) {
                     mark();
                     store<float>(heightAddress, load<float>(load<uint32_t>(world_now() + kWorldBall) + kObjectHeight));
                 };
-                if (call::ai_pair_midpoint(player, key, guest_ref<float>(frame[kMidX]), guest_ref<float>(frame[kMidZ])) == 0) continue;
-                store<uint32_t>(frame[kKeyOffset], 4 * static_cast<uint32_t>(key));
-                const uint32_t nearBall = kKeyNearBall + load<uint32_t>(frame[kKeyOffset]);
-                const uint32_t nearPath = kKeyNearPath + load<uint32_t>(frame[kKeyOffset]);
+                float midX = 0.0f, midZ = 0.0f, cachedX = 0.0f, cachedZ = 0.0f;
+                if (call::ai_pair_midpoint(player, key, midX, midZ) == 0) continue;
+                const uint32_t nearBall = kKeyNearBall + 4 * static_cast<uint32_t>(key);
+                const uint32_t nearPath = kKeyNearPath + 4 * static_cast<uint32_t>(key);
 
                 bool cached = false;
-                if (load<uint32_t>(frame[kCache]) != 0) {
-                    cached = call::ai_cached_pair_midpoint(record, number, key, guest_ref<float>(frame[kCachedX]), guest_ref<float>(frame[kCachedZ])) != 0;
+                if (cache != 0) {
+                    cached = call::ai_cached_pair_midpoint(record, number, key, cachedX, cachedZ) != 0;
                 }
                 if (cached) {
-                    if (load<float>(nearBall) > guarded_length(f(kCachedX) - ballX, f(kCachedZ) - ballZ) ||
-                        load<float>(nearBall) > guarded_length(f(kMidX) - ballX, f(kMidZ) - ballZ)) {
+                    if (load<float>(nearBall) > guarded_length(cachedX - ballX, cachedZ - ballZ) ||
+                        load<float>(nearBall) > guarded_length(midX - ballX, midZ - ballZ)) {
                         mark_ball_height();
                         continue;
                     }
-                    const float stepX = f(kMidX) - f(kCachedX);
-                    const float stepZ = f(kMidZ) - f(kCachedZ);
+                    const float stepX = midX - cachedX;
+                    const float stepZ = midZ - cachedZ;
                     const float stepSquared = stepX * stepX + stepZ * stepZ;
                     const float backX = 0.0f - stepX, backZ = 0.0f - stepZ;
                     float stepLength = backX * backX + backZ * backZ;
@@ -127,10 +115,10 @@ void pair_scan_mark_near_ball(uint32_t record, ContextPointer context) {
                                                                       (0.0f - stepZ) * (0.0f - stepZ));
                     // A step longer than the lift: the checks against the line through the cached point and the
                     // midpoint; otherwise the checks against the ball's path below.
-                    if (stepLength > f(kLift)) {
+                    if (stepLength > lift) {
                         // The ball's nearest point on the line through the cached point along the step.
-                        float offX = f(kCachedX) - ballX;
-                        float offZ = f(kCachedZ) - ballZ;
+                        float offX = cachedX - ballX;
+                        float offZ = cachedZ - ballZ;
                         const float t = kMinDivisor > stepSquared ? 0.0f : (stepX * offX + offZ * stepZ) / stepSquared;
                         const float alongZ = t * stepZ, alongX = t * stepX;
                         offZ = offZ - alongZ;
@@ -138,45 +126,43 @@ void pair_scan_mark_near_ball(uint32_t record, ContextPointer context) {
                         if (!(load<float>(nearPath) > offX * offX + offZ * offZ)) continue;
                         offX = offX + ballX;
                         offZ = offZ + ballZ;
-                        if (outside(offX, f(kCachedX), f(kMidX))) continue;
-                        if (outside(offZ, f(kCachedZ), f(kMidZ))) continue;
+                        if (outside(offX, cachedX, midX)) continue;
+                        if (outside(offZ, cachedZ, midZ)) continue;
                         mark_ball_height();
                         continue;
                     }
                 } else {
-                    store<uint32_t>(frame[kPathEntry], nearPath);
-                    if (load<float>(load<uint32_t>(frame[kPathEntry])) >
-                            gfx::vector_unit::planar_length_squared(endX - f(kMidX), f(kEndZ) - f(kMidZ)) ||
-                        load<float>(load<uint32_t>(frame[kPathEntry])) >
-                            gfx::vector_unit::planar_length_squared(ballX - f(kMidX), ballZ - f(kMidZ))) {
+                    if (load<float>(nearPath) >
+                            gfx::vector_unit::planar_length_squared(endX - midX, endZ - midZ) ||
+                        load<float>(nearPath) >
+                            gfx::vector_unit::planar_length_squared(ballX - midX, ballZ - midZ)) {
                         mark_ball_height();
                         continue;
                     }
                 }
                 // The midpoint's nearest point on the ball's path from the path end.
-                float offX = endX - f(kMidX);
-                float offZ = f(kEndZ) - f(kMidZ);
-                const float t = kMinDivisor > f(kSpanSquared)
+                float offX = endX - midX;
+                float offZ = endZ - midZ;
+                const float t = kMinDivisor > spanSquared
                                     ? 0.0f
-                                    : (offX * f(kSpanX) + f(kSpanZ) * offZ) / f(kSpanSquared);
-                offX = offX - f(kSpanX) * t;
-                offZ = offZ - f(kSpanZ) * t;
+                                    : (offX * spanX + spanZ * offZ) / spanSquared;
+                offX = offX - spanX * t;
+                offZ = offZ - spanZ * t;
                 if (!(load<float>(nearPath) > offX * offX + offZ * offZ)) continue;
-                offX = offX + f(kMidX);
-                offZ = offZ + f(kMidZ);
+                offX = offX + midX;
+                offZ = offZ + midZ;
                 if (outside(offX, endX, ballX)) continue;
-                if (outside(offZ, f(kEndZ), ballZ)) continue;
-                const float fromEnd = guarded_length(endX - offX, f(kEndZ) - offZ);
-                const float span = guarded_length(endX - ballX, f(kEndZ) - ballZ);
+                if (outside(offZ, endZ, ballZ)) continue;
+                const float fromEnd = guarded_length(endX - offX, endZ - offZ);
+                const float span = guarded_length(endX - ballX, endZ - ballZ);
                 const float ratio = fromEnd / span;
                 const uint32_t worldThen = world_now();
                 const uint32_t end = load<uint32_t>(worldThen + kWorldPathEnd);
-                store<uint32_t>(frame[kEnd], end);
                 const float endHeight = load<float>(end + kObjectHeight);
                 const float ballHeight = load<float>(load<uint32_t>(worldThen + kWorldBall) + kObjectHeight);
-                store<float>(frame[kHeight], ratio * (ballHeight - endHeight) + endHeight);
+                const float height = ratio * (ballHeight - endHeight) + endHeight;
                 mark();
-                store<float>(heightAddress, f(kHeight));
+                store<float>(heightAddress, height);
             }
         }
     }

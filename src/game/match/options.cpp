@@ -82,7 +82,6 @@ int32_t read_language(uint32_t out) {
     constexpr int32_t kNoDefault = -1;
     constexpr int32_t kFallbackLanguage = 1;
     constexpr int32_t kDigitZero = 48;                      // '0'
-    GuestFrame frame(12);                                   // saved r14, pr, one local word
     if (out == 0) return kFailed;
     if (!refresh_config(out)) return kFailed;
     const int8_t language = load<int8_t>(kLanguage);
@@ -90,14 +89,9 @@ int32_t read_language(uint32_t out) {
         store<int32_t>(out, language);
         return 0;
     }
-    // The original still holds the raw byte in the second argument register here.
-    const uint32_t answer = frame[0];
+    int32_t answer;
     call::syCfgGetDefaultLanguage(answer);
-    if (load<int32_t>(answer) == kNoDefault) {
-        store<int32_t>(out, kFallbackLanguage);
-    } else {
-        store<int32_t>(out, static_cast<int32_t>(load<uint32_t>(answer) - kDigitZero));
-    }
+    store<int32_t>(out, answer == kNoDefault ? kFallbackLanguage : answer - kDigitZero);
     return 0;
 }
 

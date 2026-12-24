@@ -13,13 +13,6 @@
 namespace vs2::game::save {
 namespace {
 
-// Fields of the parsed directory entry vmu_find_entry_by_name / vmu_parse_entry fill in (44 bytes).
-constexpr uint32_t kParsedType = 4;           // word
-constexpr uint32_t kParsedHeaderOffset = 8;   // halfword
-constexpr uint32_t kParsedCopyProtect = 10;   // byte
-constexpr uint32_t kParsedName = 16;          // 12 characters
-constexpr uint32_t kParsedTimestamp = 32;     // 8 bytes, BCD
-constexpr uint32_t kParsedSize = 40;          // word: size in blocks
 
 constexpr int32_t kErrorNoDrive = -255;
 constexpr int32_t kErrorDriveNotReady = -253;
@@ -112,20 +105,19 @@ int32_t vmu_delete_file_range(uint32_t drive, uint32_t names, int32_t count) {
 // directory entry) and writes the directory back. Returns that result, -251 when there is no such file, -250 when
 // a file already has the new name, -245 when the old name is refused, or -255/-253 when the drive is not usable.
 int32_t vmu_rename_file(uint32_t drive, uint32_t old_name, uint32_t new_name) {
-    GuestFrame frame(68);  // two saved registers, pr, the names, the record offset and the parsed entry
-    store<uint32_t>(frame[4], old_name);
-    store<uint32_t>(frame[0], new_name);
-    const DriveRecord record = drive_record(drive, guest_ref<int32_t>(frame[8]));
+    ParsedEntry parsed = {};
+    int32_t recordOffset;
+    const DriveRecord record = drive_record(drive, recordOffset);
     record.set_steps_done(1);
     record.set_steps_total(kind_steps(record, 28));
     if (!drive_usable(drive, record)) return kErrorNoDrive;
     if (call::vmu_slot_check_ready_thunk(drive) < 0) return kErrorDriveNotReady;
     if (call::vmu_noop_zero() < 0) return kErrorNameRefused;
-    const int32_t index = call::vmu_find_entry_by_name(drive, load<uint32_t>(frame[4]), frame[12]);
+    const int32_t index = call::vmu_find_entry_by_name(drive, old_name, parsed);
     if (index < 0) return kErrorFileNotFound;
-    if (call::vmu_find_entry_by_name(drive, load<uint32_t>(frame[0]), frame[12]) >= 0) return kErrorNameTaken;
+    if (call::vmu_find_entry_by_name(drive, new_name, parsed) >= 0) return kErrorNameTaken;
     const uint32_t entry = call::vmu_slot_addr(drive, index);
-    const uint32_t source = load<uint32_t>(frame[0]);
+    const uint32_t source = new_name;
     for (uint32_t i = 0; i < kNameBytes; ++i) {
         loop_back_edge(0x0C03505C);
         store<uint8_t>(entry + kEntryName + i, load<uint8_t>(source + i));
@@ -140,24 +132,22 @@ int32_t vmu_rename_file(uint32_t drive, uint32_t old_name, uint32_t new_name) {
 // drive is not usable.
 int32_t vmu_set_file_attributes(uint32_t drive, uint32_t name, uint32_t header_offset, uint32_t copy_protect) {
     constexpr uint32_t kHeaderOffsetEnabled = 0x0C12A63C;  // word: nonzero when header offsets are written
-    GuestFrame frame(76);  // three saved registers, pr, the arguments, the record offset and the parsed entry
-    store<uint32_t>(frame[0], name);
-    store<uint16_t>(frame[8], static_cast<uint16_t>(header_offset));
-    store<uint8_t>(frame[4], static_cast<uint8_t>(copy_protect));
-    const DriveRecord record = drive_record(drive, guest_ref<int32_t>(frame[12]));
+    ParsedEntry parsed = {};
+    int32_t recordOffset;
+    const DriveRecord record = drive_record(drive, recordOffset);
     record.set_steps_done(1);
     record.set_steps_total(kind_steps(record, 36));
     if (!drive_usable(drive, record)) return kErrorNoDrive;
     if (call::vmu_slot_check_ready_thunk(drive) < 0) return kErrorDriveNotReady;
     if (call::vmu_noop_zero() < 0) return kErrorNameRefused;
-    const int32_t index = call::vmu_find_entry_by_name(drive, load<uint32_t>(frame[0]), frame[16]);
+    const int32_t index = call::vmu_find_entry_by_name(drive, name, parsed);
     if (index < 0) return kErrorFileNotFound;
     const uint32_t entry = call::vmu_slot_addr(drive, index);
     if (load<uint32_t>(kHeaderOffsetEnabled) != 0) {
         const uint32_t handler = load<uint32_t>(load<uint32_t>(kModeBlockPointer) + kWriteHandlerOffset);
-        call_game(handler, entry, kEntryHeaderOffset, static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(frame[8]))));
+        call_game(handler, entry, kEntryHeaderOffset, static_cast<uint32_t>(static_cast<int16_t>(header_offset)));
     }
-    store<uint8_t>(entry + kEntryCopyProtect, load<uint8_t>(frame[4]));
+    store<uint8_t>(entry + kEntryCopyProtect, static_cast<uint8_t>(copy_protect));
     call::vmu_slot_mark_dirty(drive, index);
     return call::vmu_write_dir_blocks(drive);
 }
@@ -168,22 +158,20 @@ int32_t vmu_set_file_attributes(uint32_t drive, uint32_t name, uint32_t header_o
 // is no such file, or -255/-253 when the drive is not usable.
 int32_t vmu_get_file_info(uint32_t drive, uint32_t name, uint32_t info) {
     constexpr uint32_t kHeaderBlockUnit = 44;  // drive header word: bytes per block less one
-    GuestFrame frame(68);  // two saved registers, pr, record, name, offset and the parsed entry
-    store<uint32_t>(frame[4], name);
-    const DriveRecord record = drive_record(drive, guest_ref<int32_t>(frame[8]));
-    store<uint32_t>(frame[0], record.address());
+    ParsedEntry parsed = {};
+    int32_t recordOffset;
+    const DriveRecord record = drive_record(drive, recordOffset);
     if (!drive_usable(drive, record)) return kErrorNoDrive;
     if (call::vmu_slot_check_ready_thunk(drive) < 0) return kErrorDriveNotReady;
-    const uint32_t parsed = frame[12];
-    if (call::vmu_find_entry_by_name(drive, load<uint32_t>(frame[4]), parsed) < 0) return kErrorFileNotFound;
-    const uint32_t header = DriveRecord(load<uint32_t>(frame[0])).header();
-    store<uint32_t>(info, multiply_32(load<uint32_t>(header + kHeaderBlockUnit) + 1, load<uint32_t>(parsed + kParsedSize)));
-    store<uint16_t>(info + 4, static_cast<uint16_t>(load<uint32_t>(parsed + kParsedSize)));
-    store<uint8_t>(info + 6, static_cast<uint8_t>(load<uint32_t>(parsed + kParsedType)));
-    store<uint8_t>(info + 7, load<uint8_t>(parsed + kParsedCopyProtect));
-    store<uint16_t>(info + 8, load<uint16_t>(parsed + kParsedHeaderOffset));
-    store<uint8_t>(info + 6, load<uint32_t>(parsed + kParsedType) == kEntryTypeGame ? 1 : 0);
-    call::rtc_decode_year(info + 10, parsed + kParsedTimestamp);
+    if (call::vmu_find_entry_by_name(drive, name, parsed) < 0) return kErrorFileNotFound;
+    const uint32_t header = record.header();
+    store<uint32_t>(info, multiply_32(load<uint32_t>(header + kHeaderBlockUnit) + 1, parsed.blocks));
+    store<uint16_t>(info + 4, static_cast<uint16_t>(parsed.blocks));
+    store<uint8_t>(info + 6, static_cast<uint8_t>(parsed.type));
+    store<uint8_t>(info + 7, parsed.copyProtect);
+    store<uint16_t>(info + 8, parsed.headerOffset);
+    store<uint8_t>(info + 6, parsed.type == kEntryTypeGame ? 1 : 0);
+    call::rtc_decode_year(info + 10, parsed.date);
     return 0;
 }
 
@@ -203,7 +191,7 @@ int32_t vmu_get_file_info_unless_busy(uint32_t drive, uint32_t name, uint32_t in
 
 // vmu_parse_entry_fields: the index of the first game file entry (type 204) in the drive's directory buffer, its
 // fields parsed into `parsed`; -1 when there is none.
-int32_t vmu_find_game_file_entry(uint32_t drive, uint32_t parsed) {
+int32_t vmu_find_game_file_entry(uint32_t drive, ParsedEntry& parsed) {
     const int32_t offset = static_cast<int16_t>(multiply_s16(kDriveRecordBytes, drive));
     const DriveRecord record(kDriveRecords + static_cast<uint32_t>(offset));
     uint32_t entry = record.directory();
@@ -221,7 +209,6 @@ int32_t vmu_find_game_file_entry(uint32_t drive, uint32_t parsed) {
 // vmu_slot_next_entry_checked: the 12-character name of the card's game file into `name_out`, NUL-terminated.
 // Returns 0, -251 when the card holds no game file, or -255/-253 when the drive is not usable.
 int32_t vmu_get_game_file_name(uint32_t drive, uint32_t name_out) {
-    GuestFrame frame(56);  // two saved registers, pr and the parsed entry
     const auto record = [drive] {
         const int32_t offset = static_cast<int16_t>(multiply_s16(kDriveRecordBytes, drive));
         return DriveRecord(kDriveRecords + static_cast<uint32_t>(offset));
@@ -234,11 +221,11 @@ int32_t vmu_get_game_file_name(uint32_t drive, uint32_t name_out) {
     if (call::io_port_can_start(drive) == 0) return kErrorNoDrive;
     if (record().mounted() == 0) return kErrorNoDrive;
     if (call::vmu_slot_check_ready_thunk(drive) < 0) return kErrorDriveNotReady;
-    const uint32_t parsed = frame[0];
+    ParsedEntry parsed = {};
     if (call::vmu_parse_entry_fields(drive, parsed) < 0) return kErrorFileNotFound;
     for (uint32_t i = 0; i < kNameBytes; ++i) {
         loop_back_edge(0x0C0354FA);
-        store<uint8_t>(name_out + i, load<uint8_t>(parsed + kParsedName + i));
+        store<char>(name_out + i, parsed.name[i]);
     }
     store<uint8_t>(name_out + kNameBytes, 0);
     return 0;

@@ -105,7 +105,6 @@ uint32_t signed16(uint32_t value) { return static_cast<uint32_t>(static_cast<int
 void formation_step(uint32_t slot, uint32_t player, uint32_t animationArgument, uint32_t mirror, float stepLength,
                     ContextPointer context) {
     // r8-r13, fr14, fr15, pr and 44 bytes of locals (the turn limits at +32/+36, a checked angle at +28).
-    GuestFrame frame(80);
     const uint32_t ctx = context.address;
     const auto context_word = [&](uint32_t offset) { return load<uint32_t>(ctx + offset); };
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
@@ -276,11 +275,11 @@ void formation_step(uint32_t slot, uint32_t player, uint32_t animationArgument, 
             uint32_t base = entry_heading();
             const uint32_t kick = context_word(kContextKick);
             const uint32_t direction = direction_to(load<float>(kick + kKickX), load<float>(kick + kKickZ));
-            call::player_turn_limits(player, entry(), frame[32], frame[36], side, 0u);
-            if (static_cast<int32_t>(call::player_heading_within_goal_posts(player, base, guest_ref<uint32_t>(frame[28]), 0u)) == 0) base = load<uint32_t>(frame[28]);
+            uint32_t low = 0, high = 0, postHeading = 0;
+            call::player_turn_limits(player, entry(), low, high, side, 0u);
+            if (call::player_heading_within_goal_posts(player, base, postHeading, 0u) == 0) base = postHeading;
             set_turn(signed16(direction - base));
-            set_turn(static_cast<uint32_t>(call::player_clamp_turn(player, turn(), load<uint32_t>(frame[32]),
-                                                                   load<uint32_t>(frame[36]), side)));
+            set_turn(static_cast<uint32_t>(call::player_clamp_turn(player, turn(), low, high, side)));
             turn_and_step();
             return;
         }

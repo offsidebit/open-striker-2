@@ -145,50 +145,45 @@ int32_t vmu_write_root_block(uint32_t drive) {
 // linked in the allocation table, the last marked as the end. When the chain now starts elsewhere, the root block's
 // directory location is updated and the FAT and the root block are written. Returns 0 (their results are ignored).
 int32_t vmu_rewrite_directory(uint32_t drive) {
-    GuestFrame frame(48);  // seven saved registers, pr and four locals
-    const uint32_t scratch = frame[0], firstWord = frame[4], lastIndexWord = frame[8], blockWord = frame[12];
     const DriveRecord record = drive_record(drive);
     const uint32_t header = record.header();
-    store<uint16_t>(firstWord, load<uint16_t>(header + 20));  // the directory location's low halfword
+    uint16_t first = load<uint16_t>(header + 20);  // the directory location's low halfword
     const int32_t blocks = DriveHeader(header).directory_blocks();
-    const auto first_block = [&] { return static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(firstWord))); };
+    const auto first_block = [&] { return static_cast<uint32_t>(static_cast<int32_t>(static_cast<int16_t>(first))); };
 
     uint32_t block = first_block();
     for (int32_t i = 0; i < blocks;) {
-        store<uint32_t>(scratch, block & 0xFFFF);
+        const uint32_t old = block & 0xFFFF;
         block = call::vmu_call_mode_handler(drive, block & 0xFFFF);
-        call::vmu_write_table_value(drive, load<uint32_t>(scratch), kFreeBlock);
+        call::vmu_write_table_value(drive, old, kFreeBlock);
         if ((block & 0xFFFF) == kTakenBlock || (block & 0xFFFF) == kFreeBlock) break;
         ++i;
         if (i < blocks) loop_back_edge(0x0C035AC6);
     }
 
     block = first_block();
-    store<int32_t>(lastIndexWord, blocks - 1);
     for (int32_t i = 0; i < blocks; ++i) {
         loop_back_edge(0x0C035B0C);
-        store<uint32_t>(scratch, static_cast<uint32_t>(i) << kBlockShift);
+        const uint32_t offset = static_cast<uint32_t>(i) << kBlockShift;
         for (;;) {
             const int32_t status =
-                call::vmu_entry_write_blocks(drive, block & 0xFFFF, record.directory() + load<uint32_t>(scratch));
+                call::vmu_entry_write_blocks(drive, block & 0xFFFF, record.directory() + offset);
             if (status == 0) break;
             if (status == kErrorNoDrive) return status;
             call::vmu_write_table_value(drive, block & 0xFFFF, kUnusableBlock);
             block = static_cast<uint32_t>(call::vmu_slot_entry_wrap(drive, kFreeBlock));
             loop_back_edge(0x0C035B14);
         }
-        if (i == 0) store<uint16_t>(firstWord, static_cast<uint16_t>(block));
-        store<uint32_t>(blockWord, block & 0xFFFF);
+        if (i == 0) first = static_cast<uint16_t>(block);
         call::vmu_write_table_value(drive, block & 0xFFFF, kTakenBlock);
-        if (i != load<int32_t>(lastIndexWord)) {
+        if (i != blocks - 1) {
             const uint32_t next = static_cast<uint32_t>(call::vmu_slot_entry_wrap(drive, kFreeBlock));
-            store<uint16_t>(scratch, static_cast<uint16_t>(next));
-            call::vmu_write_table_value(drive, load<uint32_t>(blockWord), next);
-            block = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(scratch)));
+            call::vmu_write_table_value(drive, block & 0xFFFF, next);
+            block = static_cast<uint32_t>(static_cast<int32_t>(static_cast<int16_t>(next)));
         }
     }
 
-    if (load<uint16_t>(firstWord) != DriveHeader(record.header()).directory_location()) {
+    if (first != DriveHeader(record.header()).directory_location()) {
         call_game(write_handler(), record.root_block(), kRootDirectoryLocation, first_block());
         call::vmu_write_fat_with_retry(drive);
         call::vmu_slot_write_blocks_by_index(drive);
@@ -210,12 +205,7 @@ int32_t vmu_format_card(uint32_t drive, uint32_t label, uint32_t icon, uint32_t 
     constexpr uint32_t kFormatBuffers = 0x0C1B9874;  // one 512-byte block per drive
     constexpr uint8_t kFormatMark = 85;              // 0x55: the first 16 bytes of the root block when it is written
     constexpr int32_t kErrorFormatWrite = -127, kErrorBadHeader = -125;
-    GuestFrame frame(56);  // seven saved registers, pr and 24 bytes of locals
     const int32_t offset = static_cast<int16_t>(multiply_s16(kDriveRecordBytes, drive));
-    store<uint32_t>(frame[8], label);
-    store<uint32_t>(frame[12], icon);
-    store<uint32_t>(frame[0], date_source);
-    store<int32_t>(frame[4], offset);
     const DriveRecord record(kDriveRecords + static_cast<uint32_t>(offset));
     if (record.enabled() == 0) return kErrorNoDrive;
     record.set_steps_done(1);
@@ -244,21 +234,15 @@ int32_t vmu_format_card(uint32_t drive, uint32_t label, uint32_t icon, uint32_t 
         loop_back_edge(0x0C033720);
         store<uint8_t>(record.root_block() + 16 + i, load<uint8_t>(label + i));
     }
-    call::rtc_read_date_bcd(frame[16], load<uint32_t>(frame[0]));
-    const uint32_t dateField = record.root_block() + 48;
-    for (uint32_t i = 0; i < kDateBytes; ++i) {
-        loop_back_edge(0x0C03374A);
-        store<uint8_t>(dateField + i, load<uint8_t>(frame[16] + i));
-    }
-    store<uint32_t>(frame[0], header());
-    store<uint32_t>(frame[4], DriveHeader(load<uint32_t>(frame[0])).fat_location());
-    store<uint32_t>(frame[8], DriveHeader(load<uint32_t>(frame[0])).directory_location());
-    set_root_word(66, load<uint32_t>(load<uint32_t>(frame[0]) + 4));
-    store<uint8_t>(record.root_block() + 78, static_cast<uint8_t>(load<uint32_t>(frame[12])));
+    call::rtc_read_date_bcd(record.root_block() + 48, date_source);
+    const uint32_t fatLocation = DriveHeader(header()).fat_location();
+    const uint32_t directoryLocation = DriveHeader(header()).directory_location();
+    set_root_word(66, load<uint32_t>(header() + 4));
+    store<uint8_t>(record.root_block() + 78, static_cast<uint8_t>(icon));
     store<uint8_t>(record.root_block() + 79, 0);
     set_root_word(64, load<uint32_t>(header()));
-    set_root_word(kRootDirectoryLocation, load<uint32_t>(frame[8]));
-    set_root_word(kRootFatLocation, load<uint32_t>(frame[4]));
+    set_root_word(kRootDirectoryLocation, directoryLocation);
+    set_root_word(kRootFatLocation, fatLocation);
     set_root_word(76, load<uint32_t>(header() + 24));
     set_root_word(72, load<uint32_t>(header() + 16));
     set_root_word(80, load<uint32_t>(header() + kHeaderUserBlocks));
@@ -280,7 +264,6 @@ int32_t vmu_format_card(uint32_t drive, uint32_t label, uint32_t icon, uint32_t 
     }
 
     const uint32_t directoryBlocks = load<uint32_t>(header() + 24);
-    store<uint32_t>(frame[0], directoryBlocks);
     call::mem_set_bytes(record.directory(), 0u, directoryBlocks << kBlockShift);
     call::vmu_read_dir_blocks_full(drive);
     // The root block and the FAT blocks are in use (the original does this twice).
@@ -314,7 +297,6 @@ int32_t vmu_defragment(uint32_t drive, uint32_t buffer) {
     constexpr uint32_t kDirectoryDirtyBytes = 256;
     GuestFrame frame(48);  // seven saved registers, pr and 20 bytes of locals
     const int32_t offset = static_cast<int16_t>(multiply_s16(kDriveRecordBytes, drive));
-    store<int32_t>(frame[0], offset);
     const DriveRecord record(kDriveRecords + static_cast<uint32_t>(offset));
     if (!drive_usable(drive, record)) return kErrorNoDrive;
     if (call::vmu_slot_check_ready_thunk(drive) < 0) return kErrorDriveNotReady;

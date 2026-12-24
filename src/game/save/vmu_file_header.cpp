@@ -53,9 +53,6 @@ public:
 int32_t vmu_build_file_header(uint32_t port, uint32_t data, uint32_t kind, uint32_t data_bytes, uint32_t file_text,
                               uint32_t name, uint32_t header, uint8_t icon_offset) {
     GuestFrame frame(8 + 12 + kDescriptionBytes);  // saved register, return address, three spilled arguments
-    store<uint32_t>(frame[0], port);
-    store<uint32_t>(frame[4], data);
-    store<uint32_t>(frame[8], data_bytes);
     const FileDescription description(frame[12]);
     call::mem_fill_u32(description.address(), 0u, kDescriptionBytes);
 
@@ -69,14 +66,14 @@ int32_t vmu_build_file_header(uint32_t port, uint32_t data, uint32_t kind, uint3
     description.set_animation_speed(kAnimationSpeed);
     description.set_eyecatch(0);
     description.set_eyecatch_type(0);
-    description.set_data(load<uint32_t>(frame[4]));
-    description.set_data_size(load<uint32_t>(frame[8]));
+    description.set_data(data);
+    description.set_data_size(data_bytes);
 
     call::vmu_make_backup_file_image(kFileImage, description.address());
     const uint32_t blocks =
         static_cast<uint32_t>(call::util_block_count(static_cast<uint32_t>(description.icon_count()),
                             static_cast<uint32_t>(description.eyecatch_type()), description.data_size()));
-    return call::vmu_init_slot(load<uint32_t>(frame[0]), name, kFileImage, blocks, header, kSlotFlags);
+    return call::vmu_init_slot(port, name, kFileImage, blocks, header, kSlotFlags);
 }
 
 }  // namespace vs2::game::save

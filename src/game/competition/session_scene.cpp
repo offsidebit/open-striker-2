@@ -112,8 +112,8 @@ void simulate_unattended_pairings(uint32_t record) {
         const uint32_t rowB = cell_row(record, b), rowA = cell_row(record, a);   // MACL ends with row A
         const uint32_t teamA = static_cast<uint32_t>(load<int8_t>(record + kMarks + 2 * static_cast<uint32_t>(a) + 1));
         const uint32_t teamB = static_cast<uint32_t>(load<int8_t>(record + kMarks + 2 * static_cast<uint32_t>(b) + 1));
-        call::group_simulate_match(teamA, teamB, rowA + kCellBytes * static_cast<uint32_t>(b),
-                  rowB + kCellBytes * static_cast<uint32_t>(a));
+        call::group_simulate_match(teamA, teamB, guest_ref<MatchResult>(rowA + kCellBytes * static_cast<uint32_t>(b)),
+                                   guest_ref<MatchResult>(rowB + kCellBytes * static_cast<uint32_t>(a)));
         store<int16_t>(record + kPairIndex, static_cast<int16_t>(load<int16_t>(record + kPairIndex) + 1));
     }
 }
@@ -121,68 +121,41 @@ void simulate_unattended_pairings(uint32_t record) {
 // hud_rank_entries_descending @0C083DA0: ranks the session table. Per team: points (3 a win, 2 a shoot-out win, 1 a
 // draw or a penalty win), goals for, goal difference and the mark byte; each column is ranked (rank_words_descending,
 // 0 the best), the ranks combine into one score (points first, then goal difference, goals for, mark) which is ranked
-// again, and the teams in rank order go to the ranking bytes at +6182. The columns live in the original's 1256-byte
-// stack frame, which the ranking routine reads. MACL is saved and restored.
+// again, and the teams in rank order go to the ranking bytes at +6182. MACL is saved and restored.
 void rank_session_table(uint32_t record) {
-    constexpr uint32_t kColumnBytes = 156;   // 39 words: one per team
-    constexpr uint32_t kRankMarks = 8, kRankDifference = 164, kRankGoals = 320, kRankPoints = 476;
-    constexpr uint32_t kMarkColumn = 632, kDifference = 788, kGoals = 944, kPoints = 1100;
-    constexpr uint32_t kPointsWeight = 59319, kDifferenceWeight = 1521, kGoalsWeight = 39;   // 39^3, 39^2, 39
+    constexpr int32_t kMostTeams = 39;
+    constexpr int32_t kPointsWeight = 59319, kDifferenceWeight = 1521, kGoalsWeight = 39;   // 39^3, 39^2, 39
+    using Column = int32_t[kMostTeams];
     const SavedMacl savedMacl;
-    const GuestFrame frame(1288);   // r8..r13, pr, MACL and 1256 bytes of columns
-    for (uint32_t offset = 0;;) {
-        store<uint32_t>(frame[kPoints] + offset, 0);
-        store<uint32_t>(frame[kGoals] + offset, 0);
-        store<uint32_t>(frame[kDifference] + offset, 0);
-        store<uint32_t>(frame[kMarkColumn] + offset, 0);
-        offset += 4;
-        if (offset >= kColumnBytes) break;
-        loop_back_edge(0x0C083DC2);
-    }
-
-    for (int32_t team = 0; team < team_count(record); ++team) {
-        if (team != 0) loop_back_edge(0x0C083DEA);
+    const int32_t teams = team_count(record);
+    Column points = {}, goals = {}, difference = {}, marks = {};
+    for (int32_t team = 0; team < teams; ++team) {
         const uint32_t row = cell_row(record, team);
-        const uint32_t slot = 4 * static_cast<uint32_t>(team);
-        const uint32_t points = frame[kPoints] + slot;
-        for (int32_t other = 0; other < team_count(record); ++other) {
-            if (other != 0) loop_back_edge(0x0C083DFA);
+        for (int32_t other = 0; other < teams; ++other) {
             const uint32_t cell = row + kCellBytes * static_cast<uint32_t>(other);
             switch (load<int8_t>(cell + kResult)) {
-                case kWin: store<uint32_t>(points, load<uint32_t>(points) + 1); [[fallthrough]];
-                case kShootoutWin: store<uint32_t>(points, load<uint32_t>(points) + 1); [[fallthrough]];
+                case kWin: points[team] += 3; break;
+                case kShootoutWin: points[team] += 2; break;
                 case kDraw:
-                case kPkWin: store<uint32_t>(points, load<uint32_t>(points) + 1); break;
+                case kPkWin: points[team] += 1; break;
                 default: break;
             }
-            const uint32_t goals = frame[kGoals] + slot;
-            store<uint32_t>(goals, load<uint32_t>(goals) + load<uint8_t>(cell));
-            const uint32_t difference = frame[kDifference] + slot;
-            store<uint32_t>(difference, load<uint32_t>(difference) +
-                                            (static_cast<uint32_t>(load<uint8_t>(cell)) - load<uint8_t>(cell + 1)));
+            goals[team] += load<uint8_t>(cell);
+            difference[team] += load<uint8_t>(cell) - load<uint8_t>(cell + 1);
         }
-        store<uint32_t>(frame[kMarkColumn] + slot, static_cast<uint32_t>(mark(record, team)));
+        marks[team] = mark(record, team);
     }
 
-    auto rank = [&](uint32_t values, uint32_t ranks) {
-        call::rank_words_descending(values, ranks, static_cast<uint32_t>(team_count(record)));
-    };
-    rank(frame[kPoints], frame[kRankPoints]);
-    rank(frame[kDifference], frame[kRankDifference]);
-    rank(frame[kGoals], frame[kRankGoals]);
-    rank(frame[kMarkColumn], frame[kRankMarks]);
-
-    for (int32_t team = 0; team < team_count(record); ++team) {
-        if (team != 0) loop_back_edge(0x0C083EF6);
-        const uint32_t slot = 4 * static_cast<uint32_t>(team);
-        const uint32_t teams = static_cast<uint32_t>(team_count(record));
-        uint32_t score = multiply_32(teams - load<uint32_t>(frame[kRankPoints] + slot), kPointsWeight);
-        score += multiply_32(teams - load<uint32_t>(frame[kRankDifference] + slot), kDifferenceWeight);
-        score += multiply_32(teams - load<uint32_t>(frame[kRankGoals] + slot), kGoalsWeight);
-        score += load<uint32_t>(frame[kRankMarks] + slot);
-        store<uint32_t>(frame[kRankPoints] + slot, score);
+    Column byPoints, byDifference, byGoals, byMark, score, finalRank;
+    player::rank_descending(points, byPoints, teams);
+    player::rank_descending(difference, byDifference, teams);
+    player::rank_descending(goals, byGoals, teams);
+    player::rank_descending(marks, byMark, teams);
+    for (int32_t team = 0; team < teams; ++team) {
+        score[team] = (teams - byPoints[team]) * kPointsWeight + (teams - byDifference[team]) * kDifferenceWeight +
+                      (teams - byGoals[team]) * kGoalsWeight + byMark[team];
     }
-    rank(frame[kRankPoints], frame[kPoints]);
+    player::rank_descending(score, finalRank, teams);
 
     // The teams by final rank: the first index holding rank 0, then rank 1, ...; both loops end once every team
     // is placed (the original sets both counters to the team count).
@@ -191,7 +164,7 @@ void rank_session_table(uint32_t record) {
         if (position != 0) loop_back_edge(0x0C083F5A);
         for (int32_t team = 0; team < team_count(record); ++team) {
             if (team != 0) loop_back_edge(0x0C083F78);
-            if (load<int32_t>(frame[kPoints] + 4 * static_cast<uint32_t>(team)) != position) continue;
+            if (finalRank[team] != position) continue;
             store<uint8_t>(record + kRanking + static_cast<uint32_t>(static_cast<int8_t>(placed)),
                            static_cast<uint8_t>(team));
             ++placed;

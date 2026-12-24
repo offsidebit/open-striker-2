@@ -13,6 +13,7 @@
 #include "math/functions.h"
 #include "player/zones/planar.h"
 #include "math/heading.h"
+#include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
@@ -46,23 +47,23 @@ uint32_t heading(ContextPointer /*context*/, float dx, float dz) {
 
 // Writes the refined point: the halved axis first, then the other one.
 void write_refined_point(ContextPointer context, uint32_t player, uint32_t direct, uint32_t reference, Axis axis,
-                         uint32_t outX, uint32_t outZ, float x, float z) {
+                         float& outX, float& outZ, float x, float z) {
     if (axis == Axis::X) {
         const float playerX = load<float>(player + kPlayerX);
         const float halfX = (x + playerX) / 2.0f;
         const uint32_t halved = heading(context, halfX - playerX, z - load<float>(player + kPlayerZ));
         const bool useHalf =
             heading_gap(halved, direct) > kTurnLimit || heading_gap(halved, reference) > kReferenceLimit;
-        store<float>(outX, useHalf ? halfX : x);
-        store<float>(outZ, z);
+        outX = useHalf ? halfX : x;
+        outZ = z;
     } else {
         const float playerZ = load<float>(player + kPlayerZ);
         const float halfZ = (z + playerZ) / 2.0f;
         const uint32_t halved = heading(context, x - load<float>(player + kPlayerX), halfZ - playerZ);
         const bool useHalf =
             heading_gap(halved, direct) > kTurnLimit || heading_gap(halved, reference) > kReferenceLimit;
-        store<float>(outZ, useHalf ? halfZ : z);
-        store<float>(outX, x);
+        outZ = useHalf ? halfZ : z;
+        outX = x;
     }
 }
 
@@ -73,7 +74,7 @@ uint32_t direct_heading(ContextPointer context, uint32_t player, float x, float 
 }  // namespace
 
 // player_adjust_point_angle @0C0C8930: halves along the axis on which the point lies farther from the player.
-void adjust_point_angle(uint32_t ai, uint32_t outX, uint32_t outZ, ContextPointer context, float x, float z) {
+void adjust_point_angle(uint32_t ai, float& outX, float& outZ, float x, float z, ContextPointer context) {
     const uint32_t player = load<uint32_t>(ai + kAiPlayer);
     const uint32_t direct = direct_heading(context, player, x, z);
     const uint32_t reference = load<uint32_t>(ai + kAiReferenceHeading);
@@ -85,11 +86,11 @@ void adjust_point_angle(uint32_t ai, uint32_t outX, uint32_t outZ, ContextPointe
 
 // player_adjust_point_clamp @0C0C8C68: without a marked player the point is kept; otherwise it is halved along
 // the axis on which the point lies nearer to the marked player.
-void adjust_point_marked(uint32_t ai, uint32_t outX, uint32_t outZ, ContextPointer context, float x, float z) {
+void adjust_point_marked(uint32_t ai, float& outX, float& outZ, float x, float z, ContextPointer context) {
     const uint32_t player = load<uint32_t>(ai + kAiPlayer);
     if (load<int32_t>(ai + kAiMarkedSlot) == kNoMarkedSlot) {
-        store<float>(outZ, z);
-        store<float>(outX, x);
+        outZ = z;
+        outX = x;
         return;
     }
     const uint32_t marked = load<uint32_t>(context.address + kContextPlayers + 4 * load<uint32_t>(ai + kAiMarkedSlot));
@@ -103,7 +104,7 @@ void adjust_point_marked(uint32_t ai, uint32_t outX, uint32_t outZ, ContextPoint
 
 // player_adjust_point_near @0C0C8DCC: halves along x when the player is farther from the point than the ball is,
 // or the ball is beyond the record's distance limit; along z otherwise.
-void adjust_point_near(uint32_t ai, uint32_t outX, uint32_t outZ, ContextPointer context, float x, float z) {
+void adjust_point_near(uint32_t ai, float& outX, float& outZ, float x, float z, ContextPointer context) {
     const uint32_t world = load<uint32_t>(context.address + kContextWorld);
     const uint32_t player = load<uint32_t>(ai + kAiPlayer);
     const uint32_t ball = load<uint32_t>(world + kWorldBall);

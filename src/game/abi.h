@@ -54,9 +54,9 @@ struct PointXZ {
 };
 
 namespace abi {
-// load / store of a value whose address the original passes: a number, or a structure (of whole words or half-words).
+// load / store of a value whose address the original passes: a number, or a structure (of whole words, half-words or bytes).
 template <typename T>
-using UnitOf = std::conditional_t<sizeof(T) % 4 == 0, uint32_t, uint16_t>;
+using UnitOf = std::conditional_t<sizeof(T) % 4 == 0, uint32_t, std::conditional_t<sizeof(T) % 2 == 0, uint16_t, uint8_t>>;
 template <typename T>
 T load_value(uint32_t address) {
     if constexpr (std::is_class_v<T>) {
@@ -233,17 +233,20 @@ void set_arguments([[maybe_unused]] Sh4Ctx* c, std::index_sequence<I...>, A... a
     (set_argument<I, A...>(c, args), ...);
 }
 
-// A copy of a C++ variable on the game's stack while a function that takes its address runs.
+// A copy of a C++ variable on the game's stack while a function that takes its address runs. Only a copy the function
+// changed is stored back: a variable passed both as input and as output has two copies, and the input's must not
+// replace the result.
 template <typename T>
 class OnStack {
 public:
-    explicit OnStack(T& value) : value_(value), savedSp_(g_cpu.r[15]) {
+    explicit OnStack(T& value) : value_(value), before_(value), savedSp_(g_cpu.r[15]) {
         g_cpu.r[15] = (savedSp_ - sizeof(T)) & ~3u;
         address_ = g_cpu.r[15];
         store_value<T>(address_, value);
     }
     ~OnStack() {
-        value_ = load_value<T>(address_);
+        const T after = load_value<T>(address_);
+        if (std::memcmp(&after, &before_, sizeof(T)) != 0) value_ = after;
         g_cpu.r[15] = savedSp_;
     }
     OnStack(const OnStack&) = delete;
@@ -252,6 +255,7 @@ public:
 
 private:
     T& value_;
+    const T before_;
     uint32_t savedSp_, address_;
 };
 

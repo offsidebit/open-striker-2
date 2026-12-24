@@ -597,7 +597,7 @@ inline constexpr GameFunction<0x0C0791DC, game::player::turn_class_from_heading_
 
 // turn_limits.cpp
 namespace vs2::game::player {
-void player_turn_limits(uint32_t player, uint32_t anim, uint32_t lowOut, uint32_t highOut, uint32_t side,
+void player_turn_limits(uint32_t player, uint32_t anim, uint32_t& lowOut, uint32_t& highOut, uint32_t side,
                         uint32_t variant, ContextPointer context);
 int32_t player_clamp_turn(uint32_t record, uint32_t value, int32_t low, int32_t high, uint32_t side,
                           ContextPointer context);
@@ -629,4 +629,16 @@ void step_toward_target_limited(uint32_t player, float limit);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C079E64, game::player::step_toward_target_limited> player_step_toward_target_limited{};
+}  // namespace vs2::game::call
+
+// target_point_adjust.cpp
+namespace vs2::game::player {
+void adjust_point_angle(uint32_t ai, float& outX, float& outZ, float x, float z, ContextPointer context);
+void adjust_point_marked(uint32_t ai, float& outX, float& outZ, float x, float z, ContextPointer context);
+void adjust_point_near(uint32_t ai, float& outX, float& outZ, float x, float z, ContextPointer context);
+}  // namespace vs2::game::player
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C0C8930, game::player::adjust_point_angle> player_adjust_point_angle{};
+inline constexpr GameFunction<0x0C0C8C68, game::player::adjust_point_marked> player_adjust_point_clamp{};
+inline constexpr GameFunction<0x0C0C8DCC, game::player::adjust_point_near> player_adjust_point_near{};
 }  // namespace vs2::game::call

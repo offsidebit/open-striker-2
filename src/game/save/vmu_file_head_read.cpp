@@ -33,16 +33,14 @@ constexpr uint32_t kDestinationLocal = 0, kNameLocal = 4, kBlockLocal = 8;
 // returns 0.
 int32_t read_file_head(uint32_t slot, uint32_t destination, uint32_t name) {
     GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[kDestinationLocal], destination);
-    store<uint32_t>(frame[kNameLocal], name);
-    const int32_t result = call::vmu_begin_operation_14_with_name(slot, load<uint32_t>(frame[kNameLocal]),
+    const int32_t result = call::vmu_begin_operation_14_with_name(slot, name,
                                                                   kFileDescriptor, 0u, kReadMode);
     if (result != 0) return result;
     while (call::ta_check_idle(slot) == kBusy) loop_back_edge(kIdleLoop);
     const uint32_t block = frame[kBlockLocal];
     const uint32_t status = static_cast<uint32_t>(call::vmu_build_block_crc(block, kFileDescriptor));
     store<uint8_t>(kBuildStatus, static_cast<uint8_t>(status));
-    call::mem_copy_words_then_low_bytes(load<uint32_t>(frame[kDestinationLocal]),
+    call::mem_copy_words_then_low_bytes(destination,
                                         load<uint32_t>(block + kBlockPayloadOffset), kHeadBytes);
     return 0;
 }

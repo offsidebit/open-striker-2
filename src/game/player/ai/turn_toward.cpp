@@ -19,9 +19,6 @@ constexpr uint32_t kPlayerFlags = 24;         // word: bit 1 reverses the entity
 constexpr uint32_t kPlayerHeading = 44;       // word
 constexpr uint32_t kPlayerTurning = 13;       // s8
 
-constexpr uint32_t kTripleSame = 16, kTripleOpposite = 28;  // frame offsets of the two triples
-constexpr uint32_t kTripleStep = 4, kTripleDivisor = 8;
-
 int32_t sign_of(int32_t value) { return value >= 0 ? 1 : -1; }
 
 // Low 16 bits of |value| (negation wraps, as on the SH-4).
@@ -36,15 +33,14 @@ uint32_t magnitude16(int32_t value) {
 void turn_toward(uint32_t ai, uint32_t player) {
     constexpr int32_t kFastSpeed = 4095;
     constexpr float kRateBase = 9.0f;
-    GuestFrame frame(64);  // four saved registers, the return address, MACL and ten local words
     const int32_t gap = static_cast<int16_t>(load<int16_t>(ai + kAiWanted) - load<uint32_t>(player + kPlayerHeading));
     const int32_t gapSign = gap >= 0 ? 1 : -1;
-    call::ai_bounds_by_type(ai, player, frame[kTripleSame]);
+    TurnBounds bounds;
+    call::ai_bounds_by_type(ai, player, bounds);
 
     // Pick the turn direction: from the entity's speed when it is fast, else toward the wanted heading.
     if (load<int8_t>(player + kPlayerTurning) == 0 || load<int8_t>(ai + kAiDirection) == 0) {
         const uint32_t entity = load<uint32_t>(ai + kAiEntity);
-        store<uint32_t>(frame[0], entity);
         if (magnitude16(load<int32_t>(entity + kEntitySpeed)) >= static_cast<uint32_t>(kFastSpeed)) {
             const int32_t speed = load<int32_t>(load<uint32_t>(ai + kAiEntity) + kEntitySpeed);
             const uint32_t speedBits = static_cast<uint32_t>(speed);
@@ -58,19 +54,14 @@ void turn_toward(uint32_t ai, uint32_t player) {
 
     if ((load<uint32_t>(player + kPlayerHeading) & 0xFFFF) == load<uint16_t>(ai + kAiWanted)) return;
 
-    // Same direction as the gap: first triple, else the second; copied into locals as the original does.
+    // Same direction as the gap: the first bound, else the second.
     const int32_t direction =
         static_cast<int32_t>(static_cast<uint32_t>(load<int8_t>(ai + kAiDirection)) * static_cast<uint32_t>(gapSign));
-    const uint32_t triple = frame[direction > 0 ? kTripleSame : kTripleOpposite];
-    store<uint32_t>(frame[4], load<uint32_t>(triple));
-    store<uint32_t>(frame[4] + kTripleStep, load<uint32_t>(triple + kTripleStep));
-    store<float>(frame[4] + kTripleDivisor, load<float>(triple + kTripleDivisor));
-
-    const int32_t step = load<int32_t>(frame[4] + kTripleStep);
-    const float increment = static_cast<float>(step) / load<float>(frame[4] + kTripleDivisor) + kRateBase;
+    const TurnBound& bound = direction > 0 ? bounds.same : bounds.opposite;
+    const float increment = static_cast<float>(bound.step) / bound.divisor + kRateBase;
     store<uint32_t>(ai + kAiRate, load<uint32_t>(ai + kAiRate) + op_ftrc(increment));
-    if (magnitude16(load<int32_t>(ai + kAiRate)) > magnitude16(load<int32_t>(frame[4] + kTripleStep))) {
-        store<uint32_t>(ai + kAiRate, load<uint32_t>(frame[4] + kTripleStep));
+    if (magnitude16(load<int32_t>(ai + kAiRate)) > magnitude16(bound.step)) {
+        store<int32_t>(ai + kAiRate, bound.step);
     }
 
     if (!(magnitude16(gap) > magnitude16(load<int32_t>(ai + kAiRate)))) {

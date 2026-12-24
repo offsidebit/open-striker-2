@@ -39,10 +39,6 @@ void note_outcome(uint32_t status, uint8_t outcome) {
 // name in its 32-byte frame (below its six saved registers and pr) and re-reads the slot index from memory at every
 // use, since the card service rewrites it.
 int32_t count_present(uint32_t name, uint32_t blocks, uint32_t status) {
-    GuestFrame frame(32);
-    for (uint32_t i = 0; i < 6; ++i) store<uint32_t>(frame[28 - 4 * i], g_cpu.r[13 - i]);   // r13..r8
-    store<uint32_t>(frame[4], g_cpu.pr);
-    store<uint32_t>(frame[0], name);
 
     int32_t present = 0;
     store<uint8_t>(kScanIndex, 0);
@@ -56,7 +52,7 @@ int32_t count_present(uint32_t name, uint32_t blocks, uint32_t status) {
         } else {
             const int32_t found =
                 static_cast<int32_t>(call::ta_guarded_call(static_cast<uint32_t>(scan_index()),
-                                                           load<uint32_t>(frame[0])));
+                                                           name));
             if (found == kFileAbsent) {
                 // The original reads the free-block count again for the second test.
                 if (load<uint16_t>(record + kRecordFreeBlocks) < blocks)

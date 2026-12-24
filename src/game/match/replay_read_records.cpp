@@ -10,6 +10,8 @@
 #include <cmath>
 #include <cstdint>
 
+#include <array>
+
 #include "abi.h"
 #include "engine/functions.h"
 #include "guest.h"
@@ -133,21 +135,23 @@ uint16_t start_before(int16_t eventFrame) {
                                                         : static_cast<uint16_t>(kEarliestStart);
 }
 
-// ---- 1. capture ring: each turn keeps the first block in the local buffer, moves every other block down one place
+// ---- 1. capture ring: each turn keeps the first block aside, moves every other block down one place
 // and puts the kept block last, once per whole block before the write position; then the frame limit is rebased and
 // writing starts at 0.
-void rotate_capture_ring(uint32_t buffer) {
+void rotate_capture_ring() {
+    std::array<uint32_t, kBlockWords> kept;
     for (int32_t turn = 0; turn < game_div(frame_difference(kWritePosition, kRingStart), kFramesPerBlock); ++turn) {
         if (turn > 0) loop_back_edge(kTurnLoop);
-        copy_block(buffer, call::replay_record_address(kBlockKind, load<uint32_t>(kRingStart)));
+        const uint32_t first = call::replay_record_address(kBlockKind, load<uint32_t>(kRingStart));
+        for (uint32_t i = 0; i < kBlockWords; ++i) kept[i] = load<uint32_t>(first + 4 * i);
         for (int32_t block = 1; block < game_div(frame_difference(kRingEnd, kRingStart), kFramesPerBlock); ++block) {
             if (block > 1) loop_back_edge(kBlockLoop);
             const uint32_t from = call::replay_record_address(kBlockKind, block_frame(block));
             const uint32_t to = call::replay_record_address(kBlockKind, block_frame(block - 1));
             copy_block(to, from);
         }
-        copy_block(call::replay_record_address(kBlockKind, load<uint32_t>(kRingEnd) - kFramesPerBlock),
-                   buffer);
+        const uint32_t last = call::replay_record_address(kBlockKind, load<uint32_t>(kRingEnd) - kFramesPerBlock);
+        for (uint32_t i = 0; i < kBlockWords; ++i) store<uint32_t>(last + 4 * i, kept[i]);
     }
     const uint32_t written = load<uint32_t>(kWritePosition);
     if (static_cast<int32_t>(load<uint32_t>(kFrameLimit) - written) < load<int32_t>(kRingStart)) {
@@ -241,15 +245,12 @@ void merge_repeated_event(uint32_t& lastEvent) {
 
 }  // namespace
 
-// replay_read_records_step @0C0CDC92: the original pushes r8..r13, fr15 and pr and reserves 776 bytes: a counter at
-// +0, a spare word at +4 and the 0x300-byte block buffer at +8 (the capture ring rotation's spare block).
+// replay_read_records_step @0C0CDC92: builds the goal record from the captured frames.
 void replay_read_records_step(ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 808, kBlockBuffer = 8;
-    GuestFrame frame(kFrameBytes);
     const uint32_t ctx = context.address;
 
     store<uint8_t>(kCaptureMode, kBuildingRecord);
-    if (load<int8_t>(kWrapped) != 0) rotate_capture_ring(frame[kBlockBuffer]);
+    if (load<int8_t>(kWrapped) != 0) rotate_capture_ring();
     write_header(ctx);
     store<uint16_t>(kLastEventFrame, 0);
     call::replay_start_goal_playback(0u, 0u, 0u);

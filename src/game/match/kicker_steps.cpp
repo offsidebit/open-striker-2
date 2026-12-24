@@ -76,7 +76,6 @@ void kicker_step_dispatch(ContextPointer context) {
 // held, sets the start frame to 90 per listed player and the countdown to 120 past it, goes to the next step and runs
 // it, then shows the marker sprite, plays effects 282 and 283 and puts the controller's player in state 15.
 void kicker_list_step(ContextPointer context) {
-    GuestFrame frame(28);   // saved r13, pr and macl, 16 bytes of locals
     SavedMacl macl;
     call::match_set_state_bytes(2u, 0u, 0u, 0u);
     store<uint32_t>(kEventWord, 0);
@@ -96,13 +95,8 @@ void kicker_list_step(ContextPointer context) {
     store<uint32_t>(kStartFrame, start);
     store<uint32_t>(state_of(context) + kStateCountdown, start + 120);
     count_up_step(context);
-    {
-        // The registers the original leaves for the next step's handler: the list count, the start frame, the end of
-        // its local list and the list.
-        const int32_t step = load<int16_t>(state_of(context) + kStateStep);
-        call_game(load<uint32_t>(kStepHandlers + 4 * static_cast<uint32_t>(step)), kListCount, kStartFrame, frame[16],
-                  kList);
-    }
+    const int32_t step = load<int16_t>(state_of(context) + kStateStep);
+    call_game(load<uint32_t>(kStepHandlers + 4 * static_cast<uint32_t>(step)));
     call::sprite_layer_alloc(0u, marker_x(), marker_y(), kMarkerSprite);
     call::snd_play_se_command_2(282u);
     call::snd_play_se_command_2(283u);

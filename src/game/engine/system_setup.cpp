@@ -26,9 +26,6 @@ constexpr uint32_t kTimerConfigWord = 0x0C12AF0C;  // first argument of the time
 constexpr uint32_t kTimerConfigArgument = 0x0C18AB68;
 constexpr uint32_t kCcrValueWord = 0x0C12AF08;
 
-constexpr uint32_t kDateYear = 0;                  // date record: halfword year
-constexpr uint32_t kDateMonth = 2;                 // byte
-constexpr uint32_t kDateDay = 3;                   // byte
 constexpr uint32_t kTaBuffer = 0x0C349F48;
 
 constexpr int32_t kTaBusy = -1;
@@ -135,12 +132,11 @@ void install_timer_hooks() {
 // Reads the clock into a local date record and returns the year (16 bits)
 // and the two bytes at +2 and +3 (month and day) through three pointers.
 void get_clock_year_month_day(uint32_t& year_out, uint32_t& month_out, uint32_t& day_out) {
-    GuestFrame frame(28);
-    const uint32_t date = frame[12];
+    save::ClockTime date = {};
     call::rtc_get_datetime(date);
-    year_out = bus::load<uint16_t>(date + kDateYear);
-    month_out = bus::load<uint8_t>(date + kDateMonth);
-    day_out = bus::load<uint8_t>(date + kDateDay);
+    year_out = static_cast<uint16_t>(date.year);
+    month_out = date.month;
+    day_out = date.day;
 }
 
 // Two chained TA-guarded calls: the first one's result becomes the fourth

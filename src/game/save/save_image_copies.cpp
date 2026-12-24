@@ -51,14 +51,11 @@ bool crc_matches(uint16_t& slot, uint32_t computed) { return slot == static_cast
 // reset) and re-encoded. Then seeds the random generator from the clock.
 void validate_image() {
     const SavedMacl savedMacl;
-    GuestFrame frame(40);   // four registers, pr, MACL and 16 bytes: a CRC halfword at +0, the date from +4
     call::util_copy_words_shr16(kImage, 0, kEncodedHalfwords);
-    store<int16_t>(frame[0], load<int16_t>(kImageCrc));
     const uint32_t imageCrc = crc_of(kImage);
-    if (!(load<uint32_t>(kImage) == kImageMagic && crc_matches(guest_ref<uint16_t>(frame[0]), imageCrc))) {
-        store<int16_t>(frame[0], load<int16_t>(kBackupCrc));
+    if (!(load<uint32_t>(kImage) == kImageMagic && load<uint16_t>(kImageCrc) == static_cast<uint16_t>(imageCrc))) {
         const uint32_t backupCrc = crc_of(kBackup);
-        if (load<uint32_t>(kBackup) == kImageMagic && crc_matches(guest_ref<uint16_t>(frame[0]), backupCrc)) {
+        if (load<uint32_t>(kBackup) == kImageMagic && load<uint16_t>(kBackupCrc) == static_cast<uint16_t>(backupCrc)) {
             copy_words_unrolled(kImage, kBackup, kImageBytes);
         } else {
             call::save_reset_block();
@@ -68,11 +65,10 @@ void validate_image() {
     }
 
     // Seed: the date's halfword at +0 times its bytes +2..+6 (the original's mulu.w and mul.l chain).
-    const uint32_t date = frame[4];
+    ClockTime date = {};
     call::rtc_get_datetime(date);
-    uint32_t seed = multiply_u16(load<uint8_t>(date + 2), static_cast<uint32_t>(load<int16_t>(date)));
-    for (uint32_t byte = 3; byte <= 6; ++byte) seed = multiply_32(load<uint8_t>(date + byte), seed);
-    store<uint32_t>(frame[0], seed);
+    uint32_t seed = multiply_u16(date.month, static_cast<uint32_t>(date.year));
+    for (const uint32_t field : {date.day, date.hour, date.minute, date.second}) seed = multiply_32(field, seed);
     call::rand_seed(seed);
     store<uint32_t>(kRandomSeed, call::rand_next());
 }

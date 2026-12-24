@@ -147,19 +147,14 @@ void draw_bar_column_b(uint32_t x, uint32_t y, uint32_t team) { draw_bar_cell(x,
 // hud_table_clear_label_column: the label column (second entry point): the label of +7
 // (frames 0C1931A4) one column right of x, then the team's name, a
 // character at a time from two columns past the label (layout width of
-// frame 4038), each advanced by the width of frame 3941. The characters go
-// through a two-byte string on the stack, as text_clear_char takes a text
-// address.
+// frame 4038), each advanced by the width of frame 3941.
 void draw_label_column_b(uint32_t x, uint32_t y, uint32_t team) {
     constexpr uint32_t kLabelFrames = 0x0C1931A4;
     constexpr uint32_t kLabelLayer = 5, kBackLayer = 0;
     constexpr uint32_t kLabelWidth = kSpriteLayouts + 24232;       // u8: width of the label (frame 4038, +4)
     constexpr uint32_t kCharLayout = kSpriteLayouts + 23646;       // layout entry of frame 3941
     constexpr uint32_t kNameLength = 3, kNameGap = 2;
-    constexpr uint32_t kTextLocal = 12;
 
-    // Six saved registers, pr and 16 bytes of locals (the string at +12).
-    GuestFrame frame(44);
     const TeamRow row(team);
     call::sprite_layer_free_at_position(kBackLayer, x, y, kFrameLabel);
     call::sprite_layer_free_at_position(kShadowLayer, x, y, kShadowLabel);
@@ -168,12 +163,10 @@ void draw_label_column_b(uint32_t x, uint32_t y, uint32_t team) {
                                         sign_extended_16(load<int16_t>(kLabelFrames + 2 * label)));
 
     uint32_t charX = x + 1 + load<uint8_t>(kLabelWidth) + kNameGap;
-    const uint32_t text = frame[kTextLocal];
     for (uint32_t i = 0; i < kNameLength; ++i) {
-        store<int8_t>(text, load<int8_t>(row.name() + i));
-        store<int8_t>(text + 1, 0);
-        if (load<int8_t>(text) == 0) break;
-        call::text_clear_char(charX, y, text);
+        int8_t letter = load<int8_t>(row.name() + i);
+        if (letter == 0) break;
+        call::text_clear_char(charX, y, letter);
         charX += LayoutEntry(kCharLayout).width();
     }
 }

@@ -295,7 +295,7 @@ inline constexpr GameFunction<0x0C023D20, game::sdk::sy_cfg_set_sound_mode> syCf
 
 // system_config_language.cpp
 namespace vs2::game::sdk {
-int32_t sy_cfg_get_default_language(uint32_t out);
+int32_t sy_cfg_get_default_language(int32_t& out);
 }  // namespace vs2::game::sdk
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C023E32, game::sdk::sy_cfg_get_default_language> syCfgGetDefaultLanguage{};

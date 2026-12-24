@@ -42,14 +42,11 @@ uint32_t rtc_read_consensus() {
 // Date struct filled by the clock reader (12 bytes); the fields copied here are the year halfword at +0 and
 // six bytes from +2 to +7.
 void rtc_read_fields(uint32_t out) {
-    GuestFrame frame(20);  // saved register, return address and the 12-byte struct
-    call::rtc_get_datetime(frame[0]);
-    store<int16_t>(out, load<int16_t>(frame[0]));
-    // Offset 6 is copied twice, as in the original.
-    constexpr uint32_t kByteOffsets[] = {2, 3, 4, 5, 6, 6, 7};
-    for (const uint32_t offset : kByteOffsets) {
-        store<uint8_t>(out + offset, load<uint8_t>(frame[offset]));
-    }
+    ClockTime now = {};
+    call::rtc_get_datetime(now);
+    store<int16_t>(out, now.year);
+    const uint8_t fields[] = {now.month, now.day, now.hour, now.minute, now.second, now.weekday};
+    for (uint32_t i = 0; i < 6; ++i) store<uint8_t>(out + 2 + i, fields[i]);
 }
 
 }  // namespace vs2::game::save

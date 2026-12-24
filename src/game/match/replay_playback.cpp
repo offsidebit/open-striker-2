@@ -45,8 +45,7 @@ constexpr uint32_t kAnimRate = 1192;                 // player: float animation 
 
 }  // namespace
 
-// replay_playback_step @0C0D0380. The players' positions are copied through three 22-float tables in the frame (z at
-// +0, y at +88, x at +176), as in the original. Returns 1 when the playback ended without a further record, 0
+// replay_playback_step @0C0D0380. The players' positions before the step become their previous ones. Returns 1 when the playback ended without a further record, 0
 // otherwise; the goal-of-the-day points are written into the goal record (and 0C120454 run) at the end of a replayed
 // goal when bit 5 of 0C2DB4C9 allows it.
 uint32_t replay_playback_step(ContextPointer context) {
@@ -56,16 +55,14 @@ uint32_t replay_playback_step(ContextPointer context) {
     constexpr float kRateUnit = 256.0f;
     constexpr uint8_t kPointsBit = 0x20;
     const MatchContext match(context);
-    GuestFrame frame(296);    // six saved registers, fr15, pr and three 22-float tables
-    const uint32_t savedZ = frame[0], savedY = frame[88], savedX = frame[176];
+    struct Position { float x, y, z; } saved[kPlayerBytes / 4];   // set for the players present
     store<uint8_t>(kCaptureMode, kPlaybackMode);
     store<uint32_t>(kWord29E154, kWord29E154Value);
     for (uint32_t offset = 0; offset < kPlayerBytes; offset += 4) {
         const uint32_t player = load<uint32_t>(context.address + kPlayerTable + offset);
         if (load<uint32_t>(player) == 0) continue;
-        store<float>(savedX + offset, load<float>(player + kPositionX));
-        store<float>(savedY + offset, load<float>(player + kPositionY));
-        store<float>(savedZ + offset, load<float>(player + kPositionZ));
+        saved[offset / 4] = {load<float>(player + kPositionX), load<float>(player + kPositionY),
+                             load<float>(player + kPositionZ)};
     }
 
     uint32_t ended;
@@ -107,9 +104,9 @@ uint32_t replay_playback_step(ContextPointer context) {
         if (load<uint32_t>(player) == 0) continue;
         store<float>(player + kAnimRate, load<float>(kActionRate + offset) * rate);
         call::player_anim_frame(player);
-        store<float>(player + kPreviousX, load<float>(savedX + offset));
-        store<float>(player + kPreviousY, load<float>(savedY + offset));
-        store<float>(player + kPreviousZ, load<float>(savedZ + offset));
+        store<float>(player + kPreviousX, saved[offset / 4].x);
+        store<float>(player + kPreviousY, saved[offset / 4].y);
+        store<float>(player + kPreviousZ, saved[offset / 4].z);
     }
 
     if ((load<uint8_t>(kOptionBits) & kPointsBit) != 0 && (ended != 0 || load<int8_t>(kScoreRaised) != 0) &&

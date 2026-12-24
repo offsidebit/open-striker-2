@@ -23,7 +23,6 @@ constexpr int32_t kLastGroup = 7;
 // Returns 1 when a team of the cursor's match is not marked (nothing done); otherwise simulates the match into the
 // group's results, advances the cursor and returns 0.
 int32_t advance_group_cursor(uint32_t record) {
-    GuestFrame frame(24);  // three saved registers, the return address and two local words
     const int32_t group = load<int8_t>(record + kCursorGroup);
     const int32_t round = load<int8_t>(record + kCursorRound);
     const int32_t match = load<int8_t>(record + kCursorMatch);
@@ -36,9 +35,10 @@ int32_t advance_group_cursor(uint32_t record) {
 
     const int32_t matchIndex = 2 * round + match;
     const uint32_t target = record + kResults + static_cast<uint32_t>(18 * group + 3 * matchIndex);
-    store<uint32_t>(frame[0], record + kCells);
+    MatchResult secondResult = {};   // not kept
     call::group_simulate_match(static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(firstCell + 1))),
-                    static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(secondCell + 1))), target, frame[4]);
+                    static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(secondCell + 1))), guest_ref<MatchResult>(target),
+                    secondResult);
 
     store<int8_t>(record + kCursorMatch, static_cast<int8_t>(load<int8_t>(record + kCursorMatch) + 1));
     if (load<int8_t>(record + kCursorMatch) > kLastMatch) {

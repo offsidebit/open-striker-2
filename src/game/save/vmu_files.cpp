@@ -39,14 +39,13 @@ constexpr uint32_t kCommandClear = 2;
 // Returns 0 when the slot is busy, 1 after the copy. `slot` is only handed on to the idle check.
 uint32_t read_file_payload(uint32_t slot, uint32_t destination) {
     GuestFrame frame(8 + kLocalBytes);  // saved register, return address and the locals
-    store<uint32_t>(frame[0], destination);
     if (static_cast<int32_t>(static_cast<uint32_t>(call::ta_check_idle(slot))) == kBusy) return 0;
     const uint32_t block = frame[4];
     const uint8_t status = static_cast<uint32_t>(call::vmu_build_block_crc(block, kFileDescriptor));
     store<uint8_t>(kBuildStatus, status);
     const uint32_t bytes = load<uint32_t>(block + kBlockPayloadOffset + 4);
     const uint32_t payload = load<uint32_t>(block + kBlockPayloadOffset);
-    call::mem_copy_words_then_low_bytes(load<uint32_t>(frame[0]), payload, bytes);
+    call::mem_copy_words_then_low_bytes(destination, payload, bytes);
     return 1;
 }
 

@@ -10,7 +10,7 @@ namespace vs2::game::math {
 // Closest point of the infinite line through A and B to the point P, written to (outX, outY):
 //     t = (d . P - d . A) / (d . d),  d = B - A,  out = A + t d
 // with the operations in the order of the original (a fused multiply-add is written `a * b + c`).
-void project_point_on_line(uint32_t outX, uint32_t outY, float px, float py, float ax, float ay, float bx, float by) {
+void project_point_on_line(float& outX, float& outY, float px, float py, float ax, float ay, float bx, float by) {
     const float dx = bx - ax;
     const float dy = by - ay;
     float numerator = dx * px;
@@ -19,8 +19,8 @@ void project_point_on_line(uint32_t outX, uint32_t outY, float px, float py, flo
     numerator = dy * py + numerator;
     const float denominator = dx * dx + dy * dy;
     const float t = numerator / denominator;
-    store<float>(outX, dx * t + ax);
-    store<float>(outY, dy * t + ay);
+    outX = dx * t + ax;
+    outY = dy * t + ay;
 }
 
 // Moves the 16-bit angle `from` toward `to` by at most |step|: returns `to` when the signed 16-bit difference

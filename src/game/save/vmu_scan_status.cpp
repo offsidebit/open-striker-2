@@ -41,12 +41,10 @@ uint32_t vmu_scan_slot_has_room() {
 // vmu_draw_scan_pad: writes the 12-character pad row at `out`: the first ten characters of the template at
 // 0C17FDAA, then the digits '0' + `pad` (0 when above 8) and '0' + `slot` (0 when above 9).
 void vmu_draw_scan_pad(uint32_t out, uint32_t pad, uint32_t slot) {
-    constexpr uint32_t kTemplate = 0x0C17FDAA, kTemplateBytes = 11, kCopied = 10;
-    GuestFrame frame(16);  // pr and the 11-byte template
-    copy_bytes(frame[0], kTemplate, kTemplateBytes);
+    constexpr uint32_t kTemplate = 0x0C17FDAA, kCopied = 10;
     if ((pad & 0xFF) > 8) pad = 0;
     if ((slot & 0xFF) > 9) slot = 0;
-    out = copy_text(out, frame[0], kCopied, 0x0C11DD18);
+    out = copy_text(out, kTemplate, kCopied, 0x0C11DD18);
     store<uint8_t>(out, static_cast<uint8_t>(pad + '0'));
     store<uint8_t>(out + 1, static_cast<uint8_t>(slot + '0'));
 }
@@ -58,13 +56,8 @@ void vmu_draw_scan_pad(uint32_t out, uint32_t pad, uint32_t slot) {
 void vmu_draw_scan_status(uint32_t out, uint32_t first, uint32_t second) {
     constexpr uint32_t kSideOne = 1, kSideThree = 3;
     constexpr uint32_t kFirstSideBits = 2, kSecondSideBits = 514;  // 2 bits at bit 0 / at bit 2
-    GuestFrame frame(56);  // two saved registers, pr and 44 bytes of strings
-    const uint32_t lead = frame[24], middle = frame[16], tail = frame[8], nameOne = frame[4], nameThree = frame[0];
-    copy_bytes(lead, 0x0C17FD85, 19);
-    copy_bytes(middle, 0x0C17FD98, 5);
-    copy_bytes(tail, 0x0C17FD9D, 5);
-    copy_bytes(nameOne, 0x0C17FDA2, 4);
-    copy_bytes(nameThree, 0x0C17FDA6, 4);
+    constexpr uint32_t lead = 0x0C17FD85, middle = 0x0C17FD98, tail = 0x0C17FD9D, nameOne = 0x0C17FDA2,
+                       nameThree = 0x0C17FDA6;
     const auto side_name = [&](uint32_t bits, uint32_t name) {
         if (bitfield_extract_s16(kGoalRecord + kGoalSidesField, bits) == kSideOne) return nameOne;
         if (bitfield_extract_s16(kGoalRecord + kGoalSidesField, bits) == kSideThree) return nameThree;

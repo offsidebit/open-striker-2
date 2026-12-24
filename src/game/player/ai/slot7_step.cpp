@@ -22,12 +22,6 @@
 namespace vs2::game::player {
 namespace {
 
-// Saved r8..r13 (24), fr12..fr15 (16), pr and macl (8), then 40 bytes of locals.
-constexpr uint32_t kFrameBytes = 24 + 16 + 8 + 40;
-constexpr uint32_t kLocalHeading = 0;   // word: the heading found (written by the target searches) or computed
-constexpr uint32_t kLocalPending = 4;   // word: 1 when a target is to be loaded with slot-table row 2
-constexpr uint32_t kLocalTrackX = 8, kLocalTrackZ = 12;  // match_track_pos's results
-
 // The state record handed in.
 constexpr uint32_t kRecordPlayer = 0;      // word: the player record
 constexpr uint32_t kRecordAi = 4;          // word: the player's AI record
@@ -135,21 +129,20 @@ bool wide_on_centre_line(uint32_t player) {
            std::fabs(load<float>(player + kPlayerX)) > kWideX;
 }
 
-// The searches for a clear target. Each one found sets `found`; the heading is left in the frame's heading word.
+// The searches for a clear target. Each one found sets `found`; the heading is left in `heading`.
 // The second try of each pair mirrors the first one's z: 0 > -z selects the negative constant, as the original
 // compares.
-void search_targets(uint32_t record, uint32_t player, ContextPointer /*context*/, MatchContext ctx, const GuestFrame& frame,
+void search_targets(uint32_t record, uint32_t player, ContextPointer /*context*/, MatchContext ctx, bool& pending, uint32_t& heading,
                     bool& found) {
-    const uint32_t heading = frame[kLocalHeading];
     const float ballX = load<float>(load<uint32_t>(ctx.world() + kWorldBall) + 8);
     const float towardZ = side_sign(record) >= 0 ? kSideZ : -kSideZ;
     if (static_cast<int32_t>(call::ai_find_clear_target_heading(record, heading, ballX, towardZ)) != 0 ||
         static_cast<int32_t>(call::ai_find_clear_target_heading(record, heading, ballX,
                                                                 0.0f > -towardZ ? -kSideZ : kSideZ)) != 0) {
-        store<uint32_t>(frame[kLocalPending], 1);
+        pending = true;
         found = true;
     }
-    if (load<uint32_t>(frame[kLocalPending]) != 0 || found) return;
+    if (pending || found) return;
 
     const float cornerX = 0.0f > load<float>(player + kPlayerX) ? -kCornerX : kCornerX;
     const float cornerZ = side_sign(record) >= 0 ? kCornerZ : -kCornerZ;
@@ -157,7 +150,7 @@ void search_targets(uint32_t record, uint32_t player, ContextPointer /*context*/
         static_cast<int32_t>(call::ai_find_clear_target_narrow(record, heading, cornerX,
                                                                0.0f > -cornerZ ? -kCornerZ : kCornerZ)) != 0)
         found = true;
-    if (load<uint32_t>(frame[kLocalPending]) != 0 || found) return;
+    if (pending || found) return;
 
     // A point 12 along x toward the centre and at z +-34 on the player's own side; its heading must have clear
     // cones on both sides.
@@ -167,29 +160,28 @@ void search_targets(uint32_t record, uint32_t player, ContextPointer /*context*/
     const float dz = targetZ - load<float>(player + kPlayerZ);
     const float dx = targetX - load<float>(player + kPlayerX);
     const uint32_t angle = static_cast<uint16_t>(call::math_atan2_fixed(dx, dz));
-    store<uint32_t>(heading, angle);
+    heading = angle;
     if (call::ai_cone_clear_both_sides(record, angle) != 0) found = true;
 }
 
 // No target: a heading along the side (0, or half a turn on the negative side; a quarter turn more when wide on
 // the centre line), turned by an eighth toward the AI facing when the player's side or the other side has someone
 // in the cone ahead or the player is far out (|x| > 50.5).
-void load_fallback_heading(uint32_t record, uint32_t player, uint32_t ai, const GuestFrame& frame) {
-    const uint32_t heading = frame[kLocalHeading];
-    store<uint32_t>(heading, side_sign(record) >= 0 ? kHalfTurnMinusOne : 0);
-    if (wide_on_centre_line(player)) store<uint32_t>(heading, (load<uint32_t>(heading) + kHalfTurnMinusOne) & 0xFFFF);
+void load_fallback_heading(uint32_t record, uint32_t player, uint32_t ai, uint32_t& heading) {
+    heading = side_sign(record) >= 0 ? kHalfTurnMinusOne : 0;
+    if (wide_on_centre_line(player)) heading = (heading + kHalfTurnMinusOne) & 0xFFFF;
 
     const auto someone_in_cone = [&](uint32_t sideOffset) {
         return call::team_any_in_cone(player, signed_index(load<int8_t>(player + sideOffset)),
-                                  load<uint32_t>(heading), kConeNear, kConeFar, kConeWidth) != 0;
+                                  heading, kConeNear, kConeFar, kConeWidth) != 0;
     };
     if (someone_in_cone(kPlayerSide) || someone_in_cone(kPlayerOtherSide) ||
         std::fabs(load<float>(player + kPlayerX)) > kFarX) {
-        const int16_t toward = static_cast<int16_t>(load<int16_t>(ai + kAiFacing) - load<uint32_t>(heading));
+        const int16_t toward = static_cast<int16_t>(load<int16_t>(ai + kAiFacing) - heading);
         if (toward > 0)
-            store<uint32_t>(heading, load<uint32_t>(heading) + kEighthTurn);
+            heading += kEighthTurn;
         else
-            store<uint32_t>(heading, load<uint32_t>(heading) - kEighthTurn);
+            heading -= kEighthTurn;
     }
     call::player_refresh_slot_table(ai, kRowFallback);
 }
@@ -197,12 +189,12 @@ void load_fallback_heading(uint32_t record, uint32_t player, uint32_t ai, const 
 // Whether the slot's job is over: for a move along the event track, when the player is within reach of the track's
 // entry 47 (and is not the taker, and the world's event flag is clear); otherwise when the AI record's +148 passed
 // +152, the player owns the ball, or he has arrived and the ball's heading is within 24575 of his.
-bool job_over(uint32_t player, uint32_t ai, MatchContext ctx, const GuestFrame& frame) {
+bool job_over(uint32_t player, uint32_t ai, MatchContext ctx) {
     if (load<uint8_t>(ai + kAiMoveKind) == 2) {
         if (load<uint32_t>(ctx.state() + kStateTaker) == player_id(player)) return false;
         if (load<int8_t>(ctx.world() + kWorldEventFlag) != 0) return false;
-        call::match_track_pos(ctx.world(), kTrackEntry, guest_ref<float>(frame[kLocalTrackX]), guest_ref<float>(frame[kLocalTrackZ]));
-        const float trackZ = load<float>(frame[kLocalTrackZ]), trackX = load<float>(frame[kLocalTrackX]);
+        float trackX = 0.0f, trackZ = 0.0f;
+        call::match_track_pos(ctx.world(), kTrackEntry, trackX, trackZ);
         const float dz = load<float>(player + kPlayerZ) - trackZ;
         const float dx = load<float>(player + kPlayerX) - trackX;
         return kTrackReachSquared > gfx::vector_unit::planar_length_squared(dx, dz);
@@ -219,7 +211,6 @@ bool job_over(uint32_t player, uint32_t ai, MatchContext ctx, const GuestFrame& 
 
 void slot7_step(uint32_t record, ContextPointer context) {
     SavedMacl savedMacl;   // the original pushes MACL around its multiplication
-    GuestFrame frame(kFrameBytes);
     const MatchContext ctx(context);
     const uint32_t player = load<uint32_t>(record + kRecordPlayer);
     const uint32_t ai = load<uint32_t>(record + kRecordAi);
@@ -235,28 +226,27 @@ void slot7_step(uint32_t record, ContextPointer context) {
                designated_player(context, side_record_offset(player) + kSideDesignated) == player_id(player)) {
         store<uint8_t>(ai + kAiStateCode, kStateDefault);
     } else {
-        store<uint32_t>(frame[kLocalPending], 0);
-        if (load<int8_t>(record + kRecordRequest) != 0) store<uint32_t>(frame[kLocalPending], 1);
+        bool pending = load<int8_t>(record + kRecordRequest) != 0;
         store<int8_t>(record + kRecordRequest, 0);
 
         // The original stores the heading even when neither a search nor the fallback chose one, and then takes what its
         // stack held. Here the record keeps the heading it has.
-        store<uint32_t>(frame[kLocalHeading], load<uint32_t>(ai + kAiHeading));
+        uint32_t heading = load<uint32_t>(ai + kAiHeading);
         bool found = false;
-        search_targets(record, player, context, ctx, frame, found);
+        search_targets(record, player, context, ctx, pending, heading, found);
         if (found || (load<uint32_t>(ctx.world() + kWorldOwner) == player_id(player) &&
                       load<int32_t>(ctx.state() + kStateCounter) > kCounterLimit)) {
-            call::player_refresh_slot_table(ai, load<uint32_t>(frame[kLocalPending]) != 0 ? kRowRequested : kRowFound);
+            call::player_refresh_slot_table(ai, pending ? kRowRequested : kRowFound);
         } else if (load<int8_t>(ctx.world() + kWorldEventFlag) == 0 ||
                    load<uint32_t>(ctx.world() + kWorldOwner) == player_id(player)) {
-            load_fallback_heading(record, player, ai, frame);
+            load_fallback_heading(record, player, ai, heading);
         }
-        if (load<uint32_t>(frame[kLocalHeading]) == load<uint32_t>(ai + kAiHeading)) undefined_value(ai + kAiHeading, 4);
-        store<uint32_t>(ai + kAiHeading, load<uint32_t>(frame[kLocalHeading]) & 0xFFFF);
+        if (heading == load<uint32_t>(ai + kAiHeading)) undefined_value(ai + kAiHeading, 4);
+        store<uint32_t>(ai + kAiHeading, heading & 0xFFFF);
         store<uint8_t>(ai + kAiTargetSet, 1);
     }
 
-    if (load<int8_t>(record + kRecordDone) == 0 && job_over(player, ai, ctx, frame))
+    if (load<int8_t>(record + kRecordDone) == 0 && job_over(player, ai, ctx))
         store<int8_t>(record + kRecordDone, 1);
 
     uint8_t code = kStateDefault;

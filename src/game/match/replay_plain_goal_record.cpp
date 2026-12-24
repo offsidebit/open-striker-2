@@ -10,6 +10,8 @@
 // before a pass between two players of the scoring team) but never stores the result: the start stays 16.
 #include <cstdint>
 
+#include <array>
+
 #include "abi.h"
 #include "guest.h"
 #include "libc/runtime.h"
@@ -65,9 +67,8 @@ constexpr int32_t kPlayersPerTeam = 11;
 constexpr int32_t kBuildUpLead = 120;                // frames before the event the build-up would start
 
 // Loop heads of the original (its interrupt safe points).
-constexpr uint32_t kTurnLoop = 0x0C0CE3DE, kKeepCopyLoop = 0x0C0CE3EC;
+constexpr uint32_t kTurnLoop = 0x0C0CE3DE;
 constexpr uint32_t kShiftLoop = 0x0C0CE41C, kShiftCopyLoop = 0x0C0CE448;
-constexpr uint32_t kRestoreCopyLoop = 0x0C0CE478;
 constexpr uint32_t kFrameLoop = 0x0C0CE65C, kEventLoop = 0x0C0CE6BE;
 
 void mask_byte(uint32_t address, uint8_t keep, uint8_t set) {
@@ -104,8 +105,8 @@ public:
 
 class PlainGoalRecordBuilder {
 public:
-    PlainGoalRecordBuilder(uint32_t context, const GuestFrame& frame)
-        : context_(context), frame_(frame), record_(kGoalRecord) {}
+    explicit PlainGoalRecordBuilder(uint32_t context)
+        : context_(context), record_(kGoalRecord) {}
 
     int32_t build() const {
         store<int8_t>(kCaptureMode, kBuildingRecord);
@@ -122,25 +123,23 @@ public:
     }
 
 private:
-    // ---- the capture ring, as replay_build_goal_record rotates it: each turn keeps the first block aside (in the
-    // frame's buffer at +8), moves every other block down one place and puts the kept block last, once per whole
-    // block before the write position; then the frame limit is rebased and writing starts at 0. The turn counter
-    // lives in the frame's word +0 and the block being moved in its word +4, as in the original.
+    // ---- the capture ring, as replay_build_goal_record rotates it: each turn keeps the first block aside,
+    // moves every other block down one place and puts the kept block last, once per whole
+    // block before the write position; then the frame limit is rebased and writing starts at 0.
     void rotate_capture_ring() const {
-        const uint32_t turn = frame_[0], movedBlock = frame_[4], kept = frame_[8];
-        store<int32_t>(turn, 0);
-        while (load<int32_t>(turn) < game_div(frame_difference(kWritePosition, kRingStart), kFramesPerBlock)) {
+        std::array<uint32_t, kBlockWords> kept;
+        for (int32_t turn = 0; turn < game_div(frame_difference(kWritePosition, kRingStart), kFramesPerBlock); ++turn) {
             loop_back_edge(kTurnLoop);
-            copy_block(kept, block_address(word(kRingStart)), kKeepCopyLoop);
+            const uint32_t first = block_address(load<uint32_t>(kRingStart));
+            for (uint32_t i = 0; i < kBlockWords; ++i) kept[i] = load<uint32_t>(first + 4 * i);
             for (int32_t block = 1; block < game_div(frame_difference(kRingEnd, kRingStart), kFramesPerBlock);
                  ++block) {
                 loop_back_edge(kShiftLoop);
-                store<uint32_t>(movedBlock, block_address(block_frame(block)));
-                const uint32_t to = block_address(block_frame(block - 1));
-                copy_block(to, load<uint32_t>(movedBlock), kShiftCopyLoop);
+                const uint32_t from = block_address(block_frame(block));
+                copy_block(block_address(block_frame(block - 1)), from, kShiftCopyLoop);
             }
-            copy_block(block_address(load<uint32_t>(kRingEnd) - 16), kept, kRestoreCopyLoop);
-            store<int32_t>(turn, load<int32_t>(turn) + 1);
+            const uint32_t last = block_address(load<uint32_t>(kRingEnd) - 16);
+            for (uint32_t i = 0; i < kBlockWords; ++i) store<uint32_t>(last + 4 * i, kept[i]);
         }
         const uint32_t writePosition = load<uint32_t>(kWritePosition);
         if (static_cast<int32_t>(load<uint32_t>(kFrameLimit) - writePosition) < word(kRingStart)) {
@@ -208,8 +207,7 @@ private:
     // to 120 frames before an event `previous` when the event after it is flagged (flag 6) or when the two are a pass
     // between different players of the scoring team. Quirks kept: the action range test (0..928) reads the action
     // of the event looked at before (the event count - 2 on the first turn), and the flag test uses the `previous`
-    // of the last turn that got past the range test (event 0 until then). The player byte goes through the frame's
-    // word +0 as in the original.
+    // of the last turn that got past the range test (event 0 until then).
     int32_t earliest_build_up_start() const {
         int32_t start = kPlainStart;
         uint32_t looked = event_address(event_count() - 2);
@@ -222,8 +220,7 @@ private:
             if (GoalEvent(looked).flag_6() && index != 0) start = lowered_start(start, previous);
             if (index <= 0) continue;
             previous = event_address(index - 1);
-            store<int8_t>(frame_[0], GoalEvent(looked).player());
-            const int8_t player = load<int8_t>(frame_[0]);
+            const int8_t player = GoalEvent(looked).player();
             const int32_t team = game_div(player, kPlayersPerTeam);
             const int8_t previousPlayer = GoalEvent(previous).player();
             if (team != game_div(previousPlayer, kPlayersPerTeam)) continue;
@@ -247,19 +244,15 @@ private:
     uint32_t match_record() const { return load<uint32_t>(context_ + kMatchRecord); }
 
     const uint32_t context_;
-    const GuestFrame& frame_;
     const uint32_t record_;
 };
 
 }  // namespace
 
-// replay_build_plain_goal_record @0C0CE3A8: the original pushes r8..r13 and pr and reserves 776 bytes: a word at +0
-// (the rotation's turn, later the player byte), a word at +4 and the 0x300-byte block buffer at +8. Returns 16 (the
+// replay_build_plain_goal_record @0C0CE3A8: returns 16 (the
 // start it stores at +2).
 int32_t replay_build_plain_goal_record(ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 804;
-    GuestFrame frame(kFrameBytes);
-    return PlainGoalRecordBuilder(context.address, frame).build();
+    return PlainGoalRecordBuilder(context.address).build();
 }
 
 }  // namespace vs2::game::match

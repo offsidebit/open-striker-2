@@ -100,7 +100,7 @@ int32_t obj_get_cached_pos_3978(uint32_t object, uint32_t& outX, uint32_t& outY,
 int32_t obj_get_cached_pos_39a4(uint32_t object, uint32_t& outX, uint32_t& outY, uint32_t& outZ);
 int32_t approach_angle16(int32_t from, int32_t to, int32_t step);
 int32_t obj_pair_get_field(uint32_t pair, int32_t key, uint32_t mask);
-void project_point_on_line(uint32_t outX, uint32_t outY, float px, float py, float ax, float ay, float bx, float by);
+void project_point_on_line(float& outX, float& outY, float px, float py, float ax, float ay, float bx, float by);
 }  // namespace vs2::game::math
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C072CE4, game::math::obj_swap_state_block> obj_swap_state_block{};
@@ -137,7 +137,7 @@ inline constexpr GameFunction<0x0C109F36, game::math::point_in_front_band> math_
 
 // pose_cell_store.cpp
 namespace vs2::game::math {
-void pose_cell_store(uint32_t player_slot, uint32_t out);
+void pose_cell_store(uint32_t player_slot, uint8_t& out);
 }  // namespace vs2::game::math
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0A471E, game::math::pose_cell_store> pose_cell_store{};
@@ -167,6 +167,7 @@ int32_t is_nan(float value);
 float clamp_offset_float(float target, float value, float limit);
 int32_t sum_series(int32_t count, int32_t step);
 int32_t argmin_float(uint32_t array, int32_t count);
+int32_t argmin(const float* values, int32_t count);
 float lerp_frac16(int32_t fraction, float from, float to);
 }  // namespace vs2::game::math
 namespace vs2::game::call {

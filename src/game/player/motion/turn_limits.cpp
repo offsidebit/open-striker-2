@@ -68,12 +68,12 @@ int32_t negate(int32_t value) { return static_cast<int32_t>(0u - static_cast<uin
 // the variant of some codes (1 = the alternative limits). The default for unlisted codes is 45/10 degrees, widened to
 // 45/60 when the flag is set, the world allows wide turns and the team's byte for the player's half of the pitch says
 // so.
-void player_turn_limits(uint32_t player, uint32_t anim, uint32_t lowOut, uint32_t highOut, uint32_t side,
+void player_turn_limits(uint32_t player, uint32_t anim, uint32_t& lowOut, uint32_t& highOut, uint32_t side,
                         uint32_t variant, ContextPointer context) {
     const MatchContext ctx(context);
-    const auto set = [lowOut, highOut](uint32_t low, uint32_t high) {
-        store<uint32_t>(lowOut, low);
-        store<uint32_t>(highOut, high);
+    const auto set = [&lowOut, &highOut](uint32_t low, uint32_t high) {
+        lowOut = low;
+        highOut = high;
     };
     const uint32_t code = load<uint32_t>(anim + kAnimCode);
 
@@ -92,7 +92,6 @@ void player_turn_limits(uint32_t player, uint32_t anim, uint32_t lowOut, uint32_
     if (code_in(code, {901, 902, 903, 275})) return set(kDeg45, kDeg60);
 
     set(kDeg45, kDeg10);
-    // The kind is read again here: the limits just written could, in principle, have landed in the descriptor.
     const bool mirrored = limits_mirrored(anim, side);
     if (variant != 1) return;
     if (load<int8_t>(ctx.world() + kWorldWideTurns) != 1) return;

@@ -249,8 +249,6 @@ void ball_action_heading(uint32_t record, uint32_t player, ContextPointer contex
     const uint32_t ctx = context.address;
     // The original saves MACL around its multiplies and restores it on exit.
     const SavedMacl saved_macl;
-    // Two saved registers, the return address, MACL and four local words (scratch copies of the pointers below).
-    GuestFrame frame(32);
 
     const uint32_t entry =
         record + kRecordEntries + multiply_u16(kEntrySize, load<uint8_t>(record + kRecordEntryIndex));
@@ -260,15 +258,12 @@ void ball_action_heading(uint32_t record, uint32_t player, ContextPointer contex
     const uint8_t objectKind = load<uint8_t>(object + kObjectKind);
 
     // The heading from the ball to the float pair at `point` of this side's entry.
-    const auto aim_from_ball = [&](uint32_t point, uint32_t sideSlot, uint32_t worldSlot, uint32_t ballSlot) {
+    const auto aim_from_ball = [&](uint32_t point) {
         const int32_t side = load<int8_t>(player + kPlayerTeamIndex);
         const uint32_t sideEntry =
             record + static_cast<uint32_t>(multiply_s16(kEntrySize, static_cast<uint32_t>(side)));
-        store<uint32_t>(sideSlot, sideEntry);
         const uint32_t world = load<uint32_t>(ctx + kContextWorld);
-        store<uint32_t>(worldSlot, world);
         const uint32_t ball = load<uint32_t>(world + kWorldBall);
-        store<uint32_t>(ballSlot, ball);
         const float dz = load<float>(sideEntry + point + 4) - load<float>(ball + kBallZ);
         const float dx = load<float>(sideEntry + point) - load<float>(ball + kBallX);
         const int16_t angle = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
@@ -276,7 +271,7 @@ void ball_action_heading(uint32_t record, uint32_t player, ContextPointer contex
     };
 
     if (load<uint8_t>(entry + kEntryKind) == kKindAimPoint) {
-        aim_from_ball(kEntryPointA, frame[4], frame[12], frame[0]);
+        aim_from_ball(kEntryPointA);
         return;
     }
     if (objectKind == kObjectKindGoalA || objectKind == kObjectKindGoalB) {
@@ -287,7 +282,7 @@ void ball_action_heading(uint32_t record, uint32_t player, ContextPointer contex
     }
     if (load<uint8_t>(object + kObjectKind) == kObjectKindShot) {
         call::ai_place_heading_target(record, player);
-        aim_from_ball(kEntryPointB, frame[0], frame[8], frame[4]);
+        aim_from_ball(kEntryPointB);
         return;
     }
     if (load<int16_t>(player + kPlayerState) == kObjectState418) {

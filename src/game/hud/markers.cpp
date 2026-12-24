@@ -63,6 +63,17 @@ void draw_marker_b(ContextPointer context) { draw_relative_marker(context, 0x74,
 // hud_marker_third_pair: marker from the floats at +0x78 and +0x88.
 void draw_marker_c(ContextPointer context) { draw_relative_marker(context, 0x78, 0x88); }
 
+// Places sprite `frame` at (x, y) on `layer`; on any layer but 0 it takes the 0x8000 blend variant: bits 0xC000 of the
+// entry's flags (+0x34) are replaced by 0x8000. Returns the allocated entry.
+uint32_t place_blend_sprite(uint32_t layer, uint32_t x, uint32_t y, int32_t frame) {
+    constexpr uint32_t kFlags = 0x34, kBlendMask = 0xFFFF3FFF, kBlendVariant = 0x8000;
+    const uint32_t entry = call::sprite_layer_alloc(layer, x, y, frame);
+    if (layer != 0 && entry != 0) {
+        store<uint32_t>(entry + kFlags, (load<uint32_t>(entry + kFlags) & kBlendMask) | kBlendVariant);
+    }
+    return entry;
+}
+
 // hud_alloc_blend_sprite: allocates a sprite layer entry for a record and, when the
 // record names a source (word at +0x1C), makes it use the 0x8000 blend
 // variant: bits 0xC000 of the allocated entry's flags (+0x34) are replaced by
@@ -70,17 +81,9 @@ void draw_marker_c(ContextPointer context) { draw_relative_marker(context, 0x78,
 // an index (+0x10) into a table of 16-bit values that starts at the record
 // itself. Returns the allocated entry.
 uint32_t draw_sprite_at(uint32_t record) {
-    constexpr uint32_t kSprite = 0x1C, kArgumentA = 0x08, kArgumentB = 0x0C, kTableIndex = 0x10;
-    constexpr uint32_t kFlags = 0x34, kBlendMask = 0xFFFF3FFF, kBlendVariant = 0x8000;
-    const int32_t table = load<int16_t>(record + 2 * load<uint32_t>(record + kTableIndex));
-    const uint32_t entry =
-        call::sprite_layer_alloc(load<uint32_t>(record + kSprite), load<uint32_t>(record + kArgumentA),
-                            load<uint32_t>(record + kArgumentB), table);
-    if (load<uint32_t>(record + kSprite) != 0 && entry != 0) {
-        store<uint32_t>(entry + kFlags, load<uint32_t>(entry + kFlags) & kBlendMask);
-        store<uint32_t>(entry + kFlags, load<uint32_t>(entry + kFlags) | kBlendVariant);
-    }
-    return entry;
+    constexpr uint32_t kLayer = 0x1C, kX = 0x08, kY = 0x0C, kTableIndex = 0x10;
+    return place_blend_sprite(load<uint32_t>(record + kLayer), load<uint32_t>(record + kX), load<uint32_t>(record + kY),
+                              load<int16_t>(record + 2 * load<uint32_t>(record + kTableIndex)));
 }
 
 }  // namespace vs2::game::hud

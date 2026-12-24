@@ -34,7 +34,6 @@ constexpr uint32_t kPositionX = 0x470, kPositionZ = 0x478;  // floats of a playe
 //  * the event track (match_track_pos, entry 12, mode 9) for a player of the controlling team (its team byte equals
 //    the state's +0x3C) whose bit 10 of +0x18 is set and whose AI byte +0x344 is clear;
 //  * otherwise ai_choose_target_point, which also returns the mode.
-// The three values pass through stack slots because the callees write them through pointers.
 void player_ai_pick_target_point(uint32_t player, ContextPointer context) {
     constexpr uint32_t kAiLatch = 0x23D;             // s8: point already picked
     constexpr uint32_t kAiStoredX = 0x20C, kAiStoredZ = 0x210;
@@ -53,48 +52,47 @@ void player_ai_pick_target_point(uint32_t player, ContextPointer context) {
     constexpr uint32_t kTrackEntry = 12;
     constexpr int8_t kModeFixed = 9;
     constexpr uint32_t kTenthBits = 0x3DCCCCCC;      // 0.099999994f: the word is the distance in tenths
-    constexpr uint32_t kFrameBytes = 32;             // r11-r13, fr15, pr and 12 bytes of locals
 
     const MatchContext ctx(context);
     const uint32_t ai = load<uint32_t>(player + Player::kTeamPointer);
     if (load<int8_t>(ai + kAiLatch) != 0) return;
 
-    const GuestFrame frame(kFrameBytes);
-    const uint32_t pointX = frame[4], pointZ = frame[0], pointWord = frame[8];
+    float pointX = 0.0f, pointZ = 0.0f;
+    uint32_t pointWord = 0;
     uint32_t mode;
     const uint32_t object = load<uint32_t>(context.address + kContextObject);
     if (load<int8_t>(object + kObjectFlag) != 0) {
-        store<float>(pointX, load<float>(ai + kAiStoredX));
-        store<float>(pointZ, load<float>(ai + kAiStoredZ));
-        const float distance = planar_distance(load<float>(player + kPositionX) - load<float>(pointX),
-                                               load<float>(player + kPositionZ) - load<float>(pointZ));
-        store<uint32_t>(pointWord, op_ftrc(distance / float_from_bits(kTenthBits)));
+        pointX = load<float>(ai + kAiStoredX);
+        pointZ = load<float>(ai + kAiStoredZ);
+        const float distance = planar_distance(load<float>(player + kPositionX) - pointX,
+                                               load<float>(player + kPositionZ) - pointZ);
+        pointWord = op_ftrc(distance / float_from_bits(kTenthBits));
         mode = kModeFixed;
     } else if (load<uint8_t>(ai + kAiPresetFlag) == 1) {
-        store<uint32_t>(pointX, load<uint32_t>(ai + kAiPresetX));
-        store<uint32_t>(pointZ, load<uint32_t>(ai + kAiPresetZ));
-        store<uint32_t>(pointWord, load<uint32_t>(ai + kAiPresetWord));
+        pointX = load<float>(ai + kAiPresetX);
+        pointZ = load<float>(ai + kAiPresetZ);
+        pointWord = load<uint32_t>(ai + kAiPresetWord);
         mode = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(ai + kAiPresetMode)));
     } else if (static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerTeam))) ==
                    load<uint32_t>(ctx.state() + kStateTeam) &&
                ((load<uint32_t>(player + kPlayerFlags) >> kTrackBit) & 1) == 1 &&
                load<int8_t>(ai + kAiTrackGate) == 0) {
-        store<uint32_t>(pointWord, kTrackEntry);
-        call::match_track_pos(ctx.world(), kTrackEntry, guest_ref<float>(pointX), guest_ref<float>(pointZ));
+        pointWord = kTrackEntry;
+        call::match_track_pos(ctx.world(), kTrackEntry, pointX, pointZ);
         mode = kModeFixed;
     } else {
         mode = call::ai_choose_target_point(player, pointX, pointZ, pointWord);
     }
 
-    store<float>(ai + kAiDistance, planar_distance(load<float>(player + kPositionX) - load<float>(pointX),
-                                                   load<float>(player + kPositionZ) - load<float>(pointZ)));
-    const float towardsZ = load<float>(pointZ) - load<float>(player + kPositionZ);
-    const float towardsX = load<float>(pointX) - load<float>(player + kPositionX);
+    store<float>(ai + kAiDistance, planar_distance(load<float>(player + kPositionX) - pointX,
+                                                   load<float>(player + kPositionZ) - pointZ));
+    const float towardsZ = pointZ - load<float>(player + kPositionZ);
+    const float towardsX = pointX - load<float>(player + kPositionX);
     const int32_t heading = call::math_atan2_fixed(towardsX, towardsZ);
     store<uint32_t>(ai + kAiHeading, static_cast<uint16_t>(heading));
-    store<uint32_t>(ai + kAiPointX, load<uint32_t>(pointX));
-    store<uint32_t>(ai + kAiPointZ, load<uint32_t>(pointZ));
-    store<uint32_t>(ai + kAiPointWord, load<uint32_t>(pointWord));
+    store<float>(ai + kAiPointX, pointX);
+    store<float>(ai + kAiPointZ, pointZ);
+    store<uint32_t>(ai + kAiPointWord, pointWord);
     store<uint8_t>(ai + kAiPointMode, static_cast<uint8_t>(mode));
     store<uint8_t>(ai + kAiLatch, 1);
 }
@@ -175,7 +173,6 @@ void player_ai_check_pair_metrics(uint32_t ai, ContextPointer context) {
     constexpr uint32_t kPairTolerance = 0x0C192958;  // float per pair number
     constexpr uint32_t kModeNone = 2, kModeHigh = 1;
     constexpr int32_t kHighFirst = 13, kHighLast = 16, kLowFirst = 9, kLowLast = 12;
-    constexpr uint32_t kFrameBytes = 44;          // r8-r13, pr and 16 bytes of locals
 
     const uint32_t player = load<uint32_t>(ai);
     const uint32_t kind = load<uint32_t>(load<uint32_t>(ai + kAiStateBlockPointer) + kBlockKind);
@@ -183,34 +180,30 @@ void player_ai_check_pair_metrics(uint32_t ai, ContextPointer context) {
     const int8_t posture = load<int8_t>(ai + kAiPosture);
     store<uint8_t>(ai + kAiNear, 0);
 
-    const GuestFrame frame(kFrameBytes);
-    const uint32_t pairOffsetSlot = frame[0], highValue = frame[8], lowValue = frame[4], modeSlot = frame[12];
-    store<uint32_t>(pairOffsetSlot, static_cast<uint8_t>(posture));
     uint32_t mode = 0;
     if (static_cast<uint8_t>(posture) == 15 || static_cast<uint8_t>(posture) == 16) {
         const bool high =
             (sideBit == 0 && static_cast<uint8_t>(kind) == 16) || (sideBit == 1 && static_cast<uint8_t>(kind) == 12);
         mode = high ? kModeHigh : kModeNone;
     }
-    store<uint32_t>(modeSlot, mode);
 
-    // One pass over pairs first..last; the metric lands in `valueSlot`.
-    const auto check_pairs = [&](int32_t first, int32_t last, uint32_t valueSlot) {
+    // One pass over pairs first..last.
+    const auto check_pairs = [&](int32_t first, int32_t last) {
         for (int32_t pair = first; pair <= last; ++pair) {
-            store<uint32_t>(pairOffsetSlot, 4u * static_cast<uint32_t>(pair));
             const uint32_t record = load<uint32_t>(context.address + kContextRecord);
             const uint32_t aiMask = load<uint32_t>(record + kRecordMasks + 4 * load<uint32_t>(ai + kAiIndex));
-            if ((load<uint32_t>(kPairMasks + load<uint32_t>(pairOffsetSlot)) & aiMask) == 0) continue;
-            call::player_pair_metric(player, pair, guest_ref<float>(valueSlot));
+            if ((load<uint32_t>(kPairMasks + 4 * static_cast<uint32_t>(pair)) & aiMask) == 0) continue;
+            float metric = 0.0f;
+            call::player_pair_metric(player, pair, metric);
             const uint32_t recordAgain = load<uint32_t>(context.address + kContextRecord);
             const float reference = load<float>(recordAgain + kRecordReference + 4 * load<uint32_t>(ai + kAiIndex));
-            const float offBy = std::fabs(reference - load<float>(valueSlot));
-            if (load<float>(kPairTolerance + load<uint32_t>(pairOffsetSlot)) > offBy) store<uint8_t>(ai + kAiNear, 1);
+            const float offBy = std::fabs(reference - metric);
+            if (load<float>(kPairTolerance + 4 * static_cast<uint32_t>(pair)) > offBy) store<uint8_t>(ai + kAiNear, 1);
         }
     };
-    if (static_cast<uint8_t>(mode) != kModeNone) check_pairs(kHighFirst, kHighLast, highValue);
-    if (load<uint32_t>(modeSlot) == kModeHigh) return;
-    check_pairs(kLowFirst, kLowLast, lowValue);
+    if (static_cast<uint8_t>(mode) != kModeNone) check_pairs(kHighFirst, kHighLast);
+    if (mode == kModeHigh) return;
+    check_pairs(kLowFirst, kLowLast);
 }
 
 // Advances a small request record: a pending request (+0x0C == 1) becomes active (+0x08 = 1, +0x0C = 0), otherwise

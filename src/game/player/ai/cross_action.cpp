@@ -65,9 +65,6 @@ int32_t evaluate_cross(uint32_t step, uint32_t player, ContextPointer context) {
     constexpr float kLevelDivisor = 4.0f;
     constexpr float kCrossRange = 8.5f;
 
-    // Saved r9..r13, four floats and the return address, plus 12 bytes of locals (the two turn headings at +4).
-    GuestFrame frame(5 * 4 + 4 * 4 + 4 + 12);
-    constexpr uint32_t kHeadingsLocal = 4;
 
     const uint32_t ctx = context.address;
     const auto side_record = [&](uint32_t indexOffset) {
@@ -121,9 +118,9 @@ int32_t evaluate_cross(uint32_t step, uint32_t player, ContextPointer context) {
         const bool wide = std::fabs(load<float>(player + kPlayerZ)) > kWideZ;
         const float outer = wide ? kWideOuter : kOuter;
         const float width = wide ? kWideWidth : kWidth;
-        call::ai_choose_turn_headings(step, player, frame[kHeadingsLocal]);
-        const uint32_t primary = load<uint32_t>(frame[kHeadingsLocal]);
-        const uint32_t secondary = load<uint32_t>(frame[kHeadingsLocal + 4]);
+        TurnHeadings headings;
+        call::ai_choose_turn_headings(step, player, headings);
+        const uint32_t primary = headings.primary, secondary = headings.secondary;
         uint32_t heading = entryHeading;
         if (world_override() != 0 || !any_in_cone(primary, 0.0f, outer, width)) {
             heading = primary;

@@ -46,13 +46,10 @@ uint32_t vmu_checked_read_next_record(uint32_t slot, uint32_t record) {
     return guarded_record_call(kReadNextRecord, slot, record);
 }
 
-// 1 when the first ten bytes of `record` equal the game's file signature, else 0. The signature is first copied
-// to a local buffer, as the original does, and compared byte by byte from there.
+// 1 when the first ten bytes of `record` equal the game's file signature, else 0.
 uint32_t record_has_signature(uint32_t record) {
-    GuestFrame frame(16);
-    copy_bytes(frame[0], kSignature, kSignatureStored);
     for (uint32_t i = 0; i < kSignatureCompared; ++i) {
-        if (load<int8_t>(record + i) != load<int8_t>(frame[0] + i)) return 0;
+        if (load<int8_t>(record + i) != load<int8_t>(kSignature + i)) return 0;
     }
     return 1;
 }
@@ -64,15 +61,13 @@ uint32_t record_has_signature(uint32_t record) {
 // to an end (ten records, or the read failed with -251) and 1 on any other failure.
 int32_t save_entry_scan(uint32_t slot, uint32_t base, uint32_t count, uint32_t out) {
     GuestFrame frame(52);
-    store<uint32_t>(frame[0], out);
+    uint32_t cursor = out;
     store<uint8_t>(count, 0);
 
     // Appends the value the lookup found for `record`; false when the lookup failed.
     const auto collect = [&](uint32_t record) {
         if (call::vmu_get_file_info_by_name_unless_busy(slot, record, frame[4]) < 0) return false;
-        const uint32_t cursor = load<uint32_t>(frame[0]) + 1;
-        store<uint32_t>(frame[0], cursor);
-        store<uint8_t>(cursor - 1, static_cast<uint8_t>(load<int16_t>(frame[4] + kResultValueOffset)));
+        store<uint8_t>(cursor++, static_cast<uint8_t>(load<int16_t>(frame[4] + kResultValueOffset)));
         store<uint8_t>(count, static_cast<uint8_t>(load<int8_t>(count) + 1));
         return true;
     };

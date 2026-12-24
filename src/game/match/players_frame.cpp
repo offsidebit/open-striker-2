@@ -3,6 +3,8 @@
 // the teams' appearance.
 #include <cstdint>
 
+#include <array>
+
 #include "abi.h"
 #include "camera/functions.h"
 #include "gfx/functions.h"
@@ -67,17 +69,13 @@ void update_players_frame(ContextPointer context) {
     };
 
     SavedMacl macl;  // pushed on entry, popped on exit
-    GuestFrame frame(416);  // six saved registers, four floats, pr, macl and 368 bytes of locals
-    const uint32_t counter = frame[0], cursor = frame[4], order = frame[8], roles = frame[360];
+    std::array<bool, kOrderWords> drawLate = {};   // a row of players per kind
     store<uint32_t>(kWord2855C8, 0);
     store<uint32_t>(kVisibilityFlag, 0);
-    store<uint32_t>(cursor, order);
-    for (uint32_t word = 0; word < kOrderWords; ++word) store<int32_t>(order + 4 * word, -1);
     call::camera_update_framing();
 
     uint32_t player = load<uint32_t>(firstPlayer);
-    store<uint32_t>(counter, 0);
-    for (;;) {
+    for (uint32_t index = 0; index < kPlayerCount; ++index, player += kPlayerStride) {
         const int8_t kind = load<int8_t>(player + kPlayerKind);
         const uint32_t row = kind == 4 ? 3u : static_cast<uint32_t>(kind);
         if (load<uint32_t>(player + kPlayerActive) != 0) {
@@ -85,8 +83,7 @@ void update_players_frame(ContextPointer context) {
                 (load<int8_t>(player + kPlayerFlags83) & 4) != 0 ||
                 (load<int8_t>(player + kPlayerPendingA) == 0 && load<int8_t>(player + kPlayerPendingB) == 0);
             if (deferred) {
-                const uint32_t slot = multiply_32(kPlayerCount, row) + load<uint32_t>(counter);
-                store<uint32_t>(order + 4 * slot, 1);
+                drawLate[kPlayerCount * (row % kOrderRows) + index] = true;
             } else {
                 call::model_draw_players_deferred_refresh(player);
                 store<uint8_t>(player + kPlayerPendingA, 0);
@@ -95,46 +92,36 @@ void update_players_frame(ContextPointer context) {
                 call::player_update_visibility(player);
             }
         }
-        const int32_t next = load<int32_t>(counter) + 1;
-        player += kPlayerStride;
-        store<int32_t>(counter, next);
-        if (next >= static_cast<int32_t>(kPlayerCount)) break;
     }
 
-    player = load<uint32_t>(firstPlayer);
-    store<uint32_t>(counter, kOrderWords);
-    for (;;) {
-        const uint32_t entry = load<uint32_t>(cursor);
-        store<uint32_t>(cursor, entry + 4);
-        if (load<int32_t>(entry) > 0) {
+    for (uint32_t slot = 0; slot < kOrderWords; ++slot) {
+        if (slot % kPlayerCount == 0) player = load<uint32_t>(firstPlayer);
+        if (drawLate[slot]) {
             call::model_draw_players_full_set(player);
             clear_in_mode_one();
             call::player_update_visibility(player);
         }
         player += kPlayerStride;
-        if (game_mod(load<int32_t>(counter), kPlayerCount) == 1) player = load<uint32_t>(firstPlayer);
-        const int32_t left = load<int32_t>(counter) - 1;
-        store<int32_t>(counter, left);
-        if (left <= 0) break;
     }
 
     if (load<int16_t>(kPauseWord) == 0) {
         store<int8_t>(kFrameTicker, static_cast<int8_t>(load<int8_t>(kFrameTicker) + 1));
     }
-    store<int32_t>(roles, static_cast<int8_t>(static_cast<uint32_t>(call::player_slot_role_byte(0u))));
-    store<int32_t>(roles + 4, static_cast<int8_t>(static_cast<uint32_t>(call::player_slot_role_byte(1u))));
+    int32_t roles[2];
+    roles[0] = static_cast<int8_t>(static_cast<uint32_t>(call::player_slot_role_byte(0u)));
+    roles[1] = static_cast<int8_t>(static_cast<uint32_t>(call::player_slot_role_byte(1u)));
 
     // The extras of each side's role (sprite indices counted across both sides).
     uint32_t spriteIndex = 0;
     for (uint32_t side = 0; side < 2; ++side) {
-        const uint32_t roleWord = roles + 4 * side;
-        if (load<int32_t>(roleWord) > kLastRole) continue;
-        if (load<int8_t>(kRoleTable + 2 * load<uint32_t>(roleWord)) != 1) continue;
+        const int32_t role = roles[side];
+        if (role > kLastRole) continue;
+        if (load<int8_t>(kRoleTable + 2 * static_cast<uint32_t>(role)) != 1) continue;
         const uint32_t sideBase = multiply_32(kPlayersPerSide, side);
-        if (load<int32_t>(roleWord) == kLastRole) {
+        if (role == kLastRole) {
             const uint32_t keeper = load<uint32_t>(firstPlayer + 4 * (sideBase + 2));
             if (load<uint32_t>(keeper + kPlayerActive) == 0) continue;
-            const int32_t partner = load<int32_t>(roles + 4 * (side ^ 1));
+            const int32_t partner = roles[side ^ 1];
             if (partner == kRolePartner8) {
                 float scale = kScaleNormal;
                 if (load<uint8_t>(load<uint32_t>(context.address + 0x0C) + 9) == kRecordBigScale ||
@@ -146,16 +133,14 @@ void update_players_frame(ContextPointer context) {
                 call::player_draw_role_marker(keeper, kRole7Kind, spriteIndex, kRole7A, 0.0f, kRole7C, kRole7D);
                 ++spriteIndex;
             }
-        } else if (load<int32_t>(roleWord) == kRolePartner8) {
+        } else if (role == kRolePartner8) {
             const uint32_t member = load<uint32_t>(firstPlayer + 4 * (sideBase + 9));
             if (load<uint32_t>(member + kPlayerActive) == 0) continue;
             call::model_draw_player_pulsing(member, side);
         } else {
-            const uint32_t group = load<int8_t>(kRoleTable + 2 * load<uint32_t>(roleWord) + 1);
+            const uint32_t group = load<int8_t>(kRoleTable + 2 * static_cast<uint32_t>(role) + 1);
             uint32_t entry = kRoleGroups + 16 * group;
-            store<int32_t>(counter, load<int8_t>(entry));
-            int32_t left;
-            do {
+            for (int32_t left = load<int8_t>(entry);; --left) {
                 const uint32_t index = static_cast<uint32_t>(load<int8_t>(entry + 1)) + sideBase;
                 const uint32_t member = load<uint32_t>(firstPlayer + 4 * index);
                 if (load<uint32_t>(member + kPlayerActive) != 0) {
@@ -164,10 +149,9 @@ void update_players_frame(ContextPointer context) {
                               load<float>(entry + 12), 0.0f);
                     ++spriteIndex;
                 }
-                left = load<int32_t>(counter);
-                store<int32_t>(counter, left - 1);
                 entry += 16;
-            } while (left != 0);
+                if (left == 0) break;
+            }
         }
     }
 
@@ -177,7 +161,6 @@ void update_players_frame(ContextPointer context) {
         const int8_t roleByte = static_cast<int8_t>(role);
         const int8_t shown = roleByte < 0 || roleByte > kLastRole ? 0 : roleByte;
         const uint32_t offsets = kDisplayOffsets + 8 * static_cast<uint32_t>(static_cast<int32_t>(shown));
-        store<uint32_t>(counter, offsets);
         call::model_draw_player_unit_ctx_compact(member, load<float>(offsets), load<float>(offsets + 4));
     };
     const uint32_t display = load<uint32_t>(context.address + kDisplay);

@@ -265,12 +265,12 @@ int32_t nudged_step_heading(uint32_t step, uint32_t player, ContextPointer conte
     return static_cast<int32_t>(heading & 0xFFFF);
 }
 
-// ai_choose_turn_headings: writes a pair of candidate headings for a turn to `out` (+0 primary, +4 secondary). A turn of 12287
+// ai_choose_turn_headings: writes a pair of candidate headings for a turn to `out`. A turn of 12287
 // units or more away from the reversed start heading keeps the start heading; one under 4095 picks fixed diagonals
 // by the turn's sign and the player's slot; in between both are offsets from the target heading, chosen by the slot
 // and whether the player turns fast. A primary within 4095 units of the diagonal for the player's z side falls back
 // to the start heading.
-void choose_turn_headings(uint32_t step, uint32_t player, uint32_t out) {
+void choose_turn_headings(uint32_t step, uint32_t player, TurnHeadings& out) {
     constexpr uint32_t kHalfTurnOffset = 32768;
     constexpr int32_t kWideTurn = 12287;
     constexpr int32_t kNarrowTurn = 4095;
@@ -281,15 +281,15 @@ void choose_turn_headings(uint32_t step, uint32_t player, uint32_t out) {
     const int32_t magnitude = turn >= 0 ? turn : -turn;
     if (magnitude >= kWideTurn) {
         const uint32_t start = load<uint32_t>(step + kStepHeadingFrom);
-        store<uint32_t>(out + 4, start);
-        store<uint32_t>(out + 0, start);
+        out.secondary = start;
+        out.primary = start;
     } else if (!(magnitude >= kNarrowTurn)) {
         if (turn > 0) {
-            store<uint32_t>(out + 0, first_slot() ? 24575 : 57343);
-            store<uint32_t>(out + 4, first_slot() ? 32767 : 0);
+            out.primary = first_slot() ? 24575 : 57343;
+            out.secondary = first_slot() ? 32767 : 0;
         } else {
-            store<uint32_t>(out + 0, first_slot() ? 8191 : 40959);
-            store<uint32_t>(out + 4, first_slot() ? 0 : 32767);
+            out.primary = first_slot() ? 8191 : 40959;
+            out.secondary = first_slot() ? 0 : 32767;
         }
     } else {
         bool high;
@@ -299,11 +299,11 @@ void choose_turn_headings(uint32_t step, uint32_t player, uint32_t out) {
         }
         const uint32_t target = load<uint32_t>(step + kStepHeadingTo);
         if (high) {
-            store<uint32_t>(out + 0, (target + 40961) & 0xFFFF);
-            store<uint32_t>(out + 4, (load<uint32_t>(step + kStepHeadingTo) + 49153) & 0xFFFF);
+            out.primary = (target + 40961) & 0xFFFF;
+            out.secondary = (load<uint32_t>(step + kStepHeadingTo) + 49153) & 0xFFFF;
         } else {
-            store<uint32_t>(out + 0, (target + 24575) & 0xFFFF);
-            store<uint32_t>(out + 4, (load<uint32_t>(step + kStepHeadingTo) + 16383) & 0xFFFF);
+            out.primary = (target + 24575) & 0xFFFF;
+            out.secondary = (load<uint32_t>(step + kStepHeadingTo) + 16383) & 0xFFFF;
         }
     }
 
@@ -313,8 +313,8 @@ void choose_turn_headings(uint32_t step, uint32_t player, uint32_t out) {
     } else {
         diagonal = first_slot() ? 8191 : 57343;
     }
-    if (angle_magnitude(diagonal - load<uint32_t>(out + 0)) < kNarrowTurn) {
-        store<uint32_t>(out + 0, load<uint32_t>(step + kStepHeadingFrom) & 0xFFFF);
+    if (angle_magnitude(diagonal - out.primary) < kNarrowTurn) {
+        out.primary = load<uint32_t>(step + kStepHeadingFrom) & 0xFFFF;
     }
 }
 

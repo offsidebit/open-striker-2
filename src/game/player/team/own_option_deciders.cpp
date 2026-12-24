@@ -97,27 +97,20 @@ void decide_last_ball_player(uint32_t side, ContextPointer context) {
 // 1 or the mode 2, the neighbours action runs when the sides' state pair asks for it, or while behind before frame
 // 1200.
 void own_option_decider(uint32_t side, ContextPointer context) {
-    // r8..r13, fr15, pr and 72 bytes of locals.
-    const GuestFrame frame(104);
-    constexpr uint32_t kTries = 0, kTryLimit = 4, kBase = 8, kSide = 12, kCount = 16, kTeamOffset = 20;
-    constexpr uint32_t kOptions = 24, kTaken = 28, kSlots = 11;
+    constexpr uint32_t kSlots = 11;
     const MatchContext ctx(context);
-    store<uint8_t>(frame[kSide], static_cast<uint8_t>(side));
+    const uint8_t keptSide = static_cast<uint8_t>(side);
     const uint32_t focus = ctx.player(load<int32_t>(ctx.state() + kStateFocus));
     const uint32_t focusAi = ai_of(focus);
     const uint32_t options = context_word(context, kCtxOptions);
-    store<uint32_t>(frame[kOptions], options);
     const int32_t lead =
         static_cast<int32_t>(load<uint8_t>(options_entry(options, signed_index(load<int8_t>(focusAi + kAiOtherEntry))) +
                                            kEntryLevel)) -
         static_cast<int32_t>(load<uint8_t>(options_entry(options, signed_index(load<int8_t>(focusAi + kAiOwnEntry))) +
                                            kEntryLevel));
-    const uint32_t sideTeam = ctx.team(load<uint8_t>(frame[kSide]));
-    store<int32_t>(frame[kCount], -static_cast<int32_t>(load<int8_t>(sideTeam + kTeamReserve)) + 11);
-    for (uint32_t word = frame[kTaken]; word < frame[kTaken] + 4 * kSlots; word += 4) {
-        loop_back_edge(0x0C0B7912);
-        store<uint32_t>(word, 0);
-    }
+    const uint32_t sideTeam = ctx.team(keptSide);
+    const int32_t count = 11 - static_cast<int32_t>(load<int8_t>(sideTeam + kTeamReserve));
+    bool taken[kSlots] = {};
 
     const auto elapsed = [&] { return load<uint32_t>(context_word(context, kCtxClockRecord) + kClockElapsed); };
     int32_t level;
@@ -154,41 +147,28 @@ void own_option_decider(uint32_t side, ContextPointer context) {
         }
     }
 
-    call::player_collect_team_neighbours(load<int32_t>(frame[kCount]), static_cast<int32_t>(load<int8_t>(frame[kSide])),
+    call::player_collect_team_neighbours(count, static_cast<int32_t>(static_cast<int8_t>(keptSide)),
                                          0,
               load<float>(focus + kPlayerX), load<float>(focus + kPlayerZ));
-    store<int32_t>(frame[kBase], level / 2);
+    const int32_t base = level / 2;
     const float span = static_cast<float>(level + 4);
-    store<uint32_t>(frame[kTeamOffset], 4 * static_cast<uint32_t>(load<uint8_t>(frame[kSide])));
     const auto roll = [&] {
         const float value = call::rand_float_abs() * span;
-        return load<int32_t>(frame[kBase]) + static_cast<int32_t>(op_ftrc(value));
+        return base + static_cast<int32_t>(op_ftrc(value));
     };
 
-    for (int32_t i = 0; i < load<int32_t>(frame[kCount]); ++i) {
+    for (int32_t i = 0; i < count; ++i) {
         loop_back_edge(0x0C0B79F4);
-        const uint32_t team = load<uint32_t>(context.address + kCtxTeams + load<uint32_t>(frame[kTeamOffset]));
+        const uint32_t team = load<uint32_t>(context.address + kCtxTeams + 4 * static_cast<uint32_t>(keptSide));
         const uint32_t ai = ai_of(ctx.player(load<int32_t>(team + kTeamPlayers + 4 * static_cast<uint32_t>(i))));
         if (load<uint32_t>(ai + kAiIndex) == 0 && level >= 3) {
             call::ball_set_action_request(ai, kHoldTable, 0, 6);
             continue;
         }
         int32_t slot = roll();
-        store<int32_t>(frame[kTries], 0);
         const int32_t tries = (11 - i) / 2;
-        store<int32_t>(frame[kTryLimit], tries);
-        if (tries > 0) {
-            for (;;) {
-                if (load<int32_t>(frame[kTaken] + 4 * static_cast<uint32_t>(slot)) != 1) break;
-                slot = roll();
-                store<int32_t>(frame[kTries], load<int32_t>(frame[kTries]) + 1);
-                if (load<int32_t>(frame[kTries]) >= load<int32_t>(frame[kTryLimit])) break;
-                loop_back_edge(0x0C0B7A56);
-            }
-        }
-        store<int32_t>(frame[kTaken] + 4 * static_cast<uint32_t>(slot), 1);
-        store<uint32_t>(frame[kTryLimit], 0x0C1396E0);
-        store<uint32_t>(frame[kTries], 0x0C139700);
+        for (int32_t tried = 0; tried < tries && taken[slot]; ++tried) slot = roll();
+        taken[slot] = true;
         const uint32_t table = slot >= 0 && slot <= 9 ? kSlotTables[slot] : kSlotTableOther;
         call::ball_set_action_request(ai, table, 0, 6);
     }
@@ -199,7 +179,7 @@ void own_option_decider(uint32_t side, ContextPointer context) {
         if (lead >= 0) return;
         if (load<int32_t>(context_word(context, kCtxClockRecord) + kClockElapsed) >= 1200) return;
     }
-    call::ball_request_neighbours_action(static_cast<int32_t>(load<int8_t>(frame[kSide])));
+    call::ball_request_neighbours_action(static_cast<int32_t>(static_cast<int8_t>(keptSide)));
 }
 
 // player_own_option_decider_phase9 @0C0B7C16: in clock phase 9 the side's first player gets the last-ball request

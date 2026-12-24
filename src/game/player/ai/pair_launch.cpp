@@ -95,11 +95,7 @@ constexpr float kTinySquare = 0x1.ad7f28p-24f;      // 1e-7 (0x33D6BF94)
 // The frame: r8..r13, fr12..fr15 and pr pushed, then 132 bytes of locals. Words handed to callees: the launch
 // speed at 0 (ai_pair_launch_aim), the kick point 20/24, the body parts' points 12..40, the event point 44/48,
 // the pair metric 60 and the aim halfwords 76/80 and 84/88.
-constexpr uint32_t kSavedBytes = 176;
-constexpr uint32_t kSpeedWord = 0, kKickX = 20, kKickZ = 24, kEventZ = 44, kEventX = 48, kMetric = 60;
-constexpr uint32_t kAimHeadingA = 84, kAimPitchA = 88, kAimHeadingB = 76, kAimPitchB = 80;
 // Body points of ai_pair_midpoint3: part 0 at x 40, y 16, z 36; part 1 at x 32, y 12, z 28.
-constexpr uint32_t kPart0X = 40, kPart0Y = 16, kPart0Z = 36, kPart1X = 32, kPart1Y = 12, kPart1Z = 28;
 
 float guarded_sqrt(float square) { return kTinySquare > square ? 0.0f : std::sqrt(square); }
 
@@ -157,7 +153,6 @@ void pair_launch_general(uint32_t record, uint32_t player, int32_t pair, Context
     const uint32_t ctx = context.address;
     if (!launch_allowed(record, player, pair, ctx)) return;
     math::require_single_moves("ai_pair_launch_general entered with FPSCR.SZ=1");
-    GuestFrame frame(kSavedBytes);
 
     // The ball's current flight.
     const uint32_t sample = load<uint32_t>(ring_of(ctx) + kRingCurrent);
@@ -173,16 +168,16 @@ void pair_launch_general(uint32_t record, uint32_t player, int32_t pair, Context
         } else {
             // Mirror the flight's heading about the direction from the player to an event point: the previous
             // sample, or (on a slow ball some samples into a flight) the event five samples back.
-            store<float>(frame[kEventX], load<float>(load<uint32_t>(ring_of(ctx) + kRingPrevious) + kSampleX));
-            store<float>(frame[kEventZ], load<float>(load<uint32_t>(ring_of(ctx) + kRingPrevious) + kSampleZ));
+            float eventX = load<float>(load<uint32_t>(ring_of(ctx) + kRingPrevious) + kSampleX);
+            float eventZ = load<float>(load<uint32_t>(ring_of(ctx) + kRingPrevious) + kSampleZ);
             if (load<int8_t>(ring_of(ctx) + kRingOutFlag) == 0 && kFastFlight > speed) {
                 const int32_t start = load<int32_t>(ring_of(ctx) + kRingStart);
                 if (start > 5)
-                    call::match_event_get_xz(ring_of(ctx), static_cast<uint32_t>(start - 5), guest_ref<float>(frame[kEventX]),
-                              guest_ref<float>(frame[kEventZ]));
+                    call::match_event_get_xz(ring_of(ctx), static_cast<uint32_t>(start - 5), eventX,
+                              eventZ);
             }
-            const float dz = load<float>(frame[kEventZ]) - load<float>(player + kPlayerZ);
-            const float dx = load<float>(frame[kEventX]) - load<float>(player + kPlayerX);
+            const float dz = eventZ - load<float>(player + kPlayerZ);
+            const float dx = eventX - load<float>(player + kPlayerX);
             const uint32_t toward = static_cast<uint32_t>(call::math_atan2_fixed(dx, dz)) & 0xFFFF;
             const uint32_t reversed = (heading + kHalfTurn) & 0xFFFF;
             const int32_t offset = static_cast<int16_t>(reversed - toward);
@@ -194,15 +189,14 @@ void pair_launch_general(uint32_t record, uint32_t player, int32_t pair, Context
         bool flip = false;
         if ((pair == 0 || pair == 1) &&
             heading_gap(heading, load<uint32_t>(player + kPlayerHeading)) < static_cast<uint32_t>(kQuarterTurnLess1)) {
-            for (const uint32_t word : {kPart1Z, kPart1Y, kPart1X, kPart0Z, kPart0Y, kPart0X})
-                store<float>(frame[word], 0.0f);
-            call::ai_pair_midpoint3(player, 0u, guest_ref<float>(frame[kPart0X]), guest_ref<float>(frame[kPart0Y]), guest_ref<float>(frame[kPart0Z]));
-            call::ai_pair_midpoint3(player, 1u, guest_ref<float>(frame[kPart1X]), guest_ref<float>(frame[kPart1Y]), guest_ref<float>(frame[kPart1Z]));
-            if (load<float>(frame[kPart1Y]) > load<float>(frame[kPart0Y])) {
-                const float dxParts = load<float>(frame[kPart0X]) - load<float>(frame[kPart1X]);
-                const float dzParts = load<float>(frame[kPart0Z]) - load<float>(frame[kPart1Z]);
+            float part0X = 0.0f, part0Y = 0.0f, part0Z = 0.0f, part1X = 0.0f, part1Y = 0.0f, part1Z = 0.0f;
+            call::ai_pair_midpoint3(player, 0u, part0X, part0Y, part0Z);
+            call::ai_pair_midpoint3(player, 1u, part1X, part1Y, part1Z);
+            if (part1Y > part0Y) {
+                const float dxParts = part0X - part1X;
+                const float dzParts = part0Z - part1Z;
                 const float apart = guarded_sqrt(dxParts * dxParts + dzParts * dzParts);
-                const float rise = load<float>(frame[kPart1Y]) - load<float>(frame[kPart0Y]);
+                const float rise = part1Y - part0Y;
                 const int32_t slope = static_cast<int16_t>(call::math_atan2_fixed(rise, apart));
                 flip = slope < kEighthLess1 && climb > 0.0f;
             }
@@ -262,12 +256,14 @@ void pair_launch_general(uint32_t record, uint32_t player, int32_t pair, Context
 
     uint32_t pitch = 0;
     bool speedFromAim = false;
-    const auto aim = [&](uint32_t headingWord, uint32_t pitchWord) {
+    float aimSpeed = 0.0f;
+    const auto aim = [&] {
         const uint32_t sideIndex = signed_index(load<int8_t>(player + kPlayerSide));
         const uint32_t side = load<uint32_t>(ctx + kCtxSideRecords + 4 * sideIndex);
-        call::ai_pair_launch_aim(side, guest_ref<int16_t>(frame[headingWord]), guest_ref<int16_t>(frame[pitchWord]), guest_ref<float>(frame[kSpeedWord]));
-        pitch = static_cast<uint32_t>(load<int16_t>(frame[pitchWord])) & 0xFFFF;
-        heading = static_cast<uint32_t>(load<int16_t>(frame[headingWord])) & 0xFFFF;
+        int16_t aimHeading = 0, aimPitch = 0;
+        call::ai_pair_launch_aim(side, aimHeading, aimPitch, aimSpeed);
+        pitch = static_cast<uint16_t>(aimPitch);
+        heading = static_cast<uint16_t>(aimHeading);
         speedFromAim = true;
     };
     const auto lob = [&] {   // a high ball with the lift reversed
@@ -291,7 +287,7 @@ void pair_launch_general(uint32_t record, uint32_t player, int32_t pair, Context
                 pitch = static_cast<uint32_t>(-3640), speed = 0x1.205b02p+1f;
         } else if (pair >= 5 && pair <= 8) {
             if (action == 20 && height > kHighHeight)
-                aim(kAimHeadingA, kAimPitchA);
+                aim();
             else
                 pitch = 257, speed = 0x1.266664p+3f;
         } else if (height > kHighHeight) {
@@ -317,7 +313,7 @@ void pair_launch_general(uint32_t record, uint32_t player, int32_t pair, Context
     } else if (load<int32_t>(load<uint32_t>(ctx + kCtxState) + kStateKeeper) != kNone && pair >= 9) {
         lob();
     } else if (load<uint8_t>(record + kRecordAction) == 20 && height > kHighHeight && pair >= 5 && pair <= 8) {
-        aim(kAimHeadingB, kAimPitchB);
+        aim();
     } else {
         // Keep the ball's flight: its pitch from the (damped) vertical and horizontal speeds, a low flat ball at
         // a minimum speed.
@@ -330,7 +326,7 @@ void pair_launch_general(uint32_t record, uint32_t player, int32_t pair, Context
         if (speed > kFlightMax) speed = kFlightMax;
         speed = guarded_sqrt(climb * climb + speed * speed);
     }
-    if (speedFromAim) speed = load<float>(frame[kSpeedWord]);
+    if (speedFromAim) speed = aimSpeed;
 
     // The heading follows the run when the ball would not outrun it, else blends the run in.
     g_cpu.fpul = pitch & 0xFFFF;
@@ -383,21 +379,21 @@ void pair_launch_general(uint32_t record, uint32_t player, int32_t pair, Context
     // Postures 55 and 70 keep a slow ball low when the pair is close.
     const uint32_t lastPosture = load<uint8_t>(record + kRecordPosture);
     if (lastPosture == 70 || lastPosture == 55) {
-        call::player_pair_metric(player, 0u, guest_ref<float>(frame[kMetric]));
-        if (kMetricLimit > load<float>(frame[kMetric]) &&
+        float metric = 0.0f;
+        call::player_pair_metric(player, 0u, metric);
+        if (kMetricLimit > metric &&
             kSlowFlight > load<float>(load<uint32_t>(ring_of(ctx) + kRingCurrent) + kSampleSpeed))
             speed = kLowLiftMin;
     }
 
     // The kick point: the pair's midpoint pushed out along the new heading by the pair kind's reach.
     const float reach = load<float>(kKickReach + 4 * static_cast<uint32_t>(pair));
-    call::ai_pair_midpoint(player, static_cast<uint32_t>(pair), guest_ref<float>(frame[kKickX]), guest_ref<float>(frame[kKickZ]));
+    float midX = 0.0f, midZ = 0.0f;
+    call::ai_pair_midpoint(player, static_cast<uint32_t>(pair), midX, midZ);
     g_cpu.fpul = heading;
     const math::SineCosine out = math::fsca_sin_cos(heading);
-    const float kickX = load<float>(frame[kKickX]) + out.sin * reach;
-    const float kickZ = load<float>(frame[kKickZ]) + out.cos * reach;
-    store<float>(frame[kKickX], kickX);
-    store<float>(frame[kKickZ], kickZ);
+    const float kickX = midX + out.sin * reach;
+    const float kickZ = midZ + out.cos * reach;
     call::match_ring_begin_at_point(ring_of(ctx), kickX, height, kickZ);
     store<uint8_t>(ring_of(ctx) + kRingPending, 1);
     call::ai_mark_pass_candidates(player, static_cast<uint32_t>(pair), 0u);

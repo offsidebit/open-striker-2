@@ -62,9 +62,6 @@ void request(uint32_t ai, uint32_t table, uint32_t a, uint32_t b) {
 // when the AI flags +180 have 36) when the side's option flag is set, else 0x0C139A20 - and everyone else a fixed
 // table by list position and clock mode.
 void ball_rt_struct_copy_request(uint32_t side, ContextPointer context) {
-    constexpr uint32_t kFrameBytes = 68;  // six registers, pr and 40 bytes of locals
-    constexpr uint32_t kLocalOptions = 0, kLocalSide = 4, kLocalHolder = 8, kLocalCount = 12, kLocalHolderOffset = 16;
-    constexpr uint32_t kLocalWorld = 20, kLocalTable = 24, kTableBytes = 16;
     constexpr uint32_t kFlaggedTable = 0x0C139C80, kPlainTable = 0x0C139A20;
     constexpr uint32_t kHoldTables = 0x0C139FA0, kHolderTables = 0x0C139FB0;
     constexpr uint32_t kFlagsBits = 36;
@@ -73,39 +70,32 @@ void ball_rt_struct_copy_request(uint32_t side, ContextPointer context) {
     constexpr int16_t kClockMode1 = 1;
     constexpr int32_t kTeamSize = 11;
 
-    const GuestFrame frame(kFrameBytes);
-    store<uint32_t>(frame[kLocalHolder], load<uint32_t>(kHolderIndex));
-    store<uint32_t>(frame[kLocalSide], 4 * (side & 0xFF));
-    const uint32_t team = load<uint32_t>(context.address + kCtxTeams + load<uint32_t>(frame[kLocalSide]));
-    store<int32_t>(frame[kLocalCount], kTeamSize - load<int8_t>(team + kTeamShortBy));
-    store<uint32_t>(frame[kLocalWorld], ctx_word(context, kCtxWorld));
-    const uint32_t ball = load<uint32_t>(load<uint32_t>(frame[kLocalWorld]) + kWorldBall);
-    store<uint32_t>(frame[kLocalOptions], ball);
-    call::player_collect_team_neighbours(load<uint32_t>(frame[kLocalCount]), side, 0u, load<float>(ball + kSampleX),
-                    load<float>(ball + kSampleZ));
-    store<uint32_t>(frame[kLocalHolderOffset], 4 * load<uint32_t>(frame[kLocalHolder]));
-    store<uint32_t>(frame[kLocalOptions], kOptionsSideSize * (side & 0xFF));
+    const uint32_t holderIndex = load<uint32_t>(kHolderIndex);
+    const uint32_t teamAddress = context.address + kCtxTeams + 4 * (side & 0xFF);
+    const int32_t count = kTeamSize - load<int8_t>(load<uint32_t>(teamAddress) + kTeamShortBy);
+    const uint32_t ball = load<uint32_t>(ctx_word(context, kCtxWorld) + kWorldBall);
+    call::player_collect_team_neighbours(count, side, 0u, load<float>(ball + kSampleX), load<float>(ball + kSampleZ));
 
-    // The entry of the four-entry table copied to the frame for a player's side byte (C's signed remainder by 4).
-    const auto side_entry = [&](uint32_t player) {
+    // The entry of the four-entry table `table` for a player's side byte (C's signed remainder by 4).
+    const auto side_entry = [](uint32_t table, uint32_t player) {
         const int32_t sideByte = load<int8_t>(player + kPlayerSide);
         const uint32_t index = sideByte >= 0 ? static_cast<uint32_t>(sideByte) & 3
                                              : 0 - ((0 - static_cast<uint32_t>(sideByte)) & 3);
-        return load<uint32_t>(frame[kLocalTable] + 4 * index);
+        return load<uint32_t>(table + 4 * index);
     };
     const auto side_flag_set = [&]() {
-        return load<uint8_t>(ctx_word(context, kCtxOptions) + kOptionsSides + load<uint32_t>(frame[kLocalOptions]) +
+        return load<uint8_t>(ctx_word(context, kCtxOptions) + kOptionsSides + kOptionsSideSize * (side & 0xFF) +
                              kOptionsFlag) != 0;
     };
 
-    for (int32_t i = 0; i < load<int32_t>(frame[kLocalCount]); ++i) {
+    for (int32_t i = 0; i < count; ++i) {
         loop_back_edge(0x0C0B851C);
-        const uint32_t list = load<uint32_t>(context.address + kCtxTeams + load<uint32_t>(frame[kLocalSide]));
+        const uint32_t list = load<uint32_t>(teamAddress);
         const uint32_t number = load<uint32_t>(list + kTeamNeighbours + 4 * static_cast<uint32_t>(i));
         const uint32_t player = load<uint32_t>(context.address + kCtxPlayers + 4 * number);
         const uint32_t ai = load<uint32_t>(player + kPlayerAi);
-        if (load<uint32_t>(frame[kLocalHolder]) != kNoHolder) {
-            const uint32_t holder = load<uint32_t>(context.address + kCtxPlayers + load<uint32_t>(frame[kLocalHolderOffset]));
+        if (holderIndex != kNoHolder) {
+            const uint32_t holder = load<uint32_t>(context.address + kCtxPlayers + 4 * holderIndex);
             if (number == load<uint32_t>(load<uint32_t>(holder + kPlayerAi) + kAiMarked)) continue;
         }
         const uint32_t playHolder = ctx_word(context, kCtxState) + kStateHolder;
@@ -114,15 +104,13 @@ void ball_rt_struct_copy_request(uint32_t side, ContextPointer context) {
             if (!side_flag_set()) {
                 request(ai, kPlainTable, 13, 5);
             } else {
-                copy_struct_words(frame[kLocalTable], kHoldTables, kTableBytes);
-                request(ai, (load<uint32_t>(ai + kAiFlags) & kFlagsBits) != 0 ? kFlaggedTable : side_entry(player), 13, 5);
+                request(ai, (load<uint32_t>(ai + kAiFlags) & kFlagsBits) != 0 ? kFlaggedTable : side_entry(kHoldTables, player), 13, 5);
             }
         } else if (load<uint32_t>(ctx_word(context, kCtxState) + kStateHolder) == number) {
             if (!side_flag_set()) {
                 request(ai, kPlainTable, 0, 6);
             } else {
-                copy_struct_words(frame[kLocalTable], kHolderTables, kTableBytes);
-                request(ai, (load<uint32_t>(ai + kAiFlags) & kFlagsBits) != 0 ? kFlaggedTable : side_entry(player), 0, 6);
+                request(ai, (load<uint32_t>(ai + kAiFlags) & kFlagsBits) != 0 ? kFlaggedTable : side_entry(kHolderTables, player), 0, 6);
             }
         } else if (load<int16_t>(ctx_word(context, kCtxClock) + kClockMode) == kClockMode1) {
             switch (i) {

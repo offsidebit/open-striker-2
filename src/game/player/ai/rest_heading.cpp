@@ -6,6 +6,8 @@
 // besides the one the step player's team record (+4) names. Always returns 1.
 #include <cmath>
 
+#include <utility>
+
 #include "abi.h"
 #include "guest.h"
 #include "match/functions.h"
@@ -52,14 +54,7 @@ int32_t magnitude(int32_t value) { return value >= 0 ? value : -value; }
 // ai_pick_rest_heading
 int32_t pick_rest_heading(uint32_t step, uint32_t player, ContextPointer context) {
     // Locals of the original's frame.
-    constexpr uint32_t kNearest = 0;     // word: the cone search's result, later the index of the second candidate
-    constexpr uint32_t kMate = 4;        // word: the candidate whose bearing is computed
-    constexpr uint32_t kSecondGap = 8;   // word: address of the second candidate's bearing
-    constexpr uint32_t kFirstGap = 12;   // word: address of the first candidate's bearing
-    constexpr uint32_t kGaps = 16;       // two s16: bearings of the candidates relative to the slot's heading
-    constexpr uint32_t kCandidates = 20; // two words: mate numbers
     const uint32_t ctx = context.address;
-    GuestFrame frame(56);  // six saved registers, return address and 28 bytes of locals
 
     const int32_t reachBonus = load<int8_t>(step + kStepReachBonus);
     const uint32_t reachSteps = load<uint8_t>(step + kStepCount) + static_cast<uint32_t>(reachBonus);
@@ -68,21 +63,20 @@ int32_t pick_rest_heading(uint32_t step, uint32_t player, ContextPointer context
     const uint32_t slotHeading = load<uint32_t>(step + kStepSlotHeading);
     const float reach = static_cast<float>(static_cast<int32_t>(reachSteps)) + kReachBase;
     const uint32_t coneSide = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerConeSide)));
-    store<uint32_t>(frame[kNearest],
-                    call::team_nearest_in_cone(player, coneSide, slotHeading, 0.0f, reach, kConeWidth));
+    const uint32_t nearest = call::team_nearest_in_cone(player, coneSide, slotHeading, 0.0f, reach, kConeWidth);
     const auto player_number = [&](uint32_t number) { return load<uint32_t>(ctx + kContextPlayers + 4 * number); };
     const uint32_t mateTeam = load<uint32_t>(player_number(load<uint32_t>(step + kStepPlayer)) + kPlayerTeam);
-    if (load<uint32_t>(frame[kNearest]) == 0) {
+    if (nearest == 0) {
         store<uint32_t>(step + kStepRestHeading, slotHeading & 0xFFFF);
         return 1;
     }
-    const uint32_t facing = call::player_get_angle16_biased(load<uint32_t>(frame[kNearest]));
+    const uint32_t facing = call::player_get_angle16_biased(nearest);
     const int32_t facingGap = static_cast<int16_t>(facing - load<uint32_t>(step + kStepSlotHeading));
     const auto toward = [&](bool positive) { return positive ? 1 : -1; };
 
     int32_t side;
     if (magnitude(teamGap) >= kGapSmall && !(magnitude(teamGap) >= kGapWide)) {
-        const uint32_t nearestPlayer = player_number(load<uint32_t>(load<uint32_t>(frame[kNearest]) + kNearestKey));
+        const uint32_t nearestPlayer = player_number(load<uint32_t>(nearest + kNearestKey));
         const float dz = std::fabs(load<float>(nearestPlayer + kPlayerZ) - load<float>(player + kPlayerZ));
         if (kCloseZ > dz)
             side = toward(teamGap > 0);
@@ -109,47 +103,32 @@ int32_t pick_rest_heading(uint32_t step, uint32_t player, ContextPointer context
             } else {
                 first = side_mate(0), second = side_mate(1);
             }
-            store<uint32_t>(frame[kCandidates], first);
-            store<uint32_t>(frame[kCandidates + 4], second);
-            const uint32_t firstTeam = load<uint32_t>(player_number(load<uint32_t>(frame[kCandidates])) + kPlayerTeam);
-            const uint32_t secondTeam =
-                load<uint32_t>(player_number(load<uint32_t>(frame[kCandidates + 4])) + kPlayerTeam);
-            // The candidate with the higher rating is handled first.
-            uint32_t leading;
-            if (load<float>(secondTeam + kTeamRating) > load<float>(firstTeam + kTeamRating)) {
-                store<uint32_t>(frame[kNearest], 1);
-                leading = 0;
-            } else {
-                store<uint32_t>(frame[kNearest], 0);
-                leading = 1;
-            }
-            // Bearing from the step's player to candidate `index`, relative to the slot's heading, into its s16.
-            const auto bearing_of = [&](uint32_t index, uint32_t pointerSlot) {
-                const uint32_t candidate = player_number(load<uint32_t>(frame[kCandidates + 4 * index]));
-                store<uint32_t>(frame[kMate], candidate);
-                const uint32_t gapAddress = frame[kGaps + 2 * index];
-                store<uint32_t>(frame[pointerSlot], gapAddress);
-                const float dz = load<float>(load<uint32_t>(frame[kMate]) + kPlayerZ) - load<float>(mate + kPlayerZ);
-                const float dx = load<float>(load<uint32_t>(frame[kMate]) + kPlayerX) - load<float>(mate + kPlayerX);
-                const int16_t angle = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
-                const uint32_t slot = load<uint32_t>(step + kStepSlotHeading);
-                store<uint16_t>(gapAddress, static_cast<uint16_t>(static_cast<uint16_t>(angle) - slot));
+            // Bearing from the step's player to `candidate`, relative to the slot's heading.
+            const auto bearing_of = [&](uint32_t candidate) -> int16_t {
+                const float dz = load<float>(candidate + kPlayerZ) - load<float>(mate + kPlayerZ);
+                const float dx = load<float>(candidate + kPlayerX) - load<float>(mate + kPlayerX);
+                const uint32_t angle = static_cast<uint32_t>(call::math_atan2_fixed(dx, dz));
+                return static_cast<int16_t>(angle - load<uint32_t>(step + kStepSlotHeading));
             };
-            bearing_of(leading, kFirstGap);
-            bearing_of(load<uint32_t>(frame[kNearest]), kSecondGap);
-            const auto gap_at = [&](uint32_t pointerSlot) { return load<int16_t>(load<uint32_t>(frame[pointerSlot])); };
+            uint32_t leading = player_number(first), other = player_number(second);
+            // The candidate with the lower rating leads.
+            if (!(load<float>(load<uint32_t>(other + kPlayerTeam) + kTeamRating) >
+                  load<float>(load<uint32_t>(leading + kPlayerTeam) + kTeamRating))) {
+                std::swap(leading, other);
+            }
+            const int16_t firstGap = bearing_of(leading), secondGap = bearing_of(other);
             bool againstFacing;
             if (facingGap > 0) {
-                againstFacing = !(gap_at(kFirstGap) >= 0) || !(gap_at(kSecondGap) >= 0);
+                againstFacing = !(firstGap >= 0) || !(secondGap >= 0);
             } else if (!(facingGap >= 0)) {
-                againstFacing = gap_at(kFirstGap) > 0 || gap_at(kSecondGap) > 0;
+                againstFacing = firstGap > 0 || secondGap > 0;
             } else {
                 againstFacing = false;
             }
             if (againstFacing)
                 side = toward(!(facingGap > 0));
             else
-                side = toward(load<int16_t>(frame[kGaps + 2 * leading]) > 0);
+                side = toward(firstGap > 0);
         }
     }
 

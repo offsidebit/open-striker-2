@@ -24,8 +24,6 @@ namespace vs2::game::player {
 namespace {
 
 // Saved r8, pr and MACL (12), then 68 bytes of locals.
-constexpr uint32_t kFrameBytes = 12 + 68;
-constexpr uint32_t kLocalTargetZ = 16, kLocalTargetX = 20;  // ball_goal_line_target's outputs
 
 // The action profiles: 96-byte records, numbered from the table's start.
 constexpr uint32_t kProfileTable = 0x0C135AE4, kProfileSize = 96;
@@ -262,16 +260,17 @@ uint32_t setup_near(const Setup& s) {
 
 // Animations 457-459: toward the goal line when the ball is wide and the side's slot code is 2 and a goal-line
 // target exists (it becomes the side's target point); otherwise by the AI style.
-uint32_t setup_goal_line(const Setup& s, const GuestFrame& frame) {
+uint32_t setup_goal_line(const Setup& s) {
     uint32_t chosen;
+    float targetX = 0.0f, targetZ = 0.0f;
     const uint32_t ball = load<uint32_t>(s.world() + kWorldBall);
     if (std::fabs(load<float>(ball + kBallZ)) > kBallWideZ &&
         call::ai_slot_code_is_two(static_cast<uint32_t>(s.side()),
                            load<float>(load<uint32_t>(s.world() + kWorldBall) + kBallX),
                            load<float>(load<uint32_t>(s.world() + kWorldBall) + kBallZ)) != 0 &&
-        call::ball_goal_line_target(s.record, s.player, frame[kLocalTargetX], frame[kLocalTargetZ]) != 0) {
-        store<float>(s.side_entry() + kEntryTargetX, load<float>(frame[kLocalTargetX]));
-        store<float>(s.side_entry() + kEntryTargetZ, load<float>(frame[kLocalTargetZ]));
+        call::ball_goal_line_target(s.record, s.player, targetX, targetZ) != 0) {
+        store<float>(s.side_entry() + kEntryTargetX, targetX);
+        store<float>(s.side_entry() + kEntryTargetZ, targetZ);
         chosen = s.late(profile(kProfileGoalLine));
         s.set_kind(kKindTargeted);
     } else {
@@ -337,7 +336,6 @@ uint32_t fixed_late(const Setup& s, uint32_t number, uint8_t kind) {
 
 uint32_t action_setup_main(uint32_t record, uint32_t player, ContextPointer context) {
     const SavedMacl savedMacl;  // the original saves MACL around its multiplications
-    const GuestFrame frame(kFrameBytes);
     const uint32_t entry = record + multiply_u16(load<uint8_t>(record + kRecordEntryIndex), kEntrySize);
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     const int16_t animationId = load<int16_t>(player + kPlayerAnimation);
@@ -387,7 +385,7 @@ uint32_t action_setup_main(uint32_t record, uint32_t player, ContextPointer cont
         case 150: return setup_near(s);
         case 457:
         case 458:
-        case 459: return setup_goal_line(s, frame);
+        case 459: return setup_goal_line(s);
         case 429:
         case 430:
         case 431: {

@@ -136,18 +136,17 @@ int32_t vmu_write_file(uint32_t drive, uint32_t name, uint32_t data, uint32_t bl
 }
 
 // vmu_read_file: reads `blocks` 512-byte blocks of the file `name` on `drive` into `destination` - with `blocks` 0,
-// as many as the file has (vmu_slot_next_entry). The file is opened (its handle in the frame), the drive's progress
+// as many as the file has (vmu_slot_next_entry). The file is opened (its handle kept), the drive's progress
 // restarts at 1 of `blocks` steps, the blocks are read along the file's chain and the directory entry is written
 // back - also after a failed read. Returns 0 or the error.
 int32_t vmu_read_file(uint32_t drive, uint32_t name, uint32_t destination, uint32_t blocks) {
-    GuestFrame frame(36);  // five saved registers, the return address, the handle word and the spilled arguments
-    const uint32_t handleWord = frame[0];
+    uint32_t handle = 0;
     if (blocks == 0) {
         const int32_t fileBlocks = call::vmu_slot_next_entry(drive, name);
         if (fileBlocks < 0) return fileBlocks;
         blocks = static_cast<uint32_t>(fileBlocks);
     }
-    int32_t status = call::vmu_slot_open_entry(drive, name, handleWord);
+    int32_t status = call::vmu_slot_open_entry(drive, name, handle);
     if (status < 0) return status;
     const DriveRecord record = drive_record(drive);
     record.set_steps_done(1);
@@ -155,11 +154,11 @@ int32_t vmu_read_file(uint32_t drive, uint32_t name, uint32_t destination, uint3
     status = 0;
     uint32_t target = destination;
     for (uint32_t read = 0; read < blocks; ++read, target += kBlockBytes) {
-        status = call::vmu_read_next_chain_block(load<uint32_t>(handleWord), target);
+        status = call::vmu_read_next_chain_block(handle, target);
         if (status < 0) break;
     }
     if (status >= 0) status = 0;
-    call::vmu_write_dir_entry(load<uint32_t>(handleWord), 0u);
+    call::vmu_write_dir_entry(handle, 0u);
     return status;
 }
 
