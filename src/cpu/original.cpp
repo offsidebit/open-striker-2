@@ -9,6 +9,7 @@
 // callee, if there is one) on the host stack, and it ends where the function returns. Interrupts are taken at its entry
 // and at the back edges of loops, and time passes only at idle points and hardware accesses (rc_runtime.h): the number
 // of instructions executed is never visible to the game.
+#include "dc.h"
 #include "rc_runtime.h"
 
 namespace vs2 {
@@ -46,7 +47,12 @@ bool is_idle_loop(uint32_t head) {
     }
 }
 
+// Original code also waits in loops that only look at the hardware, a limited number of times: what a loop accessed takes
+// 64 cycles each. (The rewrites of those loops wait at an idle point.)
+uint64_t g_accessesTimed = 0;
 void back_edge(Sh4Ctx* c, uint32_t head) {
+    if (g_hwAccesses > g_accessesTimed) c->cycles += 64 * (g_hwAccesses - g_accessesTimed);
+    g_accessesTimed = g_hwAccesses;
     if (is_idle_loop(head))
         rc_idle_point(c, head);
     else if (__builtin_expect(c->pendingIrq | (c->cycles >= g_rcNextEvent) | RC_SPIN_TICK(), 0))
@@ -74,6 +80,7 @@ void run_original(Sh4Ctx* c, uint32_t entry) {
     };
 
     RC_CHECK(c, entry);
+    g_accessesTimed = g_hwAccesses;
     uint32_t pc = entry;
     while (true) {
         const uint16_t op = R16(pc);

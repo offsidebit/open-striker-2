@@ -70,6 +70,8 @@ Main-thread CPU per frame during a match (unthrottled, 16:9, MSAA off):
 | game data read and written straight in memory: `load` and `store` no longer test the address, device addresses are `bus::load` / `bus::store` (2026-12-24). Every access could call the slow path, so the compiler kept nothing in registers across it; `-DVS2_ADDRESS_CHECK=ON` lists wrong uses, none in 420,000 frames | `src/game/guest.h` | −20% and −18% main thread, −14% and −13% process; the program is 23% smaller |
 | `./build.sh <disc> --tuned`: link-time optimization and a profile of the game playing itself (2026-12-24). Alone: LTO −3%, profile −9%, `-march=native` −1% (not used), `-O2` +17% | `CMakeLists.txt`, `build.sh` | −12% and −11% main thread, −9% and −7% process |
 | lists built in RAM as objects that make their triangles at once, instead of recorded parameters replayed by the DMA (2026-12-24) | -3.8% main, -2.5% process (docs/09) |
+| mesh triangles tested against the camera four at a time (2026-12-24) | `src/render/frame_builder.cpp` | −2.6% main, −1.4% process |
+| a register write brings only its own voice up to date, and one that changes nothing is skipped: the voices are mixed 35 samples at a time on average instead of 10 (2026-12-24) | `src/hw/aica.cpp` | −0.7% main |
 
 **Real-time play** (60 fps, 16:9, 4x MSAA, 40 s from boot into a match):
 CPU time went from 16.8 s (42% of one core) to 9.2 s (23%), with identical
@@ -85,6 +87,7 @@ Tried, measured, reverted (each slower, so not kept):
 | frames built directly in memory the GPU reads (five or ten persistently mapped buffers with fences, 2026-12-23) | main thread +0.8% at 60 fps, −1.0% to +1.2% unthrottled; process +3% to +5%, although the copy it saves is 4% of the main thread's samples. Unthrottled, about half of the frames or more find no free buffer and are copied as before |
 | opaque draws of one material submitted together (`glMultiDrawElements`; 463 opaque draws, 105 materials per frame, 2026-12-23) | at 60 fps: main +2.7%, process −2.2% (same binary twice: within 0.4%); unthrottled: main +0.1%, process −5.2%. It also changes which of two surfaces at the same depth wins (single pixels in 3 of 30 screenshots) |
 | each voice mixed from a local copy of its state instead of the global one (2026-12-24) | +1.0% main and process, same binary twice +0.3%/+0.5%: no gain. A first run said −20%: the machine's load had dropped halfway, so its two halves disagreed (2.16 and 2.75 ms). Look at the halves and always include a control |
+| voices mixed with vector instructions (2026-12-24) | +0.6% (and −0.2% with the per-voice update above, against −0.7% without it) |
 | flat shading in the fragment shader (`flat` varyings), so that every flat shaded strip shares its vertices (2026-12-24) | unthrottled: main −2.3%; at 60 fps: −0.8% and −0.4% beyond the control, GPU +1%. Sharing only the strips of one colour needs no shader change and gains more |
 | driver threads off (`mesa_glthread=false`, `GALLIUM_THREAD=0`, 2026-12-23) | at 60 fps: no GL thread, main +7.3%, process −1.1%; neither thread, main +23%, process +3.4%: left at the driver's defaults |
 | branch-free DSP (selects instead of branches) | +2.6%: the branch predictor handles the fixed 88-step program well |

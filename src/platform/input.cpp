@@ -124,10 +124,16 @@ static std::vector<std::pair<uint64_t, int>> parse_presses(const char* text) {
     }
     return script;
 }
+// The frame scripted, random and replayed input goes by. VS2_INPUT_PER_PICTURE=1: pictures drawn instead of frames shown,
+// so that builds whose loading takes a different number of frames get the same input at the same point of the game.
+static uint64_t input_frame() {
+    static const bool perPicture = getenv("VS2_INPUT_PER_PICTURE") != nullptr;
+    return perPicture ? g_pictures : g_frames;
+}
 static uint32_t scripted(const std::vector<std::pair<uint64_t, int>>& script) {
     uint32_t pressed = 0;
     for (const auto& [frame, button] : script)
-        if (g_frames >= frame && g_frames < frame + 6) pressed |= 1u << button;
+        if (input_frame() >= frame && input_frame() < frame + 6) pressed |= 1u << button;
     return pressed;
 }
 
@@ -152,17 +158,17 @@ void input_update() {
     // VS2_CHEAT_WIN=1 (testing): four goals every 30 seconds and a fast match clock, so that automated sessions win
     // their matches and reach the final, the ending and the credits; =2: only the clock (ties, golden goals, shoot-outs)
     static const int win = getenv("VS2_CHEAT_WIN") ? atoi(getenv("VS2_CHEAT_WIN")) : 0;
-    if (win && g_frames % 300 == 0) {
-        if (win == 1 && g_frames % 1800 == 0) game::g_cheatGoalsPending = 4;
+    if (win && input_frame() % 300 == 0) {
+        if (win == 1 && input_frame() % 1800 == 0) game::g_cheatGoalsPending = 4;
         game::g_cheatClockPending = 1200;
     }
     // automated exploration (testing): deterministic pseudo-random button presses
     static const long rseed = getenv("VS2_RANDOM_INPUT") ? atol(getenv("VS2_RANDOM_INPUT")) : 0;
     static const uint64_t randomFrom = getenv("VS2_RANDOM_FROM") ? strtoull(getenv("VS2_RANDOM_FROM"), nullptr, 10) : 1500;
-    if (rseed && g_frames > randomFrom) {
+    if (rseed && input_frame() > randomFrom) {
         static uint32_t st = (uint32_t)rseed * 2654435761u, cur = 0;
         static uint64_t until = 0;
-        if (g_frames >= until) {
+        if (input_frame() >= until) {
             st = st * 1664525u + 1013904223u;
             // VS2_RANDOM_POOL="7+1,7,2,..." overrides the choices (bit numbers, '+' combines)
             static std::vector<uint32_t> pool = [] {
@@ -185,9 +191,9 @@ void input_update() {
                 return v;
             }();
             cur = pool[(st >> 16) % pool.size()];
-            until = g_frames + 8 + ((st >> 8) % 24);
+            until = input_frame() + 8 + ((st >> 8) % 24);
         }
-        if (g_frames + 4 < until) pressed |= cur;
+        if (input_frame() + 4 < until) pressed |= cur;
     }
     // Replay of a journal (VS2_REPLAY_INPUT) replaces every other source.
     static const char* replayPath = getenv("VS2_REPLAY_INPUT");
@@ -215,7 +221,7 @@ void input_update() {
                 std::fclose(f);
             }
         }
-        for (; pos < changes.size() && changes[pos].frame <= g_frames; ++pos) g_pads[changes[pos].port] = changes[pos].pad;
+        for (; pos < changes.size() && changes[pos].frame <= input_frame(); ++pos) g_pads[changes[pos].port] = changes[pos].pad;
         return;
     }
     pads[0].buttons &= ~pressed;

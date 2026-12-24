@@ -86,14 +86,14 @@ constexpr int32_t kImageTooSmall = -1;
 constexpr int32_t kBadRamMode = -2;
 
 
-// Tries `attempt` up to `limit` times and tells whether it succeeded. The original's loop head is `loopHead`; its
-// back-edge (a safe point) is passed after every failed attempt except the last.
+// Tries `attempt` up to `limit` times and tells whether it succeeded. The game waits here for the sound driver: time
+// passes after every failed attempt except the last. The original's loop head is `loopHead`.
 template <typename Attempt>
 bool poll(uint32_t loopHead, int32_t limit, Attempt attempt) {
     for (int32_t attempts = 0;;) {
         if (attempt()) return true;
         if (++attempts >= limit) return false;
-        loop_back_edge(loopHead);
+        idle_back_edge(loopHead);
     }
 }
 

@@ -280,11 +280,11 @@ uint32_t pvr_read(uint32_t a) {
         case reg::kPvrId: return 0x17FD11DB;
         case reg::kPvrRevision: return 0x11;
         case reg::kPvrSpgStatus: {                                  // SPG_STATUS
-        // Idle-loop fast-forward: the game busy-polls this register waiting for
-        // a scanline. When it re-reads it back to back, skip to the next line
-        // boundary instead of spinning (the poll still observes every line).
+        // The game polls this register waiting for a scanline. When it reads it again and no time has passed, time goes
+        // on to the next line (the poll still observes every line).
             static uint64_t lastPoll = 0;
-            if (g_cpu.cycles - lastPoll < 400) {
+            if (g_cpu.cycles == lastPoll) {
+                trial_must_not("waits");
                 const uint64_t lineCycles = kCyclesPerFrame / lines_per_frame();
                 const uint64_t inFrame = g_cpu.cycles - frameStart;
                 const uint64_t next = frameStart + (inFrame / lineCycles + 1) * lineCycles;

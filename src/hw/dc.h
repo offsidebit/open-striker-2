@@ -97,6 +97,7 @@ struct PadState {
 };
 extern PadState g_pads[2];
 extern uint64_t g_frames;
+extern uint64_t g_pictures;   // pictures the game asked for (platform/pvr_render.cpp)
 extern bool g_widescreen;
 extern float g_wideVisW;
 extern bool g_quit;

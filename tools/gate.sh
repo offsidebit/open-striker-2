@@ -16,7 +16,7 @@ tmp="$(mktemp -d "${TMPDIR:-/tmp}/vs2gate.XXXXXX")"; trap 'rm -rf "$tmp"' EXIT
 cp -r "$here/work/out/xdg" "$tmp/xdg"
 args=(--scale 1 --msaa 1); [ "$mode" = "--widescreen" ] && args+=(--widescreen)
 env SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy XDG_DATA_HOME="$tmp/xdg" VS2_FAST=1 VS2_LOG=0 \
-    VS2_RANDOM_INPUT="${VS2_BENCH_SEED:-77}" VS2_DRAW_ONLY_SHOTS=1 VS2_FRAME_HASH=1 VS2_WAV="$tmp/audio.raw" \
+    VS2_RANDOM_INPUT="${VS2_BENCH_SEED:-77}" VS2_DRAW_ONLY_SHOTS=1 VS2_FRAME_HASH=1 VS2_INPUT_PER_PICTURE=1 VS2_WAV="$tmp/audio.raw" \
     VS2_QUIT_FRAME=12001 "$bin" "${args[@]}" "$cdi" 2>&1 | grep '\[framehash\]' > "$tmp/frames.txt" || true
 sha256sum "$tmp/audio.raw" | awk '{print $1}' > "$tmp/audio.sha"
 n=$(wc -l < "$tmp/frames.txt")

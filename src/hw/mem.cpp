@@ -324,14 +324,12 @@ static inline void wr(uint8_t* p, T v) {
     std::memcpy(p, &v, sizeof v);
 }
 
-// Synchronised timing: every access to hardware (anything outside main RAM)
-// costs a fixed amount of emulated time, so polling loops make progress.
-constexpr uint64_t kHwAccessCycles = 64;
-#define HW_ACCESS_COST() (++g_hwAccesses, g_cpu.cycles += kHwAccessCycles)
+// Accesses to hardware (anything outside main RAM) take no time: it passes only where the game waits (rc_runtime.h).
+#define COUNT_HW_ACCESS() (++g_hwAccesses)
 // Set by the rewrite checker (VS2_TRACE_HW_IN): log every hardware access while a rewrite is replayed.
 bool g_traceHw = false;
 static uint32_t read_any(uint32_t a, int size) {
-    HW_ACCESS_COST();
+    COUNT_HW_ACCESS();
     ++g_hwOpaqueAccesses;
     if (g_traceHw) std::fprintf(stderr, "[hwtrace] read%d %08x\n", size, a);
     if (a >= 0xE0000000) {
@@ -363,7 +361,7 @@ static uint32_t read_any(uint32_t a, int size) {
 
 static void write_device(uint32_t a, uint32_t v, int size);
 static void write_any(uint32_t a, uint32_t v, int size) {
-    HW_ACCESS_COST();
+    COUNT_HW_ACCESS();
     if (g_traceHw) std::fprintf(stderr, "[hwtrace] write%d %08x = %08x\n", size, a, v);
     // The store queues and QACR are CPU state (the checker restores and compares them); everything else is a
     // hardware write, which the checker logs and, in a replay, withholds.

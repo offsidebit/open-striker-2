@@ -80,26 +80,25 @@ std::FILE* frame_dump_file() {
 }
 }  // namespace
 
+uint64_t g_pictures = 0;
+
 void pvr_start_render() {
     const auto start = std::chrono::steady_clock::now();
     const uint32_t paramBase = pvr_reg(reg::kPvrParamBase);
     if (render::Frame* frame = ta_stream_frame(ta_context_key(paramBase))) {
         frame->setup = frame_setup(paramBase);
         if (frame_hash_enabled()) {
-            static uint64_t renders = 0;
             std::fprintf(stderr, "[framehash] %llu ctx=%06x verts=%zu draws=%zu shadows=%zu hash=%016llx\n",
-                         (unsigned long long)renders++, ta_context_key(paramBase), frame->indices.size(),
+                         (unsigned long long)g_pictures, ta_context_key(paramBase), frame->indices.size(),
                          frame->draws.size(), frame->shadowVolumes.size(),
                          (unsigned long long)render::hash_frame(*frame));
         }
         if (std::FILE* f = frame_dump_file()) {   // all of them, or with VS2_FRAME_DUMP_AT=<n> the n-th (as [framehash] counts)
             static const char* const only = std::getenv("VS2_FRAME_DUMP_AT");
-            static long long renders = 0;
-            if (!only || std::atoll(only) == renders) {
+            if (!only || std::strtoull(only, nullptr, 10) == g_pictures) {
                 render::dump_frame(*frame, f);
                 std::fflush(f);
             }
-            ++renders;
         }
         state_hash_frame();   // VS2_STATE_HASH (state_hash.cpp)
         // Sorting appends the reordered translucent triangles; the context's frame is put back afterwards, since
@@ -115,6 +114,7 @@ void pvr_start_render() {
             frame->indices.resize(indices);
             frame->draws.swap(draws);
         }
+        ++g_pictures;
     }
     g_renderUs +=
         std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start).count();

@@ -299,8 +299,7 @@ std::string first_difference(const MachineState& want, uint32_t entrySp, uint32_
     if (reg("sr", get_sr(&w) & ~SR_T, get_sr(&g) & ~SR_T) || reg("hardware accesses", want.hwAccesses, g_hwAccesses))
         return buf;
     // Entering an original closes an open window in which no interrupt is due; a rewrite may leave that to its caller.
-    if (reg("emulated time", w.cycles, g.cycles) || reg("interrupt window", want.irqWindow || g_irqWindow, g_irqWindow))
-        return buf;
+    if (reg("interrupt window", want.irqWindow || g_irqWindow, g_irqWindow)) return buf;
     return {};
 }
 
@@ -580,6 +579,8 @@ static void run_rewrite_checked(Sh4Ctx* c, uint32_t address, RcFunc rewrite, con
     }
     expected.capture();
     before.restore();
+    // The original's waits take time and the hardware has moved with it: the clock does not go back.
+    g_cpu.cycles = expected.cpu.cycles;
     // VS2_TRACE_HW_IN=<name>: list the hardware accesses of that rewrite's replays, which pinpoints a
     // "hardware accesses" or "hardware write" mismatch.
     static const char* traced = std::getenv("VS2_TRACE_HW_IN");
