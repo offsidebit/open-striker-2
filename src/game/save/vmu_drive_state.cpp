@@ -119,12 +119,9 @@ void vmu_reset_hotplug_state_and_stop_tasks() {
 // vmu_reset_hotplug_state_and_stop_tasks (the original branches into it; here a tail call).
 int32_t vmu_shutdown_if_all_slots_idle() {
     constexpr uint32_t kSlotCount = 8;
-    constexpr uint32_t kResetHotplug = 0x0C02284C;
     for (uint32_t slot = 0; slot < kSlotCount; ++slot) {
-        if (slot != 0) loop_back_edge(0x0C022878);
         if (static_cast<int32_t>(call::vmu_get_slot_flag(slot)) != 0) return -1;
     }
-    loop_back_edge(kResetHotplug);
     call::vmu_reset_hotplug_state_and_stop_tasks.tail();
     return 0;
 }

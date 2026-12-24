@@ -65,7 +65,6 @@ uint32_t apply_part_texture_attributes(uint32_t model, uint32_t remap, uint32_t 
         store<uint32_t>(part + kPartAttributes, load<uint32_t>(part + kPartAttributes) | kept);
         next += load<uint32_t>(part + kPartNextOffset);
         if (load<uint32_t>(next) == 0) break;
-        loop_back_edge(0x0C03B5A2);
     }
     return missing;
 }
@@ -115,7 +114,6 @@ uint32_t release_part_textures(uint32_t model, uint32_t remap, uint32_t useRemap
         }
         next += load<uint32_t>(part + kPartNextOffset);
         if (load<uint32_t>(next) == 0) break;
-        loop_back_edge(0x0C03B6B4);
     }
     return freed;
 }

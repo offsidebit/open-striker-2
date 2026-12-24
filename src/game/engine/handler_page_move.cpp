@@ -3,8 +3,7 @@
 // sys_icache_invalidate runs 0C05216C with the page's new address after invalidating the instruction cache. Three
 // words keep the state: 0C18ADB0 the current page address (0 before the first move), 0C18ADB8 the page the handler
 // was first found in (the handler's address rounded up to 256 bytes) and 0C18ADAC the handler's address. The routine
-// blocks exceptions (SR.BL) meanwhile; the operand-cache purges (ocbp) of both pages are no-ops on this port, but
-// their loops keep the original's back-edge safe points.
+// blocks exceptions (SR.BL) meanwhile; the operand-cache purges (ocbp) of both pages are no-ops on this port.
 #include <cstdint>
 
 #include "abi.h"
@@ -21,12 +20,6 @@ constexpr uint32_t kVectorOffset = 412;             // the handler's vector word
 constexpr uint32_t kUncachedMirror = 0xA0000000;    // P2
 constexpr uint32_t kPageBytes = 256;
 constexpr uint32_t kPageMask = 0xFFFFFF00;
-
-// The original's ocbp loop over a page's 32-byte lines, line count (256 / 32) + 1: only its back edges remain.
-void purge_page_lines(uint32_t loopHead) {
-    constexpr uint32_t kLineCount = (kPageBytes >> 5) + 1;
-    for (uint32_t remaining = kLineCount; --remaining != 0;) loop_back_edge(loopHead);
-}
 
 }  // namespace
 
@@ -60,11 +53,8 @@ void move_handler_page(uint32_t page) {
     bus::store<uint32_t>(kHandlerAddress, handler + page - oldPage);
     const uint32_t destination = page + kPageMask;    // page - 256
     bus::store<uint32_t>(kCurrentPage, page);
-    purge_page_lines(0x0C0521F8);
-    purge_page_lines(0x0C052212);
     if (source != destination) {
         for (uint32_t i = 0; i < kCopyWords; ++i) {
-            loop_back_edge(0x0C052228);
             bus::store<uint32_t>(destination + 4 * i, bus::load<uint32_t>(source + 4 * i));
         }
         bus::store<uint32_t>((g_cpu.vbr + kVectorOffset) | kUncachedMirror, bus::load<uint32_t>(kHandlerAddress));

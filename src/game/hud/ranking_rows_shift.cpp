@@ -37,10 +37,8 @@ void shift_ranking_rows() {
             call::mem_copy_words_then_low_bytes(destination, source, kRecordBytes);
             team += 4;
             if (team >= teamIndicesEnd) break;
-            loop_back_edge(0x0C10A710);
         }
         if (--row < 0) break;
-        loop_back_edge(0x0C10A6FA);
     }
     g_cpu.t = 0;
 }

@@ -94,7 +94,7 @@ Shared building blocks, one copy each:
   routine at word +0) and the multiplications that leave
   their product in MACL (`multiply_s16`, `multiply_u16`, `multiply_32`,
   `SavedMacl`), the interrupt mask (`interrupt_mask`, `set_interrupt_mask`),
-  `trap` (trapa), the loop safe point (`loop_back_edge`) and `LentRegister`
+  `trap` (trapa), the waits (`wait_for_hardware`) and `LentRegister`
   (a value lent to a callee-saved register a callee reads as a hidden input);
 * `src/game/guest.h` - typed loads and stores, `GuestRecord` views,
   `signed_index` for byte table indices, `float_bits`;

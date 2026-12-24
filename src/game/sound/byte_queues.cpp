@@ -89,14 +89,12 @@ void queues_reset() {
 
 // `rounds` times: both patterns above and a 14, each to both queues (the helper queues_reset branches into).
 void queue_push_rounds(int32_t rounds) {
-    constexpr uint32_t kLoopHead = 0x0C07669E;
     if (rounds <= 0) return;
     for (int32_t round = 1;; ++round) {
         call::snd_queue_push_pattern_7351(kSelectBoth, 1u);
         call::snd_queue_push_pattern_22_6(kSelectBoth, 1u);
         call::snd_queue_push_bytes(kSelectBoth, 1u, 14u);
         if (round >= rounds) break;
-        loop_back_edge(kLoopHead);
     }
 }
 

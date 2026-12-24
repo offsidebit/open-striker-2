@@ -61,7 +61,7 @@ void call_wait_callback(uint32_t returnAddress) {
 // timeout wait), r3 the callback record, r2 the callback, r0/r1 the original's last loads, T clear. (The first wait's
 // first call keeps the r0 the path before left.)
 template <typename Limit>
-bool wait_for_render(uint32_t returnAddress, uint32_t loopHead, Limit limit) {
+bool wait_for_render(uint32_t returnAddress, Limit limit) {
     if (bus::load<uint32_t>(kRenderPending) == 0) return false;
     Sh4Ctx& cpu = g_cpu;
     const bool timeoutWait = returnAddress == kTimeoutWaitReturn;
@@ -81,7 +81,6 @@ bool wait_for_render(uint32_t returnAddress, uint32_t loopHead, Limit limit) {
         const uint32_t bound = limit();
         if (bus::load<uint32_t>(kWaitCount) > bound) return true;
         if (bus::load<uint32_t>(kRenderPending) == 0) return false;
-        loop_back_edge(loopHead);
     }
 }
 
@@ -137,7 +136,7 @@ uint32_t pvr_flip_wait() {
                     const uint32_t result = static_cast<uint32_t>(call::ta_dma_send_block(
                         kTaFifo, bus::load<uint32_t>(source), bus::load<uint32_t>(size) + 32, 16u, entry));
                     if (result != kSendBlockFull) break;
-                    loop_back_edge(0x0C04BD0E);
+                    wait_for_hardware();
                 }
                 call::ta_flush_pending_lists_except(bus::load<uint32_t>(kListParity));
             }
@@ -145,14 +144,14 @@ uint32_t pvr_flip_wait() {
     }
 
     bus::store<uint32_t>(kWaitCount, 0);
-    const bool timedOut = wait_for_render(kFirstWaitReturn, 0x0C04BD38, [] {
+    const bool timedOut = wait_for_render(kFirstWaitReturn, [] {
         return bus::load<uint32_t>(kWaitLimitBase) + bus::load<uint32_t>(kWaitLimitExtra) + 1;
     });
     if (timedOut) {
         // The render did not finish in time: wait a little longer, then report the timeout.
         bus::store<uint32_t>(kRenderBusy, 0);
         bus::store<uint32_t>(kWaitCount, 0);
-        if (wait_for_render(kTimeoutWaitReturn, 0x0C04BD78, [] { return kTimeoutWaitLimit; }))
+        if (wait_for_render(kTimeoutWaitReturn, [] { return kTimeoutWaitLimit; }))
             call::gfx_indirect_dispatch_pointer(kRenderTimeoutEvent);
     }
 

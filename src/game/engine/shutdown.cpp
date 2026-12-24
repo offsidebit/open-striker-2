@@ -46,7 +46,7 @@ void shutdown_hardware() {
 
 // engine_gd_sys_call_thunk: retries vmu_shutdown_if_all_slots_idle until it succeeds (returns 0).
 void wait_cards_idle_and_shut_down() {
-    while (static_cast<uint32_t>(call::vmu_shutdown_if_all_slots_idle()) != 0) loop_back_edge(0x0C121F78);
+    while (static_cast<uint32_t>(call::vmu_shutdown_if_all_slots_idle()) != 0) wait_for_hardware();
 }
 
 // engine_empty_hook_frame / engine_hw_finish_hook_empty: hooks with no body.

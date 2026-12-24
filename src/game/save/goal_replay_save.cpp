@@ -215,7 +215,6 @@ void Screen::choose_card() {
 // noting its goal type and caption and adding its blocks to the room. Phase 4 follows when the free blocks and
 // those of the goal files are enough, phase 12 otherwise.
 void Screen::list_files() {
-    constexpr uint32_t kSlotRecordWait = 0x0C120956;  // the original's polling loop
     set(kMode, 6);
     if (signed_byte(kCursorSlot) >= static_cast<int32_t>(kSlotCount)) {
         set(kMode, 0);
@@ -228,7 +227,7 @@ void Screen::list_files() {
     set(kFirstShown, 0);
     set(kRoomBlocks, 0);
     for (uint32_t file = 0; file < kMaxFiles; ++file) store<uint16_t>(goal_record(file + kFirstFileRecord), 0);
-    while (load<uint16_t>(record) == 0) loop_back_edge(kSlotRecordWait);
+    while (load<uint16_t>(record) == 0) wait_for_hardware();
     if (static_cast<uint32_t>(call::save_entry_scan(static_cast<uint32_t>(byte(kScanIndex)), kListEntries, kFileCount,
                             kListBlocks)) != 0) {
         set(kPhase, 5);

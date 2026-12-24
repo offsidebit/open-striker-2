@@ -110,7 +110,6 @@ uint32_t vblank_frame_handler() {
     if (errors & kErrorBit2) run_and_dispatch(kVblankSetMode2);
 
     for (int32_t event = 0; event < kCallbackCount; ++event) {
-        loop_back_edge(0x0C058994);
         const uint32_t bit = 1u << event;
         if ((bus::load<uint32_t>(kEventFlags) & bit) == 0) continue;
         bus::store<uint32_t>(kEventFlags, bus::load<uint32_t>(kEventFlags) & ~bit);

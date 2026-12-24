@@ -41,23 +41,19 @@ void reset_daily_stats() {
         store<uint8_t>(kStatsBlock + kRankBytesA + team, static_cast<uint8_t>(rank));
         store<uint8_t>(kStatsBlock + kRankBytesB + team, static_cast<uint8_t>(rank));
         if (++team >= kTeamCount) break;
-        loop_back_edge(0x0C10A250);
     }
     for (uint32_t team = 0;;) {
         for (uint32_t row = 0;;) {
             clear_four_halfwords(kStatsBlock + kCountersA + row + 8 * team);
             row += kCounterRowBytes;
             if (row >= kCounterRowsEnd) break;
-            loop_back_edge(0x0C10A270);
         }
         if (++team >= kTeamCount) break;
-        loop_back_edge(0x0C10A268);
     }
     for (uint32_t team = 0;;) {
         const uint32_t id = load<uint32_t>(kTeamTable + 4 * team);
         clear_four_halfwords(id * 8 + (kStatsBlock + kCountersB));
         if (++team >= kTeamCount) break;
-        loop_back_edge(0x0C10A296);
     }
 
     const uint32_t stamp = year << 16 | month << 8 | day;

@@ -106,9 +106,7 @@ void reload_team_voice_records(ContextPointer context) {
     call::snd_slots_register(bufferChantB, bufferVoiceB, static_cast<uint32_t>(teamB), mode);
     store<uint32_t>(kAssets + kTeams, static_cast<uint32_t>(teamA));
     store<uint32_t>(kAssets + kTeams + 4, static_cast<uint32_t>(teamB));
-    // A loop entered at its test: the safe point comes before every pass.
     for (uint32_t offset = 0; offset < 88; offset += 4) {
-        loop_back_edge(0x0C115C86);
         store<uint32_t>(load<uint32_t>(context.address + kContextPlayers + offset), 1);
     }
 }

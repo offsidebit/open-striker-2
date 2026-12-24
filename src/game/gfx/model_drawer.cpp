@@ -72,8 +72,6 @@ constexpr uint32_t kVertexRing = 0x0C1BEDC0;            // four 32-byte vertex s
 constexpr uint32_t kHighlightRows = 0x0C1AD1BC;         // base of the 512-byte highlight rows, by texture id
 constexpr uint32_t kHighlightRowShift = 9;
 constexpr int32_t kHighlightThreshold = 309;            // indices above it land in the curve table at 0C1AD690
-constexpr uint32_t kMeshLoop = 0x0C0377CC, kBlockLoop = 0x0C0379D8,
-                   kColourVertexLoop = 0x0C03FDD6;   // the original's loop heads
 constexpr uint32_t kSubDrawerMinus2 = 0x0C0406E0;       // draws meshes with texture id -2
 constexpr uint32_t kSubDrawerMinus3 = 0x0C03FB80;       // draws meshes with texture id -3
 
@@ -464,9 +462,6 @@ void ModelDrawer::draw_meshes() {
     do {
         header.pcw |= frame_.pcw_mask();
         header.tsp |= frame_.tsp_mask();
-        // The original's loop back-edges are interrupt safe points: the store-queue area writes advance emulated
-        // time, so an event can fall due inside the drawer and is taken at the next back-edge.
-        loop_back_edge(kMeshLoop);
     } while (draw_mesh(header));
 }
 
@@ -617,7 +612,6 @@ bool ModelDrawer::draw_mesh(MeshHeader& header) {
     meshReady_ = false;
 
     for (;;) {
-        loop_back_edge(kBlockLoop);
         const uint32_t word = next_word();
         if (static_cast<int32_t>(word) <= 0) {
             store<uint32_t>(listTable_ + listOffset_, listWrite_);
@@ -810,7 +804,6 @@ void ModelDrawer::emit_colour_vertices(bool triangles) {
         remaining = next_word();
     }
     for (;;) {
-        loop_back_edge(kColourVertexLoop);
         const VertexRecord record = locate_vertex(cursor_);
         cursor_ = record.next;
         const uint32_t data = record.data;

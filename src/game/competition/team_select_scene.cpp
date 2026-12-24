@@ -143,7 +143,6 @@ void team_select_run_screen(ContextPointer context) {
         for (int32_t channel = kChannelCount;;) {
             call::snd_channel_release(static_cast<uint32_t>(channel));
             if (--channel <= 0) break;
-            loop_back_edge(0x0C099084);
         }
         call::match_set_phase(kMatchEntryPhase);
         store<int32_t>(kFadeFrame, 0);

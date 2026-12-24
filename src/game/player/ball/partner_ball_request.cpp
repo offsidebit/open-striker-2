@@ -55,7 +55,6 @@ void request_ball_from_partner(uint32_t side, uint32_t player, uint32_t playerTe
         call::ball_set_action_request(team, 0u, kHoldAction, kHoldParameter);
         slot += 4;
         if (slot >= 16) break;
-        loop_back_edge(0x0C0B68D8);
     }
 
     call::player_request_action_with_bit(partnerTeam, kPartnerTable, 26u, 6u);

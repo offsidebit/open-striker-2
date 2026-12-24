@@ -69,14 +69,12 @@ void set_up_team(ContextPointer context, int32_t side) {
         }
     }
     for (uint32_t number = team + kTeamPlayers; number < team + kTeamPlayersEnd;) {
-        loop_back_edge(0x0C0C42C0);
         const uint32_t record = player(context, load<uint32_t>(number));
         number += 4;
         store<int8_t>(record + kPlayerPartsByte, load<int8_t>(ctx(context, kCtxOptions) + kSideBlocks + blockOffset + 8));
         call::player_setup_parts(record);
     }
     for (uint32_t number = team + kTeamPlayers; number < team + kTeamPlayersEnd;) {
-        loop_back_edge(0x0C0C42EC);
         const uint32_t record = player(context, load<uint32_t>(number));
         number += 4;
         call::player_pose_record_init(record);
@@ -135,7 +133,6 @@ void frame_poses_tracks_and_slots(ContextPointer context) {
     call::match_update_slot_offsets();
     call::match_set_state_bytes(1, 0, 0, 0);
     for (int32_t side = 0; side < 2; ++side) {
-        loop_back_edge(0x0C0C41C8);
         set_up_team(context, side);
     }
     const uint32_t players = ctx(context, kCtxPlayers);
@@ -175,7 +172,6 @@ void frame_poses_tracks_and_slots(ContextPointer context) {
     keptAnimations = kAnimations;
 
     for (int32_t number = 0; number < kPlayers; ++number) {
-        loop_back_edge(0x0C0C440A);
         const uint32_t record = player(context, static_cast<uint32_t>(number));
         const bool kickingOff = number >= keptTeamSize && number < teamSize;
         uint32_t animation;

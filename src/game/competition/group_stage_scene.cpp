@@ -78,7 +78,6 @@ void group_stage_advance(ContextPointer context) {
             break;
         }
         if (++cell >= kCellCount) break;
-        loop_back_edge(0x0C0992F4);
     }
     if (load<int8_t>(group_byte(kGroupRound)) < kRounds) {
         if (load<int8_t>(group_byte(kGroupMatch)) == 0 || call::group_advance_cursor(group_record()) == 0) {

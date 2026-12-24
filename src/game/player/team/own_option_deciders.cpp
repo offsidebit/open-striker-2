@@ -84,7 +84,6 @@ void decide_last_ball_player(uint32_t side, ContextPointer context) {
         call::ball_set_action_request(ai, 0, 22, 3);
         ++index;
         if (static_cast<int32_t>(index) >= 7) break;
-        loop_back_edge(0x0C0B99DE);
     }
 }
 
@@ -158,7 +157,6 @@ void own_option_decider(uint32_t side, ContextPointer context) {
     };
 
     for (int32_t i = 0; i < count; ++i) {
-        loop_back_edge(0x0C0B79F4);
         const uint32_t team = load<uint32_t>(context.address + kCtxTeams + 4 * static_cast<uint32_t>(keptSide));
         const uint32_t ai = ai_of(ctx.player(load<int32_t>(team + kTeamPlayers + 4 * static_cast<uint32_t>(i))));
         if (load<uint32_t>(ai + kAiIndex) == 0 && level >= 3) {
@@ -210,7 +208,6 @@ void own_option_decider_phase9(uint32_t side, ContextPointer context) {
     }
 
     for (int32_t number = load<int32_t>(team + kTeamSecond); number <= load<int32_t>(team + kTeamLast); ++number) {
-        loop_back_edge(0x0C0B7CF8);
         const uint32_t ai = ai_of(ctx.player(number));
         if (load<uint32_t>(ai + kAiBusy) != 0) continue;
         const uint8_t pick = static_cast<uint8_t>(mode);
@@ -249,7 +246,6 @@ void pair_request_step(uint32_t side, ContextPointer context) {
 
     int32_t remembered = kNone;
     for (int32_t i = 0; i < count; ++i) {
-        loop_back_edge(0x0C0B8A5A);
         const uint32_t team = load<uint32_t>(context.address + kCtxTeams + sideOffset);
         const int32_t number = load<int32_t>(team + kTeamPlayers + 4 * static_cast<uint32_t>(i));
         const uint32_t player = ctx.player(number);

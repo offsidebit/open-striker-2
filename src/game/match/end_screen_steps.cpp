@@ -105,7 +105,6 @@ void anim_frame_players(ContextPointer context) {
         if (load<uint32_t>(player) != 0) call::player_anim_frame(player);
         offset += 4;
         if (offset >= kPlayerBytes) break;
-        loop_back_edge(0x0C0C21A8);
     }
 }
 
@@ -223,7 +222,6 @@ void team_stats_step(ContextPointer context) {
                     store<uint32_t>(player + kPlayerFlags, load<uint32_t>(player + kPlayerFlags) | kPlayerFlagBits);
                     store<uint32_t>(player + kPlayerTeamCode, static_cast<uint32_t>(active_side(context) + 26));
                     if (static_cast<int32_t>(i) >= static_cast<int32_t>(kPlayersPerSide)) break;
-                    loop_back_edge(0x0C0C2A12);
                 }
                 set_display_mode(context, 3);
                 call::hud_clear_fields(load<uint32_t>(context.address + kCtxDisplay));
@@ -468,7 +466,6 @@ void release_handles_step(ContextPointer context) {
         }
         offset += 4;
         if (offset >= kPlayerBytes) break;
-        loop_back_edge(0x0C0C319A);
     }
     call::snd_queues_reset();
     call::match_select_slot(2u);
@@ -528,7 +525,6 @@ void next_goal_setup(ContextPointer context) {
         call::player_setup_parts(player);
         ++i;
         if (i >= kPlayers) break;
-        loop_back_edge(0x0C0C3528);
     }
     const uint32_t flagA = bitfield_extract_u32(record + kGoalBits, kFlagFieldA);
     const uint32_t flagB = bitfield_extract_u32(record + kGoalBits, kFlagFieldB);
@@ -666,7 +662,6 @@ void event_track_and_panels(ContextPointer context) {
             }
             ++i;
             if (i >= 22) break;
-            loop_back_edge(0x0C0C23BE);
         }
 
         call::player_init_goal_replay_slot(load<uint32_t>(context.address + kCtxSlotBlock));

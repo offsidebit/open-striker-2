@@ -334,7 +334,6 @@ RunEnd emit_visible_run(Sh4Ctx& cpu) {
         decrement_and_test(cpu, r[7]);
         r[0] = load_s16(r[14]);
         if (cpu.t) return RunEnd::StripDone;
-        loop_back_edge(0x0C04891C);
     }
 }
 
@@ -460,7 +459,6 @@ void transform_s16_vertex_run(Sh4Ctx& cpu) {
                         const bool last = cpu.t;      // bf/s 0C0488B8 ...
                         r[6] = load_s16_post(r[14]);  // ... mov.w @r14+,r6 in its delay slot
                         if (!last) {
-                            loop_back_edge(0x0C0488B8);
                             continue;
                         }
                         r[14] += static_cast<uint32_t>(-2);
@@ -487,7 +485,6 @@ void transform_s16_vertex_run(Sh4Ctx& cpu) {
             r[9] = r[6];
             r[6] = load_s16_post(r[14]);
             if (!cpu.t) {
-                loop_back_edge(0x0C0488B8);
                 continue;
             }
             r[14] += static_cast<uint32_t>(-2);
@@ -502,7 +499,6 @@ void transform_s16_vertex_run(Sh4Ctx& cpu) {
         decrement_and_test(cpu, r[11]);
         if (cpu.t) break;
         r[7] = load_s16_post(r[14]);
-        loop_back_edge(0x0C04887C);
     }
     r[1] = cpu.rbank[3];
     bus::store<uint32_t>(r[1], r[12]);

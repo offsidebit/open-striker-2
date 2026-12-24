@@ -67,7 +67,6 @@ void clear_slot_bytes(uint32_t record) {
         store<uint8_t>(byte, 0);
         ++byte;
         if (byte >= record + 7) break;
-        loop_back_edge(0x0C0837BE);
     }
 }
 
@@ -82,7 +81,6 @@ int32_t pairing_win_balance(uint32_t record) {
     const uint32_t second = record + kCells + static_cast<uint32_t>(load<int8_t>(pair + 1)) * kRowBytes;
     int32_t wins = 0, losses = 0;
     for (int32_t team = 0; team < team_count(record); ++team) {
-        if (team != 0) loop_back_edge(0x0C084530);
         const uint32_t cell = kCellBytes * static_cast<uint32_t>(team) + kResult;
         for (const uint32_t row : {first, second}) {
             const int32_t code = load<int8_t>(row + cell);
@@ -107,7 +105,6 @@ void simulate_unattended_pairings(uint32_t record) {
         const uint32_t pair = pair_address(record);
         if (mark(record, load<int8_t>(pair)) != kUnattended || mark(record, load<int8_t>(pair + 1)) != kUnattended)
             return;
-        if (!first) loop_back_edge(0x0C083504);
         const int32_t a = load<int8_t>(pair), b = load<int8_t>(pair + 1);
         const uint32_t rowB = cell_row(record, b), rowA = cell_row(record, a);   // MACL ends with row A
         const uint32_t teamA = static_cast<uint32_t>(load<int8_t>(record + kMarks + 2 * static_cast<uint32_t>(a) + 1));
@@ -161,9 +158,7 @@ void rank_session_table(uint32_t record) {
     // is placed (the original sets both counters to the team count).
     int32_t placed = 0;
     for (int32_t position = 0; position < team_count(record); ++position) {
-        if (position != 0) loop_back_edge(0x0C083F5A);
         for (int32_t team = 0; team < team_count(record); ++team) {
-            if (team != 0) loop_back_edge(0x0C083F78);
             if (finalRank[team] != position) continue;
             store<uint8_t>(record + kRanking + static_cast<uint32_t>(static_cast<int8_t>(placed)),
                            static_cast<uint8_t>(team));

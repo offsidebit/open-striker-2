@@ -52,7 +52,6 @@ void fill_rank_keys(uint32_t record, ContextPointer context) {
             store<uint8_t>(key, load<uint8_t>(kKeysByRank + static_cast<uint32_t>(rank)));
             ++key;
             if (key >= keys + kKeysBytes) break;
-            loop_back_edge(0x0C0FDB9E);
         }
         return;
     }
@@ -84,7 +83,6 @@ void fill_rank_keys(uint32_t record, ContextPointer context) {
         first += 2;
         second += 2;
         if (first >= keys + kKeysBytes) break;
-        loop_back_edge(0x0C0FDAF0);
     }
 }
 

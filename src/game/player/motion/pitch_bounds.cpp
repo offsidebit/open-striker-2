@@ -83,7 +83,6 @@ void shift_players_within_limits(ContextPointer context) {
     constexpr float kGoalLine = 52.5f, kOuterLine = 54.0f;
     constexpr float kTinyLength = 0x1.ad7f28p-24f;  // 0x33D6BF94
     for (uint32_t offset = 0; offset < 88; offset += 4) {
-        loop_back_edge(0x0C07BBB4);
         const uint32_t player = load<uint32_t>(context.address + kCtxPlayers + offset);
         const float x = std::fabs(load<float>(player + kPlayerX));
         if (kGoalLine > x) continue;
@@ -132,7 +131,6 @@ void rebound_box_setup(uint32_t object) {
         }
         ++band;
         if (band >= 2) break;
-        loop_back_edge(0x0C075F0E);
     }
 }
 
@@ -168,7 +166,6 @@ void rebound_box_wide_bounds(uint32_t object) {
         }
         entry += 8;
         if (entry >= kBandsEnd) break;
-        loop_back_edge(0x0C0764C2);
     }
     if (kTopHeight > load<float>(object + 48)) call::ball_rebound_box.tail(object, 3, kBoxX, kTopHeight, kBoxZ);
 }

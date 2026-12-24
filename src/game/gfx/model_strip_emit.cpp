@@ -9,7 +9,7 @@
 //
 // The two differ only in the strip record layout (the 17th's indices are 6 bytes apart and its strip header 8 bytes
 // long, the 19th's 2 and 4: r8 follows the records for the leaves), their leaf tables and vertex emitter, and the
-// addresses their jsr / loop back-edges use.
+// return addresses of their jsr.
 #include <cstdint>
 
 #include "abi.h"
@@ -33,8 +33,6 @@ struct StripEmitter {
     bool compareInDelaySlot;    // the cull loop's `cmp/eq #0,r0` sits in its branch's delay slot
     // jsr return addresses (the instruction after each jsr's delay slot)
     uint32_t afterLeaf0, afterLeaf1, afterLeaf2, afterLeaf2InLoop, afterRunEmit, afterNewStripEmit;
-    // loop heads (RC_CHECK_L resume addresses)
-    uint32_t stripEnd, cullLoop, emitLoop, runLoop, stripLoop;
     // The word that selects the leaf table (0 = litLeaves).
     uint32_t leafSelect = kSpecularOn;
     // MACL = *0C20E1B8 + 4, or (uvIndirect) the word *0C20E1B8 points at (r0 = the mova'd literal 0C047608).
@@ -44,21 +42,17 @@ struct StripEmitter {
 };
 
 constexpr StripEmitter kDispatchEmitter{8, 6, 0x0C046F78, 0x0C046F84, 0x0C041B94, false,
-                                        0x0C046EA8, 0x0C046EB0, 0x0C046EB8, 0x0C046F20, 0x0C046F2C, 0x0C046F3E,
-                                        0x0C046DD8, 0x0C046E3A, 0x0C046EBC, 0x0C046E36, 0x0C046DE0};
+                                        0x0C046EA8, 0x0C046EB0, 0x0C046EB8, 0x0C046F20, 0x0C046F2C, 0x0C046F3E};
 constexpr StripEmitter kRunEmitter{4, 2, 0x0C0473B4, 0x0C0473C0, 0x0C04220C, true,
-                                   0x0C0472E6, 0x0C0472EE, 0x0C0472F6, 0x0C04735C, 0x0C047368, 0x0C04737A,
-                                   0x0C047218, 0x0C04727A, 0x0C0472FA, 0x0C047276, 0x0C047220};
+                                   0x0C0472E6, 0x0C0472EE, 0x0C0472F6, 0x0C04735C, 0x0C047368, 0x0C04737A};
 // gfx_model_emit_block_lit (0C046A20, first table entry 16): gfx_model_emit_block_run's code 0x7C0 bytes earlier,
 // with the word-store leaf tables 0C046BF4 / 0C046C00 and the emitter 0C041554.
 constexpr StripEmitter kLitEmitter{4, 2, 0x0C046BF4, 0x0C046C00, 0x0C041554, true,
-                                   0x0C046B26, 0x0C046B2E, 0x0C046B36, 0x0C046B9C, 0x0C046BA8, 0x0C046BBA,
-                                   0x0C046A58, 0x0C046ABA, 0x0C046B3A, 0x0C046AB6, 0x0C046A60};
+                                   0x0C046B26, 0x0C046B2E, 0x0C046B36, 0x0C046B9C, 0x0C046BA8, 0x0C046BBA};
 // gfx_model_emit_block_plain (0C0475E0, second table entry 16): the leaf table by the faded word 0C045CC0
 // (0C0477B4 / 0C0477C0), MACL = **0C20E1B8 (the colour words), the emitter 0C041160 and its own facing test.
 constexpr StripEmitter kPlainEmitter{4, 2, 0x0C0477B4, 0x0C0477C0, 0x0C041160, true,
                                      0x0C0476E4, 0x0C0476EC, 0x0C0476F4, 0x0C047758, 0x0C047764, 0x0C047776,
-                                     0x0C047618, 0x0C04767A, 0x0C0476F8, 0x0C047676, 0x0C047620,
                                      0x0C045CC0, true, true};
 
 void push(Sh4Ctx& cpu, uint32_t value) {
@@ -235,7 +229,6 @@ void emit_strips(Sh4Ctx& cpu) {
         r[7] -= 1;
         cpu.t = r[7] == 0;
         if (cpu.t) {   // a strip of two indices: 0C046DD8
-            loop_back_edge(E.stripEnd);
         } else {
             load_vertex_pair(cpu, r[0]);
             r[14] += E.vertexStride;
@@ -248,13 +241,13 @@ void emit_strips(Sh4Ctx& cpu) {
             rotate_through_t(cpu, r[9]);
 
             bool runEmitted = false;   // the strip ended inside the emit loop (0C046F54), not at the cull loop
-            for (;;) {   // E.runLoop (SZ = 1)
+            for (;;) {   // a run (SZ = 1)
                 r[6] = 0;
                 r[0] = r[4];
                 bool ranOut = false;
                 // Cull loop: skip triangles that are clipped (some vertex beyond r10, r0 = 7 means all three) or
                 // face away.
-                for (;;) {   // E.cullLoop
+                for (;;) {   // triangles facing away
                     r[7] -= 1;
                     cpu.t = r[7] == 0;
                     r[1] = load_s16(r[14]);
@@ -288,7 +281,6 @@ void emit_strips(Sh4Ctx& cpu) {
                     cpu.t = r[0] == 7;
                     r[8] += E.vertexStride;
                     if (cpu.t) {
-                        loop_back_edge(E.cullLoop);
                         continue;
                     }
                     area<E>(cpu);
@@ -301,10 +293,8 @@ void emit_strips(Sh4Ctx& cpu) {
                     // `cmp/eq #0,r0`: after the branch, or in its delay slot (then also on the way back).
                     if (visible || E.compareInDelaySlot) cpu.t = r[0] == 0;
                     if (visible) break;
-                    loop_back_edge(E.cullLoop);
                 }
                 if (ranOut) {   // 0C046DD8
-                    loop_back_edge(E.stripEnd);
                     break;
                 }
 
@@ -317,7 +307,6 @@ void emit_strips(Sh4Ctx& cpu) {
                     r[4] = r[0];
                     call(E.vertexEmitter, E.afterRunEmit);
                     fschg(cpu);   // SZ = 1
-                    loop_back_edge(E.runLoop);
                     continue;
                 }
                 // Unclipped: the three leaves light the first triangle into the store queue, then the run goes on
@@ -329,7 +318,7 @@ void emit_strips(Sh4Ctx& cpu) {
                 r[2] = 4;
                 r[0] = load_s16(r[14]);
                 enum class RunEnd { StripEnd, Clipped, Hidden } end;
-                for (;;) {   // E.emitLoop
+                for (;;) {   // triangles to draw
                     r[7] -= 1;
                     cpu.t = r[7] == 0;
                     fschg(cpu);   // SZ = 1
@@ -380,7 +369,6 @@ void emit_strips(Sh4Ctx& cpu) {
                     call_leaf(cpu, 8, E.afterLeaf2InLoop);
                     r[2] = 4;
                     r[0] = load_s16(r[14]);
-                    loop_back_edge(E.emitLoop);
                 }
                 if (end == RunEnd::StripEnd) {
                     runEmitted = true;
@@ -401,7 +389,6 @@ void emit_strips(Sh4Ctx& cpu) {
                     mem_pref(r[12]);
                     r[12] += 32;
                 }
-                loop_back_edge(E.runLoop);
             }
             if (runEmitted) {
                 // 0C046F54 (SZ = 1): close the open run.
@@ -415,7 +402,6 @@ void emit_strips(Sh4Ctx& cpu) {
                     r[12] += 32;
                 }
                 if (!cpu.t) {
-                    loop_back_edge(E.stripLoop);
                     continue;
                 }
                 break;
@@ -425,7 +411,6 @@ void emit_strips(Sh4Ctx& cpu) {
         r[11] -= 1;
         cpu.t = r[11] == 0;
         if (cpu.t) break;
-        loop_back_edge(E.stripLoop);
     }
     fschg(cpu);   // SZ = 0
     r[3] = cpu.rbank[3];

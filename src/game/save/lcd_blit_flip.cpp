@@ -26,12 +26,9 @@ uint32_t lcd_blit_flip_both(uint32_t image, uint32_t pixels) {
                 last = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(pixels++)));
                 if (last & kLitBit) bits |= mask;
                 mask <<= 1;
-                if (pixel > 1) loop_back_edge(0x0C049AD4);
             }
             store<uint8_t>(--out, static_cast<uint8_t>(bits));
-            if (index > 1) loop_back_edge(0x0C049ACE);
         }
-        if (row > 1) loop_back_edge(0x0C049ACC);
     }
     return last;
 }

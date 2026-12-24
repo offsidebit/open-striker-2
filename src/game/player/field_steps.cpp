@@ -39,7 +39,6 @@ void shift_slots_888_to_900(uint32_t record) {
         offset += 4;
         store<int32_t>(old, kSlotEmpty);
         if (offset >= kSlotsBytes) break;
-        loop_back_edge(0x0C10254A);
     }
 }
 
@@ -73,7 +72,6 @@ void reset_list_cursors() {
         store<uint32_t>(word, load<uint32_t>(kListCursorB));
         word += 4;
         if (word >= kListHead + kListHeadBytes) break;
-        loop_back_edge(0x0C0E0632);
     }
 }
 
@@ -100,7 +98,6 @@ void entity_reach_values(uint32_t out, uint32_t player, ContextPointer context) 
         const float step = load<float>(player + 1192);
         float reach = load<float>(player + 1184);
         for (int32_t steps = 0; load<float>(entity + 116) > reach && steps < 100; ++steps) {
-            loop_back_edge(0x0C0692E8);
             reach = reach + step;
         }
         store<float>(out, reach);

@@ -97,7 +97,6 @@ uint32_t init_g2_dma_tables() {
         bus::store<uint32_t>(state() + kChannelWordsC + word, 0);
         bus::store<uint32_t>(state() + kChannelWordsB + word, 0);
         if (channel >= kChannels) break;
-        loop_back_edge(0x0C03CEEC);
     }
     bus::store<uint32_t>(state() + kWord268, 0);
     bus::store<uint32_t>(state() + kWord272, 0);

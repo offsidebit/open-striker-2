@@ -15,13 +15,11 @@ constexpr uint32_t kScanSlotIndex = 0x0C349F25;  // byte: the slot being scanned
 constexpr uint32_t kGoalRecord = 0x0C29E1A0;     // the last goal's record
 constexpr uint32_t kGoalSidesField = 12;         // halfword: two 2-bit side fields (bits 0..1 and 2..3)
 
-// Copies `count` bytes from `source` to `destination` (the originals' do-while byte loops, safe point at
-// `loopHead` between bytes). Returns the destination after the last byte.
-uint32_t copy_text(uint32_t destination, uint32_t source, uint32_t count, uint32_t loopHead) {
+// Copies `count` bytes from `source` to `destination`. Returns the destination after the last byte.
+uint32_t copy_text(uint32_t destination, uint32_t source, uint32_t count) {
     for (uint32_t i = 0;;) {
         store<uint8_t>(destination++, load<uint8_t>(source + i));
         if (++i >= count) break;
-        loop_back_edge(loopHead);
     }
     return destination;
 }
@@ -44,7 +42,7 @@ void vmu_draw_scan_pad(uint32_t out, uint32_t pad, uint32_t slot) {
     constexpr uint32_t kTemplate = 0x0C17FDAA, kCopied = 10;
     if ((pad & 0xFF) > 8) pad = 0;
     if ((slot & 0xFF) > 9) slot = 0;
-    out = copy_text(out, kTemplate, kCopied, 0x0C11DD18);
+    out = copy_text(out, kTemplate, kCopied);
     store<uint8_t>(out, static_cast<uint8_t>(pad + '0'));
     store<uint8_t>(out + 1, static_cast<uint8_t>(slot + '0'));
 }
@@ -65,11 +63,11 @@ void vmu_draw_scan_status(uint32_t out, uint32_t first, uint32_t second) {
     };
     first = side_name(kFirstSideBits, first);
     second = side_name(kSecondSideBits, second);
-    out = copy_text(out, lead, 18, 0x0C11DC8C);
-    out = copy_text(out, first, 3, 0x0C11DC9E);
-    out = copy_text(out, middle, 4, 0x0C11DCB4);
-    out = copy_text(out, second, 3, 0x0C11DCC4);
-    copy_text(out, tail, 4, 0x0C11DCD8);
+    out = copy_text(out, lead, 18);
+    out = copy_text(out, first, 3);
+    out = copy_text(out, middle, 4);
+    out = copy_text(out, second, 3);
+    copy_text(out, tail, 4);
 }
 
 }  // namespace vs2::game::save

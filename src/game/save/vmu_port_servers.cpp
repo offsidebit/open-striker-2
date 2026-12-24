@@ -23,7 +23,6 @@ constexpr uint32_t kRequests = 0x0C1B2550, kRequestShift = 7;  // one 128-byte r
 constexpr uint32_t kResults = 0x0C1B2530;                      // one result word per port
 constexpr int32_t kNoDrive = -255;  // result of a routine that found no usable drive
 
-constexpr uint32_t kLoopHead = 0x0C032942;
 
 // The card routines the operation codes name (the original's jump table at 0C032968).
 constexpr uint32_t kWriteFile = 0x0C0367DE;                 // vmu_write_file(drive, name, p3, p4, date, p6)
@@ -169,7 +168,6 @@ bool run_operation(const PortRequest& request, uint32_t operation, uint32_t& res
             request.clear();
             if (const uint32_t callback = request.callback()) call_game(callback, port, finished, result, argument);
         }
-        loop_back_edge(kLoopHead);
     }
 }
 

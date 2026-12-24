@@ -67,7 +67,6 @@ void place_player(uint32_t player, uint32_t index) {
         store<float>(kPoints + 8 * load<uint32_t>(kPointCount), leftHalf ? -3.0f : 3.0f);
         for (uint32_t other = 0; static_cast<int32_t>(other) < static_cast<int32_t>(load<uint32_t>(kPointCount));
              ++other) {
-            loop_back_edge(0x0C0984A0);
             const uint32_t point = kPoints + 8 * load<uint32_t>(kPointCount), earlier = kPoints + 8 * other;
             const float dy = load<float>(point + 4) - load<float>(earlier + 4);
             const float dx = load<float>(point) - load<float>(earlier);
@@ -79,7 +78,6 @@ void place_player(uint32_t player, uint32_t index) {
             }
         }
         if (!tooClose) break;
-        loop_back_edge(0x0C098406);
     }
 
     call::player_pose_record_init(player);
@@ -170,7 +168,6 @@ void scene_begin_events(ContextPointer context) {
         call::match_begin_event_track(load<uint32_t>(context.address + 4), x, kTrackHeight, z);
         store<uint32_t>(kPointCount, 0);
         for (uint32_t index = 0; static_cast<int32_t>(index) < static_cast<int32_t>(kPlayers); ++index) {
-            loop_back_edge(0x0C0983A0);   // the loop is entered at its test, which branches back here
             const uint32_t player = load<uint32_t>(context.address + kFirstPlayer + 4 * index);
             bool placed = false;
             if (load<int8_t>(player + 14) == load<int8_t>(load<uint32_t>(context.address + 12) + 10)) {

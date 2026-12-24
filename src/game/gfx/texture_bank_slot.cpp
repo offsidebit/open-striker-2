@@ -53,13 +53,11 @@ uint32_t bank_slot_alloc(uint32_t descriptor) {
                             i = count;
                         }
                         if (++i >= count) break;
-                        loop_back_edge(0x0C0551EE);
                     }
                 }
             }
             if (bank == 0) node = load<uint32_t>(node + kBankNext);
             if (node == 0) break;
-            loop_back_edge(0x0C0551D8);
         }
     }
     if (bank == 0) {
@@ -72,7 +70,6 @@ uint32_t bank_slot_alloc(uint32_t descriptor) {
             store<uint32_t>(word, 0);
             word += 4;
             if (word >= bank + kBankSlotsEnd) break;
-            loop_back_edge(0x0C05522A);
         }
         slot = 0;
         call::tex_bank_head_store(kBankList, bank);

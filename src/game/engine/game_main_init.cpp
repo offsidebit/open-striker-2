@@ -124,7 +124,6 @@ void game_main_init(uint32_t, uint32_t, uint32_t errorArgument) {
             if (cpu.r[13] != 0) fatal(0x0C10D79A, kAfterFsInit, 47);
             break;
         }
-        loop_back_edge(0x0C10D75C);
         call::gfx_flush_frame();
         set_interrupt_mask(15);
         cpu.r[13] = call::gd_fs_init_thunk(kFsInitArgument, kFsWorkArea & kAlign32, kFsMaxFiles,
@@ -142,7 +141,6 @@ void game_main_init(uint32_t, uint32_t, uint32_t errorArgument) {
             if (cpu.r[13] != 0) fatal(0x0C10D7EE, kAfterDriveCall, 50);
             break;
         }
-        loop_back_edge(0x0C10D7CC);
         call::gfx_flush_frame();
         cpu.r[13] = call::gd_dev_call_20_arg2_zero_thunk(kDriveCommand);
         if (cpu.r[13] == 0) break;

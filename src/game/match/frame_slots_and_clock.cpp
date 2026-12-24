@@ -3,9 +3,6 @@
 // the player flags, the ring, the pair records, the teams and the AI (each part gated by one of the state bytes
 // 0C2E4718..0C2E471D that match_set_state_bytes writes), orders each player's two slot refreshes, then runs the goal
 // net, the replay recorder, the match state machine, the camera player, the backdrop and the HUD.
-//
-// Every loop of the original is entered at its test, whose branch back to the body is the safe point: every pass
-// goes through loop_back_edge before its body.
 #include <cstdint>
 
 #include "abi.h"
@@ -89,11 +86,10 @@ uint32_t side_team(ContextPointer context, int32_t side) {
     return load<uint32_t>(context.address + kCtxTeams + 4 * index);
 }
 
-// Calls `step` for every player number from the team's first to its last, the loop safe point at `loopHead`.
+// Calls `step` for every player number from the team's first to its last.
 template <typename Step>
-void for_team_players(uint32_t team, uint32_t firstField, uint32_t loopHead, Step step) {
+void for_team_players(uint32_t team, uint32_t firstField, Step step) {
     for (int32_t number = team_word(team, firstField); number <= team_word(team, kTeamLastPlayer); ++number) {
-        loop_back_edge(loopHead);
         step(number);
     }
 }
@@ -101,21 +97,17 @@ void for_team_players(uint32_t team, uint32_t firstField, uint32_t loopHead, Ste
 void animate_players(ContextPointer context) {
     if (load<int8_t>(kAnimateAll) != 0) {
         for (uint32_t offset = 0; offset < kTeamBytes; offset += 4) {
-            loop_back_edge(0x0C0BDA84);
             const uint32_t team = load<uint32_t>(context.address + kCtxTeams + offset);
             for (int32_t number = team_word(team, kTeamFirstPlayer);
                  number <= load<int32_t>(team + kTeamLastPlayer); ++number) {
-                loop_back_edge(0x0C0BDA96);
                 call::player_anim_frame(player(context, number));
             }
         }
     } else if (load<int8_t>(kAnimateChanged) != 0) {
         for (uint32_t offset = 0; offset < kTeamBytes; offset += 4) {
-            loop_back_edge(0x0C0BDB28);
             const uint32_t team = load<uint32_t>(context.address + kCtxTeams + offset);
             for (int32_t number = team_word(team, kTeamFirstPlayer);
                  number <= load<int32_t>(team + kTeamLastPlayer); ++number) {
-                loop_back_edge(0x0C0BDB3A);
                 const uint32_t record = player(context, number);
                 if (load<int8_t>(record + kObjectByte19) != load<int8_t>(record + kObjectByte3774)) {
                     store<uint32_t>(record + kObjectFlags, load<uint32_t>(record + kObjectFlags) | kAnimateFlag);
@@ -132,7 +124,6 @@ void update_player_flags(ContextPointer context) {
     constexpr uint32_t kPlayerBytes = 88;
     constexpr int32_t kFirstKept = 549, kLastKept = 638;
     for (uint32_t offset = 0; offset < kPlayerBytes; offset += 4) {
-        loop_back_edge(0x0C0BDB82);
         const uint32_t record = load<uint32_t>(context.address + kCtxObjects + offset);
         const uint32_t action = load<uint32_t>(ctx(context, kCtxActionTable) +
                                                4 * static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(record + kObjectAction))));
@@ -203,10 +194,10 @@ void step_side(ContextPointer context, int32_t side) {
                                       static_cast<int32_t>(load<int8_t>(team + kTeamCode)));
     call::ai_phase_tick(load<uint32_t>(context.address + kCtxPhaseRecords +
                                          4 * signed_index(load<int8_t>(team + kTeamCode))));
-    for_team_players(team, kTeamSecondPlayer, 0x0C0BDDCC,
+    for_team_players(team, kTeamSecondPlayer,
                      [&](int32_t number) { call::player_ai_tick(slot_record(context, number)); });
     if (load<uint32_t>(ctx(context, kCtxPlayers)) != 0) {
-        for_team_players(team, kTeamFirstPlayer, 0x0C0BDDF4, [&](int32_t number) {
+        for_team_players(team, kTeamFirstPlayer, [&](int32_t number) {
             const uint32_t slot = slot_record(context, number);
             refresh_slot(slot, false);
         });
@@ -219,22 +210,21 @@ void step_side(ContextPointer context, int32_t side) {
     const uint8_t phaseState = load<uint8_t>(phase + 8);
     refresh_slot(firstSlot, !(phaseState == 0 || phaseState == 2 || phaseState == 3 || phaseState == 4));
     bool modeFirst[11] = {};   // by the slot record's index in its side
-    for_team_players(team, kTeamSecondPlayer, 0x0C0BDEB6, [&](int32_t number) {
+    for_team_players(team, kTeamSecondPlayer, [&](int32_t number) {
         const uint32_t slot = slot_record(context, number);
         modeFirst[load<uint32_t>(slot + kSlotIndex)] = mode_first(context, side, team, first, number, slot);
     });
-    for_team_players(team, kTeamSecondPlayer, 0x0C0BE024, [&](int32_t number) {
+    for_team_players(team, kTeamSecondPlayer, [&](int32_t number) {
         const uint32_t slot = slot_record(context, number);
         refresh_slot(slot, modeFirst[load<uint32_t>(slot + kSlotIndex)]);
     });
 }
 
 // Both sides' players through one AI routine (chain record +628 of the slot record, player record).
-void chain_sides(ContextPointer context, uint32_t function, uint32_t sideHead, uint32_t playerHead) {
+void chain_sides(ContextPointer context, uint32_t function) {
     for (int32_t side = 0; side < 2; ++side) {
-        loop_back_edge(sideHead);
         const uint32_t team = side_team(context, side);
-        for_team_players(team, kTeamFirstPlayer, playerHead, [&](int32_t number) {
+        for_team_players(team, kTeamFirstPlayer, [&](int32_t number) {
             const uint32_t record = player(context, number);
             call_game(function, load<uint32_t>(record + kObjectSlotRecord) + kSlotChain, record);
         });
@@ -244,28 +234,23 @@ void chain_sides(ContextPointer context, uint32_t function, uint32_t sideHead, u
 void step_teams(ContextPointer context) {
     if (load<int8_t>(kTeams) != 0) {
         for (uint32_t offset = 0; offset < kTeamBytes; offset += 4) {
-            loop_back_edge(0x0C0BDC78);
             const uint32_t team = load<uint32_t>(context.address + kCtxTeams + offset);
             for (int32_t number = team_word(team, kTeamFirstPlayer);
                  number <= load<int32_t>(team + kTeamLastPlayer); ++number) {
-                loop_back_edge(0x0C0BDC88);
                 call::ai_state_frame_refresh(slot_record(context, number));
             }
         }
         for (uint32_t offset = 0; offset < kTeamBytes; offset += 4) {
-            loop_back_edge(0x0C0BDCB2);
             call::match_team_frame_update(load<uint32_t>(context.address + kCtxTeams + offset));
         }
         call::player_reset_when_idle(ctx(context, kCtxIdleRecord));
         call::ai_pair_step_entry(ctx(context, kCtxPlayers));
         for (uint32_t offset = 0; offset < kTeamBytes; offset += 4) {
-            loop_back_edge(0x0C0BDCD4);
             call::team_follow_active_slot(load<uint32_t>(context.address + kCtxTeams + offset));
         }
         call::ai_pair_distance_to_record(ctx(context, kCtxPlayers));
     }
     for (uint32_t offset = 0; offset < kTeamBytes; offset += 4) {
-        loop_back_edge(0x0C0BDD24);
         const uint32_t team = load<uint32_t>(context.address + kCtxTeams + offset);
         if (load<int8_t>(kTeams) == 0 && sub_mode(context) != 11 &&
             (sub_mode(context) != 1 || load<uint32_t>(team + kTeamPhaseFlag) != 1))
@@ -275,15 +260,13 @@ void step_teams(ContextPointer context) {
     }
     if (load<int8_t>(kTeams) == 0) return;
     for (uint32_t offset = 0; offset < kTeamBytes; offset += 4) {
-        loop_back_edge(0x0C0BDD70);
         call::ai_load_owner_status(load<uint32_t>(context.address + kCtxOwnerRecords + offset));
     }
     for (int32_t side = 0; side < 2; ++side) {
-        loop_back_edge(0x0C0BDD84);
         step_side(context, side);
     }
-    chain_sides(context, kCheckActionChain, 0x0C0BE074, 0x0C0BE0A2);
-    chain_sides(context, kStepPlayerState, 0x0C0BE0D8, 0x0C0BE100);
+    chain_sides(context, kCheckActionChain);
+    chain_sides(context, kStepPlayerState);
 }
 
 }  // namespace
@@ -301,7 +284,6 @@ void frame_slots_and_clock(ContextPointer context) {
             call::match_replay_snapshot_to_ring(ctx(context, kCtxWorld));
         }
         for (uint32_t offset = 0; offset < kTeamBytes; offset += 4) {
-            loop_back_edge(0x0C0BDC28);
             call::team_clear_round_flags(load<uint32_t>(context.address + kCtxTeams + offset));
         }
         if (load<int8_t>(kPairs) != 0) {

@@ -3,18 +3,12 @@
 #include "gfx/functions.h"
 
 namespace vs2::game::gfx {
-namespace {
-
-constexpr uint32_t kWaitLoopHead = 0x0C054A86;
-
-}  // namespace
-
-// ta_dma_wait_key_idle: waits (an idle loop: time passes at its back-edge) until the TA/texture DMA of `key` has
-// completed. Returns 1. The original keeps pr and the key on its stack and reloads the key for every poll.
+// ta_dma_wait_key_idle: waits until the TA/texture DMA of `key` has completed. Returns 1.
+// The original keeps pr and the key on its stack and reloads the key for every poll.
 uint32_t ta_dma_wait_key_idle(uint32_t key) {
     for (;;) {
         if (static_cast<uint32_t>(call::ta_dma_key_idle(key)) == 1) break;
-        idle_back_edge(kWaitLoopHead);
+        wait_for_hardware();
     }
     return 1;
 }

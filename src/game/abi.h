@@ -283,30 +283,24 @@ R call_game(uint32_t address, A... args) {
         return static_cast<R>(c->r[0]);
 }
 
-// The safe point the recompiled code keeps on every loop back-edge (RC_CHECK_L): pending interrupt requests and due
-// hardware events are looked at there, and the spin counter that lets polling loops make progress is advanced. A
-// native loop calls it at the original's back-edge (`resumeAddress` = the loop head) when the loop can run while an
-// interrupt request is pending - otherwise the interrupt window closes at a different moment than in the original.
-inline void loop_back_edge(uint32_t resumeAddress) {
-    Sh4Ctx* c = &g_cpu;
-    if (c->pendingIrq | (c->cycles >= g_rcNextEvent) | RC_SPIN_TICK()) rc_events(c, resumeAddress);
-}
-
-// The back-edge of a loop listed in tools/recomp/idle_loops.txt (RC_IDLE_L in the generated code): the game waits
-// there for the hardware, and in the synchronous timing model this is where emulated time passes. A rewrite of a
-// function that contains such a loop calls it at the original's back-edge, with the loop head as `resumeAddress`;
-// tools/recomp/recomp.py only binds such a function when its source does.
-inline void idle_back_edge(uint32_t resumeAddress) { rc_idle_point(&g_cpu, resumeAddress); }
+// The game waits here: time passes until something can change (the next scanline or hardware event), and the interrupts
+// that became due are taken. Nothing else lets time pass or interrupts the game.
+inline void wait_for_hardware() { rc_idle_point(&g_cpu, g_cpu.pr); }
 
 // SR.IMASK (bits 4-7), the level an interrupt request must exceed to be taken. Both go through the whole status
 // register as the originals' stc/and/or/ldc sequences do; every write re-evaluates pending requests (set_sr), so a
 // rewrite that masks and unmasks opens and closes the interrupt window at the same points as its original.
 constexpr uint32_t kInterruptMaskShift = 4, kInterruptMaskBits = 0xF0;
 inline uint32_t interrupt_mask() { return (get_sr(&g_cpu) >> kInterruptMaskShift) & 15; }
+// Sets the whole status register; an interrupt that waited for it is taken now.
+inline void set_status(uint32_t sr) {
+    set_sr(&g_cpu, sr);
+    rc_events(&g_cpu, g_cpu.pr);
+}
 // Returns the new SR (several originals leave it in r0).
 inline uint32_t set_interrupt_mask(uint32_t level) {
     const uint32_t sr = (get_sr(&g_cpu) & ~kInterruptMaskBits) | (level & 15) << kInterruptMaskShift;
-    set_sr(&g_cpu, sr);
+    set_status(sr);
     return sr;
 }
 
@@ -544,11 +538,10 @@ struct BallWatch {
 };
 extern BallWatch g_ballWatch;
 
-// The body of every bound function: the interrupt safe point the original starts with, then the rewrite.
+// The body of every bound function: the rewrite, or the checker around it.
 template <auto native>
 inline void dispatch_rewrite(Sh4Ctx* c, uint32_t address, const char* name) {
     if (__builtin_expect(g_rewritesRunDirectly, 1)) {
-        RC_CHECK(c, address);
         call_native<native>(c);
         return;
     }
@@ -557,8 +550,7 @@ inline void dispatch_rewrite(Sh4Ctx* c, uint32_t address, const char* name) {
 
 // The body of a function bound with VS2_DEVICE_FUNCTION.
 template <auto native>
-inline void dispatch_device(Sh4Ctx* c, uint32_t address) {
-    RC_CHECK(c, address);
+inline void dispatch_device(Sh4Ctx* c, uint32_t) {
     call_native<native>(c);
 }
 
@@ -566,10 +558,9 @@ inline void dispatch_device(Sh4Ctx* c, uint32_t address) {
 // typed arguments and result. The functions.h of each part of the game lists its own. A `ContextPointer` parameter is
 // not an argument: the callee gets the caller's context.
 //
-// The call is a plain C++ call: nothing passes through the SH-4 registers or its stack, except the context (r14). It
-// keeps the safe point every function starts with: when an interrupt is waiting there, or a checker wants to see the
-// call, it goes through the address (call_game). Built with VS2_POISON_REGISTERS, the registers hold garbage around
-// every call.
+// The call is a plain C++ call: nothing passes through the SH-4 registers or its stack, except the context (r14). When
+// a checker wants to see the call, it goes through the address (call_game). Built with VS2_POISON_REGISTERS, the
+// registers hold garbage around every call.
 template <uint32_t Address, auto Fn>
 struct GameFunction;
 template <uint32_t Address, typename R, typename... P, R (*Fn)(P...)>
@@ -604,9 +595,7 @@ private:
         }
     };
 #endif
-    static bool runs_directly() {
-        return g_rewritesRunDirectly && !(g_cpu.pendingIrq | (g_cpu.cycles >= g_rcNextEvent));
-    }
+    static bool runs_directly() { return g_rewritesRunDirectly; }
     template <size_t... W, typename... A>
     static R direct(std::index_sequence<W...>, const std::tuple<A...>& given) {
 #ifdef VS2_POISON_REGISTERS

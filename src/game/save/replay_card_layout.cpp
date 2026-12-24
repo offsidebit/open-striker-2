@@ -18,15 +18,11 @@ namespace {
 
 // The helpers of each direction (see above). `piece` takes (card, cardByte, replay piece); `pieceAfter` also the
 // address of the previous piece in r7; `record` takes (card, cardByte, replay record); `position` (card, a, b).
-// Then the heads of the original's loops that call them (their back-edges are interrupt safe points).
 struct LayoutCalls {
     uint32_t piece, pieceAfter, record, position;
-    uint32_t headerPieces, framePieces, blockPieces, headerRecords, frameRecords, blockRecords, positions;
 };
-constexpr LayoutCalls kPackCalls = {0x0C117D3E, 0x0C117BCE, 0x0C117DE4, 0x0C117E54, 0x0C117A80, 0x0C117AAA,
-                                    0x0C117AD2, 0x0C117B0A, 0x0C117B22, 0x0C117B3A, 0x0C117B66};
-constexpr LayoutCalls kUnpackCalls = {0x0C1184E4, 0x0C1183C4, 0x0C118580, 0x0C1185E4, 0x0C118284, 0x0C1182AE,
-                                      0x0C1182D6, 0x0C11830C, 0x0C118322, 0x0C11833A, 0x0C118360};
+constexpr LayoutCalls kPackCalls = {0x0C117D3E, 0x0C117BCE, 0x0C117DE4, 0x0C117E54};
+constexpr LayoutCalls kUnpackCalls = {0x0C1184E4, 0x0C1183C4, 0x0C118580, 0x0C1185E4};
 
 // Replay record.
 constexpr uint32_t kReplayBlockBytes = 768;
@@ -60,7 +56,7 @@ void walk_frames(const LayoutCalls& calls, uint32_t replay, uint32_t card) {
     // Pieces: one of the header block and 7 pairs after it, then per frame block one more (r7 = the previous block's
     // +84) and 7 pairs. Each piece is 12 bytes after the one before.
     uint32_t cardPiece = card + kCardPieces, cardPieceByte = card + kCardPieceBytes;
-    const auto piece_pairs = [&](uint32_t piece, uint32_t loopHead) {
+    const auto piece_pairs = [&](uint32_t piece) {
         for (uint32_t n = kPiecesPerBlock; n != 0; --n) {
             const uint32_t previous = piece;
             ++cardPieceByte;
@@ -70,11 +66,10 @@ void walk_frames(const LayoutCalls& calls, uint32_t replay, uint32_t card) {
             ++cardPieceByte;
             cardPiece += 4;
             call_game(calls.piece, cardPiece, cardPieceByte, piece);
-            if (n != 1) loop_back_edge(loopHead);
         }
     };
     call_game(calls.piece, cardPiece, cardPieceByte, replay);
-    piece_pairs(replay, calls.headerPieces);
+    piece_pairs(replay);
     uint32_t block = replay;
     for (uint32_t n = kReplayFrames; n != 0; --n) {
         const uint32_t previous = block + kReplayPreviousPiece;
@@ -85,8 +80,7 @@ void walk_frames(const LayoutCalls& calls, uint32_t replay, uint32_t card) {
         ++cardPieceByte;
         cardPiece += 4;
         call_game(calls.piece, cardPiece, cardPieceByte, block);
-        piece_pairs(block, calls.blockPieces);
-        if (n != 1) loop_back_edge(calls.framePieces);
+        piece_pairs(block);
     }
 
     // Records: three of the header block, then per block one at +96 and three more 116 bytes apart.
@@ -97,7 +91,6 @@ void walk_frames(const LayoutCalls& calls, uint32_t replay, uint32_t card) {
         call_game(calls.record, cardRecord, cardRecordByte, record);
         cardRecord += kCardRecordStep;
         ++cardRecordByte;
-        if (n != 1) loop_back_edge(calls.headerRecords);
     }
     block = replay;
     for (uint32_t n = kReplayFrames; n != 0; --n) {
@@ -111,9 +104,7 @@ void walk_frames(const LayoutCalls& calls, uint32_t replay, uint32_t card) {
             call_game(calls.record, cardRecord, cardRecordByte, record);
             cardRecord += kCardRecordStep;
             ++cardRecordByte;
-            if (m != 1) loop_back_edge(calls.blockRecords);
         }
-        if (n != 1) loop_back_edge(calls.frameRecords);
     }
 
     // Positions: one pair of the header block, then two per block.
@@ -129,7 +120,6 @@ void walk_frames(const LayoutCalls& calls, uint32_t replay, uint32_t card) {
         cardPosition += kCardPositionStep;
         call_game(calls.position, cardPosition, tableB + 92, tableB);
         cardPosition += kCardPositionStep;
-        if (n != 1) loop_back_edge(calls.positions);
     }
 }
 

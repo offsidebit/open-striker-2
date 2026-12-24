@@ -66,7 +66,6 @@ uint32_t gfx_begin_lines(uint32_t flags) {
     constexpr uint32_t kQueueAreaControl0 = 0xFF000038, kQueueAreaControl1 = 0xFF00003C;
     constexpr uint32_t kQueueAddressMask = 0x03FFFFFF, kStoreQueueArea = 0xE0000000;
     constexpr uint32_t kHeaderWords = 8, kStoreQueueBytes = 32;
-    constexpr uint32_t kFlushStoreQueue = 0x0C0375AA;       // store_queue_flush: pref @address
     constexpr uint32_t kUseSecondList = 1;
     constexpr float kHalf = 0.5f, kMinusOne = -1.0f;
 
@@ -102,14 +101,13 @@ uint32_t gfx_begin_lines(uint32_t flags) {
     const uint32_t control = load<uint32_t>(header);
     const bool twoBlocks = (control & 0x40) ? ((control >> 4) & 3) == 2 : ((control >> 4) & 3) == 2 && (control & 4);
     if (ta_native_enabled() && !twoBlocks && (fifo || ta_ram_destination(destination))) {
-        // The header as values; the flush call's only effect, its interrupt safe point, is kept.
+        // The header as values.
         const TaHeader native{control, load<uint32_t>(header + 4), load<uint32_t>(header + 8),
                               load<uint32_t>(header + 12), false, {}};
         if (fifo)
             ta_native_header_direct(native);
         else
             ta_native_list_header(destination, native);
-        RC_CHECK(&g_cpu, kFlushStoreQueue);
     } else {
         call::store_queue_flush(queue);
     }

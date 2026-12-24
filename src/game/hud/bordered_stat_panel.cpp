@@ -69,7 +69,6 @@ uint32_t draw_bordered_stat_panel(ContextPointer context, uint32_t panel) {
     call::side_controller_class(side);
 
     for (int32_t row = 0; row < kRowCount; ++row) {
-        loop_back_edge(0x0C08BBC0);
         int32_t offset = frame_number(panel) - kRowStagger * row;
         if (offset < 0) offset = 0;
         if (offset > kRowMax) offset = kRowMax;

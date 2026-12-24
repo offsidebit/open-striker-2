@@ -104,7 +104,6 @@ int32_t gfx_run_texture_commands(uint32_t record, uint32_t slots, uint32_t table
                 command += 2 + load<uint16_t>(command);
                 break;
         }
-        loop_back_edge(0x0C03C7DC);
     }
 }
 
@@ -116,7 +115,6 @@ void gfx_walk_command_tree(uint32_t node, uint32_t slots, uint32_t table) {
         if (load<uint32_t>(node + 44) != 0) call::gfx_walk_command_tree(load<uint32_t>(node + 44), slots, table);
         node = load<uint32_t>(node + 48);
         if (node == 0) return;
-        loop_back_edge(0x0C03C96E);
     }
 }
 

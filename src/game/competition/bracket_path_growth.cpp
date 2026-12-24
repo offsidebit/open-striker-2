@@ -30,7 +30,6 @@ constexpr float kLitDivisor = 2.0f;  // the original's fldi1 + fadd
 constexpr float kLitDepth = 0x1.0385c4p-9f;  // 0.00198 (0x3B01C2E2)
 constexpr float kOpaque = 1.0f;
 
-constexpr uint32_t kPieceLoopHead = 0x0C0892C8;   // the piece loop (its safe point)
 
 int32_t piece_word(uint32_t piece, uint32_t field) { return load<int32_t>(piece + field); }
 
@@ -100,7 +99,6 @@ void draw_winner_path(int32_t round, int32_t cell, int32_t frame, uint32_t layou
         }
         call::hud_draw_sprite_alpha(kLitSprite, x, y, width / kLitDivisor, height / kLitDivisor, kLitDepth, kOpaque);
         if (!complete) break;  // the pieces after the growing one are not drawn yet
-        if (index + 1 < pieceCount) loop_back_edge(kPieceLoopHead);
     }
 }
 

@@ -16,7 +16,6 @@ constexpr uint32_t kEventFrame = 0;               // s16: the capture frame wher
 
 constexpr float kArcScale = 0x1.66ec16p+1f;      // 2.80407977 (0x4033760B)
 constexpr float kArcDivisor = 150.0f;
-constexpr uint32_t kFrameLoop = 0x0C0DA1B2;       // the original's safe point, taken before every frame
 
 }  // namespace
 
@@ -35,7 +34,6 @@ int32_t goal_event_above_shot_arc(uint32_t record, int32_t index) {
     const uint32_t next = event + kEventSize;
     for (int32_t current = load<int16_t>(event + kEventFrame); current < load<int16_t>(next);
          ++current) {
-        loop_back_edge(kFrameLoop);
         call::replay_read_kind1_record(current, 0);
         if (load<float>(kFrameHeight) > limit) return 1;
     }

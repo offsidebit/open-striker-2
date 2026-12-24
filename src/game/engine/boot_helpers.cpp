@@ -33,7 +33,6 @@ void copy_words(Sh4Ctx& cpu) {
             bus::store<uint32_t>(destination, cpu.r[3]);
             destination += 4;
             if (cpu.t) break;
-            loop_back_edge(0xAC004900);
         }
     }
     cpu.r[0] = destination;
@@ -56,7 +55,6 @@ void fill_words(Sh4Ctx& cpu) {
             cpu.t = filled >= count;
             destination += 4;
             if (cpu.t) break;
-            loop_back_edge(0xAC004918);
         }
     }
     cpu.r[7] = destination;
@@ -168,7 +166,6 @@ void init_serial_port(Sh4Ctx& cpu) {
     int32_t count = 0;
     bus::store<uint32_t>(counter, 0);
     while (count < kSettleIterations) {
-        loop_back_edge(0xAC0059D0);
         ++count;
     }
     bus::store<uint32_t>(counter, static_cast<uint32_t>(count));

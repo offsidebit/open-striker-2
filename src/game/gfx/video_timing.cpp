@@ -108,10 +108,10 @@ void pvr_set_video_timing(VideoTimingWords words) {
 
     if (bus::load<uint32_t>(kSkipFrameWait) != 1 && (bus::load<uint32_t>(kLibraryFlags) & kWaitForFrame) != 0) {
         while ((call::pvr_read_reg(kSpgStatusReg) & kScanlineMask) == 0) {
-            loop_back_edge(0x0C05A306);
+            wait_for_hardware();
         }
         while ((call::pvr_read_reg(kSpgStatusReg) & kScanlineMask) != 0) {
-            loop_back_edge(0x0C05A30E);
+            wait_for_hardware();
         }
     }
     const auto write = [](uint32_t offset, uint32_t value) { call::pvr_write_reg_thunk(offset, value); };

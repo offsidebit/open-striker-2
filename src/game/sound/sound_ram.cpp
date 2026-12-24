@@ -2,8 +2,8 @@
 //
 // The SH-4 talks to the driver through words in sound RAM (0xA0800000, seen uncached): a mode word, the ready flag,
 // a block-move request (source, destination, length) and a transfer handshake. Every wait polls a sound RAM word or
-// the command ring a bounded number of times; between two attempts the original passes its loop back-edge, which is
-// mirrored here so that interrupts and the driver's own time advance at the same points.
+// the command ring a bounded number of times; between two attempts time goes on, so that
+// the driver can act.
 #include <cstdint>
 
 #include "abi.h"
@@ -87,30 +87,30 @@ constexpr int32_t kBadRamMode = -2;
 
 
 // Tries `attempt` up to `limit` times and tells whether it succeeded. The game waits here for the sound driver: time
-// passes after every failed attempt except the last. The original's loop head is `loopHead`.
+// passes after every failed attempt except the last.
 template <typename Attempt>
-bool poll(uint32_t loopHead, int32_t limit, Attempt attempt) {
+bool poll(int32_t limit, Attempt attempt) {
     for (int32_t attempts = 0;;) {
         if (attempt()) return true;
         if (++attempts >= limit) return false;
-        idle_back_edge(loopHead);
+        wait_for_hardware();
     }
 }
 
-bool queue_until_accepted(uint32_t loopHead, uint32_t command) {
-    return poll(loopHead, kPollLimit, [command] { return call::snd_queue_command(command) == 0; });
+bool queue_until_accepted(uint32_t command) {
+    return poll(kPollLimit, [command] { return call::snd_queue_command(command) == 0; });
 }
 
-bool word_becomes_nonzero(uint32_t loopHead, uint32_t address) {
-    return poll(loopHead, kPollLimit, [address] { return bus::load<uint32_t>(address) != 0; });
+bool word_becomes_nonzero(uint32_t address) {
+    return poll(kPollLimit, [address] { return bus::load<uint32_t>(address) != 0; });
 }
 
-bool word_becomes_zero(uint32_t loopHead, uint32_t address) {
-    return poll(loopHead, kPollLimit, [address] { return bus::load<uint32_t>(address) == 0; });
+bool word_becomes_zero(uint32_t address) {
+    return poll(kPollLimit, [address] { return bus::load<uint32_t>(address) == 0; });
 }
 
-bool driver_finishes_move(uint32_t loopHead) {
-    return poll(loopHead, kBusyPollLimit, [] { return call::snd_poll_busy() == 0; });
+bool driver_finishes_move() {
+    return poll(kBusyPollLimit, [] { return call::snd_poll_busy() == 0; });
 }
 
 // Rewrites ARMRST with the reset bit set (the original keeps only the low 16 bits of the rest).
@@ -127,8 +127,8 @@ int32_t aica_range_command(uint32_t source, uint32_t destination, uint32_t bytes
     bus::store<uint32_t>(kMoveSource, source + kArmAddressBias);
     bus::store<uint32_t>(kMoveDestination, destination + kArmAddressBias);
     bus::store<uint32_t>(kMoveLength, bytes);
-    if (!word_becomes_nonzero(0x0C02E080, kMoveLength)) return kTimedOut;
-    if (!queue_until_accepted(0x0C02E094, kMoveCommand)) return kTimedOut;
+    if (!word_becomes_nonzero(kMoveLength)) return kTimedOut;
+    if (!queue_until_accepted(kMoveCommand)) return kTimedOut;
     return kOk;
 }
 
@@ -161,31 +161,25 @@ int32_t driver_boot(uint32_t image, uint32_t ramMode) {
             ++copied;
             destination += 4;
             if (copied >= codeWords) break;
-            loop_back_edge(0x0C02E38C);
         }
     }
     bus::store<uint32_t>(kDriverMode, ramMode);
 
-    // These loops enter at their test, so the back-edge comes before every word.
     for (uint32_t left = kMirrorWords, word = kSlotMirrorLow; left != 0; --left, word += 4) {
-        loop_back_edge(0x0C02E3A6);
         bus::store<uint32_t>(word, kFree);
     }
     for (uint32_t left = kMirrorWords, word = kSlotMirrorHigh; left != 0; --left, word += 4) {
-        loop_back_edge(0x0C02E3B6);
         bus::store<uint32_t>(word, kFree);
     }
     bus::store<uint32_t>(kArmReset, bus::load<uint32_t>(kArmReset) & kArmResetKeep);   // let the ARM run
 
     for (uint32_t slot = 0; slot < kSlotCount; ++slot) {
-        loop_back_edge(0x0C02E3CE);
         const uint32_t record = record_offset(slot, kSlotRecordBytes) + kSlotTable;
         bus::store<uint32_t>(record, kFree);
         bus::store<uint32_t>(record + 4, 0);
         bus::store<uint32_t>(record + 8, 0);
     }
     for (uint32_t voice = 0; voice < kVoiceCount; ++voice) {
-        loop_back_edge(0x0C02E428);
         const uint32_t record = record_offset(voice, kVoiceRecordBytes) + kVoiceTable;
         bus::store<uint8_t>(record, static_cast<uint8_t>(kFree));
         bus::store<uint8_t>(record + 1, 0);
@@ -202,7 +196,7 @@ int32_t driver_boot(uint32_t image, uint32_t ramMode) {
     bus::store<uint32_t>(kRingLock, 0);
 
     // The ready poll compares unsigned, which the shared helper's signed count matches below its limit.
-    if (!word_becomes_nonzero(0x0C02E486, kDriverReady)) return kTimedOut;
+    if (!word_becomes_nonzero(kDriverReady)) return kTimedOut;
     bus::store<uint32_t>(kSoundInterruptEnable, bus::load<uint32_t>(kSoundInterruptEnable) & kSoundInterruptKeep);
     return kOk;
 }
@@ -220,13 +214,13 @@ int32_t slot_upload(uint32_t bank, uint32_t slot) {
     uint32_t laterBytesWord = 0;
     const uint32_t position = static_cast<uint32_t>(call::snd_slot_assign(slot,
                                                   bus::load<uint32_t>(bank + kBankValue), bankBytes, laterBytesWord));
-    if (!queue_until_accepted(0x0C02E4E4, kTransferCommand)) return kTimedOut;
-    if (!word_becomes_nonzero(0x0C02E4FA, kTransferAnswer)) return kTimedOut;
+    if (!queue_until_accepted(kTransferCommand)) return kTimedOut;
+    if (!word_becomes_nonzero(kTransferAnswer)) return kTimedOut;
     if (laterBytesWord != 0) {
         const int32_t moved =
             call::snd_aica_range_command(position, position + bankBytes, laterBytesWord);
         if (moved != 0) return moved;
-        if (!driver_finishes_move(0x0C02E566)) return kTimedOut;
+        if (!driver_finishes_move()) return kTimedOut;
     }
 
     const uint32_t words = bankBytes >> 2;
@@ -238,11 +232,10 @@ int32_t slot_upload(uint32_t bank, uint32_t slot) {
             ++copied;
             destination += 4;
             if (copied >= words) break;
-            loop_back_edge(0x0C02E588);
         }
     }
     bus::store<uint32_t>(kTransferRequest, 1);
-    if (!word_becomes_zero(0x0C02E59C, kTransferAnswer)) return kTimedOut;
+    if (!word_becomes_zero(kTransferAnswer)) return kTimedOut;
     bus::store<uint32_t>(kTransferRequest, 0);
     return kOk;
 }
@@ -257,16 +250,16 @@ int32_t slot_unload(uint32_t slot) {
     const uint32_t bankBytes = bus::load<uint32_t>(kSlotByteCount + record_offset(slot, kSlotRecordBytes));
     uint32_t laterBytesWord = 0;
     const uint32_t laterPosition = call::snd_slot_release(slot, bankBytes, laterBytesWord);
-    if (!queue_until_accepted(0x0C02E868, kTransferCommand)) return kTimedOut;
-    if (!word_becomes_nonzero(0x0C02E87E, kTransferAnswer)) return kTimedOut;
+    if (!queue_until_accepted(kTransferCommand)) return kTimedOut;
+    if (!word_becomes_nonzero(kTransferAnswer)) return kTimedOut;
     if (laterPosition != 0) {
         const int32_t moved =
             call::snd_aica_range_command(laterPosition, laterPosition - bankBytes, laterBytesWord);
         if (moved != 0) return moved;
-        if (!driver_finishes_move(0x0C02E8AA)) return kTimedOut;
+        if (!driver_finishes_move()) return kTimedOut;
     }
     bus::store<uint32_t>(kTransferRequest, 1);
-    if (!word_becomes_zero(0x0C02E8C4, kTransferAnswer)) return kTimedOut;
+    if (!word_becomes_zero(kTransferAnswer)) return kTimedOut;
     bus::store<uint32_t>(kTransferRequest, 0);
     return kOk;
 }

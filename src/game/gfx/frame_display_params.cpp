@@ -13,15 +13,15 @@ namespace {
 constexpr uint32_t kVblankCount = 0x0C23A9CC;
 
 // `mov.l @r,a; loop: mov.l @r,b; cmp/eq b,a; bt loop`: waits for the counter to move past `seen`.
-void wait_vblank_change(uint32_t seen, uint32_t loopHead) {
-    while (load<uint32_t>(kVblankCount) == seen) loop_back_edge(loopHead);
+void wait_vblank_change(uint32_t seen) {
+    while (load<uint32_t>(kVblankCount) == seen) wait_for_hardware();
 }
 
 }  // namespace
 
 // gfx_mode_matches_current (misnamed): waits until the V-blank counter changes. Returns nothing (r0 untouched).
 void wait_for_vblank() {
-    wait_vblank_change(load<uint32_t>(kVblankCount), 0x0C04A180);
+    wait_vblank_change(load<uint32_t>(kVblankCount));
 }
 
 // gfx_init_frame_display_params: resets the TA state, records the dither and anti-alias flags (0C23A684 /
@@ -53,7 +53,7 @@ int32_t gfx_init_frame_display_params(uint32_t dither, uint32_t antiAlias) {
         width = (display_mode() & kWideScreen) != 0 ? 640 : 320;
         lines = (display_mode() & kFullFrames) != 0 ? 480 : 240;
     }
-    wait_vblank_change(load<uint32_t>(kVblankCount), 0x0C04A626);
+    wait_vblank_change(load<uint32_t>(kVblankCount));
     call::pvr_build_display_params(width, lines, load<uint32_t>(kPixelFormat), scan, ditherOn, antiAliasOn);
     call::ta_config_pvr_regs();
     call::pvr_write_reg(kFbCtrlRegister, load<uint32_t>(kConfigFbCtrl) & ~1u);
@@ -62,7 +62,7 @@ int32_t gfx_init_frame_display_params(uint32_t dither, uint32_t antiAlias) {
     call::pvr_soft_reset_ta_core();
     call::ta_set_list_options(StackWord{load<uint32_t>(kListWord)});
     store<uint32_t>(kApplied, 1);
-    wait_vblank_change(load<uint32_t>(kVblankCount), 0x0C04A692);
+    wait_vblank_change(load<uint32_t>(kVblankCount));
     return 0;
 }
 

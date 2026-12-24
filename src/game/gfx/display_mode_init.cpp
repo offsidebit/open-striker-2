@@ -51,7 +51,6 @@ constexpr bool kDoubledHeightViewport = false;
 uint32_t init_display_mode(uint32_t mode, uint32_t flags, uint32_t tileCount) {
     Sh4Ctx& cpu = g_cpu;
     cpu.r[7] = 0;
-    loop_back_edge(0x0C025D50);   // the entry branch into the shared body is a safe point of the original
 
     bus::store<uint32_t>(kModeIsZero, 0);
     if (mode == 0) bus::store<uint32_t>(kModeIsZero, 1);

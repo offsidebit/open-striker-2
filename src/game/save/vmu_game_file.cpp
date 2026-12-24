@@ -44,7 +44,7 @@ uint32_t kind_steps(const DriveRecord& record, uint32_t field) {
 
 // Runs `step(handle, buffer)` `count` times (signed count), the buffer advancing a block each time, after
 // restarting the drive's progress at 1 of `count`. Returns 0 or the first negative status.
-int32_t block_loop(uint32_t handle_address, uint32_t buffer, int32_t count, uint32_t step, uint32_t loopHead) {
+int32_t block_loop(uint32_t handle_address, uint32_t buffer, int32_t count, uint32_t step) {
     const DriveRecord record = drive_record(FileHandle(handle_address).drive());
     record.set_steps_done(1);
     record.set_steps_total(static_cast<uint32_t>(count));
@@ -53,7 +53,6 @@ int32_t block_loop(uint32_t handle_address, uint32_t buffer, int32_t count, uint
         if (status < 0) return status;
         ++i;
         buffer += kBlockBytes;
-        if (i < count) loop_back_edge(loopHead);
     }
     return 0;
 }
@@ -99,7 +98,6 @@ int32_t vmu_create_game_file(uint32_t drive, uint32_t name, uint32_t date_source
     handle.set_copy_protect(0);
     uint32_t destination = handle.name();
     for (uint32_t source = name; load<int8_t>(source) != 0; ++source) {
-        loop_back_edge(0x0C033F4C);
         store<int8_t>(destination++, load<int8_t>(source));
     }
     store<uint8_t>(destination, 0);
@@ -157,7 +155,7 @@ int32_t vmu_write_file_blocks(uint32_t handle_address, uint32_t source, int32_t 
     } else {
         return kErrorBadMode;
     }
-    return block_loop(handle_address, source, count, step, 0x0C03439C);
+    return block_loop(handle_address, source, count, step);
 }
 
 // vmu_read_next_chain_block_wrap: reads `count` blocks of the open file `handle` into `destination`. Returns 0, -256
@@ -166,7 +164,7 @@ int32_t vmu_read_file_blocks(uint32_t handle_address, uint32_t destination, int3
     const FileHandle handle(handle_address);
     if (!handle) return kErrorNoHandle;
     if (drive_record(handle.drive()).enabled() == 0) return kErrorNoDrive;
-    return block_loop(handle_address, destination, count, kReadNextBlock, 0x0C034642);
+    return block_loop(handle_address, destination, count, kReadNextBlock);
 }
 
 // vmu_slot_next_entry_open: reads `count` blocks (0 = up to the end of the file) of the file
@@ -194,7 +192,6 @@ int32_t vmu_read_file_part(uint32_t drive, uint32_t name, uint32_t destination, 
         }
         ++i;
         buffer += kBlockBytes;
-        if (i < count) loop_back_edge(0x0C036CEC);
     }
     call::vmu_write_dir_entry(handle, 0u);
     return status;
@@ -228,7 +225,6 @@ int32_t vmu_write_game_file_verified(uint32_t drive, uint32_t name, uint32_t dat
         if (status < 0) return finish(status);
         ++block;
         source += kBlockBytes;
-        if (block < blocks) loop_back_edge(0x0C036B64);
     }
     call::vmu_write_dir_entry(handle, 0u);
 
@@ -242,7 +238,6 @@ int32_t vmu_write_game_file_verified(uint32_t drive, uint32_t name, uint32_t dat
         if (static_cast<uint32_t>(call::vmsfs_memcmp(buffer, expected)) != 0) return finish(kErrorMismatch);
         ++block;
         expected += kBlockBytes;
-        if (block < blocks) loop_back_edge(0x0C036BAA);
     }
     return finish(0);
 }
@@ -276,7 +271,6 @@ int32_t vmu_write_game_file(uint32_t drive, uint32_t name, uint32_t data, uint32
         }
         ++block;
         source += kBlockBytes;
-        if (block < blocks) loop_back_edge(0x0C036AAC);
     }
     call::vmu_write_dir_entry(handle, 0u);
     return status;

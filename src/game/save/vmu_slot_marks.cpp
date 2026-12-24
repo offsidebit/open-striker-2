@@ -2,7 +2,7 @@
 // hold the game's config file and which can be offered for loading or saving.
 //
 // Both scans stay on a slot whose device answers while its record is still empty (record halfword +0 is 0): the
-// card service fills the record over time, and the slot is examined again after the loop's back-edge.
+// card service fills the record over time, and the slot is examined again.
 #include <cstdint>
 
 #include "abi.h"
@@ -59,7 +59,6 @@ void mark_config_file_slots() {
             ++slot;
         }
         if (slot >= kSlotCount) break;
-        loop_back_edge(0x0C11D9A6);
     }
 }
 
@@ -99,7 +98,6 @@ void mark_usable_slots(uint8_t fileType, uint32_t minimumBlocks) {
         }
         if (advance) store<uint8_t>(kScanIndex, static_cast<uint8_t>(scan_index() + 1));
         if (scan_index() >= kSlotCount) break;
-        loop_back_edge(0x0C11DA28);
     }
 }
 

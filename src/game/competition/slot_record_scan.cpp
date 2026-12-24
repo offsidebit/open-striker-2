@@ -37,7 +37,6 @@ int32_t scan_open_cells(uint32_t record, uint32_t cell, uint32_t round) {
                 cell = 0;
             }
             if (static_cast<int8_t>(round) > kLastRound) break;
-            loop_back_edge(0x0C088012);
         }
     }
     if (load<int8_t>(record + kThirdPlaceWinner) == kEmpty) {

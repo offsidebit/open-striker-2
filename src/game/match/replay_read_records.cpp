@@ -21,12 +21,6 @@
 namespace vs2::game::match {
 namespace {
 
-// Game functions called.
-// Loop heads, where the original's back-edges keep their safe points.
-constexpr uint32_t kTurnLoop = 0x0C0CDCC8;            // capture ring: one turn
-constexpr uint32_t kBlockLoop = 0x0C0CDD1C;           // capture ring: one block moved down
-constexpr uint32_t kTouchLoop = 0x0C0CDF80;           // one captured frame
-
 // The capture ring (frame numbers, s32).
 constexpr uint32_t kWritePosition = 0x0C29E130;
 constexpr uint32_t kFrameLimit = 0x0C29E134;
@@ -141,11 +135,9 @@ uint16_t start_before(int16_t eventFrame) {
 void rotate_capture_ring() {
     std::array<uint32_t, kBlockWords> kept;
     for (int32_t turn = 0; turn < game_div(frame_difference(kWritePosition, kRingStart), kFramesPerBlock); ++turn) {
-        if (turn > 0) loop_back_edge(kTurnLoop);
         const uint32_t first = call::replay_record_address(kBlockKind, load<uint32_t>(kRingStart));
         for (uint32_t i = 0; i < kBlockWords; ++i) kept[i] = load<uint32_t>(first + 4 * i);
         for (int32_t block = 1; block < game_div(frame_difference(kRingEnd, kRingStart), kFramesPerBlock); ++block) {
-            if (block > 1) loop_back_edge(kBlockLoop);
             const uint32_t from = call::replay_record_address(kBlockKind, block_frame(block));
             const uint32_t to = call::replay_record_address(kBlockKind, block_frame(block - 1));
             copy_block(to, from);
@@ -262,7 +254,6 @@ void replay_read_records_step(ContextPointer context) {
     for (bool first = true;; first = false) {
         const uint32_t windowEnd = load<uint16_t>(kGoalRecord) + load<uint32_t>(kRingStart);
         if (static_cast<int32_t>(cursor) >= static_cast<int32_t>(windowEnd)) break;
-        if (!first) loop_back_edge(kTouchLoop);
         call::replay_read_kind1_record(cursor, 0u);
         call::replay_read_player_frame(cursor, 0u);
         call::replay_read_kind3_record(cursor, 0u);

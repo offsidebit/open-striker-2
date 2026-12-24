@@ -56,7 +56,6 @@ constexpr float kFrameAlpha = 0x1.333332p-2f; // 0.3 as stored (0x3E999999)
 constexpr float kPulseRange = 50.0f;
 constexpr int32_t kPulsePeriod = 60, kPulseMiddle = 30;
 
-constexpr uint32_t kRowLoop = 0x0C11135E, kChoiceLoop = 0x0C11159A;
 
 // The pulsing opacity of a selected item: |((frames + bias) mod 60) - 30| / 50 + 0.4 (math_mod_int).
 float pulse(ContextPointer context, int32_t bias) {
@@ -140,7 +139,6 @@ void draw_slot_panel(uint32_t slot, uint32_t selectedRow, ContextPointer context
             x = 424.0f;
             if (row != 0) y = y + (row == 1 ? 48.0f : 32.0f);
             if (++row >= kRows) break;
-            loop_back_edge(kRowLoop);
         }
 
         // The slot's title and the three choice rows (the selected one pulses while the slot is idle).
@@ -159,7 +157,6 @@ void draw_slot_panel(uint32_t slot, uint32_t selectedRow, ContextPointer context
             }
             call::hud_draw_sprite_scaled(sprite, kChoiceX, choiceY, kRowZ, alpha);
             if (++row >= kChoiceRows) break;
-            loop_back_edge(kChoiceLoop);
         }
 
         // The slot's information lines: seven sprites from the slot's list.

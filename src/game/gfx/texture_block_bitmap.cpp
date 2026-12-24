@@ -48,10 +48,8 @@ int32_t find_free_block_run(uint32_t mode, uint32_t bytes) {
                 bit += bit;
                 ++index;
                 if (static_cast<int32_t>(column) >= static_cast<int32_t>(kRowBlocks)) break;
-                loop_back_edge(0x0C025784);
             }
             if (static_cast<int32_t>(++row) >= static_cast<int32_t>(kBitmapRows)) break;
-            loop_back_edge(0x0C025774);
         }
     } else {
         const uint32_t mask = op_shad(1, static_cast<uint32_t>(need)) - 1;
@@ -66,7 +64,6 @@ int32_t find_free_block_run(uint32_t mode, uint32_t bytes) {
             word += 2;
             index += 16;
             if (word >= end) break;
-            loop_back_edge(0x0C0257D6);
         }
     }
     g_cpu.t = run >= need;
@@ -84,7 +81,6 @@ void mark_block_run_used(uint32_t first, uint32_t bytes) {
         const bool more = count > 0;
         --count;
         if (!more) break;
-        loop_back_edge(0x0C025860);
         store<uint16_t>(word, static_cast<uint16_t>(static_cast<uint32_t>(load<int16_t>(word)) | bit));
         bit += bit;
         if (static_cast<int32_t>(bit) >= static_cast<int32_t>(kRowCarry)) {
@@ -118,7 +114,6 @@ void free_entry_blocks(uint32_t index) {
         const bool more = count > 0;
         --count;
         if (!more) break;
-        loop_back_edge(0x0C0256D0);
         const uint32_t bits = static_cast<uint32_t>(load<int16_t>(word)) & ~bit;
         bit += bit;
         store<uint16_t>(word, static_cast<uint16_t>(bits));

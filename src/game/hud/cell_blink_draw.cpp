@@ -83,7 +83,6 @@ void cell_blink_draw(ContextPointer context, uint32_t panel, uint32_t sideArgume
     // Unused: the phases of the side's three panel sprite records.
     const uint32_t sprites = panel + kPanelSprites + kSideSpritesStride * side;
     for (uint32_t i = 0; i < kCells; ++i) {
-        loop_back_edge(0x0C09BE2E);   // the original's loop test comes first, so every pass goes through it
         [[maybe_unused]] const uint32_t phase =
             call::hud_cell_blink_phase(load<uint32_t>(sprites + kSpriteRecordBytes * i + kSpriteState));
     }
@@ -105,7 +104,6 @@ void cell_blink_draw(ContextPointer context, uint32_t panel, uint32_t sideArgume
     };
 
     for (uint32_t cell = 0; cell < kCells; ++cell) {
-        loop_back_edge(0x0C09BE88);   // as above
         const int32_t j = static_cast<int32_t>(cell);
         const uint32_t x = load<uint32_t>(kColumnOffsets + 4 * cell) + load<uint32_t>(kSideCellX + 4 * side);
         const int32_t player = marked() == j && selected == j

@@ -58,7 +58,6 @@ void start_up(Sh4Ctx& cpu) {
         store<uint32_t>(kGameContext + kContextBlockTable + 4 * block,
                         kGameContext + kFirstBlockOffset + kBlockBytes * block);
         if (++block == kBlockCount) break;
-        loop_back_edge(0x0C10CFDA);
     }
 }
 
@@ -126,7 +125,6 @@ NeverReturns main_loop(Sh4Ctx& cpu) {
     initialise_subsystems(cpu);
     for (;;) {
         run_frame(cpu);
-        loop_back_edge(0x0C10D0BE);
     }
 }
 

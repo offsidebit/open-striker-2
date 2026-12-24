@@ -47,7 +47,6 @@ int32_t km_set_palette_data(uint32_t palette) {
     for (uint32_t entry = 0;;) {
         call::pvr_write_reg(kPaletteRam + 4 * entry, load<uint32_t>(palette + 4 * entry));
         if (++entry >= kPaletteEntries) break;
-        loop_back_edge(0x0C04AEB6);
     }
     return 0;
 }
@@ -66,7 +65,6 @@ int32_t km_write_fog_table(uint32_t table) {
         call::pvr_write_reg(kFogTable + 4 * entry, ((current << 8) | next) & 0xFFFF);
         next = current;
         if (entry == 0) break;
-        loop_back_edge(0x0C04ADFE);
     }
     return 0;
 }

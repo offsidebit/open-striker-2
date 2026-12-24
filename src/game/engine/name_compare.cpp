@@ -18,7 +18,7 @@ int32_t names_equal_ignore_case(uint32_t a, uint32_t b, int32_t count) {
         const int8_t left = static_cast<int8_t>(call::str_toupper_char(static_cast<uint32_t>(load<int8_t>(a++))));
         const int8_t right = static_cast<int8_t>(call::str_toupper_char(static_cast<uint32_t>(load<int8_t>(b++))));
         if (left != right) return 0;
-        if (--count > 0) loop_back_edge(0x0C0303AC);
+        --count;
     }
     return 1;
 }
@@ -27,7 +27,6 @@ int32_t names_equal_ignore_case(uint32_t a, uint32_t b, int32_t count) {
 // end of `a`; `b` must end there too.
 int32_t names_equal(uint32_t a, uint32_t b) {
     while (load<int8_t>(a) != 0) {
-        loop_back_edge(0x0C0303E8);
         const int8_t right = load<int8_t>(b++);
         const int8_t left = load<int8_t>(a++);
         if (left != right) return 0;
@@ -40,9 +39,7 @@ int32_t names_equal(uint32_t a, uint32_t b) {
 uint32_t span_without(uint32_t text, uint32_t separators) {
     uint32_t length = 0;
     while (load<int8_t>(text) != 0) {
-        loop_back_edge(0x0C030444);
         for (uint32_t s = separators; load<int8_t>(s) != 0; ++s) {
-            loop_back_edge(0x0C030448);
             if (load<int8_t>(text) == load<int8_t>(s)) return length;
         }
         ++length;

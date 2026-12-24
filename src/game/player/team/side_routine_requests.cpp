@@ -89,7 +89,6 @@ void ball_rt_struct_copy_request(uint32_t side, ContextPointer context) {
     };
 
     for (int32_t i = 0; i < count; ++i) {
-        loop_back_edge(0x0C0B851C);
         const uint32_t list = load<uint32_t>(teamAddress);
         const uint32_t number = load<uint32_t>(list + kTeamNeighbours + 4 * static_cast<uint32_t>(i));
         const uint32_t player = load<uint32_t>(context.address + kCtxPlayers + 4 * number);
@@ -138,7 +137,6 @@ void ball_set_action_request_block(uint32_t side, ContextPointer context) {
     constexpr uint32_t kFlagTable = 0x0C139EA0, kPlainTable = 0x0C139E70;
     const uint32_t team = team_of(context, side);
     for (int32_t number = load<int32_t>(team + kTeamFirst); !(number > load<int32_t>(team + kTeamLast)); ++number) {
-        loop_back_edge(0x0C0B876C);
         const uint32_t ai = ai_of_player(context, static_cast<uint32_t>(number));
         const bool flag = load<int8_t>(team_of(context, side) + kTeamFlag) == 1;
         if (load<uint32_t>(kHoldPending) != 0) {
@@ -173,7 +171,6 @@ void ball_rand_action_request(uint32_t side, ContextPointer context) {
         }
         offset += 4;
         if (offset >= kListBytes) break;
-        loop_back_edge(0x0C0B8814);
     }
 }
 

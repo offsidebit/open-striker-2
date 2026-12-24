@@ -19,11 +19,9 @@ constexpr uint16_t kLayerStateCleared = 3;
 void gfx_clear_sprite_layer_slot() {
     for (int32_t layer = 0;;) {
         if (layer >= load<int32_t>(kSpriteLayerCount)) break;
-        loop_back_edge(0x0C122590);
         const uint32_t sprites = call::sprite_layer_get_field4(layer);
         for (int32_t sprite = 0;;) {
             if (sprite >= static_cast<int32_t>(call::sprite_layer_get_count(layer))) break;
-            loop_back_edge(0x0C12259A);
             call::mem_set_bytes(sprites, 0u, kSpriteRecordBytes);
             ++sprite;
         }

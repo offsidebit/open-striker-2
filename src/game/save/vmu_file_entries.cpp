@@ -84,7 +84,6 @@ int32_t vmu_delete_file_range(uint32_t drive, uint32_t names, int32_t count) {
         if (call::vmu_noop_zero() < 0) return kErrorSomeNotDeleted;
         ++i;
         name += 4;
-        if (i < count) loop_back_edge(0x0C034ED2);
     }
     bool failed = false;
     name = names;
@@ -92,7 +91,6 @@ int32_t vmu_delete_file_range(uint32_t drive, uint32_t names, int32_t count) {
         if (call::vmu_delete_file(drive, load<uint32_t>(name)) < 0) failed = true;
         ++i;
         name += 4;
-        if (i < count) loop_back_edge(0x0C034EF0);
     }
     int32_t status = call::vmu_write_dir_blocks(drive);
     if (status < 0) return status;
@@ -119,7 +117,6 @@ int32_t vmu_rename_file(uint32_t drive, uint32_t old_name, uint32_t new_name) {
     const uint32_t entry = call::vmu_slot_addr(drive, index);
     const uint32_t source = new_name;
     for (uint32_t i = 0; i < kNameBytes; ++i) {
-        loop_back_edge(0x0C03505C);
         store<uint8_t>(entry + kEntryName + i, load<uint8_t>(source + i));
     }
     call::vmu_slot_mark_dirty(drive, index);
@@ -197,7 +194,6 @@ int32_t vmu_find_game_file_entry(uint32_t drive, ParsedEntry& parsed) {
     uint32_t entry = record.directory();
     for (int32_t index = 0; index < static_cast<int32_t>(DriveHeader(record.header()).block_count());
          ++index, entry += kEntryStride) {
-        loop_back_edge(0x0C035E72);
         if (load<uint8_t>(entry + kEntryType) == kEntryTypeGame) {
             call::vmu_parse_entry(entry, parsed);
             return index;
@@ -224,7 +220,6 @@ int32_t vmu_get_game_file_name(uint32_t drive, uint32_t name_out) {
     ParsedEntry parsed = {};
     if (call::vmu_parse_entry_fields(drive, parsed) < 0) return kErrorFileNotFound;
     for (uint32_t i = 0; i < kNameBytes; ++i) {
-        loop_back_edge(0x0C0354FA);
         store<char>(name_out + i, parsed.name[i]);
     }
     store<uint8_t>(name_out + kNameBytes, 0);

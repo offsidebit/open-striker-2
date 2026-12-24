@@ -44,7 +44,6 @@ void pair_scan_mark_near_ball(uint32_t record, ContextPointer context) {
     constexpr int32_t kPlayerCount = 22, kRowCount = 5;
     constexpr float kLiftScale = 60.0f;
     const float kReachBase = 0x1.9d3458p+0f;        // 1.61408 (0x3FCE9A2C)
-    constexpr uint32_t kPlayerLoop = 0x0C07ABB6, kRowLoop = 0x0C07AC64, kKeyLoop = 0x0C07ACB2;
 
     const uint32_t world = load<uint32_t>(context.address + kCtxWorld);
     const uint32_t ball = load<uint32_t>(world + kWorldBall);
@@ -60,7 +59,6 @@ void pair_scan_mark_near_ball(uint32_t record, ContextPointer context) {
     const auto world_now = [&] { return load<uint32_t>(context.address + kCtxWorld); };   // re-read as the original
 
     for (int32_t number = 0; number < kPlayerCount; ++number) {
-        loop_back_edge(kPlayerLoop);
         const uint32_t player = load<uint32_t>(context.address + kCtxPlayers + 4 * static_cast<uint32_t>(number));
         if (load<uint32_t>(player) == 0) continue;
         if (((load<uint32_t>(player + kPlayerFlags) >> 14) & 1) == 0) continue;
@@ -77,13 +75,11 @@ void pair_scan_mark_near_ball(uint32_t record, ContextPointer context) {
         const uint32_t maskAddress = record + kRecordMasks + 4 * static_cast<uint32_t>(number);
         const uint32_t heightAddress = record + kRecordHeights + 4 * static_cast<uint32_t>(number);
         for (int32_t row = 0; row < kRowCount; ++row) {
-            loop_back_edge(kRowLoop);
             const uint32_t rowBit = kRowBits + 4 * static_cast<uint32_t>(row);
             if ((load<uint32_t>(maskAddress) & op_shad(1, load<uint32_t>(rowBit))) == 0) continue;
             store<uint32_t>(maskAddress, load<uint32_t>(maskAddress) & ~op_shld(1, load<uint32_t>(rowBit)));
             for (int32_t key = load<int32_t>(kRowFirstKey + 4 * static_cast<uint32_t>(row));
                  !(key > load<int32_t>(kRowLastKey + 4 * static_cast<uint32_t>(row))); ++key) {
-                loop_back_edge(kKeyLoop);
                 const uint32_t keyBit = op_shad(1, static_cast<uint32_t>(key));
                 const auto mark = [&] { store<uint32_t>(maskAddress, load<uint32_t>(maskAddress) | keyBit); };
                 const auto mark_ball_height = [&] {

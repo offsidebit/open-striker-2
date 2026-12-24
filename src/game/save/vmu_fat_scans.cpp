@@ -32,10 +32,8 @@ int32_t block_count(DriveRecord record) { return static_cast<int32_t>(DriveHeade
 
 // The first block whose table value is neither free (0xFFFC) nor unusable (0xFFFF), or -1.
 int32_t vmu_first_used_block(uint32_t drive) {
-    constexpr uint32_t kLoopHead = 0x0C035734;
     const DriveRecord record = drive_record(drive);
     for (int32_t block = 0; block < block_count(record); ++block) {
-        loop_back_edge(kLoopHead);   // the original enters the loop through its bound check, the back edge
         const uint32_t value = read_u16(record.table(), static_cast<uint32_t>(block) << 1);
         if (value != kFreeBlock && value != kUnusableBlock) return block;
     }
@@ -44,7 +42,6 @@ int32_t vmu_first_used_block(uint32_t drive) {
 
 // The highest free block (table value 0xFFFC) at or above `lowest`, or -1.
 int32_t vmu_last_free_block(uint32_t drive, int32_t lowest) {
-    constexpr uint32_t kLoopHead = 0x0C035792;
     const DriveRecord record = drive_record(drive);
     int32_t block = block_count(record) - 1;
     if (block < lowest) return -1;
@@ -52,18 +49,15 @@ int32_t vmu_last_free_block(uint32_t drive, int32_t lowest) {
         if (read_u16(record.table(), static_cast<uint32_t>(block) << 1) == kFreeBlock) return block;
         --block;
         if (block < lowest) return -1;
-        loop_back_edge(kLoopHead);
     }
 }
 
 // The directory entry (its address) whose type byte is set and whose first block is `firstBlock`, or 0. The
 // directory is scanned for as many entries as the card has blocks.
 uint32_t vmu_entry_by_first_block(uint32_t drive, uint32_t firstBlock) {
-    constexpr uint32_t kLoopHead = 0x0C0357F4;
     const DriveRecord record = drive_record(drive);
     uint32_t entry = record.directory();
     for (int32_t index = 0; index < block_count(record); ++index, entry += kEntryStride) {
-        loop_back_edge(kLoopHead);   // the original enters the loop through its bound check, the back edge
         if (load<uint8_t>(entry + kEntryType) == 0) continue;
         if (read_u16(entry, kEntryFirstBlock) == firstBlock) return entry;
     }
@@ -74,11 +68,9 @@ uint32_t vmu_entry_by_first_block(uint32_t drive, uint32_t firstBlock) {
 // 0xFFFF) of a block on the card must name a block on the card, and one of a block past the card must not exceed
 // the table limit. Returns 0, or -1 for a bad link.
 int32_t vmu_check_table_links(uint32_t drive) {
-    constexpr uint32_t kLoopHead = 0x0C035848;
     const DriveRecord record = drive_record(drive);
     const auto table_limit = [record] { return DriveHeader(record.header()).table_limit(); };
     for (int32_t block = 0; block < table_limit() + 1; ++block) {
-        loop_back_edge(kLoopHead);   // the original enters the loop through its bound check, the back edge
         const uint32_t value = call::vmu_call_mode_handler(drive, static_cast<uint32_t>(block)) & 0xFFFF;
         if (value == kTakenBlock || value == kFreeBlock || value == kUnusableBlock) continue;
         const int32_t link = static_cast<int32_t>(value);
@@ -95,7 +87,6 @@ int32_t vmu_check_table_links(uint32_t drive) {
 // its blocks left. Returns the blocks left; 0 when the chain ends exactly as the blocks run out, -65536 (0xFFFF0000)
 // when the chain and the count of blocks left disagree.
 int32_t vmu_file_seek_blocks(uint32_t handleAddress, uint32_t count) {
-    constexpr uint32_t kLoopHead = 0x0C036C3A;
     constexpr int32_t kMismatch = -65536;
     const FileHandle handle(handleAddress);
     const uint32_t drive = handle.drive();
@@ -108,7 +99,6 @@ int32_t vmu_file_seek_blocks(uint32_t handleAddress, uint32_t count) {
         handle.set_block(next & 0xFFFF);
         handle.set_blocks_left(handle.blocks_left() - 1);
         if (step >= count) break;
-        loop_back_edge(kLoopHead);
     }
     return static_cast<int32_t>(handle.blocks_left());
 }
@@ -120,7 +110,6 @@ int32_t vmu_file_seek_blocks(uint32_t handleAddress, uint32_t count) {
 int32_t vmu_write_game_file_blocks(uint32_t drive, uint32_t name, uint32_t source, uint32_t first, uint32_t count) {
     constexpr uint32_t kInfoSize = 4, kInfoIsGame = 6;  // of the information record: u16 blocks, u8 game file
     constexpr int32_t kErrorNotGame = -245, kErrorRange = -256;
-    constexpr uint32_t kLoopHead = 0x0C036E28;
     GuestFrame frame(56);   // r9..r14, pr, the name and the 18-byte information record
     const uint32_t info = frame[4];
     const DriveRecord record = drive_record(drive);
@@ -139,7 +128,6 @@ int32_t vmu_write_game_file_blocks(uint32_t drive, uint32_t name, uint32_t sourc
         ++i;
         source += kBlockBytes;
         if (i >= count) break;
-        loop_back_edge(kLoopHead);
     }
     return 0;
 }

@@ -37,7 +37,6 @@ uint32_t snapshot_display_state(uint32_t table) {
         store<uint32_t>(entry + 20, load<uint32_t>(kFrameTimes + 36 + 4 * parity));
         store<uint32_t>(table + 60 - 4 * parity, load<uint32_t>(kFieldOffsets + 4 * parity));
         if (++parity >= 2) break;
-        loop_back_edge(0x0C04B466);
     }
 
     // The displayed frame buffer first: the filling slot's parity picks it, swapped when rendering is enabled.
@@ -58,7 +57,6 @@ uint32_t snapshot_display_state(uint32_t table) {
         store<uint32_t>(table + 128 + 4 * slot, load<uint32_t>(kSlotWords + 4 * slot));
         store<uint32_t>(table + 148 + 4 * slot, load<uint32_t>(kFrameTimes + 44 + 4 * slot));
         if (++slot >= kSlotCount) break;
-        loop_back_edge(0x0C04B56E);
     }
     store<uint32_t>(table + 168, load<uint32_t>(kFrameTimes + 76));
     store<uint32_t>(table + 172, load<uint32_t>(kFrameTimes + 68));

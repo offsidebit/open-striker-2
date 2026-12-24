@@ -2,8 +2,7 @@
 // (ta_dma_send_block), and the graphics library's reset of its frame-slot bookkeeping.
 //
 // ta_dma_send_block answers 256 while the queue bank it needs is still busy; the callers below simply ask again.
-// Those retry loops wait for the DMA-end interrupt to retire a transfer, so each keeps the original's back-edge
-// safe point (loop_back_edge) and its calls in the same order and number.
+// Those retry loops wait for the DMA-end interrupt to retire a transfer.
 #include <cstdint>
 
 #include "abi.h"
@@ -52,18 +51,17 @@ void ta_flush_pending_lists_except(uint32_t skippedList) {
                     const uint32_t length = bus::load<uint32_t>(kSharedHeaderLength);
                     const uint32_t source = bus::load<uint32_t>(kSharedHeader);
                     if (send_block(kTaFifo, source, length, kBurstWords, entryOut) != kQueueBusy) break;
-                    loop_back_edge(0x0C04BB44);
+                    wait_for_hardware();
                 }
             }
             for (;;) {
                 const uint32_t length = bus::load<uint32_t>(lengthWord) + kListHeaderBytes;
                 const uint32_t source = bus::load<uint32_t>(sourceWord);
                 if (send_block(kTaFifo, source, length, kBurstWords, entryOut) != kQueueBusy) break;
-                loop_back_edge(0x0C04BB5C);
+                wait_for_hardware();
             }
         }
         if (++list >= kListCount) break;
-        loop_back_edge(0x0C04BB0E);
     }
 }
 
@@ -87,7 +85,7 @@ int32_t ta_dma_copy_block(uint32_t destination, uint32_t source, uint32_t bytes)
     if (wholeBytes != 0) {
         uint32_t entryOut = 0;
         while (send_block(kDmaArea + destination, source, wholeBytes, kBurstWords, entryOut) == kQueueBusy) {
-            loop_back_edge(0x0C058BA8);
+            wait_for_hardware();
         }
         bus::store<uint32_t>(kLastKey, bus::load<uint32_t>(entryOut));
     } else {
@@ -119,20 +117,20 @@ void ta_reset_state() {
     bus::store<uint32_t>(kCurrentSlot, 0);
     bus::store<uint32_t>(kVblankCount, 0);
     // Runs the idle hook while `flag` is set, giving up once the V-blank counter passes the limit.
-    const auto wait_while = [&](uint32_t flag, uint32_t loopHead) {
+    const auto wait_while = [&](uint32_t flag) {
         if (bus::load<uint32_t>(flag) == 0) return;
         for (;;) {
             const uint32_t hook = bus::load<uint32_t>(kIdleHook);
             call_game(hook, bus::load<uint32_t>(kIdleHookArgument));
             if (bus::load<uint32_t>(kVblankCount) > kWaitVblanks) return;
             if (bus::load<uint32_t>(flag) == 0) return;
-            loop_back_edge(loopHead);
+            wait_for_hardware();
         }
     };
-    wait_while(kRenderBusy, 0x0C051542);
+    wait_while(kRenderBusy);
     if (bus::load<uint32_t>(kSingleBuffer) == 0) {
         bus::store<uint32_t>(kVblankCount, 0);
-        wait_while(kListEndPending, 0x0C05156E);
+        wait_while(kListEndPending);
     }
     bus::store<uint32_t>(kListEndPending, 0);
     bus::store<uint32_t>(kRenderBusy, 0);

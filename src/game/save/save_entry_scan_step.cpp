@@ -32,7 +32,7 @@ int32_t save_entry_scan_step(uint32_t slotArgument) {
         if (call::vmu_slot_responds_thunk(slot) == 0) return -1;
         store<uint8_t>(kFoundCount, 0);
         if (load<int16_t>(slotRecord) != 0) break;
-        loop_back_edge(0x0C11DB40);
+        wait_for_hardware();
     }
 
     if (static_cast<uint32_t>(call::save_entry_scan(slot, kRecords, kFoundCount, kFoundValues)) != 0)

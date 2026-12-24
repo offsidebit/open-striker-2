@@ -353,7 +353,6 @@ void goal_net_mark_vertices(uint32_t net, uint32_t positions, int32_t count) {
         ++vertex;
         positions += kVertexBytes;
         table += kPairBytes;
-        if (vertex < count) loop_back_edge(0x0C0CBDCA);
     }
 }
 

@@ -36,7 +36,7 @@ int32_t read_file_head(uint32_t slot, uint32_t destination, uint32_t name) {
     const int32_t result = call::vmu_begin_operation_14_with_name(slot, name,
                                                                   kFileDescriptor, 0u, kReadMode);
     if (result != 0) return result;
-    while (call::ta_check_idle(slot) == kBusy) loop_back_edge(kIdleLoop);
+    while (call::ta_check_idle(slot) == kBusy) wait_for_hardware();
     const uint32_t block = frame[kBlockLocal];
     const uint32_t status = static_cast<uint32_t>(call::vmu_build_block_crc(block, kFileDescriptor));
     store<uint8_t>(kBuildStatus, static_cast<uint8_t>(status));

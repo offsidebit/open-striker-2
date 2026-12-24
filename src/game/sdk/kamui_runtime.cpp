@@ -35,7 +35,7 @@ int32_t km_change_latency_model(uint32_t singleBuffer, uint32_t latency) {
             call_game(hook, bus::load<uint32_t>(kIdleHookArgument));
             if (bus::load<uint32_t>(kVblankCount) > kWaitVblanks) break;
             if (bus::load<uint32_t>(kListEndPending) == 0) break;
-            loop_back_edge(0x0C05041C);
+            wait_for_hardware();
         }
     }
     bus::store<uint32_t>(kSingleBuffer, singleBuffer);

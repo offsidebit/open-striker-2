@@ -69,6 +69,8 @@ void run_original(Sh4Ctx* c, uint32_t entry) {
     const auto step = [c](uint32_t at) {
         const uint16_t op = R16(at);
         interp_exec(c, op, at, decode.id[op]);
+        // As in the rewrites, an interrupt that waited for the mask to change is taken there.
+        if (decode.id[op] == MN_ldc_sr || decode.id[op] == MN_ldcl_sr) RC_CHECK(c, at + 2);
     };
     const auto delay_slot = [&](uint32_t at) {
         switch (decode.id[R16(at)]) {
@@ -158,7 +160,7 @@ void run_original(Sh4Ctx* c, uint32_t entry) {
                 break;
             case MN_unknown: sh4_fatal("undecodable instruction reached", pc);
             default:
-                interp_exec(c, op, pc, id);
+                step(pc);
                 pc += 2;
         }
     }

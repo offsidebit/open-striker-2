@@ -38,9 +38,8 @@ uint32_t side_team(ContextPointer context, uint32_t record) {
 }
 
 // Shows the current entry's byte on every crowd member.
-void show_entry(uint32_t record, uint32_t loopHead) {
+void show_entry(uint32_t record) {
     for (uint32_t member = kCrowd; member < kCrowd + kCrowdBytes; member += 4) {
-        loop_back_edge(loopHead);
         const uint32_t entry = load<uint32_t>(record + kTable) + kEntryBytes * load<uint32_t>(record + kEntry);
         store<int8_t>(load<uint32_t>(member) + 1, load<int8_t>(entry));
     }
@@ -122,7 +121,7 @@ void goal_event_dispatch(uint32_t record, ContextPointer context) {
             }
             if (sub_mode(context) != kSharedMode) store<int32_t>(record + kEntry, first_entry(record));
             call::match_pick_event_delay(load<uint32_t>(kFocus));
-            show_entry(record, 0x0C094B6C);
+            show_entry(record);
             store<uint32_t>(record + kCount, 0);
             store<uint32_t>(record + kState, 1);
             return;
@@ -134,7 +133,6 @@ void goal_event_dispatch(uint32_t record, ContextPointer context) {
                 if (swing) {
                     call::match_send_event_message(focus);
                     for (uint32_t member = kCrowd; member < kCrowd + kCrowdBytes; member += 4) {
-                        loop_back_edge(0x0C094BBC);
                         store<uint8_t>(load<uint32_t>(member) + 1, 0);
                     }
                     store<int32_t>(record + kLevels, kRestartLevel);
@@ -173,7 +171,7 @@ void goal_event_dispatch(uint32_t record, ContextPointer context) {
             store<int32_t>(record + kEntry, entry);
             if (entry == word(record, kEntries)) store<int32_t>(record + kEntry, 1);
             call::match_pick_event_delay(load<uint32_t>(kFocus));
-            show_entry(record, 0x0C094C98);
+            show_entry(record);
             store<int32_t>(record + kLevels, kStartLevel);
             store<int32_t>(record + kLevels + 4, kStartLevel);
             store<int32_t>(record + kCount, word(record, kCount) + 1);

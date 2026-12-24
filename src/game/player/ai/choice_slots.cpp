@@ -29,11 +29,9 @@ void clear_choice_slot(uint32_t slot, uint32_t table) { set_slot_table(slot, tab
 
 // Gives the choice slot `slot` its first table when the team of its side byte (+0, an index into the context's team
 // pointers +76) has a non-zero word +120: one of four tables by the side byte (zero or not) and by whether the
-// control record's (context +24) float +32 is greater than 0. The original branches back into ai_clear_choice_slot
-// (a backward branch, so the loop safe point is kept).
+// control record's (context +24) float +32 is greater than 0.
 void init_choice_entry_table(uint32_t slot, ContextPointer context) {
     constexpr uint32_t kCtxControl = 24, kControlFloat = 32, kCtxTeams = 76, kTeamWord = 120;
-    constexpr uint32_t kClearSlot = 0x0C07F22C;
     const float level = load<float>(load<uint32_t>(context.address + kCtxControl) + kControlFloat);
     const uint32_t team = load<uint32_t>(context.address + kCtxTeams + 4 * load<uint8_t>(slot));
     if (load<uint32_t>(team + kTeamWord) == 0) return;
@@ -43,7 +41,6 @@ void init_choice_entry_table(uint32_t slot, ContextPointer context) {
         table = positive ? kTableSide0Positive : kTableSide0Other;
     else
         table = positive ? kTableSide1Positive : kTableSide1Other;
-    loop_back_edge(kClearSlot);
     set_slot_table(slot, table);
 }
 

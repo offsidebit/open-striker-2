@@ -15,14 +15,13 @@ uint32_t dimmed(uint32_t pixel, uint32_t shift, uint32_t mask, uint32_t reduce, 
     return channel > limit ? limit : channel;
 }
 
-// Runs `convert` over `count` pixels at `pixels` (count > 0), with the original's loop back-edge.
+// Runs `convert` over `count` pixels at `pixels` (count > 0).
 template <typename Convert>
-void for_each_pixel(uint32_t pixels, int32_t count, uint32_t loopHead, Convert convert) {
+void for_each_pixel(uint32_t pixels, int32_t count, Convert convert) {
     for (;;) {
         store<uint16_t>(pixels, static_cast<uint16_t>(convert(static_cast<uint32_t>(load<uint16_t>(pixels)))));
         pixels += 2;
         if (--count <= 0) break;
-        loop_back_edge(loopHead);
     }
 }
 
@@ -57,18 +56,18 @@ void dim_texture_pixels(uint32_t header, uint32_t pixels) {
     if (count <= 0) return;
     switch (pixelFormat) {
     case 0:   // ARGB1555
-        for_each_pixel(pixels, count, 0x0C123BE6, [](uint32_t p) {
+        for_each_pixel(pixels, count, [](uint32_t p) {
             return ((p >> 15) & 1) << 15 | dimmed(p, 10, 31, 3, 24) << 10 | dimmed(p, 5, 31, 4, 24) << 5 |
                    dimmed(p, 0, 31, 4, 24);
         });
         break;
     case 1:   // RGB565
-        for_each_pixel(pixels, count, 0x0C123C62, [](uint32_t p) {
+        for_each_pixel(pixels, count, [](uint32_t p) {
             return dimmed(p, 11, 31, 3, 24) << 11 | dimmed(p, 5, 63, 4, 48) << 5 | dimmed(p, 0, 31, 4, 24);
         });
         break;
     case 2:   // ARGB4444
-        for_each_pixel(pixels, count, 0x0C123CD0, [](uint32_t p) {
+        for_each_pixel(pixels, count, [](uint32_t p) {
             return ((p >> 12) & 15) << 12 | dimmed(p, 8, 15, 3, 12) << 8 | dimmed(p, 4, 15, 0, 12) << 4 |
                    dimmed(p, 0, 15, 0, 12);
         });

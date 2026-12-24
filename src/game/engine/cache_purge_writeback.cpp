@@ -33,7 +33,6 @@ uint32_t pop(Sh4Ctx& cpu) {
 struct RangeRoutine {
     uint32_t popTail;        // engine_pop_two_regs_tail_modeN
     uint32_t arrayRoutine;   // engine_irq_disable_store_sr_modeN
-    uint32_t loopHead;       // the per-line loop's back-edge target
 };
 
 // The common body: (r4 = start, r5 = size).
@@ -75,7 +74,6 @@ ExitsThroughPc range_lines(Sh4Ctx& cpu, const RangeRoutine& routine) {
         cpu.t = r[5] == 0;
         r[4] += kLineBytes;
         if (cpu.t) break;
-        loop_back_edge(routine.loopHead);
     }
     r[2] = routine.popTail;
     jump_game(routine.popTail);
@@ -100,12 +98,12 @@ ExitsThroughPc mask_and_continue_uncached(Sh4Ctx& cpu, uint32_t continuation) {
 
 // engine_irq_jump_if_nonzero (0C051A82): purges the operand-cache lines of the range (ocbp).
 ExitsThroughPc cpu_cache_purge_range(Sh4Ctx& cpu) {
-    return range_lines(cpu, RangeRoutine{0x0C051C9C, 0x0C051ADE, 0x0C051AD0});
+    return range_lines(cpu, RangeRoutine{0x0C051C9C, 0x0C051ADE});
 }
 
 // engine_irq_jump_if_nonzero_mode1 (0C051CA6): writes back the operand-cache lines of the range (ocbwb).
 ExitsThroughPc cpu_cache_writeback_range(Sh4Ctx& cpu) {
-    return range_lines(cpu, RangeRoutine{0x0C051EC0, 0x0C051D02, 0x0C051CF4});
+    return range_lines(cpu, RangeRoutine{0x0C051EC0, 0x0C051D02});
 }
 
 ExitsThroughPc purge_range_masked(Sh4Ctx& cpu) { return mask_and_continue_uncached(cpu, 0x0C051B0C); }

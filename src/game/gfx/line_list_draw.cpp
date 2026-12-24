@@ -44,13 +44,11 @@ uint32_t gfx_draw_line_list(uint32_t list, uint32_t flags) {
     LinePoint start, end;
     for (;;) {
         if (load<uint32_t>(list) == 0) break;
-        loop_back_edge(0x0C02D580);
         const uint32_t segments = load<uint32_t>(list);
         uint32_t colour = load<uint32_t>(list + 4);
         list += 8;
         for (uint32_t segment = 0;;) {
             if (segment >= segments) break;
-            loop_back_edge(0x0C02D5E0);
             call::gfx_mtx_transform_point(list, start);
             call::gfx_mtx_transform_point(list + kPointBytes, end);
             if (call::gfx_clip_line_near(start, end) != 0 && call::gfx_clip_line(start, end) != 0) {

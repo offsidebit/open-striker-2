@@ -95,12 +95,6 @@ constexpr uint32_t kFrameBytes = 192;
 constexpr uint32_t kShownFirstCell = 76, kShownSecondCell = 72;
 constexpr uint32_t kStillIn = 80;
 
-// Loop heads of the original (their back-edges are safe points).
-constexpr uint32_t kPlainRowLoop = 0x0C086E72, kPlainCellLoop = 0x0C086E7E, kStillInFillLoop = 0x0C086EA4;
-constexpr uint32_t kWinnerLoops[kPathRounds] = {0x0C086EDA, 0x0C086FF6, 0x0C08716E, 0x0C08729A};
-constexpr uint32_t kRivalLoops[kPathRounds] = {0, 0, 0x0C0871EC, 0x0C0872EC};   // unrolled for groups of 2 and 4
-constexpr uint32_t kLabelLoop = 0x0C0873A8;
-
 int8_t s8(uint32_t address) { return load<int8_t>(address); }
 
 int8_t session_teams() { return s8(load<uint32_t>(kSessionRecordPointer) + kSessionTeams); }
@@ -155,7 +149,6 @@ void mark_rivals_out(uint32_t frameBase, int32_t cell, int32_t round) {
     const int32_t group = round < 2 ? 2 << round : kCellsPerHalf;
     const int32_t first = group * (round == 0 ? cell / group : game_div(cell, group));
     for (int32_t k = 1; k < group; ++k) {
-        if (k > 1 && kRivalLoops[round] != 0) loop_back_edge(kRivalLoops[round]);
         store<uint32_t>(still_in(frameBase, first + (cell + k) % group), 0);
     }
 }
@@ -164,7 +157,6 @@ void mark_rivals_out(uint32_t frameBase, int32_t cell, int32_t round) {
 // (the champion's cell after the final) draws its path of `round`.
 void draw_winner_paths(uint32_t record, uint32_t frameBase, int32_t round, int32_t cells, uint32_t layout) {
     for (int32_t cell = 0; cell < cells; ++cell) {
-        if (cell > 0) loop_back_edge(kWinnerLoops[round]);
         const int8_t winner = round + 1 < kPathRounds ? team_at(record, kRoundCells[round + 1], cell >> (round + 1))
                                                       : s8(record + kChampionTeam);
         if (winner != team_at(record, kFirstRound, cell)) continue;
@@ -197,10 +189,8 @@ void draw_bracket_screen(uint32_t record, ContextPointer context) {
     }
 
     for (int32_t round = 0; round < kPathRounds; ++round) {
-        if (round > 0) loop_back_edge(kPlainRowLoop);
         const int32_t cells = kAllCells >> round;
         for (int32_t cell = 0; cell < cells; ++cell) {
-            if (cell > 0) loop_back_edge(kPlainCellLoop);
             draw_path(round, cell, kPlain, layout, kOpaque);
         }
     }
@@ -208,7 +198,6 @@ void draw_bracket_screen(uint32_t record, ContextPointer context) {
     // The still-in table lives in the original's frame and stays there: a shown match index out of range makes the
     // original write past it, and so does this.
     for (int32_t cell = 0; cell < kAllCells; ++cell) {
-        if (cell > 0) loop_back_edge(kStillInFillLoop);
         store<uint32_t>(still_in(frameBase, cell), 1);
     }
     if (session_teams() > kEightTeams) draw_winner_paths(record, frameBase, 0, cells_shown(record, 0), layout);
@@ -225,7 +214,6 @@ void draw_bracket_screen(uint32_t record, ContextPointer context) {
     const int8_t shownFirst = s8(frame[kShownFirstCell] + kTeamCode);
     const int8_t shownSecond = s8(frame[kShownSecondCell] + kTeamCode);
     for (int32_t cell = 0; cell < kAllCells; cell += step) {
-        if (cell > 0) loop_back_edge(kLabelLoop);
         const bool in = load<uint32_t>(still_in(frameBase, cell)) != 0;
         uint32_t names = in ? kNamesIn : kNamesOut;
         int32_t look = in ? kLookIn : kLookOut;

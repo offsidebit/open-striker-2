@@ -38,26 +38,20 @@ struct StripEmitter {
     bool compareInDelaySlot;    // the cull loop's `cmp/eq #0,r0` sits in its branch's delay slot
     // jsr return addresses (the instruction after each jsr's delay slot)
     uint32_t afterLeaf0, afterLeaf1, afterLeaf2, afterLeaf2InLoop, afterRunEmit, afterNewStripEmit;
-    // loop heads (RC_CHECK_L resume addresses)
-    uint32_t stripEnd, cullLoop, emitLoop, runLoop, stripLoop;
 };
 
 // gfx_model_emit_block_fog (0C047980): 8-byte strip headers, 6-byte index records.
 constexpr StripEmitter kFogEmitter{8, 6, 0x0C047B58, 0x0C047B64, 0x0C041868, Macl::WordList, true, true,
-                                   0x0C047A84, 0x0C047A8C, 0x0C047A94, 0x0C047AFC, 0x0C047B08, 0x0C047B1A,
-                                   0x0C0479B8, 0x0C047A18, 0x0C047A98, 0x0C047A14, 0x0C0479C0};
+                                   0x0C047A84, 0x0C047A8C, 0x0C047A94, 0x0C047AFC, 0x0C047B08, 0x0C047B1A};
 // gfx_model_emit_block_span (0C047D60): 4-byte strip headers, 2-byte index records.
 constexpr StripEmitter kSpanEmitter{4, 2, 0x0C047F3C, 0x0C047F48, 0x0C041ED0, Macl::WordList, false, false,
-                                    0x0C047E68, 0x0C047E70, 0x0C047E78, 0x0C047EE0, 0x0C047EEC, 0x0C047EFE,
-                                    0x0C047D98, 0x0C047DFA, 0x0C047E7C, 0x0C047DF6, 0x0C047DA0};
+                                    0x0C047E68, 0x0C047E70, 0x0C047E78, 0x0C047EE0, 0x0C047EEC, 0x0C047EFE};
 // gfx_model_emit_block_quad (0C048160): 8-byte strip headers, 6-byte index records; MACL left alone.
 constexpr StripEmitter kQuadEmitter{8, 6, 0x0C048334, 0x0C048340, 0x0C042880, Macl::Untouched, false, false,
-                                    0x0C048264, 0x0C04826C, 0x0C048274, 0x0C0482DA, 0x0C0482E6, 0x0C0482F8,
-                                    0x0C048194, 0x0C0481F6, 0x0C048278, 0x0C0481F2, 0x0C04819C};
+                                    0x0C048264, 0x0C04826C, 0x0C048274, 0x0C0482DA, 0x0C0482E6, 0x0C0482F8};
 // gfx_model_emit_block_strip (0C0484A0): 12-byte strip headers, 10-byte index records.
 constexpr StripEmitter kStripEmitter{12, 10, 0x0C048674, 0x0C048680, 0x0C042568, Macl::WordList, false, false,
-                                     0x0C0485A4, 0x0C0485AC, 0x0C0485B4, 0x0C04861A, 0x0C048626, 0x0C048638,
-                                     0x0C0484D4, 0x0C048536, 0x0C0485B8, 0x0C048532, 0x0C0484DC};
+                                     0x0C0485A4, 0x0C0485AC, 0x0C0485B4, 0x0C04861A, 0x0C048626, 0x0C048638};
 
 void push(Sh4Ctx& cpu, uint32_t value) {
     cpu.r[15] -= 4;
@@ -193,7 +187,6 @@ void emit_strips(Sh4Ctx& cpu) {
         cpu.t = r[7] == 0;
         if constexpr (E.shiftBeforeStripEnd) r[0] <<= 2;
         if (cpu.t) {   // a strip of two indices
-            loop_back_edge(E.stripEnd);
         } else {
             load_vertex_pair(cpu, secondIndex);
             r[14] += E.vertexStride;
@@ -206,13 +199,13 @@ void emit_strips(Sh4Ctx& cpu) {
             rotate_through_t(cpu, r[9]);
 
             bool runEmitted = false;   // the strip ended inside the emit loop, not at the cull loop
-            for (;;) {   // E.runLoop (SZ = 1)
+            for (;;) {   // a run (SZ = 1)
                 r[6] = 0;
                 r[0] = r[4];
                 bool ranOut = false;
                 // Cull loop: skip triangles that are clipped (some vertex beyond r10, r0 = 7 means all three) or
                 // face away.
-                for (;;) {   // E.cullLoop
+                for (;;) {   // triangles facing away
                     r[7] -= 1;
                     cpu.t = r[7] == 0;
                     r[1] = load_s16(r[14]);
@@ -246,7 +239,6 @@ void emit_strips(Sh4Ctx& cpu) {
                     cpu.t = r[0] == 7;
                     r[8] += E.vertexStride;
                     if (cpu.t) {
-                        loop_back_edge(E.cullLoop);
                         continue;
                     }
                     triangle_area(cpu);
@@ -259,10 +251,8 @@ void emit_strips(Sh4Ctx& cpu) {
                     // `cmp/eq #0,r0`: after the branch, or in its delay slot (then also on the way back).
                     if (visible || E.compareInDelaySlot) cpu.t = r[0] == 0;
                     if (visible) break;
-                    loop_back_edge(E.cullLoop);
                 }
                 if (ranOut) {
-                    loop_back_edge(E.stripEnd);
                     break;
                 }
 
@@ -275,7 +265,6 @@ void emit_strips(Sh4Ctx& cpu) {
                     r[4] = r[0];
                     call(E.vertexEmitter, E.afterRunEmit);
                     fschg(cpu);   // SZ = 1
-                    loop_back_edge(E.runLoop);
                     continue;
                 }
                 // Unclipped: the three leaves light the first triangle into the store queue, then the run goes on
@@ -287,7 +276,7 @@ void emit_strips(Sh4Ctx& cpu) {
                 r[2] = 4;
                 r[0] = load_s16(r[14]);
                 enum class RunEnd { StripEnd, Clipped, Hidden } end;
-                for (;;) {   // E.emitLoop
+                for (;;) {   // triangles to draw
                     r[7] -= 1;
                     cpu.t = r[7] == 0;
                     fschg(cpu);   // SZ = 1
@@ -339,7 +328,6 @@ void emit_strips(Sh4Ctx& cpu) {
                     call_leaf(cpu, 8, E.afterLeaf2InLoop);
                     r[2] = 4;
                     r[0] = load_s16(r[14]);
-                    loop_back_edge(E.emitLoop);
                 }
                 if (end == RunEnd::StripEnd) {
                     runEmitted = true;
@@ -360,7 +348,6 @@ void emit_strips(Sh4Ctx& cpu) {
                     mem_pref(r[12]);
                     r[12] += 32;
                 }
-                loop_back_edge(E.runLoop);
             }
             if (runEmitted) {
                 // (SZ = 1) close the open run.
@@ -374,17 +361,15 @@ void emit_strips(Sh4Ctx& cpu) {
                     r[12] += 32;
                 }
                 if (!cpu.t) {
-                    loop_back_edge(E.stripLoop);
                     continue;
                 }
                 break;
             }
         }
-        // E.stripEnd: the next strip.
+        // The next strip.
         r[11] -= 1;
         cpu.t = r[11] == 0;
         if (cpu.t) break;
-        loop_back_edge(E.stripLoop);
     }
     fschg(cpu);   // SZ = 0
     r[3] = cpu.rbank[3];

@@ -96,7 +96,6 @@ uint32_t task_manager_create(uint32_t entry) {
         cpu.r[5] = ++index;
         cpu.r[14] += kTaskManagerBytes;
         if (index >= kTaskManagerCount) break;
-        loop_back_edge(0x0C043744);
     }
     if (index == kTaskManagerCount) {
         cpu.r[14] = 0;

@@ -63,7 +63,6 @@ uint32_t bind_block_slots(uint32_t block, uint32_t sources, uint32_t palettes) {
         entry += kEntryBytes;
         g_cpu.t = --count == 0;
         if (g_cpu.t) break;
-        loop_back_edge(0x0C03C9FA);
     }
     return loaded;
 }
@@ -102,7 +101,6 @@ uint32_t release_block_slots(uint32_t block) {
             }
             blockWord = blockWord + kEntryBytes;
             if (--count == 0) break;
-            loop_back_edge(0x0C03CAD0);
         }
     }
     g_cpu.t = 1;

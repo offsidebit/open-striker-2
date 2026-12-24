@@ -70,7 +70,6 @@ void reset_requested_slots() {
     for (uint32_t side = 0;;) {
         if (load<uint32_t>(kRequests + 4 * side) == 1) call::player_reset_slot_request(side);
         if (++side >= kSides) break;
-        loop_back_edge(0x0C0A8410);
     }
 }
 

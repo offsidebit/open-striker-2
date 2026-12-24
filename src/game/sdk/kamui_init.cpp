@@ -74,7 +74,6 @@ void kamui_prepare_state() {
     constexpr uint32_t kIspAreaBytes = 0x0C23A6F0, kTspAreaBytes = 0x0C23A6F4;
     constexpr uint32_t kParityStride = 0x00400000, kParameterLimit = 0x007D0000, kParities = 2;
     constexpr uint32_t kAreaAlignmentMask = ~0x7FFu;   // the library shifts right and back by 11
-    constexpr uint32_t kLayoutLoop = 0x0C05777E;
     constexpr uint32_t kSingleBuffer = 0x0C23A9A0, kDirectList = 0x0C23AA7C, kSlotStates = 0x0C23A9A8;
     constexpr uint32_t kSlotsNone[] = {0x0C23A9AC, 0x0C23A9B0, 0x0C23A9B4};    // set to -1
     constexpr uint32_t kSlotsZero[] = {0x0C23A9B8, 0x0C23A9BC, 0x0C23A9C0};    // filling slot .. current slot
@@ -144,7 +143,6 @@ void kamui_prepare_state() {
         bus::store<uint32_t>(starts + 8, base + ispStart);
         bus::store<uint32_t>(starts + 12, base + tspStart);
         bus::store<uint32_t>(kRoomLeft + 4 * parity, kParameterLimit - base);
-        if (parity + 1 < kParities) loop_back_edge(kLayoutLoop);
     }
 
     // Frame slots: no single-buffer list, slot states 0, current slots -1, fill counters 0.
@@ -193,9 +191,7 @@ int32_t pvr_setup_core_registers() {
     constexpr uint32_t kBackgroundDepthValue = 0x3727C5A0;   // 0.00001f
     constexpr uint32_t kBackgroundTagValue = 0x01203000;
     constexpr uint32_t kParamConfigClass6 = 0x0027DF77, kParamConfigClass5 = 0x0007DF77;
-    constexpr uint32_t kHangLoop = 0x0C057408;
     constexpr uint32_t kTextureMemory32 = 0xA5000000, kTextureWords = 0x00200000;
-    constexpr uint32_t kClearLoop = 0x0C05742C;
     // The original's frame: four saved registers and pr (20 bytes), the zero word the clear copies (+0) and the ID
     // read back (+4).
     constexpr uint32_t kFrameBytes = 28, kZeroWord = 0;
@@ -267,14 +263,13 @@ int32_t pvr_setup_core_registers() {
     write(kBackgroundTag, kBackgroundTagValue);
     write(kShadowScale, 1);
     if (bus::load<uint32_t>(kRevisionClass) != kClass6) {
-        for (;;) loop_back_edge(kHangLoop);
+        for (;;) wait_for_hardware();
     }
     write(kParamConfig, bus::load<uint32_t>(kRevisionClass) == kClass6 ? kParamConfigClass6 : kParamConfigClass5);
 
     bus::store<uint32_t>(frame[kZeroWord], 0);
     for (uint32_t word = 0; word < kTextureWords; ++word) {
         call::sq_copy_words(kTextureMemory32 + 4 * word, frame[kZeroWord], 4u);
-        if (word + 1 < kTextureWords) loop_back_edge(kClearLoop);
     }
     return 1;
 }
@@ -295,7 +290,6 @@ void kmi_initialize_dma() {
     constexpr uint32_t kRunningEntry = 0x0C20F650, kRunningBank = 0x0C20F654;
     constexpr uint32_t kQueueEntries = 0x0C20F43C, kBankBytes = 256, kEntryBytes = 32, kEntryState = 24;
     constexpr uint32_t kSecondBankState = 8;
-    constexpr uint32_t kQueueLoop = 0x0C0545CE;
 
     (void)bus::load<uint32_t>(kControl2);                   // read and discarded by the library
     bus::store<uint32_t>(kSource2, 0);
@@ -316,7 +310,6 @@ void kmi_initialize_dma() {
     for (uint32_t entry = 0; entry < kBankBytes; entry += kEntryBytes) {
         bus::store<uint32_t>(kQueueEntries + entry + kEntryState, 0);
         bus::store<uint32_t>(kQueueEntries + kBankBytes + entry + kEntryState, kSecondBankState);
-        if (entry + kEntryBytes < kBankBytes) loop_back_edge(kQueueLoop);
     }
 }
 
@@ -343,14 +336,12 @@ void kmi_initialize_ta() {
 void kmi_initialize_fog() {
     constexpr uint32_t kDefaultDensity = 0xFF07;
     constexpr uint32_t kFirstFogValue = 255;
-    constexpr uint32_t kFogLoop = 0x0C0574CE;
     call::pvr_write_reg(kFogDensity, kDefaultDensity);
     call::pvr_write_reg(kFogColorVertex, kGrey);
     call::pvr_write_reg(kFogColorRam, kGrey);
     for (uint32_t entry = 0; entry < kFogTableEntries; ++entry) {
         const uint32_t high = (kFirstFogValue - entry) & 0xFF, low = (kFirstFogValue - 1 - entry) & 0xFF;
         call::pvr_write_reg(kFogTable + 4 * entry, (high << 8 | low) & 0xFFFF);
-        if (entry + 1 < kFogTableEntries) loop_back_edge(kFogLoop);
     }
 }
 

@@ -26,7 +26,6 @@ constexpr uint32_t kRow2Choices = 0x0C1A0258, kRow2ChoicesSelected = 0x0C1A025E;
 constexpr uint32_t kRow3Values = 0x0C1A0264;                                            // s16, by settings byte 0
 constexpr uint32_t kFrameMask = 0xBFFF;          // bit 14 of a sprite id is not part of its frame number
 
-constexpr uint32_t kRowLoop = 0x0C10F69A, kRow0Loop = 0x0C10F7E2, kRow2Loop = 0x0C10F898;
 
 constexpr float kUnit = 0x1p+3f;                 // 8 (0x41000000)
 constexpr float kDepth = 0x1.0385c4p-9f;         // 0.0019799997 (0x3B01C2E2)
@@ -86,7 +85,6 @@ void draw_panel_cells(uint32_t selectedRow) {
 
     float y = kFirstRowY;
     for (int32_t row = 0; row < 5; ++row, y = y + kRowStep) {
-        if (row != 0) loop_back_edge(kRowLoop);
         const uint32_t r = static_cast<uint32_t>(row);
 
         // The row's label.
@@ -109,7 +107,6 @@ void draw_panel_cells(uint32_t selectedRow) {
             case 0: {
                 keptRow0X = kRow0X;
                 for (uint32_t i = 0; i < 4; ++i) {
-                    if (i != 0) loop_back_edge(kRow0Loop);
                     const uint32_t table = i == load<uint8_t>(kSettings + 19) ? kRow0ChoicesSelected : kRow0Choices;
                     const uint16_t cellFrame = static_cast<uint16_t>(load<int16_t>(table + 2 * i));
                     const uint32_t sprite = static_cast<uint32_t>(static_cast<int32_t>(static_cast<int16_t>(cellFrame)));
@@ -131,7 +128,6 @@ void draw_panel_cells(uint32_t selectedRow) {
                 const int32_t choice = static_cast<int8_t>(load<uint8_t>(kSettings + 18));
                 keptRightEdge = kRightEdge;
                 for (int32_t i = 2; i >= 0; --i) {
-                    if (i != 2) loop_back_edge(kRow2Loop);
                     const uint32_t index = static_cast<uint32_t>(i);
                     const uint32_t sprite = table_sprite(choice == i ? kRow2ChoicesSelected : kRow2Choices, index);
                     const uint32_t width = frame_width(sprite) + 1;

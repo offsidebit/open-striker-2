@@ -231,7 +231,6 @@ void switch_sides_reset_frame(ContextPointer context) {
         for (uint32_t team = 0;;) {
             call::team_clear_pending_roles(load<uint32_t>(ctx + kContextTeams + 4 * team));
             if (++team >= 2) break;
-            loop_back_edge(0x0C0C3AD0);
         }
         const auto side_record = [&](int32_t side) {
             return load<uint32_t>(ctx + 0x0C) + 36 + 36 * static_cast<uint32_t>(side);
@@ -346,7 +345,6 @@ void switch_sides_reset_frame(ContextPointer context) {
                 call::player_anim_frame(player);
             }
             if (++index >= 22) break;
-            loop_back_edge(0x0C0C3C12);
         }
 
         call::player_init_goal_replay_slot(load<uint32_t>(ctx + kContextGoalRecord));

@@ -81,7 +81,6 @@ constexpr uint32_t kTranslucentPattern = 0x0C18A610;  // word: blend instruction
 constexpr uint32_t kHeaderMasks = 0x0C1BED74;  // words ORed into every control word and TSP word
 constexpr uint32_t kListAddresses = 0x0C20F398;  // word: address of the per-list TA addresses
 
-constexpr uint32_t kScaleLoop = 0x0C02C9EC;  // the original's corner-scaling loop
 
 // Store queues (store_queue.cpp): QACR0/1 take the target's top address bits, the queues are written at
 // 0xE0000000 + the low bits and sent with `pref`.
@@ -138,7 +137,6 @@ int32_t draw_sprite(SpriteInfo& sprite) {
     const float toScreenX = load<float>(kScreenScaleX) * (display_is_wide() ? kScreenWidth : load<float>(kViewportWidth));
     const float toScreenY = load<float>(kScreenScaleY) * load<float>(kViewportHeight);
     for (uint32_t corner = 0; corner < kCorners; ++corner) {
-        loop_back_edge(kScaleLoop);
         xs.at[corner] *= toScreenX;
         ys.at[corner] *= toScreenY;
     }

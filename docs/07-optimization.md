@@ -72,6 +72,7 @@ Main-thread CPU per frame during a match (unthrottled, 16:9, MSAA off):
 | lists built in RAM as objects that make their triangles at once, instead of recorded parameters replayed by the DMA (2026-12-24) | -3.8% main, -2.5% process (docs/09) |
 | mesh triangles tested against the camera four at a time (2026-12-24) | `src/render/frame_builder.cpp` | −2.6% main, −1.4% process |
 | a register write brings only its own voice up to date, and one that changes nothing is skipped: the voices are mixed 35 samples at a time on average instead of 10 (2026-12-24) | `src/hw/aica.cpp` | −0.7% main |
+| interrupts looked for only where the game waits, not at the end of every loop and before every call (2026-12-24, docs/06) | `src/game/abi.h`, 374 loops | −3.1% and −3.5% main, −2.3% and −2.7% process (seeds 77, 303); 0.56 MB less code |
 
 **Real-time play** (60 fps, 16:9, 4x MSAA, 40 s from boot into a match):
 CPU time went from 16.8 s (42% of one core) to 9.2 s (23%), with identical

@@ -41,10 +41,8 @@ void panel_slot_state_update(ContextPointer context, uint32_t panel) {
             call::util_set_xy(entry, x, keptRow);
             store<uint32_t>(entry + kSlotFlag, 0);
             if (++slot >= kSlotsPerSide) break;
-            loop_back_edge(0x0C09ACBE);
         }
         if (++side >= kSides) break;
-        loop_back_edge(0x0C09ACA4);
     }
 }
 

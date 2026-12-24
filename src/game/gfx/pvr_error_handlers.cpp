@@ -74,7 +74,6 @@ uint32_t gfx_frame_dispatch_step(uint32_t kind) {
                 call::gfx_indirect_dispatch_pointer(kReportOverflow);
             }
             if (++i >= kSlotCount) break;
-            loop_back_edge(0x0C0585A8);
         }
     } else if (kind == 1) {
         for (uint32_t i = 0;;) {
@@ -91,7 +90,6 @@ uint32_t gfx_frame_dispatch_step(uint32_t kind) {
             }
             ++i;
             if (i >= kSlotCount) break;
-            loop_back_edge(0x0C0585F2);
         }
     }
     return 0;
@@ -144,8 +142,8 @@ uint32_t border_colour(uint32_t kind, uint32_t previous) {
 }
 
 // Writes the colour in the slot at r14 to PVR register 0x40 (the border colour) - pvr_set_reg_0x40 takes it on
-// the stack - and stops: the originals end in a branch to themselves, the interrupt safe point at `loopHead`.
-[[noreturn]] void paint_border_and_hang(Sh4Ctx& cpu, uint32_t returnAddress, uint32_t loopHead) {
+// the stack - and stops: the originals end in a branch to themselves.
+[[noreturn]] void paint_border_and_hang(Sh4Ctx& cpu, uint32_t returnAddress) {
     constexpr uint32_t kSetRegister0x40 = 0x0C04AF56;
     const uint32_t colour = bus::load<uint32_t>(cpu.r[14]);
     cpu.r[2] = colour;
@@ -154,7 +152,7 @@ uint32_t border_colour(uint32_t kind, uint32_t previous) {
     bus::store<uint32_t>(cpu.r[15], colour);
     jump_to_subroutine(kSetRegister0x40, returnAddress);
     cpu.r[15] += 4;
-    for (;;) loop_back_edge(loopHead);
+    for (;;) wait_for_hardware();
 }
 
 // gfx_pvr_set_reg_0x40_dispatch (the SDK's default event callback): paints the border by event kind `r4` and hangs.
@@ -164,7 +162,7 @@ NeverReturns gfx_border_colour_hang(Sh4Ctx& cpu) {
     cpu.r[14] = cpu.r[15];
     cpu.r[0] = cpu.r[4];
     bus::store<uint32_t>(cpu.r[14], border_colour(cpu.r[4], bus::load<uint32_t>(cpu.r[14])));
-    paint_border_and_hang(cpu, 0x0C04A0EC, 0x0C04A0EE);
+    paint_border_and_hang(cpu, 0x0C04A0EC);
 }
 
 // gfx_select_border_colour_by_index: the same with a frame of its own - r14 and pr saved, the kind at @(0,r15) and
@@ -179,7 +177,7 @@ NeverReturns gfx_select_border_colour_by_index(Sh4Ctx& cpu) {
     bus::store<uint32_t>(cpu.r[15], cpu.r[4]);
     cpu.r[14] = cpu.r[15] + 4;
     bus::store<uint32_t>(cpu.r[14], border_colour(cpu.r[4], bus::load<uint32_t>(cpu.r[14])));
-    paint_border_and_hang(cpu, 0x0C026B4C, 0x0C026B4E);
+    paint_border_and_hang(cpu, 0x0C026B4C);
 }
 
 }  // namespace vs2::game::gfx

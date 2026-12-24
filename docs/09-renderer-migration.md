@@ -22,7 +22,7 @@ console-shaped code.
 | geometry | TA parameter blocks, 15 vertex formats | strips of `render::Vertex` |
 | materials | ISP/TSP/TCW bit words | `render::Material` |
 | frame setup | PVR registers read at START_RENDER | native frame state |
-| timing | 64 cycles per hardware access, interrupts | frame clock |
+| timing | interrupts at the game's waits | frame clock |
 | audio | AICA/ARM7 emulation | native mixer fed by the game's voices |
 | input, files | Maple bus, GD-ROM GFS | SDL, `stdio` |
 
@@ -367,7 +367,7 @@ between the game and the host, roughly from the most tractable to the most work:
 3. **Sound**: the AICA register file, an ARM7 interpreter and the game's own sound-driver image (ARM code) run per
    sample. Native: a mixer that takes the game's commands directly (the command queue in sound RAM is the interface),
    no ARM7. The DSP and the final mix already run on a thread of their own (`VS2_AUDIO_THREAD=0` turns it off).
-4. **Timing and Holly**: a cycle counter, 64 emulated cycles per hardware access, idle points, interrupt windows,
+4. **Timing and Holly**: a clock that moves where the game waits (docs/06; nothing else takes time since 2026-12-24),
    SB/PVR register files. Native: frame pacing and events from the host clock and vsync; the game's waits become
    native waits. This is the boundary between "native renderer" and "native game" (docs/09, stage 4.1).
 5. **Peripherals**: the BIOS HLE (system information, flash settings). The Maple bus, the memory card's and the disc's

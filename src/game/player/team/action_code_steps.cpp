@@ -178,7 +178,6 @@ int32_t team_action_code_allowed(uint32_t code, ContextPointer context) {
 void team_action_collect_request(uint32_t player, uint32_t side, ContextPointer context) {
     constexpr int32_t kKindPairing = 37;
     constexpr float kMinDistance = 8.0f, kMaxDistance = 32.0f;
-    constexpr uint32_t kLoopHead = 0x0C0BAC5A;
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     store<int32_t>(ai + kAiPartner, -2);
     const auto entryKind = [&] {
@@ -201,7 +200,6 @@ void team_action_collect_request(uint32_t player, uint32_t side, ContextPointer 
             store<int32_t>(ai + kAiPartner, load<int8_t>(other + kPlayerNumber));
         offset -= 4;
         if (offset < 4) break;
-        loop_back_edge(kLoopHead);
     }
 }
 
@@ -216,7 +214,6 @@ void team_action_request_23_step(uint32_t code, ContextPointer context) {
     const float kMaxZ = 0x1.233332p+3f;       // 9.1 (0x41119999)
     constexpr float kRowScale = 53.5f, kCloserBy8 = 4.0f, kMinDistance = 10.0f;
     constexpr float kCloserOther = 8.0f, kAhead = 1.5f;
-    constexpr uint32_t kLoop8 = 0x0C0BAD64, kLoopOther = 0x0C0BAE2C;
     const uint32_t player = focus_player(context);
     const uint32_t ai = load<uint32_t>(player + kPlayerAi);
     const int32_t side = load<int8_t>(player + kPlayerSide);
@@ -234,7 +231,6 @@ void team_action_request_23_step(uint32_t code, ContextPointer context) {
         const float z = kPointZ;
         call::player_collect_team_neighbours(7u, side, 1u, x, z);
         for (uint32_t offset = 24; offset >= 12; offset -= 4) {
-            loop_back_edge(kLoop8);
             const int32_t number = neighbour(offset);
             const uint32_t other = player_of(context, number);
             const float distance = guarded_length(load<float>(other + kPlayerX) - x, load<float>(other + kPlayerZ) - z);
@@ -246,7 +242,6 @@ void team_action_request_23_step(uint32_t code, ContextPointer context) {
     }
     call::player_collect_team_neighbours(7u, side, 1u, load<float>(player + kPlayerX), load<float>(player + kPlayerZ));
     for (uint32_t offset = 24; offset >= 4; offset -= 4) {
-        loop_back_edge(kLoopOther);
         const int32_t number = neighbour(offset);
         const uint32_t other = player_of(context, number);
         if (load<int8_t>(player + kPlayerNumber) == number) continue;

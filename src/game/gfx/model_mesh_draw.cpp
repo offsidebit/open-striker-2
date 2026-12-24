@@ -112,7 +112,7 @@ void pop_matrix_and_return(Sh4Ctx& cpu) {
 // XMTRX into 16-byte records written backwards from r5 + 28 (x/w, y/w, 1/w, then the light intensity); the
 // specular variant also writes the normal's dot product with fv3 every 8 bytes from r3.
 template <bool kSpecular>
-void light_vertices(Sh4Ctx& cpu, uint32_t loopHead) {
+void light_vertices(Sh4Ctx& cpu) {
     uint32_t* const r = cpu.r;
     float* const f = cpu.fr.f;
     uint32_t* const fu = cpu.fr.u;
@@ -149,7 +149,6 @@ void light_vertices(Sh4Ctx& cpu, uint32_t loopHead) {
         push_float(cpu, 5, r[5]);
         push_float(cpu, 4, r[5]);
         if (cpu.t) break;
-        loop_back_edge(loopHead);
     }
 }
 
@@ -167,10 +166,8 @@ bool next_light(Sh4Ctx& cpu) {
         r[14] += r[0];
         if (cpu.t) {
             mem_pref(r[14]);
-            loop_back_edge(0x0C045EA0);
             return true;
         }
-        loop_back_edge(0x0C045F5E);
     }
 }
 
@@ -260,7 +257,6 @@ void mesh_draw(Sh4Ctx& cpu) {
         r[3] -= 1;
         cpu.t = r[3] == 0;
         if (cpu.t) break;
-        loop_back_edge(0x0C04586A);
     }
 
     r[3] = kScreenMatrix;
@@ -314,7 +310,6 @@ void mesh_draw(Sh4Ctx& cpu) {
         r[3] = bus::load<uint32_t>(r[14] + r[0]);
         jump_to_subroutine(r[3], 0x0C0458E8);
         r[0] = load_s16(r[4]);
-        loop_back_edge(0x0C0458DA);
     }
     pop_matrix_and_return(cpu);
 }
@@ -355,7 +350,7 @@ void mesh_light_vertices_single(Sh4Ctx& cpu) {
         bus::store<uint32_t>(r[2], r[0]);
         r[0] = kAmbient;
         fu[15] = bus::load<uint32_t>(r[0]);
-        light_vertices<false>(cpu, 0x0C045D38);
+        light_vertices<false>(cpu);
         r[0] = kVertexEnd;
         r[5] += 16;
         bus::store<uint32_t>(r[0], r[5]);
@@ -383,7 +378,7 @@ void mesh_light_vertices_single(Sh4Ctx& cpu) {
     r[0] = kAmbient;
     fu[15] = bus::load<uint32_t>(r[0]);
     r[3] += 4;
-    light_vertices<true>(cpu, 0x0C045DB0);
+    light_vertices<true>(cpu);
     r[0] = kVertexEnd;
     r[1] = kOutEnd;
     r[5] += 16;
@@ -605,7 +600,6 @@ void mesh_light_vertices_multi(Sh4Ctx& cpu) {
         bus::store<uint32_t>(r[8], r[14]);
         r[8] += 16;
         if (cpu.t) break;
-        loop_back_edge(0x0C045E68);
     }
     r[0] = kVertexEnd;
     r[1] = kOutEnd;

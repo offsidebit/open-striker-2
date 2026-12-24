@@ -75,7 +75,6 @@ void map_status_codes_full() {
         }
         ++port;
         if (port >= kPortCount) break;
-        loop_back_edge(0x0C03218A);
     }
 }
 

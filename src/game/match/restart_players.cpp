@@ -51,10 +51,8 @@ void reset_players_for_restart(ContextPointer context) {
                 call::player_start_state_clip(player);
                 call::ai_event_mode1_setup(load<uint32_t>(player + kPlayerTeamRecord));
                 if (entry >= team + kTeamPlayersEnd) break;
-                loop_back_edge(0x0C0C8576);
             }
             if (++teamIndex >= kTeamCount) break;
-            loop_back_edge(0x0C0C8564);
         }
 
         uint32_t position = kSavedPositions, angle = kSavedAngles;
@@ -66,7 +64,6 @@ void reset_players_for_restart(ContextPointer context) {
             store<uint32_t>(player + kPlayerAngle, load<uint16_t>(angle));
             angle += 2;
             if (++index >= kPlayerCount) break;
-            loop_back_edge(0x0C0C85B6);
         }
     }
     call::match_begin_event_track.tail(load<uint32_t>(ctx + kContextWorld), load<float>(kSavedBallX), kTrackHeight,

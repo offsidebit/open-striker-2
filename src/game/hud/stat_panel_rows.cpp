@@ -51,13 +51,11 @@ void decode_signed_bitfield_row(ContextPointer context, uint32_t /*unused (r4)*/
             const uint32_t byteIndex = (source + (source << 2)) << 1;   // 10 * entry
             store<uint8_t>(column + record + 80 + rowOffset, load<uint8_t>(kStatTable + 33 + byteIndex + column));
             if (static_cast<int32_t>(++column) >= static_cast<int32_t>(kColumnCount)) break;
-            loop_back_edge(0x0C08BF1C);
         }
         if (load<int8_t>(half + record + 12 + pair) != static_cast<int8_t>(kMarkByte)) ++differing;
         store<uint8_t>(kRowOutput + 26, static_cast<uint8_t>(bitfield_extract_s16(kStatTable + 194, 6)));
         store<uint8_t>(kRowOutput + 27, static_cast<uint8_t>(bitfield_extract_s16(kStatTable + 194, 0x0606)));
         if (static_cast<int32_t>(++row) >= static_cast<int32_t>(kRowCount)) break;
-        loop_back_edge(0x0C08BE86);
     }
     if (differing > 1) store<uint8_t>(load<uint32_t>(context.address + 12) + 10, 0);
     store<uint8_t>(load<uint32_t>(kStatusPointer) + 1, 16);
@@ -72,7 +70,6 @@ uint32_t stat_panel_marks_differ(uint32_t record) {
         cursor += 2;
         if (!isMark) differ = 1;
         if (cursor >= record + 111) break;
-        loop_back_edge(0x0C08BFAC);
     }
     return differ;
 }

@@ -34,7 +34,6 @@ uint32_t gfx_free_frame_buffers() {
     result = call::kmiFBfreeEx(load<uint32_t>(kFrameBuffers), load<uint32_t>(kFrameBuffers + 4));
     if (result != 0) return result;
     for (uint32_t i = 0; i < kListCount; ++i) {
-        loop_back_edge(0x0C0503B8);
         store<uint32_t>(kUsedWords + 4 * i, 0u);
     }
     return 0;

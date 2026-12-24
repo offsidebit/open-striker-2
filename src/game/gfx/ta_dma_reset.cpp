@@ -20,12 +20,11 @@ int32_t ta_dma_reset() {
     constexpr uint32_t kIdle = 7;
     constexpr uint32_t kQueueEntries = 0x0C20F43C, kBankBytes = 256, kEntryBytes = 32, kEntryState = 24;
     constexpr uint32_t kSecondBankState = 8;
-    constexpr uint32_t kWaitLoop = 0x0C0545F0, kQueueLoop = 0x0C054626;
 
     bus::store<uint32_t>(kBusDmaStart, 0);
     bus::store<uint32_t>(kSoftReset, kResetTa);
     bus::store<uint32_t>(kSoftReset, 0);
-    while (bus::load<uint32_t>(kBusDmaStart) != 0) loop_back_edge(kWaitLoop);
+    while (bus::load<uint32_t>(kBusDmaStart) != 0) wait_for_hardware();
     bus::store<uint32_t>(kDmaControl2, bus::load<uint32_t>(kDmaControl2) & kDmaEnableOff);
     bus::store<uint32_t>(kSoftReset, kResetTa);
     bus::store<uint32_t>(kSoftReset, 0);
@@ -42,7 +41,6 @@ int32_t ta_dma_reset() {
         bus::store<uint32_t>(first + kEntryState, 0);
         bus::store<uint32_t>(first + kBankBytes + kEntryState, kSecondBankState);
         if (entry >= kBankBytes) break;
-        loop_back_edge(kQueueLoop);
     }
     return 0;
 }

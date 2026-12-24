@@ -130,7 +130,6 @@ int32_t level_session_step(ContextPointer context) {
         call::stat_record_session(side);
         ++side;
         if (side >= kSides) break;
-        loop_back_edge(0x0C0AC1C8);
     }
     return load<int8_t>(options_record(context) + kOptionsMode);
 }

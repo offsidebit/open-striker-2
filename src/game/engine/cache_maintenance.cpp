@@ -2,8 +2,7 @@
 // whose low bits are the line's valid (V, bit 0) and - for the operand cache - dirty (U, bit 1) flags. Writing an
 // entry with those bits clear invalidates the line without writing it back.
 //
-// The clearing loops keep the originals' back-edge safe points (loop_back_edge), and all interrupts are masked
-// meanwhile at the same SR reads and writes as in the originals.
+// All interrupts are masked meanwhile at the same SR reads and writes as in the originals.
 #include <cstdint>
 
 #include "abi.h"
@@ -30,20 +29,19 @@ void cpu_invalidate_operand_cache() {
     constexpr uint32_t kRamModeSecondBegin = 0x2000, kRamModeSecondEnd = 0x3000;
     const uint32_t savedLevel = interrupt_mask();
     set_interrupt_mask(kAllMasked);
-    const auto clear_entries = [](uint32_t begin, uint32_t end, uint32_t loopHead) {
+    const auto clear_entries = [](uint32_t begin, uint32_t end) {
         uint32_t offset = begin;
         for (;;) {
             bus::store<uint32_t>(kOperandAddressArray | offset, 0);
             offset += kLineBytes;
             if (offset >= end) break;
-            loop_back_edge(loopHead);
         }
     };
     if (((bus::load<uint32_t>(kCacheControl) >> kOnChipRamShift) & 1) == 1) {
-        clear_entries(0, kRamModeFirstEnd, 0x0C051F4C);
-        clear_entries(kRamModeSecondBegin, kRamModeSecondEnd, 0x0C051F5C);
+        clear_entries(0, kRamModeFirstEnd);
+        clear_entries(kRamModeSecondBegin, kRamModeSecondEnd);
     } else {
-        clear_entries(0, kWholeArray, 0x0C051F70);
+        clear_entries(0, kWholeArray);
     }
     set_interrupt_mask(savedLevel);
 }
@@ -57,18 +55,18 @@ void sys_cache_invalidate_arrays(uint32_t which) {
     constexpr uint32_t kOperandKeep = ~3u;       // clear U and V
     constexpr uint32_t kInstructionKeep = ~1u;   // clear V
     struct Region {
-        uint32_t bit, begin, keep, loopHead;
+        uint32_t bit, begin, keep;
     };
     constexpr Region kRegions[] = {
-        {0x01, kOperandAddressArray + 0 * kQuarterBytes, kOperandKeep, 0x0C0225C8},
-        {0x02, kOperandAddressArray + 1 * kQuarterBytes, kOperandKeep, 0x0C0225DE},
-        {0x04, kOperandAddressArray + 2 * kQuarterBytes, kOperandKeep, 0x0C0225F4},
-        {0x08, kOperandAddressArray + 3 * kQuarterBytes, kOperandKeep, 0x0C02260A},
-        {0x10, kInstructionAddressArray + 0 * kQuarterBytes, kInstructionKeep, 0x0C022622},
-        {0x20, kInstructionAddressArray + 1 * kQuarterBytes, kInstructionKeep, 0x0C022638},
+        {0x01, kOperandAddressArray + 0 * kQuarterBytes, kOperandKeep},
+        {0x02, kOperandAddressArray + 1 * kQuarterBytes, kOperandKeep},
+        {0x04, kOperandAddressArray + 2 * kQuarterBytes, kOperandKeep},
+        {0x08, kOperandAddressArray + 3 * kQuarterBytes, kOperandKeep},
+        {0x10, kInstructionAddressArray + 0 * kQuarterBytes, kInstructionKeep},
+        {0x20, kInstructionAddressArray + 1 * kQuarterBytes, kInstructionKeep},
     };
     const uint32_t savedSr = get_sr(&g_cpu);
-    set_sr(&g_cpu, savedSr | kInterruptMaskBits);
+    set_status(savedSr | kInterruptMaskBits);
     for (const Region& region : kRegions) {
         if ((which & region.bit) == 0) continue;
         const uint32_t end = region.begin + kQuarterBytes;
@@ -77,10 +75,9 @@ void sys_cache_invalidate_arrays(uint32_t which) {
             bus::store<uint32_t>(entry, bus::load<uint32_t>(entry) & region.keep);
             entry += kLineBytes;
             if (entry >= end) break;
-            loop_back_edge(region.loopHead);
         }
     }
-    set_sr(&g_cpu, savedSr);
+    set_status(savedSr);
 }
 
 // The tails of cpu_cache_invalidate_range (0C051854), which jumps to them through its literal pool. They run in its
@@ -99,7 +96,7 @@ constexpr uint32_t kLineAddressMask = 0x1FFFFFE0;
 // One pass over the operand-cache entries [first, end): every valid tag in [r4, r5] is invalidated; with r6 set
 // (the array is half on-chip RAM) the pass stops at entry `stop`. `withIndex` adds the entry index and r12 to the
 // tag (the second half's addresses). Returns false when it stopped at `stop`.
-bool scan_entries(Sh4Ctx& cpu, uint32_t first, uint32_t end, uint32_t stop, bool withIndex, uint32_t loopHead) {
+bool scan_entries(Sh4Ctx& cpu, uint32_t first, uint32_t end, uint32_t stop, bool withIndex) {
     uint32_t* const r = cpu.r;
     r[0] = first;
     r[8] = kOperandAddressArray;
@@ -110,7 +107,6 @@ bool scan_entries(Sh4Ctx& cpu, uint32_t first, uint32_t end, uint32_t stop, bool
     for (;;) {
         cpu.t = r[2] > r[0];
         if (!cpu.t) return true;
-        loop_back_edge(loopHead);
         r[1] = bus::load<uint32_t>(r[0] | r[8]) & r[9];
         r[1] |= r[0];
         if (withIndex) {
@@ -172,7 +168,7 @@ ExitsThroughPc invalidate_range_lines(Sh4Ctx& cpu) {
     push(cpu, r[10]);
     push(cpu, r[9]);
     push(cpu, r[8]);
-    scan_entries(cpu, 0, 8192, 4064, false, 0x0C05194C);
+    scan_entries(cpu, 0, 8192, 4064, false);
     r[8] = pop(cpu);
     r[9] = pop(cpu);
     r[10] = pop(cpu);
@@ -190,7 +186,7 @@ ExitsThroughPc invalidate_range_lines(Sh4Ctx& cpu) {
     push(cpu, r[10]);
     push(cpu, r[9]);
     push(cpu, r[8]);
-    scan_entries(cpu, 8192, 16384, 12256, true, 0x0C0519C0);
+    scan_entries(cpu, 8192, 16384, 12256, true);
     for (int reg = 8; reg <= 11; ++reg) r[reg] = pop(cpu);
     r[2] = kRestoreLevel;
     jump_game(kRestoreLevel);
@@ -208,7 +204,7 @@ void invalidate_range_lines_upper(Sh4Ctx& cpu) {
     push(cpu, r[10]);
     push(cpu, r[9]);
     push(cpu, r[8]);
-    scan_entries(cpu, 8192, 16384, 12256, false, 0x0C051A38);
+    scan_entries(cpu, 8192, 16384, 12256, false);
     for (int reg = 8; reg <= 11; ++reg) r[reg] = pop(cpu);
     r[0] = bus::load<uint16_t>(r[15]);
     r[2] = 0xFFFFFF0F;
@@ -231,7 +227,6 @@ ExitsThroughPc cpu_cache_invalidate_range(Sh4Ctx& cpu) {
     constexpr uint32_t kArrayInvalidate = 0x0C0518BA;    // engine_irq_disable_store_sr
     constexpr uint32_t kWholeCacheBytes = 0x00030000;
     constexpr uint32_t kLineMask = 0x1FFFFFE0;
-    constexpr uint32_t kLoopHead = 0x0C0518AC;
     uint32_t* const r = cpu.r;
     push(cpu, r[14]);
     push(cpu, r[13]);
@@ -268,7 +263,6 @@ ExitsThroughPc cpu_cache_invalidate_range(Sh4Ctx& cpu) {
         cpu.t = r[5] == 0;
         r[4] += kLineBytes;
         if (cpu.t) break;
-        loop_back_edge(kLoopHead);
     }
     r[2] = kPopTail;
     jump_game(kPopTail);

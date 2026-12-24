@@ -28,7 +28,6 @@ constexpr uint32_t kX = 0, kY = 4, kZ = 8;
 
 // ta_emit_line_seg_*(queue, p, q, value, a, b): one piece, from its end p to its start q, with the half-width
 // offsets (a, b). The variants differ in which ends are extended (draw_misc.cpp).
-constexpr uint32_t kPieceLoop = 0x0C02DF5E;         // the original's loop over the middle pieces
 
 constexpr uint32_t kPieceBytes = 128;   // four 32-byte TA vertices per piece
 
@@ -108,7 +107,6 @@ uint32_t emit_line(uint32_t queue, LinePoint& start, LinePoint& end, uint32_t& v
             ++piece;
             queue += kPieceBytes;
             if (piece >= lastPiece) break;
-            loop_back_edge(kPieceLoop);
         }
     }
     advance_piece();

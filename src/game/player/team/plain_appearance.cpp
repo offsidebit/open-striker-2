@@ -51,7 +51,6 @@ void set_plain_appearance(uint32_t player, ContextPointer context) {
         }
         offset += 12;
         if (offset >= kTriplesBytes) break;
-        loop_back_edge(0x0C0E03C2);
     }
     for (uint32_t offset = 0;;) {
         store<uint16_t>(part(player, 0) + offset, load<uint16_t>(kDefaultSlotsB + offset));
@@ -60,7 +59,6 @@ void set_plain_appearance(uint32_t player, ContextPointer context) {
         store<uint16_t>(part(player, 3) + offset, load<uint16_t>(kDefaultSlotsB + offset));
         offset += 2;
         if (offset >= kDefaultSlotBytes) break;
-        loop_back_edge(0x0C0E03F0);
     }
     for (uint32_t slot = kDefaultSlotBytes; slot < kPartSize; slot += 2) {
         for (uint32_t index = 4; index-- > 0;) store<uint16_t>(part(player, index) + slot, kSlotUnused);

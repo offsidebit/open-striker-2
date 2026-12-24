@@ -92,19 +92,22 @@ setjmp/longjmp, runs each task on a host coroutine (`tasks.cpp`), and the wait f
 Emulated time drives everything that happens "by itself" on the console:
 video interrupts, timers, DMA completion, the sound chip's sample clock.
 
-* **Synchronous model** (the game). Game code runs in zero emulated time. Time passes only
-  where the game waits: at idle points (`hw_idle()`, which goes to the next
-  scanline or scheduled event: the render-done wait in `src/port/idle.cpp`,
-  which only an interrupt ends and so goes on to the vertical blank, the video-status poll, SLEEP, and the loops listed in
-  `src/cpu/original.cpp`) and by a fixed 64 cycles per access to
-  hardware (anything outside main RAM), so polling loops progress.
-  Interrupts are taken only inside a *window*, opened by an idle point or by
-  a program-order change of the interrupt state (writes to SR, the interrupt
-  masks or priorities: `irq_recheck()`). The output therefore does not depend
-  on how many instructions a function executes: a hand-written rewrite with
-  the same memory and hardware effects leaves images and audio byte-identical
-  (verified: the `memset` rewrite changes the exact-timing oracle and leaves
-  the sync oracle identical).
+* **The game takes no time** (since 2026-12-24). Time passes only where the game waits: `wait_for_hardware()`
+  (`game/abi.h`) and the port's own waits (`hw_idle()`: the render-done wait in `src/port/idle.cpp`, which only an
+  interrupt ends and so goes on to the vertical blank, the video-status poll, SLEEP) go to the next scanline or scheduled
+  event and take the interrupts that became due. The only other place where an interrupt is taken is where the game stops
+  masking it (`set_interrupt_mask`, `set_status`; the original code: its `ldc sr`). So neither the number of instructions nor the number of hardware
+  accesses of a function matters: a rewrite, or the removal of a device the game talked to, leaves images and sound
+  byte-identical.
+  Until then every access to hardware took 64 cycles and every loop looked for due interrupts at its end
+  (`loop_back_edge`, 374 places). Without the access cost loading takes fewer frames (20 to 90 in a session of 40,000),
+  so sessions are compared by picture, with the scripted input tied to pictures (`VS2_INPUT_PER_PICTURE=1`). Of 235,000
+  pictures in five sessions about 20 differ, all in fades, plus 122 in a row in one session where a stadium board shows
+  another texture (cause not confirmed; the clock is the suspect). A tournament draw is seeded by the clock's seconds, so
+  it changes with the loading time. Sounds: 1,621 against 1,622 started in one session and 1,531 against 1,532 in
+  another, 87 to 92% of them in the same picture and the rest one picture away.
+* **The original code** (`src/cpu/original.cpp`, only under the checker) still waits in loops that look at the hardware a
+  limited number of times: there an access takes 64 cycles.
 * **Instruction-count model** (retired for the game on 2026-11-20; removed
   since). Time
   was the count of retired SH-4 instructions, charged per basic block by an
@@ -114,14 +117,10 @@ video interrupts, timers, DMA completion, the sound chip's sample clock.
   scripted oracle run from frame 900 on (same game, different moments of
   interrupts); the new baseline is `work/out/oracle_sync/hashes.txt`.
 
-A loop that waits for an interrupt but is not listed as an idle point would
-spin forever in the sync model; a *spin valve* lets time pass after
-`VS2_SPIN_LIMIT` (default 4M) back-edges without any time passing, and
-reports it. `VS2_SPIN_LIMIT=20000 VS2_SPIN_TRACE=1` plus
-`tools/spin_trace.py build/vs2 <log>` shows the host call chain of each wait,
-which is how the two listed loops were found (texture DMA completion; the
-memory-card scan whose index the maple service rewrote, native since 2026-12-24). With them listed,
-no valve fires over 12,000 (seed 77) and 20,000 (seed 51) frames.
+A loop of the original code that waits for an interrupt but is not listed as an idle point would spin forever; a *spin
+valve* lets time pass after `VS2_SPIN_LIMIT` (default 4M) back-edges without any, and reports it. `VS2_SPIN_TRACE=1` plus
+`tools/spin_trace.py build/vs2 <log>` shows the host call chain of each wait. A rewrite has no such valve: a loop that waits
+must call `wait_for_hardware()`.
 
 The display is the pacing clock: with vsync on a ~60 Hz screen one game frame
 is shown per refresh (otherwise a precise 60 Hz timer); audio follows with
@@ -170,7 +169,7 @@ Environment variables of `build/vs2` :
 | `VS2_QUIT_FRAME=n` | exit after frame n |
 | `VS2_SHOTS=f1,f2,...`, `VS2_SHOTDIR=dir` | PNG screenshots of the rendered frame |
 | `VS2_WAV=file` | raw audio capture (s16 stereo 44.1 kHz) |
-| `VS2_PRESS="frame:bit,..."`, `VS2_PRESS_P2` (same, plugs in and drives port B), `VS2_RANDOM_INPUT=seed` from frame 1500 or `VS2_RANDOM_FROM`, `VS2_RANDOM_POOL=...` | scripted input |
+| `VS2_PRESS="frame:bit,..."`, `VS2_PRESS_P2` (same, plugs in and drives port B), `VS2_RANDOM_INPUT=seed` from frame 1500 or `VS2_RANDOM_FROM`, `VS2_RANDOM_POOL=...` | scripted input; `VS2_INPUT_PER_PICTURE=1`: the frame numbers count pictures drawn, so that builds that load faster or slower play the same game |
 | `VS2_CHEAT_WIN=1` | four goals every 30 seconds and a fast match clock: automated sessions win, up to the ending and the credits (random input with `VS2_RANDOM_POOL=2,2,2,2,6,7`); `=2`: only the clock, for ties, golden goals and shoot-outs |
 | `VS2_BENCH=from:to,...` | CPU ms per frame over frame windows |
 | `VS2_GPU_TIME=1` | adds the GPU time per frame (a timer query) to the `VS2_BENCH` lines |

@@ -111,7 +111,6 @@ void pack_record(uint32_t card, uint32_t cardByte, uint32_t record) {
         offset += 4;
         store<uint8_t>(card + kRecordWordBytes + index, load<uint8_t>(record + kRecordWordBytes + index));
         if (offset >= kRecordWordBytes) break;
-        loop_back_edge(0x0C117DF6);
     }
     store<uint8_t>(card + kRecordByte110, load<uint8_t>(record + kRecordByte110));
     store<uint8_t>(card + kRecordByte111, load<uint8_t>(record + kRecordByte111));
@@ -132,7 +131,6 @@ uint32_t pack_positions(uint32_t card, uint32_t current, uint32_t previous) {
         bitfield_store_s32(card + offset, field(26, 5), bitfield_extract_s32(current + offset, field(14, 5)));
         offset += 4;
         if (offset >= kPositionWordBytes) break;
-        loop_back_edge(0x0C117E64);
     }
     uint32_t result = 0, cardWord = card;
     for (const SmallField& small : kSmallFields) {
@@ -151,7 +149,6 @@ void unpack_record(uint32_t card, uint32_t cardByte, uint32_t record) {
         offset += 4;
         store<uint8_t>(record + kRecordWordBytes + index, load<uint8_t>(card + kRecordWordBytes + index));
         if (offset >= kRecordWordBytes) break;
-        loop_back_edge(0x0C118592);
     }
     store<uint8_t>(record + kRecordByte110, load<uint8_t>(card + kRecordByte110));
     store<uint8_t>(record + kRecordByte111, load<uint8_t>(card + kRecordByte111));
@@ -207,7 +204,6 @@ uint32_t unpack_positions(uint32_t card, uint32_t replay, uint32_t previous) {
         bitfield_store_s32(replay + offset, field(14, 5), bitfield_extract_s32(card + offset, field(26, 5)));
         offset += 4;
         if (offset >= kPositionWordBytes) break;
-        loop_back_edge(0x0C1185F0);
     }
     uint32_t result = 0, cardWord = card;
     for (const SmallField& small : kSmallFields) {
@@ -238,7 +234,6 @@ uint32_t pack_replay_file() {
         store<uint32_t>(kReplayFile + offset, load<uint32_t>(kGoalRecord + offset));
         offset += 4;
         if (offset >= kGoalRecordHeadBytes) break;
-        loop_back_edge(0x0C118FF4);
     }
     return size;
 }

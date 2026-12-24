@@ -46,7 +46,6 @@ void bind_clock_asset_block(uint32_t variant, uint32_t id) {
     uint32_t entry = load<uint32_t>(load<uint32_t>(kSlotTableBlock) + kBlockEntries);
     for (int32_t i = 0;;) {
         if (i >= static_cast<int32_t>(load<uint16_t>(load<uint32_t>(kSlotTableBlock) + kBlockEntryCount))) break;
-        loop_back_edge(0x0C116A7E);
         const uint32_t word = load<uint32_t>(entry);
         entry += 4;
         call::slot_table_insert(id + static_cast<uint32_t>(i), word);

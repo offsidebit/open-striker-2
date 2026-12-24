@@ -23,13 +23,11 @@ void select_speed_rows(uint32_t team, uint32_t changed, ContextPointer context) 
     constexpr int8_t kNoRole = -2;
 
     // Whether the first entry of the role list [`list`, `end`) naming `role` has differing words; the word offset
-    // starts at `offset` and advances by 4 per entry. The loops are entered at their test, so the safe point comes
-    // before every pass.
+    // starts at `offset` and advances by 4 per entry.
     const auto role_part_changed = [&](uint32_t list, uint32_t end, uint32_t offset, uint32_t words,
-                                       uint32_t previous, int8_t role, uint32_t loopHead) {
+                                       uint32_t previous, int8_t role) {
         for (uint32_t cursor = team + list;;) {
             if (cursor >= team + end) return false;
-            loop_back_edge(loopHead);
             const int8_t entry = load<int8_t>(cursor);
             ++cursor;
             if (entry != kNoRole && entry == role) {
@@ -41,17 +39,16 @@ void select_speed_rows(uint32_t team, uint32_t changed, ContextPointer context) 
 
     for (int32_t index = load<int32_t>(team + kTeamFirstPlayer);;) {
         if (index > load<int32_t>(team + kTeamLastPlayer)) break;
-        loop_back_edge(0x0C0FEA9C);
         const uint32_t player = load<uint32_t>(context.address + kContextPlayers + 4 * static_cast<uint32_t>(index));
         const uint32_t record = load<uint32_t>(player + kPlayerTeamRecord);
         const int8_t role = load<int8_t>(record + kRecordRole);
         uint32_t mask = (changed & kAlways) != 0 ? kAlways : 0;
         if ((changed & kPartA) != 0 &&
-            role_part_changed(kRolesA, kRolesAEnd, 0, kWordsA, kPreviousA, role, 0x0C0FEACA)) {
+            role_part_changed(kRolesA, kRolesAEnd, 0, kWordsA, kPreviousA, role)) {
             mask |= kPartA;
         }
         if ((changed & kPartB) != 0 &&
-            role_part_changed(kRolesB, kRolesBEnd, 4, kWordsB, kPreviousB, role, 0x0C0FEB16)) {
+            role_part_changed(kRolesB, kRolesBEnd, 4, kWordsB, kPreviousB, role)) {
             mask |= kPartB;
         }
         if ((changed & kPartC) != 0 && (load<int8_t>(team + kRoleC) == role || load<int8_t>(team + kRoleD) == role)) {

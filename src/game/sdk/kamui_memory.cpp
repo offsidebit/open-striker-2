@@ -135,7 +135,6 @@ int32_t kmi_fb_sort_queue() {
 // 32-byte line at a time up to and including the line at `address + size`.
 void kmi_purge_memory(uint32_t address, uint32_t size) {
     constexpr uint32_t kLineBytes = 32;
-    constexpr uint32_t kLoopHead = 0x0C058AE2;
     const uint32_t end = address + size;
     uint32_t line = address;
     if (line > end) return;
@@ -143,7 +142,6 @@ void kmi_purge_memory(uint32_t address, uint32_t size) {
         call::cache_writeback_line(line);
         line += kLineBytes;
         if (line > end) break;
-        loop_back_edge(kLoopHead);
     }
 }
 

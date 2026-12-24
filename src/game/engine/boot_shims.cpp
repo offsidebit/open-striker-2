@@ -109,14 +109,13 @@ constexpr uint32_t kLedBlinks = 3;
 constexpr uint32_t kAllLeds = 255;
 constexpr uint32_t kSerialBaudRate = 0x0001C200;      // 115200
 
-// `dt rN; bf` delay loop: counts `count` down to zero with a safe point on every back-edge.
-void delay_loop(Sh4Ctx& cpu, int reg, uint32_t count, uint32_t loopHead) {
+// `dt rN; bf` delay loop: counts `count` down to zero.
+void delay_loop(Sh4Ctx& cpu, int reg, uint32_t count) {
     cpu.r[reg] = count;
     for (;;) {
         cpu.r[reg] -= 1;
         cpu.t = cpu.r[reg] == 0;
         if (cpu.t) break;
-        loop_back_edge(loopHead);
     }
 }
 
@@ -146,7 +145,6 @@ NeverReturns relocate_boot_shims(Sh4Ctx& cpu) {
         cpu.r[2] += 4;
         cpu.t = cpu.r[1] == cpu.r[0];
         if (cpu.t) break;
-        loop_back_edge(0xAC010006);
     }
     cpu.r[0] = kResetEntry;
     for (jump_game(cpu.r[0]);;) jump_game(cpu.pc);
@@ -229,19 +227,18 @@ NeverReturns reset_entry(Sh4Ctx& cpu) {
     for (r[11] = r[10];;) {
         cpu.t = static_cast<int32_t>(r[11]) >= static_cast<int32_t>(r[9]);
         if (cpu.t) break;
-        loop_back_edge(0xAC004138);
         r[3] = kWriteLedPort;
         r[0] = 0xAC00413C;
         r[2] = kWriteLedPort;
         r[4] = r[13];
         jump_to_subroutine(kWriteLedPort, 0xAC004146);
-        delay_loop(cpu, 4, r[12], 0xAC004148);
+        delay_loop(cpu, 4, r[12]);
         r[2] = kWriteLedPort;
         r[0] = 0xAC004150;
         r[3] = kWriteLedPort;
         r[4] = 0;
         jump_to_subroutine(kWriteLedPort, 0xAC00415A);
-        delay_loop(cpu, 4, r[12], 0xAC00415C);
+        delay_loop(cpu, 4, r[12]);
         r[11] += 1;
     }
     r[2] = kProbeDevices;
@@ -328,7 +325,6 @@ NeverReturns reset_entry(Sh4Ctx& cpu) {
         }
         r[2] = bus::load<uint32_t>(r[15]) + 1;
         bus::store<uint32_t>(r[15], r[2]);
-        loop_back_edge(0xAC004182);
     }
 }
 
@@ -577,7 +573,6 @@ void init_handler_tables(Sh4Ctx& cpu) {
         bus::store<uint32_t>(r[4], r[3]);
         r[4] += 4;
         if (cpu.t) break;
-        loop_back_edge(0xAC004A7C);
     }
     cpu.pr = pop(cpu);
     r[13] = pop(cpu);
@@ -609,7 +604,6 @@ void init_context_slots(Sh4Ctx& cpu) {
         bus::store<uint32_t>(r[3], r[12]);
         r[4] += 4;
         if (cpu.t) break;
-        loop_back_edge(0xAC004B32);
     }
     r[3] = kVectorBase;
     r[0] = kSlotVbr;
@@ -638,7 +632,6 @@ void init_context_slots(Sh4Ctx& cpu) {
         cpu.t = static_cast<int32_t>(r[8]) >= static_cast<int32_t>(r[11]);
         r[10] += r[13];
         if (cpu.t) break;
-        loop_back_edge(0xAC004B5C);
     }
     r[8] = kTaskWordStep;
     r[4] = r[12];
@@ -670,7 +663,6 @@ void init_context_slots(Sh4Ctx& cpu) {
         r[6] += r[8];
         r[4] += r[13];
         if (cpu.t) break;
-        loop_back_edge(0xAC004B84);
     }
     r[3] = kVectorBaseCached;
     r[0] = 0xAC004BCC;

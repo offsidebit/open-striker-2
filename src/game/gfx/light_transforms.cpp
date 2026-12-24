@@ -30,7 +30,6 @@ void gfx_light_table_transform_entries_to_view_space() {
             call::gfx_mtx_transform_point_xyz(light + kPosition, light + kViewPosition);
         }
         if (++i >= kLightCount) break;
-        loop_back_edge(0x0C028442);
     }
     call::gfx_mtx_pop.tail(1u);
 }

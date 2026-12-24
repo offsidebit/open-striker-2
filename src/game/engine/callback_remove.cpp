@@ -31,7 +31,6 @@ int32_t callback_remove(uint32_t handle) {
     for (;;) {
         node = load<uint32_t>(link);
         if (node == 0) break;
-        loop_back_edge(0x0C0220D0);
         if (load<uint32_t>(node + kHandle) == handle) break;
         link = node + kNext;
     }

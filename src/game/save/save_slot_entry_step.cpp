@@ -33,7 +33,6 @@ constexpr uint32_t kBlockersA = 0x703, kBlockersB = 0x705;
 
 constexpr uint32_t kEffectEnter = 289, kEffectReady = 282, kEffectReadyNext = 283, kEffectBack = 290;
 
-constexpr uint32_t kCopyLoop = 0x0C11121A;         // head of the assignment copy loop
 
 constexpr uint32_t kEntryDefaults = 0, kEntryEditor = 1;
 constexpr int8_t kEntryReady = 2;
@@ -93,7 +92,6 @@ uint32_t slot_entry_step(uint32_t port, uint32_t cursor, uint32_t otherCursor, C
         call::snd_play_se_command_2(kEffectEnter);
         const uint32_t row = port << 3;
         for (int32_t i = 0; i < static_cast<int32_t>(kAssignmentBytes); ++i) {
-            loop_back_edge(kCopyLoop);   // the loop's test comes first, its safe point on every pass
             const uint32_t offset = static_cast<uint32_t>(i);
             store<uint8_t>(kSavedAssignments + row + offset, load<uint8_t>(kAssignments + row + offset));
         }

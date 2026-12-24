@@ -29,7 +29,6 @@ void draw_group_models_scaled(uint32_t group, ContextPointer context) {
         ++i;
         entry += 4;
         if (i >= count) break;
-        loop_back_edge(0x0C0FD096);
     }
 }
 

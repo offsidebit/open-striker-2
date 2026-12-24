@@ -28,10 +28,6 @@ namespace {
 
 // Game functions called.
 
-// The binding addresses: the interrupt safe points of the jumps between the pieces.
-constexpr uint32_t kLoopTest = 0x0C10F58E;
-constexpr uint32_t kRowBody = 0x0C10E17E;
-
 // The parent's frame: pr and 76 bytes of locals; the inner pieces read the loop state from it.
 constexpr uint32_t kFrameBytes = 80, kSavedPr = 76;
 constexpr uint32_t kFramePage = 30, kFrameRow = 48, kFrameY = 60;
@@ -202,7 +198,6 @@ void draw_phase_row(RowsLoop& loop, const Row& row) {
     const int32_t code = static_cast<int8_t>(call::match_phase_stat_code());
     loop.y = loop.y + kSubRowGap;
     for (int32_t column = 0; column < 4; ++column) {
-        loop_back_edge(0x0C10E544);   // the loop is entered at its test: a safe point before every pass
         uint32_t list;
         float alpha;
         if (column == code) {
@@ -242,7 +237,6 @@ void draw_setting_row(RowsLoop& loop, Row& row) {
         float x = 536.0f;
         const float alpha = row.selected ? record_pulse(loop.context) : kOpaque;
         for (int32_t k = 1; k < 5; ++k) {
-            loop_back_edge(0x0C10EDD0);
             list += 2;
             const int32_t sprite = load<int16_t>(list);
             if (sprite != 0) {
@@ -255,9 +249,8 @@ void draw_setting_row(RowsLoop& loop, Row& row) {
 
     float columnsX = 0.0f;   // frame +8
     loop.y = loop.y + kSubRowGap;
-    const auto draw_columns = [&](uint32_t xTable, bool shifted, uint32_t backEdge) {
+    const auto draw_columns = [&](uint32_t xTable, bool shifted) {
         for (int32_t column = 0; column < 3; ++column) {
-            loop_back_edge(backEdge);
             float x = float_entry(xTable, column);
             if (shifted) x = x + columnsX;
             uint32_t list;
@@ -273,7 +266,7 @@ void draw_setting_row(RowsLoop& loop, Row& row) {
         }
     };
     if (fixed) {
-        draw_columns(kSettingColumnsXWide, false, 0x0C10EA7C);
+        draw_columns(kSettingColumnsXWide, false);
     } else {
         if (menu_mode(loop.context) != 2) {
             if (menu_mode(loop.context) != 3) {
@@ -301,7 +294,7 @@ void draw_setting_row(RowsLoop& loop, Row& row) {
             }
             draw_scaled(sprite, columnsX + 248.0f, loop.y, alpha);
         }
-        draw_columns(kSettingColumnsX, true, 0x0C10E9B4);
+        draw_columns(kSettingColumnsX, true);
     }
     // The column counter goes on to 4: the marker takes column 3's x, the arrows the phase table's column 4, the
     // value list column 4's x.
@@ -321,7 +314,6 @@ void draw_option_row(RowsLoop& loop, Row& row) {
     const int32_t option = static_cast<int8_t>(call::match_mode_setting_column3());   // frame byte +22
     if (menu_mode(loop.context) != 3) {
         for (int32_t column = 0; column < 5; ++column) {
-            loop_back_edge(0x0C10EE42);
             if (!(column == 0 && menu_mode(loop.context) == 6)) {
                 int32_t sprite;
                 float alpha;
@@ -462,10 +454,9 @@ void draw_row(RowsLoop& loop) {
     if (loop.row == 0) loop.y = loop.y + kTitleGap;
 }
 
-// The loop test (0C10F58E) and the rows after it: each row is entered through the row body's safe point.
+// The loop test (0C10F58E) and the rows after it.
 void run_rows(RowsLoop& loop) {
     while (loop.row < static_cast<int32_t>(load<uint8_t>(kPageRowCounts + static_cast<uint32_t>(loop.page)))) {
-        RC_CHECK(&g_cpu, kRowBody);
         draw_row(loop);
         ++loop.row;
     }
@@ -489,7 +480,6 @@ RowsLoop loop_from_frame(uint32_t frame, int32_t row) {
 void options_rows_draw(ContextPointer context) {
     const int32_t page = menu_mode(context) == 6 ? 6 : game_mod(menu_mode(context), 7);
     RowsLoop loop{context, static_cast<int8_t>(page), 0, kFirstRowY};
-    RC_CHECK(&g_cpu, kLoopTest);
     run_rows(loop);
 }
 

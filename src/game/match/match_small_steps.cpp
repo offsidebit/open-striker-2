@@ -68,7 +68,6 @@ void copy_side_byte_to_slot(ContextPointer context) {
         store<uint16_t>(angles, static_cast<uint16_t>(load<uint32_t>(player + kPlayerAngle)));
         angles += 2;
         if (offset >= kPlayerBytes) break;
-        loop_back_edge(0x0C0C850E);
     }
     const auto ball = [&]() {
         return load<uint32_t>(load<uint32_t>(context.address + kCtxWorld) + kWorldBall);

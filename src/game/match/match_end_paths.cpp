@@ -128,7 +128,6 @@ void rank_and_refresh_frame(ContextPointer context) {
             store<int8_t>(member + kPlayerTeamId, load<int8_t>(side_record(context, side) + kSideTeam));
             call::player_setup_parts(member);
             if (cursor >= teamRecord + 48) break;
-            loop_back_edge(0x0C0C4A8C);
         }
         for (uint32_t cursor = teamRecord + kTeamPlayers;;) {
             const uint32_t member = player(context, load<uint32_t>(cursor));
@@ -136,7 +135,6 @@ void rank_and_refresh_frame(ContextPointer context) {
             call::player_pose_record_init(member);
             call::player_reset_state(load<uint32_t>(member + kPlayerTeam));
             if (cursor >= teamRecord + 48) break;
-            loop_back_edge(0x0C0C4AB6);
         }
     }
 
@@ -175,7 +173,6 @@ void rank_and_refresh_frame(ContextPointer context) {
         call::player_anim_set(member, kLineupAnim, load<uint32_t>(member + kPlayerFlags), frameIndex, 1.0f);
         store<uint32_t>(member + kPlayerActive, 1);
         if (++rank >= 2 * static_cast<int32_t>(kTeamSize)) break;
-        loop_back_edge(0x0C0C4B36);
     }
 
     call::player_reset_motion_fade_tail(load<uint32_t>(context.address + kCtxMotion));
@@ -261,7 +258,6 @@ void release_slots_and_panels(ContextPointer context) {
                       load<int8_t>(options(context) + kOptionsSides + sideOffset + kSideTeam));
         call::player_setup_parts(member);
         if (++index >= first + static_cast<int32_t>(kTeamSize)) break;
-        loop_back_edge(0x0C0C4E26);
     }
     {
         for (int32_t index = first; index < first + static_cast<int32_t>(kTeamSize);) {
@@ -271,7 +267,6 @@ void release_slots_and_panels(ContextPointer context) {
             call::player_pose_record_init(member);
             call::player_reset_state(load<uint32_t>(member + kPlayerTeam));
             if (++index >= first + static_cast<int32_t>(kTeamSize)) break;
-            loop_back_edge(0x0C0C4E6A);
         }
     }
 
@@ -307,7 +302,6 @@ void release_slots_and_panels(ContextPointer context) {
             static_cast<float>(static_cast<int32_t>(op_ftrc(call::rand_float_abs() * kAnimFrames)));
         call::player_anim_set(member, kCreditsAnim, load<uint32_t>(member + kPlayerFlags), frameIndex, 1.0f);
         if (++index >= first + static_cast<int32_t>(kTeamSize)) break;
-        loop_back_edge(0x0C0C4F6E);
     }
 
     call::snd_channel_load_sound(486u, 11u, 4u);
@@ -429,7 +423,6 @@ void backdrop_camera_follow_frame(ContextPointer context) {
             const float degrees = kTurnRange * roll + 0.0f;
             store<uint32_t>(member + kPlayerHeading, op_ftrc(degrees * kTurnScale) & 0xFFFF);
             if (++index >= first + static_cast<int32_t>(kTeamSize)) break;
-            loop_back_edge(0x0C0C543C);
         }
     }
     const float two = 1.0f + 1.0f;
@@ -443,7 +436,6 @@ void backdrop_camera_follow_frame(ContextPointer context) {
             const float z = static_cast<float>(index) * direction;
             store<float>(member + kPlayerZ, two * z + two);
             if (++index >= first + static_cast<int32_t>(kTeamSize)) break;
-            loop_back_edge(0x0C0C54EE);
         }
     }
 
@@ -508,7 +500,6 @@ void backdrop_camera_follow_frame(ContextPointer context) {
                 call::player_anim_frame(member);
             }
             ++index;
-            loop_back_edge(0x0C0C5578);
         }
     }
 

@@ -69,7 +69,6 @@ void match_draw_meter_sprites(uint32_t half, uint32_t labels) {
         else if (i == 1) y = y + kFirstGap;
         else y = y + kGap;
         if (++i >= kLabelCount) break;
-        loop_back_edge(0x0C110B44);
     }
 
     const Frame& f = kFrames[half != 0 ? 1 : 0];

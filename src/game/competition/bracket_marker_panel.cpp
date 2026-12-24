@@ -105,7 +105,7 @@ float cell_parity(int32_t i) { return static_cast<float>(i % 2); }
 float far_cell_x(float p, float slideX) { return (72.0f * p + p * 216.0f) + slideX + 160.0f; }
 
 // Rows 2 and 3: the two cell pairs with their bars (loops at 0C0885AC / 0C0889E0).
-void draw_cells(float slideX, float y, float barY, uint32_t barSprite, uint32_t loopHead) {
+void draw_cells(float slideX, float y, float barY, uint32_t barSprite) {
     constexpr uint32_t kCellLeft = 19586, kCellMiddle = 19585, kCellRight = 19587;
     int32_t i = 0;
     for (;;) {
@@ -118,12 +118,11 @@ void draw_cells(float slideX, float y, float barY, uint32_t barSprite, uint32_t 
         alpha_sprite(sprite_at(barSprite), x + 92.0f, barY, width + 9.0f, 5.0f, kBarDepth, 1.0f);
         ++i;
         if (i >= kRowCells) break;
-        loop_back_edge(loopHead);
     }
 }
 
 // The same cells blinking over them (loops at 0C088734 / 0C088B5C).
-void blink_cells(ContextPointer context, uint32_t phase, float slideX, float y, uint32_t loopHead) {
+void blink_cells(ContextPointer context, uint32_t phase, float slideX, float y) {
     constexpr uint32_t kBlinkLeft = 19575, kBlinkMiddle = 19574, kBlinkRight = 19576;
     int32_t i = 0;
     for (;;) {
@@ -134,7 +133,6 @@ void blink_cells(ContextPointer context, uint32_t phase, float slideX, float y, 
         alpha_sprite(kBlinkRight, far_cell_x(p, slideX), y, 1.0f, 1.0f, kBlinkDepth, blink(context, phase));
         ++i;
         if (i >= kRowCells) break;
-        loop_back_edge(loopHead);
     }
 }
 
@@ -194,7 +192,7 @@ int32_t bracket_draw_marker_panel_step(uint32_t record, ContextPointer context) 
     const float name2X = slide2 + 232.0f;
     unit_sprite(sprite_at(kTeamNames + scaled(team2, 2)), name2X, 320.0f, kCellDepth);
     unit_sprite(sprite_at(kTeamFlags + scaled(team2, 8)), slide2 + 176.0f, 320.0f, kCellDepth);
-    draw_cells(slide2, 312.0f, 316.0f, kRow2BarSprite, 0x0C0885AC);
+    draw_cells(slide2, 312.0f, 316.0f, kRow2BarSprite);
     alpha_sprite(19578, name2X, 344.0f, 26.0f, 1.0f, kCellDepth, 1.0f);
     const float middle2X = slide2 + 96.0f, end2X = slide2 + 112.0f;
     unit_sprite(19565, middle2X, 320.0f, kCellDepth);
@@ -202,7 +200,7 @@ int32_t bracket_draw_marker_panel_step(uint32_t record, ContextPointer context) 
     if (state2 != kOutState) {
         alpha_sprite(sprite_at(kTeamHighlights + scaled(team2, 2)), name2X, 320.0f, 1.0f, 1.0f, kHighlightDepth,
                      blink(context, kHalfPhase));
-        blink_cells(context, kHalfPhase, slide2, 312.0f, 0x0C088734);
+        blink_cells(context, kHalfPhase, slide2, 312.0f);
         alpha_sprite(19577, name2X, 341.0f, 26.0f, 1.0f, kHighlightDepth, blink(context, kHalfPhase));
         alpha_sprite(19570, middle2X, 320.0f, 1.0f, 1.0f, kHighlightDepth, blink(context, kHalfPhase));
         alpha_sprite(19572, end2X, 320.0f, 1.0f, 1.0f, kHighlightDepth, blink(context, kHalfPhase));
@@ -213,7 +211,7 @@ int32_t bracket_draw_marker_panel_step(uint32_t record, ContextPointer context) 
     const float name3X = slide3 + 232.0f;
     unit_sprite(sprite_at(kTeamNames + scaled(s8(record + kRow3Team), 2)), name3X, 368.0f, kCellDepth);
     unit_sprite(sprite_at(kTeamFlags + scaled(s8(record + kRow3Team), 8)), slide3 + 176.0f, 368.0f, kCellDepth);
-    draw_cells(slide3, 360.0f, 364.0f, kRow3BarSprite, 0x0C0889E0);
+    draw_cells(slide3, 360.0f, 364.0f, kRow3BarSprite);
     alpha_sprite(19578, name3X, 392.0f, 26.0f, 1.0f, kCellDepth, 1.0f);
     const float middle3X = slide3 + 96.0f, end3X = slide3 + 112.0f;
     unit_sprite(19566, middle3X, 368.0f, kCellDepth);
@@ -221,7 +219,7 @@ int32_t bracket_draw_marker_panel_step(uint32_t record, ContextPointer context) 
     if (s8(record + kRow3State) != kOutState) {
         alpha_sprite(sprite_at(kTeamHighlights + scaled(s8(record + kRow3Team), 2)), name3X, 368.0f, 1.0f, 1.0f,
                      kHighlightDepth, blink(context, kNoPhase));
-        blink_cells(context, kNoPhase, slide3, 360.0f, 0x0C088B5C);
+        blink_cells(context, kNoPhase, slide3, 360.0f);
         alpha_sprite(19577, name3X, 389.0f, 26.0f, 1.0f, kHighlightDepth, blink(context, kNoPhase));
         alpha_sprite(19571, middle3X, 368.0f, 1.0f, 1.0f, kHighlightDepth, blink(context, kNoPhase));
         alpha_sprite(19573, end3X, 368.0f, 1.0f, 1.0f, kHighlightDepth, blink(context, kNoPhase));

@@ -85,7 +85,6 @@ void kicker_list_step(ContextPointer context) {
     const uint32_t team = load<uint32_t>(context.address + 76 + 4 * static_cast<uint32_t>(1 - activeSlot));
     const uint32_t chosen[3] = {load<uint32_t>(team + 44), load<uint32_t>(team + 4), load<uint32_t>(team + 20)};
     for (const uint32_t index : chosen) {
-        loop_back_edge(0x0C0C77CC);   // the loop is entered at its test, which branches back here
         if (hold_state(player_at(context, index)) == 0) {
             store<uint32_t>(kList + 4 * load<uint32_t>(kListCount), index);
             store<uint32_t>(kListCount, load<uint32_t>(kListCount) + 1);
@@ -131,7 +130,6 @@ void crowd_pose_setup(ContextPointer context) {
             offset += 4;
             store<uint32_t>(player + 24, load<uint32_t>(player + 24) & kClearBit9);
             if (offset >= 4 * kPlayerCount) break;
-            loop_back_edge(0x0C0C792E);
         }
         call::match_goal_crowd_reaction(side);
     }
@@ -171,7 +169,6 @@ void crowd_pose_setup(ContextPointer context) {
         call::player_setup_parts(load<uint32_t>(context.address + kPlayers + offset));
         offset += 4;
         if (offset >= 4 * kPlayerCount) break;
-        loop_back_edge(0x0C0C7A1E);
     }
     store<uint32_t>(state_of(context) + kStateCountdown, 120);
     for (uint32_t offset = 0;;) {
@@ -179,7 +176,6 @@ void crowd_pose_setup(ContextPointer context) {
         offset += 4;
         store<uint32_t>(player, 0);
         if (offset >= 4 * kPlayerCount) break;
-        loop_back_edge(0x0C0C7A5A);
     }
     call::team_reset_player_tables();
     call::team_build_status_lines(team);
@@ -211,7 +207,6 @@ void crowd_pose_setup(ContextPointer context) {
         store<uint32_t>(player, 1);
         ++place;
         if (entry >= kLineUp + 12) break;
-        loop_back_edge(0x0C0C7A9E);
     }
     if (load<uint32_t>(kPoseFlag) == 1) call::player_store_pose_pair_3488(player_at(context, load<uint32_t>(team + 44)));
     call::match_event_send_with_timer_500(side);
@@ -253,7 +248,6 @@ void camera_hud_match_info(ContextPointer context) {
         offset += 4;
         store<uint32_t>(player, 1);
         if (offset >= 4 * kPlayerCount) break;
-        loop_back_edge(0x0C0C7CA8);
     }
 }
 

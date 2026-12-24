@@ -43,7 +43,6 @@ void draw_numbered_list(uint32_t kind) {
     constexpr uint32_t kPanelLists = 0x0C199C94, kPanelBytes = 24, kListEnd = 0xFFFFFFFF;
     uint32_t panel = load<uint32_t>(kPanelLists + 4 * kind);
     while (load<uint32_t>(panel) != kListEnd) {
-        loop_back_edge(0x0C0EB398);
         call::hud_draw_numbered_panel(panel);
         panel += kPanelBytes;
     }
@@ -114,7 +113,6 @@ void draw_numbered_panel(uint32_t panel) {
         nextIndex = index + 1;
         const int8_t text = load<int8_t>(load<uint32_t>(panel + kPanelText) + index);
         if (text == 0) break;
-        loop_back_edge(0x0C0EB1D2);
 
         const int32_t ch = text;
         advance += keptStyle;
@@ -170,30 +168,25 @@ void draw_numbered_panel(uint32_t panel) {
 }
 
 // hud_draw_stats_panels (kind): kind 0, 5, 6 and 7 place fixed sprite sets, 1-4 draw the numbered panel list of the
-// kind; other kinds draw nothing. The original reaches each set through a backward branch (an interrupt safe point).
+// kind; other kinds draw nothing.
 void draw_stats_panels(uint32_t kind) {
     switch (kind & 0xFF) {
     case 0:
-        loop_back_edge(0x0C0EB330);
         draw_set_0();
         return;
     case 5:
-        loop_back_edge(0x0C0EB35A);
         draw_set_5();
         return;
     case 1:
     case 2:
     case 3:
     case 4:
-        loop_back_edge(0x0C0EB38A);
         draw_numbered_list(kind & 0xFF);
         return;
     case 6:
-        loop_back_edge(0x0C0EB3C4);
         draw_set_6();
         return;
     case 7:
-        loop_back_edge(0x0C0EB48C);
         draw_set_7();
         return;
     default:

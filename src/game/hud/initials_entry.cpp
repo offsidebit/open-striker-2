@@ -64,7 +64,6 @@ void slot_table_fill(uint32_t table, uint8_t slot, ContextPointer context) {
     for (uint32_t at = table + kEntered;;) {
         store<uint8_t>(at, 0);
         if (++at > table + 123) break;
-        loop_back_edge(0x0C0AB0CC);
     }
     store<uint32_t>(table + kColumn, 0);
     store<uint32_t>(table + kRow, 0);
@@ -94,7 +93,6 @@ void slot_table_fill(uint32_t table, uint8_t slot, ContextPointer context) {
         }
         copy_bytes(below, table + kRankSize * static_cast<uint32_t>(rank), kRankSize);
         if (--rank < 0) break;
-        loop_back_edge(0x0C0AB13E);
     }
     if (load<int8_t>(table + kNewRank) == 0)
         write_rank(table + kRanks, score, net, team, slot_code(), static_cast<uint8_t>(flags));

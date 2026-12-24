@@ -15,14 +15,13 @@ constexpr uint8_t kLitBit = 8;
 constexpr uint32_t kFirstPixelHigh = 0x80, kFirstPixelLow = 1;
 
 // One image byte from the next eight pixels: the first pixel's bit is bit 7 and each next one the bit below (with
-// `highFirst`), or bit 0 and each next one the bit above. `loopHead` is the pixel loop's back-edge target.
-uint8_t pack_pixels(uint32_t& pixels, uint32_t& last, bool highFirst, uint32_t loopHead) {
+// `highFirst`), or bit 0 and each next one the bit above.
+uint8_t pack_pixels(uint32_t& pixels, uint32_t& last, bool highFirst) {
     uint32_t bits = 0, mask = highFirst ? kFirstPixelHigh : kFirstPixelLow;
     for (uint32_t pixel = kPixelsPerByte; pixel != 0; --pixel) {
         last = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(pixels++)));
         if (last & kLitBit) bits |= mask;
         mask = highFirst ? mask >> 1 : mask << 1;
-        if (pixel > 1) loop_back_edge(loopHead);
     }
     return static_cast<uint8_t>(bits);
 }
@@ -33,8 +32,7 @@ uint8_t pack_pixels(uint32_t& pixels, uint32_t& last, bool highFirst, uint32_t l
 uint32_t lcd_blit(uint32_t image, uint32_t pixels) {
     uint32_t last = 0;
     for (uint32_t index = kImageBytes; index != 0; --index) {
-        store<uint8_t>(image++, pack_pixels(pixels, last, true, 0x0C049AFA));
-        if (index > 1) loop_back_edge(0x0C049AF4);
+        store<uint8_t>(image++, pack_pixels(pixels, last, true));
     }
     return last;
 }
@@ -46,11 +44,9 @@ uint32_t lcd_blit_flip_vertical(uint32_t image, uint32_t pixels) {
     uint32_t last = 0;
     for (uint32_t row = kRows; row != 0; --row) {
         for (uint32_t index = kBytesPerRow; index != 0; --index) {
-            store<uint8_t>(out++, pack_pixels(pixels, last, true, 0x0C049A76));
-            if (index > 1) loop_back_edge(0x0C049A70);
+            store<uint8_t>(out++, pack_pixels(pixels, last, true));
         }
         out -= 2 * kBytesPerRow;
-        if (row > 1) loop_back_edge(0x0C049A6E);
     }
     return last;
 }
@@ -62,11 +58,9 @@ uint32_t lcd_blit_flip_horizontal(uint32_t image, uint32_t pixels) {
     uint32_t last = 0;
     for (uint32_t row = kRows; row != 0; --row) {
         for (uint32_t index = kBytesPerRow; index != 0; --index) {
-            store<uint8_t>(out--, pack_pixels(pixels, last, false, 0x0C049AA6));
-            if (index > 1) loop_back_edge(0x0C049AA0);
+            store<uint8_t>(out--, pack_pixels(pixels, last, false));
         }
         out += 2 * kBytesPerRow;
-        if (row > 1) loop_back_edge(0x0C049A9E);
     }
     return last;
 }

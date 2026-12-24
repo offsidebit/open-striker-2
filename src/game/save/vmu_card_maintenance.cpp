@@ -54,13 +54,11 @@ bool drive_usable(uint32_t drive, const DriveRecord& record) {
 
 // Reads or writes every block of the card (0 .. the header's table limit) through `transfer`, `buffer` advancing by
 // a block each time; the progress restarts at 1 of the kind's `stepsField` steps.
-int32_t transfer_whole_card(uint32_t drive, uint32_t buffer, uint32_t stepsField, uint32_t transfer,
-                            uint32_t loopHead) {
+int32_t transfer_whole_card(uint32_t drive, uint32_t buffer, uint32_t stepsField, uint32_t transfer) {
     const DriveRecord record = drive_record(drive);
     record.set_steps_done(1);
     record.set_steps_total(kind_steps(record, stepsField));
     for (int32_t block = 0; block < DriveHeader(record.header()).table_limit() + 1; ++block, buffer += kBlockBytes) {
-        loop_back_edge(loopHead);
         const int32_t status = call_game<int32_t>(transfer, drive, static_cast<uint32_t>(block), buffer);
         if (status < 0) return status;
     }
@@ -79,7 +77,6 @@ int32_t vmu_find_table_value_downward(uint32_t drive, uint32_t value, int32_t lo
         const uint32_t found = call_game<uint32_t>(handler, record.table(), static_cast<uint32_t>(index) << 1) & 0xFFFF;
         if (found == keptValue) return index;
         --index;
-        if (index >= low) loop_back_edge(0x0C0339CC);
     }
     return -1;
 }
@@ -114,7 +111,6 @@ int32_t vmu_find_spare_fat_run(uint32_t drive) {
     int32_t high = load<int32_t>(header + kHeaderSpareBlocks) + low - 1;
     const int32_t length = DriveHeader(header).fat_blocks();
     for (bool first = true;; first = false) {
-        if (!first) loop_back_edge(0x0C036012);
         const int32_t found = call::vmu_slot_entry_setup(drive, kFreeBlock, low, high);
         if (found < 0) return -1;
         int32_t checked = 0;
@@ -125,7 +121,6 @@ int32_t vmu_find_spare_fat_run(uint32_t drive) {
                 break;
             }
             ++checked;
-            if (checked < length) loop_back_edge(0x0C03604A);
         }
         if (checked == length) return found - length + 1;
     }
@@ -158,12 +153,10 @@ int32_t vmu_rewrite_directory(uint32_t drive) {
         call::vmu_write_table_value(drive, old, kFreeBlock);
         if ((block & 0xFFFF) == kTakenBlock || (block & 0xFFFF) == kFreeBlock) break;
         ++i;
-        if (i < blocks) loop_back_edge(0x0C035AC6);
     }
 
     block = first_block();
     for (int32_t i = 0; i < blocks; ++i) {
-        loop_back_edge(0x0C035B0C);
         const uint32_t offset = static_cast<uint32_t>(i) << kBlockShift;
         for (;;) {
             const int32_t status =
@@ -172,7 +165,6 @@ int32_t vmu_rewrite_directory(uint32_t drive) {
             if (status == kErrorNoDrive) return status;
             call::vmu_write_table_value(drive, block & 0xFFFF, kUnusableBlock);
             block = static_cast<uint32_t>(call::vmu_slot_entry_wrap(drive, kFreeBlock));
-            loop_back_edge(0x0C035B14);
         }
         if (i == 0) first = static_cast<uint16_t>(block);
         call::vmu_write_table_value(drive, block & 0xFFFF, kTakenBlock);
@@ -231,7 +223,6 @@ int32_t vmu_format_card(uint32_t drive, uint32_t label, uint32_t icon, uint32_t 
     call::mem_set_bytes(record.root_block(), 0u, kBlockBytes);
     call::mem_set_bytes(record.root_block() + 16, 32u, 32u);
     for (uint32_t i = 0; i < 32; ++i) {
-        loop_back_edge(0x0C033720);
         store<uint8_t>(record.root_block() + 16 + i, load<uint8_t>(label + i));
     }
     call::rtc_read_date_bcd(record.root_block() + 48, date_source);
@@ -254,7 +245,6 @@ int32_t vmu_format_card(uint32_t drive, uint32_t label, uint32_t icon, uint32_t 
     // Every block: written with zeros (when asked) and marked free, or unusable when its write fails with -192.
     call::mem_set_bytes(blockBuffer, 0u, kBlockBytes);
     for (int32_t block = 0; block < load<int32_t>(header()); ++block) {
-        loop_back_edge(0x0C033816);
         status = writeEveryBlock != 0
                      ? call::vmu_entry_write_blocks(drive, static_cast<uint32_t>(block), blockBuffer)
                      : 0;
@@ -267,10 +257,9 @@ int32_t vmu_format_card(uint32_t drive, uint32_t label, uint32_t icon, uint32_t 
     call::mem_set_bytes(record.directory(), 0u, directoryBlocks << kBlockShift);
     call::vmu_read_dir_blocks_full(drive);
     // The root block and the FAT blocks are in use (the original does this twice).
-    for (const uint32_t loopHead : {0x0C0338A0u, 0x0C0338C8u}) {
+    for (int time = 0; time < 2; ++time) {
         call::vmu_write_table_value(drive, load<uint32_t>(header() + kHeaderRootLocation), kTakenBlock);
         for (int32_t i = 0; i < DriveHeader(header()).fat_blocks(); ++i) {
-            loop_back_edge(loopHead);
             call::vmu_write_table_value(drive, DriveHeader(header()).fat_location() + static_cast<uint32_t>(i),
                       kTakenBlock);
         }
@@ -322,10 +311,8 @@ int32_t vmu_defragment(uint32_t drive, uint32_t buffer) {
         }
         call::vmu_write_table_value(drive, to, call::vmu_call_mode_handler(drive, from));
         call::vmu_write_table_value(drive, from, kFreeBlock);
-        loop_back_edge(0x0C035944);
     }
     for (uint32_t i = 0; i < kDirectoryDirtyBytes; ++i) {
-        loop_back_edge(0x0C0359F0);
         store<uint8_t>(record.directory_dirty(i), 1);
     }
     int32_t status = call::vmu_write_dir_blocks(drive);
@@ -336,13 +323,13 @@ int32_t vmu_defragment(uint32_t drive, uint32_t buffer) {
 // vmu_entry_read_blocks_checked: reads the whole card (every block up to the header's table limit) into `buffer`.
 // Returns 0 or the first read error.
 int32_t vmu_read_whole_card(uint32_t drive, uint32_t buffer) {
-    return transfer_whole_card(drive, buffer, 56, kReadBlocks, 0x0C036698);
+    return transfer_whole_card(drive, buffer, 56, kReadBlocks);
 }
 
 // vmu_entry_write_blocks_checked: writes the whole card from `buffer`, block by block. Returns 0 or the first write
 // error.
 int32_t vmu_write_whole_card(uint32_t drive, uint32_t buffer) {
-    return transfer_whole_card(drive, buffer, 60, kWriteBlocks, 0x0C036708);
+    return transfer_whole_card(drive, buffer, 60, kWriteBlocks);
 }
 
 }  // namespace vs2::game::save

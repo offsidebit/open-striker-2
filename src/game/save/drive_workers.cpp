@@ -63,10 +63,9 @@ void yield() { call::task_yield_thunk(); }
 
 bool card_removed(uint32_t unit) { return call::maple_device_entry_byte12_get_thunk(unit) != 0; }
 
-void await_answer(uint32_t loopHead, uint32_t unit, int32_t request) {
+void await_answer(uint32_t unit, int32_t request) {
     while (call::maple_device_entry_word32_equals_thunk(unit, request) == 0) {
         yield();
-        loop_back_edge(loopHead);
     }
 }
 
@@ -102,9 +101,8 @@ int32_t read_media_info(uint32_t slot, uint32_t header) {
             request = static_cast<int32_t>(call::maple_cmd_getminfo_poll(unit, kStorageFunction, kPartition));
             if (request >= 0) break;
             yield();
-            loop_back_edge(0x0C03ED78);
         }
-        await_answer(0x0C03ED94, unit, request);
+        await_answer(unit, request);
         const uint32_t answer = call::maple_get_port_entry(unit);
         if (card_removed(unit)) {
             yield();
@@ -114,7 +112,7 @@ int32_t read_media_info(uint32_t slot, uint32_t header) {
         info = load<uint32_t>(answer + kAnswerFrame) + kMediaInfoPayload;
         if (code == kData) break;
         if (code != kSendAgain) return kErrorNoDrive;
-        loop_back_edge(0x0C03ED76);
+        wait_for_hardware();
     }
 
     for (const InfoField& field : kInfoHalfwords) {
@@ -157,10 +155,8 @@ int32_t read_blocks(uint32_t slot, uint32_t firstBlock, uint32_t buffer) {
     for (;;) {
         const int32_t phases = load<int32_t>(drive.header() + kHeaderReadPhases);
         if (static_cast<int32_t>(phasesDoneWord) >= phases) return kOk;
-        loop_back_edge(0x0C03EFA0);
         uint32_t data = 0;
         for (;;) {
-            loop_back_edge(0x0C03EF7C);
             if (card_removed(unit)) return kErrorRemoved;
             const int32_t request = static_cast<int32_t>(
                 call::maple_block_read_and_poll(unit, kStorageFunction, kPartition, phase, firstBlock));
@@ -168,7 +164,7 @@ int32_t read_blocks(uint32_t slot, uint32_t firstBlock, uint32_t buffer) {
                 yield();
                 continue;
             }
-            await_answer(0x0C03EFA6, unit, request);
+            await_answer(unit, request);
             const uint32_t answerWord = call::maple_get_port_entry(unit);
             if (card_removed(unit)) return kErrorRemoved;
             const uint32_t code = load<uint8_t>(answerWord + kAnswerCode);
@@ -176,7 +172,7 @@ int32_t read_blocks(uint32_t slot, uint32_t firstBlock, uint32_t buffer) {
             if (code == kData) break;
             if (code == kFileError) return kErrorFailed;
             if (code != kSendAgain) return kErrorNoDrive;
-            loop_back_edge(0x0C03EFA0);
+            wait_for_hardware();
         }
         call::util_copy_words_aligned(destination, data + kBlockPayload,
                   load<uint32_t>(drive.header() + kHeaderReadPhaseBytes));
@@ -201,7 +197,6 @@ int32_t write_blocks(uint32_t slot, uint32_t firstBlock, uint32_t buffer) {
     uint32_t phase = 0;
     for (; static_cast<int32_t>(phase) < load<int32_t>(drive.header() + kHeaderWritePhases); ++phase) {
         for (;;) {
-            loop_back_edge(0x0C03F0C4);
             if (card_removed(unit)) return kErrorRemoved;
             const int32_t words = game_div(static_cast<int32_t>(phaseBytes), 4);
             const int32_t request = static_cast<int32_t>(
@@ -211,7 +206,7 @@ int32_t write_blocks(uint32_t slot, uint32_t firstBlock, uint32_t buffer) {
                 yield();
                 continue;
             }
-            await_answer(0x0C03F0FA, unit, request);
+            await_answer(unit, request);
             const uint32_t answer = call::maple_get_port_entry(unit);
             if (card_removed(unit)) return kErrorRemoved;
             const uint32_t code = load<uint8_t>(answer + kAnswerCode);
@@ -226,17 +221,16 @@ int32_t write_blocks(uint32_t slot, uint32_t firstBlock, uint32_t buffer) {
             call::maple_get_last_error_and_poll(unit, kStorageFunction, kPartition, phase, firstBlock));
         if (request < 0) {
             yield();
-            loop_back_edge(0x0C03F14E);
             continue;
         }
-        await_answer(0x0C03F174, unit, request);
+        await_answer(unit, request);
         const uint32_t answer = call::maple_get_port_entry(unit);
         if (card_removed(unit)) return kErrorRemoved;
         const uint32_t code = load<uint8_t>(answer + kAnswerCode);
         if (code == kAcknowledge) return kOk;
         if (code == kFileError) return kErrorWriteFailed;
         if (code != kSendAgain) return kErrorNoDrive;
-        loop_back_edge(0x0C03F14E);
+        wait_for_hardware();
     }
 }
 

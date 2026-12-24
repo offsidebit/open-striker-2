@@ -1,6 +1,6 @@
 // Counting the memory cards that hold the game's file: a scan of the eight card slots that is also an idle loop
 // (src/cpu/original.cpp): a slot whose record is not filled in yet is examined again, without moving on, until
-// the maple service fills it in - emulated time passes at the loop's back-edge.
+// the maple service fills it in.
 #include <cstdint>
 
 #include "abi.h"
@@ -13,7 +13,6 @@ namespace {
 
 constexpr uint32_t kScanIndex = 0x0C349F25;   // byte: slot being examined (the card service and the callees use it)
 constexpr uint32_t kSlotCount = 8;
-constexpr uint32_t kScanLoopHead = 0x0C11D84E;
 
 constexpr uint32_t kRecordReady = 0;        // u16 of the slot record: nonzero once the card service filled it in
 constexpr uint32_t kRecordFreeBlocks = 58;  // u16 of the slot record
@@ -69,7 +68,7 @@ int32_t count_present(uint32_t name, uint32_t blocks, uint32_t status) {
         }
         if (examined) store<uint8_t>(kScanIndex, static_cast<uint8_t>(scan_index() + 1));
         if (scan_index() >= kSlotCount) break;
-        idle_back_edge(kScanLoopHead);
+        wait_for_hardware();
     }
     return present;
 }

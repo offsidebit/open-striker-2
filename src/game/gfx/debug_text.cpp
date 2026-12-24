@@ -126,7 +126,6 @@ uint32_t gfx_print_text(uint32_t text) {
     for (;; ++text) {
         const int8_t code = bus::load<int8_t>(text);
         if (code == 0) break;
-        loop_back_edge(0x0C027F20);
         if (code == ' ') {
             x += bus::load<uint32_t>(kCharWidth);
             continue;

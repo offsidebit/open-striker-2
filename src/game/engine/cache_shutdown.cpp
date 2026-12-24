@@ -15,14 +15,12 @@ void cpu_disable_caches() {
     constexpr uint32_t kOperandArray = 0xF4000000, kOperandArrayEnd = 0xF4004000;
     constexpr uint32_t kLineBytes = 32;
     constexpr uint32_t kInvalidateInstructions = 0x800;   // CCR.ICI
-    constexpr uint32_t kLoopHead = 0x0C0499E0;
     bus::store<uint32_t>(kCacheControl, 0);
     uint32_t entry = kOperandArray;
     for (;;) {
         bus::store<uint32_t>(entry, 0);
         entry += kLineBytes;
         if (static_cast<int32_t>(entry) >= static_cast<int32_t>(kOperandArrayEnd)) break;
-        loop_back_edge(kLoopHead);
     }
     bus::store<uint32_t>(kCacheControl, kInvalidateInstructions);
     bus::store<uint32_t>(kCacheControl, 0);

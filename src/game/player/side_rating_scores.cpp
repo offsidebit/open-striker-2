@@ -17,7 +17,7 @@ constexpr uint32_t kOptionsCount = 11;         // u8: rows to average
 constexpr uint32_t kOptionsEntries = 36, kOptionsEntrySize = 36;
 constexpr uint32_t kEntryBusy = 4;             // s16 of the entry: non-zero gives 0
 
-int32_t side_score(uint32_t byteOffset, uint32_t loopHead, ContextPointer context) {
+int32_t side_score(uint32_t byteOffset, ContextPointer context) {
     const uint32_t options = context_word(context, kCtxOptions);
     const int32_t entry = load<int8_t>(options + kOptionsEntryIndex);
     const int32_t count = load<uint8_t>(options + kOptionsCount);
@@ -31,7 +31,6 @@ int32_t side_score(uint32_t byteOffset, uint32_t loopHead, ContextPointer contex
             sum += load<uint8_t>(kPlayerTable + kRowBytes * static_cast<uint32_t>(row) + column);
             ++row;
             if (row >= count) break;
-            loop_back_edge(loopHead);
         }
     }
     const int32_t average = game_div(sum, count);
@@ -51,10 +50,10 @@ int32_t side_score(uint32_t byteOffset, uint32_t loopHead, ContextPointer contex
 }  // namespace
 
 // player_side_rating_score_side0 @0C0AD088: the score of the byte +8.
-int32_t side_rating_score_8(ContextPointer context) { return side_score(8, 0x0C0AD0CE, context); }
+int32_t side_rating_score_8(ContextPointer context) { return side_score(8, context); }
 
 // player_side_rating_score_side1 @0C0AD160: the score of the byte +5.
-int32_t side_rating_score_5(ContextPointer context) { return side_score(5, 0x0C0AD1A6, context); }
+int32_t side_rating_score_5(ContextPointer context) { return side_score(5, context); }
 
 }  // namespace vs2::game::player
 

@@ -11,7 +11,6 @@
 namespace vs2::game::engine {
 namespace {
 
-constexpr uint32_t kSiblingLoop = 0x0C123A5A;
 constexpr uint32_t kNodeMesh = 4, kNodeChild = 44, kNodeSibling = 48;
 constexpr uint32_t kMeshPointerA = 4, kMeshPointerB = 12;
 constexpr uint32_t kMeshScaled[] = {16, 20, 24, 28};
@@ -53,7 +52,6 @@ void model_node_relocate(uint32_t node, uint32_t base) {
         const uint32_t sibling = load<uint32_t>(node + kNodeSibling) + base;
         store<uint32_t>(node + kNodeSibling, sibling);
         node = sibling;
-        loop_back_edge(kSiblingLoop);
     }
 }
 

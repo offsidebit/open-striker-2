@@ -203,7 +203,6 @@ void model_draw_index_saved(Sh4Ctx& cpu) {
         cpu.r[15] += 4;
         cpu.t = cpu.r[4] == 0;
         if (cpu.r[4] == 0) return;
-        loop_back_edge(kWalk);
     }
 }
 

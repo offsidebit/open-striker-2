@@ -164,7 +164,6 @@ void reset_counters_and_hud_scores(ContextPointer context) {
                 call::player_start_state_clip(load<uint32_t>(context.address + kContextPlayers + offset));
                 offset += 4;
                 if (offset >= 88) break;
-                loop_back_edge(0x0C0C0D28);
             }
             if (load<int16_t>(match_state(context) + kStateKind) != kPause) {
                 call::match_set_play_phase(1u);
@@ -221,17 +220,14 @@ void reset_default_fields_and_formation(ContextPointer context) {
         for (uint32_t teamIndex = 0;;) {
             const uint32_t team = load<uint32_t>(ctx + kContextTeams + 4 * teamIndex);
             call::team_setup_formation(team);
-            // A loop tested at its foot, entered at the test: the safe point comes before every pass.
             for (int32_t index = load<int32_t>(team + kTeamFirstPlayer);;) {
                 if (index > load<int32_t>(team + kTeamLastPlayer)) break;
-                loop_back_edge(0x0C0C483C);
                 const uint32_t player = load<uint32_t>(ctx + kContextPlayers + 4 * static_cast<uint32_t>(index));
                 ++index;
                 store<uint32_t>(load<uint32_t>(player + kPlayerTeamRecord) + kRecordFormationWord,
                                 load<uint32_t>(team + kTeamFormationWord));
             }
             if (++teamIndex >= 2) break;
-            loop_back_edge(0x0C0C4800);
         }
     }
 
@@ -247,7 +243,6 @@ void reset_default_fields_and_formation(ContextPointer context) {
         }
         offset += 4;
         if (offset >= 88) break;
-        loop_back_edge(0x0C0C486E);
     }
     store<float>(load<uint32_t>(load<uint32_t>(ctx + kContextPlayers) + kPlayerTeamRecord) + kRecordMarkX, -50.0f);
     store<float>(load<uint32_t>(load<uint32_t>(ctx + kContextFirstAway) + kPlayerTeamRecord) + kRecordMarkX, 50.0f);

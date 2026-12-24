@@ -77,7 +77,6 @@ void goal_replay_start_hud(ContextPointer context) {
             ++index;
             store<uint32_t>(player, 1);
             if (index >= kPlayers) break;
-            loop_back_edge(0x0C0C1A4E);
         }
         call::match_begin_event_track(load<uint32_t>(context.address + kCtxWorld), 0.0f, 0x1.d3458cp-4f, 0.0f);
         steps = 1;

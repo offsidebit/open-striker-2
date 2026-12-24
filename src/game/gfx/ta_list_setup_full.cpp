@@ -71,7 +71,6 @@ uint32_t gfx_ta_list_setup_full(uint32_t context, uint32_t opaque, uint32_t opaq
     store<uint32_t>(context + 16, load<uint32_t>(kEnabledLists));
     store<uint32_t>(kAlwaysStartLists, 0u);
     for (uint32_t i = 0; i < kListTypes; ++i) {
-        loop_back_edge(0x0C04FDC0);
         store<uint32_t>(kUsedWords + 4 * i, 0u);
     }
     const uint32_t packed =
@@ -82,7 +81,6 @@ uint32_t gfx_ta_list_setup_full(uint32_t context, uint32_t opaque, uint32_t opaq
     const uint32_t layoutSize = (lists << 3) + total + kLayoutExtra;
     uint32_t sizes[] = {opaque, opaqueModifier, translucent, translucentModifier};
     for (uint32_t i = 0; i < 4; ++i) {
-        if (i != 0) loop_back_edge(0x0C04FE2C);
         if (sizes[i] != 0) sizes[i] -= kListHeaderWords;
     }
     for (uint32_t i = 0; i < 4; ++i) set_block(kBlockSizes + 4 * i, sizes[i]);
@@ -104,7 +102,6 @@ uint32_t gfx_ta_list_setup_full(uint32_t context, uint32_t opaque, uint32_t opaq
 
     for (uint32_t i = 0; i < kListTypes; ++i) store<uint32_t>(kCurrentBlock + 4 * i, load<uint32_t>(kSlotBlocks + 4 * i));
     for (uint32_t i = 0; i < kListTypes; ++i) {
-        loop_back_edge(0x0C04FFC0);
         store<uint32_t>(kCurrentBlockCopy + 4 * i, load<uint32_t>(kCurrentBlock + 4 * i));
     }
     for (uint32_t i = 0; i < kListTypes; ++i) store<uint32_t>(kListCursors + 4 * i, 0u);
@@ -113,11 +110,9 @@ uint32_t gfx_ta_list_setup_full(uint32_t context, uint32_t opaque, uint32_t opaq
     for (uint32_t i = 0;;) {
         store<uint32_t>(kSlotBlockTable + 4 * i, kSlotBlocks + 20 * i);
         if (++i >= slots) break;
-        loop_back_edge(0x0C04FFEA);
     }
     call::kmiCopyDummyGlobalData(slots);
     for (uint32_t i = 0; i < kListTypes; ++i) {
-        loop_back_edge(0x0C04FFFE);
         const uint32_t cursor = load<uint32_t>(kCurrentBlockPointer) + 4 * i;
         store<uint32_t>(cursor, load<uint32_t>(cursor) + (load<uint32_t>(kUsedWords + 4 * i) << 2));
     }

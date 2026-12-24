@@ -119,7 +119,6 @@ void request_table_action_step(uint32_t side, ContextPointer context) {
     uint32_t nextNumber = team + kTeamPlayers;
     int32_t left = 2;
     for (int32_t i = 0; i < others; ++i) {
-        loop_back_edge(0x0C0B98C4);
         const uint32_t cursor = nextNumber;
         nextNumber = cursor + 4;
         const int32_t number = load<int32_t>(cursor);

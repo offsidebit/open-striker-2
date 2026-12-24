@@ -147,12 +147,11 @@ int32_t ta_check_idle(uint32_t slot) {
 // (consecutive across the four) and the same word pair (value at `value`, zero) twice. The first three
 // vertices are flagged 0xE0000000, the last 0xF0000000 (end of strip). The empty hook is told where each ends.
 void ta_write_strip_vertex(uint32_t destination, LineQuad& corners, uint32_t& value) {
-    constexpr uint32_t kHook = 0x0C0375AA;
     constexpr uint32_t kStripFlag = 0xE0000000, kEndFlag = 0xF0000000;
     constexpr uint32_t kVertexCount = 4;
     const uint32_t landing = ta_queue_destination(destination);
     if (ta_native_enabled() && (ta_fifo_destination(landing) || ta_ram_destination(landing))) {
-        // The vertices as values; the hook's only effect, the interrupt safe point of the call, is kept.
+        // The vertices as values.
         for (uint32_t vertex = 0; vertex < kVertexCount; ++vertex) {
             const math::Vec3& corner = corners.corner[vertex];
             TaVertex out{};
@@ -166,7 +165,6 @@ void ta_write_strip_vertex(uint32_t destination, LineQuad& corners, uint32_t& va
                 ta_native_vertex_direct(out);
             else
                 ta_native_list_vertex(landing + vertex * StripVertex::kBytes, out);
-            RC_CHECK(&g_cpu, kHook);
         }
         return;
     }

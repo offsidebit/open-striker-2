@@ -51,14 +51,12 @@ struct Walk {
     bool found;
 };
 
-Walk find_file_entry(uint32_t recordAddress, uint32_t entry, uint32_t index, bool countBeforeExamining,
-                     uint32_t loopHead) {
+Walk find_file_entry(uint32_t recordAddress, uint32_t entry, uint32_t index, bool countBeforeExamining) {
     bool found = false;
     const uint32_t scanIndex = recordAddress + kRecordScanIndex;
     for (;;) {
         const DriveHeader header(DriveRecord(recordAddress).header());
         if (!(static_cast<int32_t>(index) < static_cast<int32_t>(header.block_count()))) break;
-        loop_back_edge(loopHead);
         if (countBeforeExamining) store<uint32_t>(scanIndex, load<uint32_t>(scanIndex) + 1);
         const uint32_t type = load<uint8_t>(entry);
         if (type == kEntryData || type == kEntryGame) {
@@ -73,11 +71,10 @@ Walk find_file_entry(uint32_t recordAddress, uint32_t entry, uint32_t index, boo
 }
 
 // The found entry's 12-character name into `out`, NUL-terminated.
-void copy_name(uint32_t out, uint32_t entry, uint32_t loopHead) {
+void copy_name(uint32_t out, uint32_t entry) {
     uint32_t source = entry + kEntryName;
     uint32_t destination = out;
     for (uint32_t i = 0; i < kNameBytes; ++i) {
-        loop_back_edge(loopHead);
         store<uint8_t>(destination++, load<uint8_t>(source++));
     }
     store<uint8_t>(out + kNameBytes, 0);
@@ -97,13 +94,11 @@ int32_t vmu_slot_read_card_info(uint32_t drive, uint32_t out) {
     if (status != 0) return status;
     constexpr uint32_t kTextOffset = 16, kTextBytes = 32, kDateOffset = 48;
     for (uint32_t i = 0; i < kTextBytes; ++i) {
-        loop_back_edge(0x0C033A64);
         store<uint8_t>(out + i, load<uint8_t>(record.root_block() + kTextOffset + i));
     }
     CardDate date;
     uint32_t source = record.root_block() + kDateOffset;
     for (uint32_t i = 0; i < kDateBytes; ++i) {
-        loop_back_edge(0x0C033AA0);
         date.bcd[i] = load<uint8_t>(source++);
     }
     call::rtc_decode_year(out + kDateOffset, date);
@@ -143,9 +138,9 @@ int32_t vmu_slot_first_file_name(uint32_t drive, uint32_t out) {
     const uint32_t scanIndex = kDriveRecords + offset + kRecordScanIndex;
     store<uint32_t>(scanIndex, 0);
     const uint32_t first = call::vmu_slot_addr(drive, 0u);
-    const Walk walk = find_file_entry(kDriveRecords + offset, first, 0, false, 0x0C034894);
+    const Walk walk = find_file_entry(kDriveRecords + offset, first, 0, false);
     if (!walk.found) return kErrorNoEntry;
-    copy_name(out, walk.entry, 0x0C0348F8);
+    copy_name(out, walk.entry);
     store<uint32_t>(scanIndex, load<uint32_t>(scanIndex) + 1);
     return 0;
 }
@@ -160,9 +155,9 @@ int32_t vmu_slot_next_file_name(uint32_t drive, uint32_t out) {
     if (status != 0) return status;
     const uint32_t scanIndex = kDriveRecords + offset + kRecordScanIndex;
     const uint32_t first = call::vmu_slot_addr(drive, load<uint32_t>(scanIndex));
-    const Walk walk = find_file_entry(kDriveRecords + offset, first, load<uint32_t>(scanIndex), true, 0x0C034994);
+    const Walk walk = find_file_entry(kDriveRecords + offset, first, load<uint32_t>(scanIndex), true);
     if (!walk.found) return kErrorNoEntry;
-    copy_name(out, walk.entry, 0x0C0349D0);
+    copy_name(out, walk.entry);
     return 0;
 }
 

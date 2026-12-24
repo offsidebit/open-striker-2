@@ -213,7 +213,6 @@ uint32_t table_screen(uint32_t record, ContextPointer context) {
     const float column_x = offset_x * 22.0f;
     const float column_y = offset_y + 96.0f;
     for (int32_t column = 0; column < 10; ++column) {
-        loop_back_edge(0x0C0823AC);
         const float x = static_cast<float>(column) * 32.0f;
         const int32_t place = byte_at(record + kFirstColumn) + column;
         if (place >= byte_at(record + kTeams)) {
@@ -232,7 +231,6 @@ uint32_t table_screen(uint32_t record, ContextPointer context) {
 
     // The 12 shown rows.
     for (int32_t line = 0; line < 12; ++line) {
-        loop_back_edge(0x0C0824F2);
         const int32_t row = line + first;
         const uint32_t row_cell = record + kMarks + 2 * static_cast<uint32_t>(byte_at(team_at(record, row)));
         const int32_t code = byte_at(row_cell + 1);
@@ -242,7 +240,6 @@ uint32_t table_screen(uint32_t record, ContextPointer context) {
             // Points (win 3, shoot-out win 2, penalty win or draw 1) and goal difference against every team.
             int32_t points = 0, difference = 0;
             for (int32_t opponent = 0; opponent < byte_at(record + kTeams); ++opponent) {
-                loop_back_edge(0x0C082530);
                 if (byte_at(team_at(record, row)) == opponent) continue;
                 switch (byte_at(cell_address(record, byte_at(team_at(record, row)), opponent) + 2)) {
                 case 1: points += 3; break;
@@ -317,7 +314,6 @@ uint32_t table_screen(uint32_t record, ContextPointer context) {
             draw(sprite, (32.0f * static_cast<float>(column) + column_x) + 160.0f, cells_y, kDepth, kOne);
             ++column;
             if (column >= 10) break;
-            loop_back_edge(0x0C0828C8);
         }
     }
 
@@ -408,7 +404,6 @@ uint32_t table_screen(uint32_t record, ContextPointer context) {
         uint32_t second_bytes = record + kPlayerBytes + static_cast<uint32_t>(second * static_cast<int32_t>(kPlayerRow));
         const uint32_t players = ctx + kPlayers;
         for (uint32_t player = 0; player < 10; ++player) {
-            loop_back_edge(0x0C082E80);
             uint32_t first_player, second_player;
             if (load<uint8_t>(record + kSwap) != 0) {
                 first_player = load<uint32_t>(players + 4 * (player + 11) + 4);

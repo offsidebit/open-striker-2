@@ -13,12 +13,10 @@ uint32_t save_set_slot_params(uint32_t slot, uint32_t source) {
     constexpr uint32_t kSlotRecords = 0x0C1B2550;
     constexpr uint32_t kHeaderOffset = 76;
     constexpr int32_t kHeaderBytes = 32;
-    constexpr uint32_t kLoopHead = 0x0C032C96;
     uint32_t destination = kSlotRecords + (slot << 7) + kHeaderOffset;
     for (int32_t copied = 1;; ++copied) {
         store<uint8_t>(destination++, load<uint8_t>(source++));
         if (copied >= kHeaderBytes) break;
-        loop_back_edge(kLoopHead);
     }
     return source;
 }

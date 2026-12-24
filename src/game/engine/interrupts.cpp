@@ -38,7 +38,7 @@ void sys_set_cache_mode(uint32_t mode) {
     constexpr uint32_t kInstructionArrays = 48, kOperandArraysCopyBack = 15, kOperandArraysWriteThrough = 5;
     constexpr uint32_t kInvalidateBoth = 0x808;    // OCI | ICI
     const uint32_t savedSr = get_sr(&g_cpu);
-    set_sr(&g_cpu, savedSr | kInterruptMaskBits);
+    set_status(savedSr | kInterruptMaskBits);
     const uint32_t current = bus::load<uint32_t>(kCacheControl);
     if (current & kInstructionCacheOn) call::sys_cache_invalidate_arrays(kInstructionArrays);
     switch (current & kOperandCacheBits) {
@@ -50,7 +50,7 @@ void sys_set_cache_mode(uint32_t mode) {
     }
     bus::store<uint32_t>(kCacheControl, kInvalidateBoth);
     bus::store<uint32_t>(kCacheControl, mode);
-    set_sr(&g_cpu, savedSr);
+    set_status(savedSr);
 }
 
 // Replaces the handler of exception code `code` in the handler table kept with the vector base (VBR + 0x200, one
@@ -59,11 +59,11 @@ void sys_set_cache_mode(uint32_t mode) {
 uint32_t irq_vector_swap(uint32_t code, uint32_t handler) {
     constexpr uint32_t kTableOffset = 0x200, kFirstCode = 0x200, kCodeStepShift = 3;
     const uint32_t savedSr = get_sr(&g_cpu);
-    set_sr(&g_cpu, savedSr | kInterruptMaskBits);
+    set_status(savedSr | kInterruptMaskBits);
     const uint32_t slot = g_cpu.vbr + ((code - kFirstCode) >> kCodeStepShift) + kTableOffset;
     const uint32_t previous = bus::load<uint32_t>(slot);
     bus::store<uint32_t>(slot, handler);
-    set_sr(&g_cpu, savedSr);
+    set_status(savedSr);
     return previous;
 }
 
@@ -122,7 +122,7 @@ void sys_icache_invalidate(uint32_t address, uint32_t argument) {
     bus::store<uint32_t>(kCacheControl, bus::load<uint32_t>(kCacheControl) | kInvalidateInstructions);
     if (address == kWholeCache) call::engine_icache_irq_guard_enter(argument);
     set_interrupt_mask(savedLevel);
-    set_sr(&g_cpu, get_sr(&g_cpu) & ~SR_BL);
+    set_status(get_sr(&g_cpu) & ~SR_BL);
 }
 
 // irq_dispatch_holly_status_to_callback_lists @0C022184: the body of the Holly interrupt dispatch. It samples the

@@ -52,7 +52,6 @@ void dispatch_mode3_last(uint32_t side, ContextPointer context) {
             enqueue_pending_event(record);
         }
         list += 4;
-        if (list < team + kTeamPlayers + 4 * kTeamPlayerCount) loop_back_edge(0x0C0B7804);
     }
 }
 
@@ -60,10 +59,8 @@ void dispatch_mode3_last(uint32_t side, ContextPointer context) {
 // +44; players without flags are skipped.
 void dispatch_mode1_last(uint32_t side, ContextPointer context) {
     const uint32_t team = load<uint32_t>(context.address + kTeams + ((side & 0xFF) << 2));
-    // The loop is entered at its test, and the test's branch back to the body is the safe point: every pass has it.
     for (int32_t player = load<int32_t>(team + kTeamPlayers); !(player > load<int32_t>(team + kTeamLastPlayer));
          ++player) {
-        loop_back_edge(0x0C0B7E9A);
         const uint32_t record = slot_record(context, static_cast<uint32_t>(player));
         if (load<uint32_t>(record + kRecordFlags) != 0) enqueue_pending_event(record);
     }

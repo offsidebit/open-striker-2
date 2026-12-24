@@ -12,8 +12,8 @@ constexpr uint32_t kBssDescriptors = 0x0C0200FC;
 constexpr uint32_t kDescriptorBytes = 8;
 
 // Zeroes one area word by word. Leaves r0 just past its descriptor, r2 past the area, r3 and r4 zero and T set (the
-// count reached zero). The original's loop is a safe point on every back-edge; so is this one.
-void clear_bss_area(Sh4Ctx& cpu, uint32_t descriptor, uint32_t loopHead) {
+// count reached zero).
+void clear_bss_area(Sh4Ctx& cpu, uint32_t descriptor) {
     const uint32_t first = bus::load<uint32_t>(descriptor);
     const uint32_t words = bus::load<uint32_t>(descriptor + 4);
     uint32_t address = first;
@@ -21,7 +21,6 @@ void clear_bss_area(Sh4Ctx& cpu, uint32_t descriptor, uint32_t loopHead) {
         bus::store<uint32_t>(address, 0);
         address += 4;
         if (--remaining == 0) break;
-        loop_back_edge(loopHead);
     }
     cpu.r[0] = descriptor + kDescriptorBytes;
     cpu.r[2] = address;
@@ -30,9 +29,9 @@ void clear_bss_area(Sh4Ctx& cpu, uint32_t descriptor, uint32_t loopHead) {
     cpu.t = 1;
 }
 
-void clear_bss_1(Sh4Ctx& cpu) { clear_bss_area(cpu, kBssDescriptors + 0 * kDescriptorBytes, 0x0C0200BC); }
-void clear_bss_2(Sh4Ctx& cpu) { clear_bss_area(cpu, kBssDescriptors + 1 * kDescriptorBytes, 0x0C0200D4); }
-void clear_bss_3(Sh4Ctx& cpu) { clear_bss_area(cpu, kBssDescriptors + 2 * kDescriptorBytes, 0x0C0200EC); }
+void clear_bss_1(Sh4Ctx& cpu) { clear_bss_area(cpu, kBssDescriptors + 0 * kDescriptorBytes); }
+void clear_bss_2(Sh4Ctx& cpu) { clear_bss_area(cpu, kBssDescriptors + 1 * kDescriptorBytes); }
+void clear_bss_3(Sh4Ctx& cpu) { clear_bss_area(cpu, kBssDescriptors + 2 * kDescriptorBytes); }
 
 void fmov_from_fr0(Sh4Ctx& cpu, int reg) {  // fmov fr0,frN (a pair move when FPSCR.SZ is set)
     if (cpu.fpscr & FPSCR_SZ) {
@@ -76,7 +75,7 @@ NeverReturns game_entry(Sh4Ctx& cpu) {
     cpu.fr.u[0] = 0;
     for (int reg = 1; reg <= 15; ++reg) fmov_from_fr0(cpu, reg);
     jump_to_subroutine(cpu.r[0], 0x0C0200A6);
-    for (;;) loop_back_edge(0x0C0200A6);
+    for (;;) wait_for_hardware();
 }
 
 }  // namespace vs2::game::libc

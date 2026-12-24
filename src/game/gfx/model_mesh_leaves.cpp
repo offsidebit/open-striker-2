@@ -33,7 +33,7 @@ float as_float(uint32_t bits) {
 // The environment-mapped texture coordinates of r6 vertices (24-byte records from r4, the normal at +12): each normal
 // is turned by XMTRX (w = 0), offset by the model scale and scaled by 0.5 / scale; the top halves of u and v are
 // packed into one word (u high), written every `stride` bytes from `out`. The end of the output goes to 0C20E1BC.
-void environment_uv(Sh4Ctx& cpu, uint32_t out, uint32_t stride, uint32_t loopHead) {
+void environment_uv(Sh4Ctx& cpu, uint32_t out, uint32_t stride) {
     vector_unit::require_single_moves("model environment-map leaf entered with FPSCR.SZ=1");
     float* const f = cpu.fr.f;
     const uint32_t* const u = cpu.fr.u;
@@ -62,7 +62,6 @@ void environment_uv(Sh4Ctx& cpu, uint32_t out, uint32_t stride, uint32_t loopHea
         v += 12;
         out += stride;
         if (count == 0) break;
-        loop_back_edge(loopHead);
     }
     cpu.r[1] = kOutEnd;
     cpu.r[3] = out;
@@ -77,11 +76,11 @@ float byte_float(uint32_t value) { return static_cast<float>(static_cast<int32_t
 }  // namespace
 
 // gfx_model_leaf_32: environment-map texture coordinates into the 8-byte records at *0C20E1B8.
-void gfx_model_leaf_32(Sh4Ctx& cpu) { environment_uv(cpu, bus::load<uint32_t>(kUvOut), 8, 0x0C047572); }
+void gfx_model_leaf_32(Sh4Ctx& cpu) { environment_uv(cpu, bus::load<uint32_t>(kUvOut), 8); }
 
 // gfx_model_leaf_33_from_mtx: the same into the transformed vertices at *0C20E1AC (+12 of each 16-byte record).
 void gfx_model_leaf_33_from_mtx(Sh4Ctx& cpu) {
-    environment_uv(cpu, bus::load<uint32_t>(kVertexOut) + 12, 16, 0x0C0480F4);
+    environment_uv(cpu, bus::load<uint32_t>(kVertexOut) + 12, 16);
 }
 
 // gfx_mtx_leaf_57 (command 14): the material command. After 4 bytes it holds four halfwords: the first two are

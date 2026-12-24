@@ -88,7 +88,6 @@ int32_t wait_with_loading_anim(uint32_t handle, int32_t mode) {
         store<float>(kFrameCounter, next);
         if (!(kAnimationFrames > next)) store<float>(kFrameCounter, 0.0f);
         if (call::file_get_status(handle) != kStatusBusy) break;
-        loop_back_edge(0x0C123210);
     }
     return call::file_get_count(handle);
 }

@@ -36,11 +36,10 @@ void call_log(Sh4Ctx* c, uint32_t target);
 // Timing: the game runs on the synchronous model (docs/06,
 // "Timing"). Game code runs in zero emulated time; time advances only at
 // sync points - idle waits (src/port/idle.cpp, the video-status poll, SLEEP,
-// the loops listed in original.cpp) and a fixed cost per
-// hardware-register access - and interrupts are delivered only inside a
+// wait_for_hardware in game/abi.h) - and interrupts are delivered only inside a
 // window opened by an idle point or a change of the interrupt state. The
-// result does not depend on how many instructions a function executes, so a
-// function can be rewritten by hand as long as it has the same effects. A loop
+// result does not depend on how many instructions a function executes, nor on
+// how often it touches the hardware. A loop of the original code
 // that spins on memory waiting for an interrupt is caught after
 // g_rcSpinLimit back-edges without time advancing, treated as idle and
 // reported.

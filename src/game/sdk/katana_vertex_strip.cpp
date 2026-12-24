@@ -143,7 +143,7 @@ uint32_t km_stop_display_frame_buffer() {
     static_cast<uint32_t>(call::pvr_soft_reset_ta_core());
     write_registers();
     const uint32_t counter = bus::load<uint32_t>(kFrameCounter);
-    while (bus::load<uint32_t>(kFrameCounter) == counter) loop_back_edge(0x0C04A746);
+    while (bus::load<uint32_t>(kFrameCounter) == counter) wait_for_hardware();
     bus::store<uint32_t>(kStopFlag, 1);
     return 0;
 }

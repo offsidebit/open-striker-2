@@ -31,7 +31,6 @@ uint32_t heap_free(uint32_t data) {
     for (;;) {
         // The loop is entered at its test: stop at the free block right below `block`...
         if (block > p && block < load<uint32_t>(p + kNext)) break;
-        loop_back_edge(0x0C049716);
         // ... or at the highest free block, when `block` lies above it or below the lowest.
         const uint32_t next = load<uint32_t>(p + kNext);
         if (p >= next && (block > p || block < next)) break;

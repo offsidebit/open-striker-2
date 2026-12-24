@@ -19,8 +19,6 @@ namespace vs2::game::save {
 void unpack_card_file(uint32_t out, uint32_t file) {
     constexpr uint32_t kHead = 120, kData = 128;
     constexpr uint32_t kOutputLimit = 18308;
-    constexpr uint32_t kFlagLoop = 0x0C118E78, kHighLoop = 0x0C118E9C, kStepLoop = 0x0C118ED8;
-    constexpr uint32_t kCopyLoop = 0x0C118F52, kRoundLoop = 0x0C118EB6;
 
     // The file: the steps' bytes, then one flag bit per step, then one high bit per reference.
     const uint32_t literals = file + kData;
@@ -28,14 +26,11 @@ void unpack_card_file(uint32_t out, uint32_t file) {
     const uint32_t flagBytes = (load<uint16_t>(file + kHead + 2) >> 3) + 1u;
     const uint32_t highBits = flags + flagBytes;
     uint16_t referencesLeft = load<uint16_t>(file + kHead + 4);
-    for (uint32_t i = 1; i < flagBytes; ++i) loop_back_edge(kFlagLoop);
-    for (uint32_t i = 1; i < (referencesLeft >> 3) + 1u; ++i) loop_back_edge(kHighLoop);
 
     bool referencesOn = true;
     uint32_t written = 0, literal = 0, highBit = 0;
     for (uint32_t round = 0;; ++round) {
         for (uint32_t step = 0; step < 8; ++step) {
-            loop_back_edge(kStepLoop);
             const bool reference = referencesOn && (load<uint8_t>(flags + round) >> step & 1) != 0;
             if (!reference) {
                 if (written >= kOutputLimit) break;
@@ -55,7 +50,6 @@ void unpack_card_file(uint32_t out, uint32_t file) {
                 ++copied;
                 ++written;
                 if (copied > lengthCode + 1) break;
-                loop_back_edge(kCopyLoop);
             }
             if ((lengthCode & 1) != 0) {
                 store<uint8_t>(out + written, load<uint8_t>(literals + literal++));
@@ -64,7 +58,6 @@ void unpack_card_file(uint32_t out, uint32_t file) {
             if (--referencesLeft == 0) referencesOn = false;
         }
         if (written >= kOutputLimit) break;
-        loop_back_edge(kRoundLoop);
     }
 }
 

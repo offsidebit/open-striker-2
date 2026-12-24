@@ -66,11 +66,6 @@ constexpr int16_t kActionLimit = 928;
 constexpr int32_t kPlayersPerTeam = 11;
 constexpr int32_t kBuildUpLead = 120;                // frames before the event the build-up would start
 
-// Loop heads of the original (its interrupt safe points).
-constexpr uint32_t kTurnLoop = 0x0C0CE3DE;
-constexpr uint32_t kShiftLoop = 0x0C0CE41C, kShiftCopyLoop = 0x0C0CE448;
-constexpr uint32_t kFrameLoop = 0x0C0CE65C, kEventLoop = 0x0C0CE6BE;
-
 void mask_byte(uint32_t address, uint8_t keep, uint8_t set) {
     store<uint8_t>(address, static_cast<uint8_t>((load<int8_t>(address) & keep) | set));
 }
@@ -80,11 +75,10 @@ int32_t word(uint32_t address) { return load<int32_t>(address); }
 int32_t frame_difference(uint32_t a, uint32_t b) { return static_cast<int32_t>(load<uint32_t>(a) - load<uint32_t>(b)); }
 
 // One 16-frame block of the capture ring copied word by word, first to last, as the original's inline loop does.
-void copy_block(uint32_t destination, uint32_t source, uint32_t loopHead) {
+void copy_block(uint32_t destination, uint32_t source) {
     for (uint32_t i = 0;;) {
         store<uint32_t>(destination + 4 * i, load<uint32_t>(source + 4 * i));
         if (++i == kBlockWords) break;
-        loop_back_edge(loopHead);
     }
 }
 
@@ -129,14 +123,12 @@ private:
     void rotate_capture_ring() const {
         std::array<uint32_t, kBlockWords> kept;
         for (int32_t turn = 0; turn < game_div(frame_difference(kWritePosition, kRingStart), kFramesPerBlock); ++turn) {
-            loop_back_edge(kTurnLoop);
             const uint32_t first = block_address(load<uint32_t>(kRingStart));
             for (uint32_t i = 0; i < kBlockWords; ++i) kept[i] = load<uint32_t>(first + 4 * i);
             for (int32_t block = 1; block < game_div(frame_difference(kRingEnd, kRingStart), kFramesPerBlock);
                  ++block) {
-                loop_back_edge(kShiftLoop);
                 const uint32_t from = block_address(block_frame(block));
-                copy_block(block_address(block_frame(block - 1)), from, kShiftCopyLoop);
+                copy_block(block_address(block_frame(block - 1)), from);
             }
             const uint32_t last = block_address(load<uint32_t>(kRingEnd) - 16);
             for (uint32_t i = 0; i < kBlockWords; ++i) store<uint32_t>(last + 4 * i, kept[i]);
@@ -195,7 +187,6 @@ private:
         for (uint32_t cursor = load<uint32_t>(kRingStart) + kFramesPerBlock;
              static_cast<int32_t>(cursor) < static_cast<int32_t>(load<uint16_t>(record_) + load<uint32_t>(kRingStart));
              ++cursor) {
-            loop_back_edge(kFrameLoop);
             call::replay_read_kind1_record(cursor, 0u);
             call::replay_read_player_frame(cursor, 0u);
             call::replay_read_kind3_record(cursor, 0u);
@@ -213,7 +204,6 @@ private:
         uint32_t looked = event_address(event_count() - 2);
         uint32_t previous = event_address(0);
         for (int32_t index = 0; index < event_count() - 1; ++index) {
-            loop_back_edge(kEventLoop);
             const int16_t action = GoalEvent(looked).action();
             looked = event_address(index);
             if (action < 0 || action > kActionLimit) continue;

@@ -172,25 +172,23 @@ void rc_events(Sh4Ctx* c, uint32_t resumePc) {
         g_rcNextEvent = c->cycles + 2000;
         if (c->pendingIrq != pendingBefore) ++g_hwOpaqueAccesses;
     }
-    if (!c->pendingIrq) return;
-    // interrupts are taken only right after an idle point (see rc_runtime.h)
-    // Raised by hardware outside a window: stays pending in the interrupt
-    // controller and is looked at again when the next window opens.
-    if (!g_irqWindow) {
+    // Interrupts are taken only right after an idle point or a change of what masks them (see rc_runtime.h). Raised by
+    // hardware outside a window, one stays pending in the interrupt controller and is looked at again when the next
+    // window opens; the return from each opens it again, for the next one.
+    while (c->pendingIrq) {
         c->pendingIrq = 0;
-        return;
+        if (!g_irqWindow) return;
+        g_irqWindow = false;
+        if (c->sr_rest & SR_BL) return;
+        uint32_t ev = 0;
+        const int lvl = irq_pending_level(&ev);
+        if (lvl == 0 || lvl <= (int)((c->sr_rest >> 4) & 15)) return;
+        ++g_interruptsTaken;
+        sh4_raise_exception(c, 0x600, ev, resumePc);
+        const uint32_t vec = c->pc;
+        run_function(c, vec);
+        if ((c->pc & 0x1FFFFFFF) != (resumePc & 0x1FFFFFFF)) rc_ret_mismatch(c, resumePc, vec);
     }
-    g_irqWindow = false;
-    c->pendingIrq = 0;
-    if (c->sr_rest & SR_BL) return;
-    uint32_t ev = 0;
-    const int lvl = irq_pending_level(&ev);
-    if (lvl == 0 || lvl <= (int)((c->sr_rest >> 4) & 15)) return;
-    ++g_interruptsTaken;
-    sh4_raise_exception(c, 0x600, ev, resumePc);
-    const uint32_t vec = c->pc;
-    run_function(c, vec);
-    if ((c->pc & 0x1FFFFFFF) != (resumePc & 0x1FFFFFFF)) rc_ret_mismatch(c, resumePc, vec);
 }
 
 void rc_idle_point(Sh4Ctx* c, uint32_t resumePc) {

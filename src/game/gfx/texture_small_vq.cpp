@@ -45,7 +45,6 @@ uint32_t gfx_tex_size_from_header(uint32_t header) {
             side >>= 1;
             bytes += level;
             if (side <= 1) break;
-            loop_back_edge(0x0C04E000);
         }
     }
     if (blocksWide == blocksHigh)

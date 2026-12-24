@@ -43,7 +43,6 @@ constexpr int32_t kVisibleRows = 4, kMaxRows = 10;
 constexpr float kScaleFactor = 0x1.999998p-1f;      // 0.8 as stored (0x3F4CCCCC)
 constexpr float kArrowScale = 0x1.666666p-1f;       // 0.7 as stored (0x3F333333)
 constexpr float kTenth = 0x1.999998p-4f;            // 0.1 as stored (0x3DCCCCCC)
-constexpr uint32_t kRowLoop = 0x0C11D560;
 
 // The y of list row `row`: row * 7 + 24.
 int32_t row_y(int32_t row) { return row * 8 - row + 24; }
@@ -178,7 +177,6 @@ uint32_t draw_goal_list(ContextPointer context) {
                 call::save_draw_goal_list_row(0u, 0xFFFFFFFEu, y, 0u);
             }
             if (++row >= static_cast<int32_t>(rows)) break;
-            loop_back_edge(kRowLoop);
         }
     }
     call::hud_close_list_window();

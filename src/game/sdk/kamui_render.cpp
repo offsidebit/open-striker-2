@@ -51,8 +51,6 @@ void kmi_copy_dummy_global_data(uint32_t slotCount) {
     constexpr uint32_t kUsedWords = 0x0C20F404;
     constexpr uint32_t kListTypes = 5;
     constexpr uint32_t kGlobalParameter = 0x80000000, kListTypeShift = 24;  // parameter control word
-    // The original's loop heads, one per list type (its five loops are unrolled).
-    constexpr uint32_t kLoopHeads[kListTypes] = {0x0C050E48, 0x0C050E84, 0x0C050EC0, 0x0C050EFE, 0x0C050F3A};
     // The original's frame: seven saved registers and pr (32 bytes), the slot counter (+0) and the header (+4).
     constexpr uint32_t kFrameBytes = 68, kHeaderOffset = 4;
     GuestFrame frame(kFrameBytes);
@@ -74,7 +72,6 @@ void kmi_copy_dummy_global_data(uint32_t slotCount) {
             } else {
                 call::sq_copy_words(writePointer, header, kHeaderBytes);
             }
-            if (slot + 1 < slotCount) loop_back_edge(kLoopHeads[list]);
         }
         bus::store<uint32_t>(kUsedWords + 4 * list, kHeaderWords);
     }

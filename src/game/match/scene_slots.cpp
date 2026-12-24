@@ -104,7 +104,6 @@ uint32_t fill_slot_records(uint32_t slot) {
         if (result == 0) found = 1;
         if (found != 0) break;
         if (static_cast<int32_t>(index) >= static_cast<int32_t>(kSlotRecordCount)) break;
-        loop_back_edge(0x0C0AB90E);
     }
     return found;
 }

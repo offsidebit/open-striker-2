@@ -90,9 +90,7 @@ void vmu_match_screen(ContextPointer context, uint32_t screen) {
         const uint32_t player = shown_player();
         const uint32_t end = frame[kLocalFlags + kFlagCount];
         store<uint32_t>(frame[kLocalWord], end);
-        // Entered at its test: the safe point comes before every pass.
         for (uint32_t flag = frame[kLocalFlags]; flag < load<uint32_t>(frame[kLocalWord]); ++flag) {
-            loop_back_edge(0x0C10C084);
             const uint32_t side = 4 * signed_index(load<int8_t>(player + 12));
             const uint32_t masks = load<uint32_t>(load<uint32_t>(ctx + 40) + 496 + side);
             if ((masks & load<uint32_t>(kFlagMasks + 4 * load<uint8_t>(flag))) == 0) continue;
@@ -181,7 +179,6 @@ void vmu_match_screen(ContextPointer context, uint32_t screen) {
                 const uint32_t pair = load<uint32_t>(frame[kLocalPair]) + 2;
                 store<uint32_t>(frame[kLocalPair], pair);
                 if (static_cast<int32_t>(pair) >= 8) break;
-                loop_back_edge(0x0C10C23A);
             }
             break;
         }
