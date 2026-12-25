@@ -195,7 +195,7 @@ What is left on `bus::` is the list of what still talks to the console's devices
 
 ## Stack frames in game memory (2026-12-25)
 
-26 more files keep their locals in ordinary variables; their callees take references instead of addresses. 41 files still
+28 more files keep their locals in ordinary variables; their callees take references instead of addresses. 39 files still
 have a `GuestFrame`: mostly blocks of bytes for the card, the flash memory and the SDK's start-up, and structures several
 functions fill in (the AI's action and target records, the replay camera).
 
@@ -204,6 +204,10 @@ functions fill in (the AI's action and target records, the replay camera).
 - The sprite layer's four position look-ups were already emptied in the shipped game: their rewrites do nothing now.
 - `competition_start_slot_pairs` differs from its original when no side is chosen (-1): the original writes outside its
   two pairs. The game calls it with side 0 or 1, for which both agree.
+
+- The card's match screen sends its picture to the hardware, which the checker cannot replay. A test build that notes
+  the picture and the port in memory instead gives the same as the original in 168 calls: every screen, the play states
+  0 to 12, each port pair in front, the steps of the animations.
 
 Checked: both gates, five long sessions (235,917 pictures) and three with won matches (133,722) identical to the build
 before; no mismatch in the complete check (five seeds). The end scenes of the cups wait for the sound or the disc, so

@@ -36,7 +36,7 @@ void draw_block(uint32_t position, int32_t shift = 0, int8_t litOnly = 0) {
 
 // match_animate_banner_text: one frame of the animation; `row` is the caller's word that
 // stage 0 counts up, `stage_two_enabled` (a byte) gates stage 2.
-void animate_banner_text(ContextPointer context, uint32_t row, uint32_t stage_two_enabled) {
+void animate_banner_text(ContextPointer context, uint32_t& row, uint32_t stage_two_enabled) {
     constexpr int32_t kStageZeroFrames = 10, kSlideFrames = 16, kHoldWithCellFrames = 26, kHoldFrames = 32;
     constexpr int32_t kFirstRow = 33, kLastRow = 37;
     constexpr int32_t kSlideStep = 3, kSlideStart = 48;
@@ -45,15 +45,15 @@ void animate_banner_text(ContextPointer context, uint32_t row, uint32_t stage_tw
         case 0:
             if (frame_count < kStageZeroFrames) {
                 // The original halves with an arithmetic shift after adding the sign bit: rounding toward zero.
-                store<int32_t>(row, frame_count / 2 + kFirstRow);
+                row = static_cast<uint32_t>(frame_count / 2 + kFirstRow);
             } else {
                 const uint32_t world = load<uint32_t>(context.address + 4);
                 store<int8_t>(kSavedGoalSide, load<int8_t>(world + kWorldGoalSide));
                 store<uint8_t>(kStage, 1);
-                store<int32_t>(row, kLastRow);
+                row = kLastRow;
                 store<int32_t>(kFrame, 0);
             }
-            draw_block(load<uint32_t>(row) * kRowStride);
+            draw_block(row * kRowStride);
             break;
         case 1:
             if (frame_count < kSlideFrames) {

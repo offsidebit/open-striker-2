@@ -58,7 +58,7 @@ inline constexpr GameFunction<0x0C0FD91C, game::match::update_ball_owner> team_u
 
 // banner_text.cpp
 namespace vs2::game::match {
-void animate_banner_text(ContextPointer context, uint32_t row, uint32_t stage_two_enabled);
+void animate_banner_text(ContextPointer context, uint32_t& row, uint32_t stage_two_enabled);
 }  // namespace vs2::game::match
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C10B0F6, game::match::animate_banner_text> match_animate_banner_text{};

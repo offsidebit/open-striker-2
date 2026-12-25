@@ -8,7 +8,6 @@
 #include "engine/functions.h"
 #include "gfx/functions.h"
 #include "guest.h"
-#include "libc/runtime.h"
 #include "match/functions.h"
 #include "player/ai/functions.h"
 #include "save/functions.h"
@@ -69,12 +68,7 @@ void draw_warning(uint32_t text, uint32_t x, const Rect (&rects)[3]) {
 // two VMUs; 4 and others draw nothing.
 void vmu_match_screen(ContextPointer context, uint32_t screen) {
     constexpr uint32_t kFlagCount = 4;
-    constexpr uint32_t kLocalFlags = 24, kLocalMetric = 12, kLocalScreen = 8, kLocalRow = 4, kLocalWord = 0;
     const uint32_t ctx = context.address;
-    GuestFrame frame(56);   // saved r8..r13, pr and 28 bytes of locals
-    copy_bytes(frame[kLocalFlags], kFlagBytes, kFlagCount);
-    store<uint32_t>(frame[kLocalScreen], screen);
-    store<uint32_t>(frame[kLocalRow], 0);
 
     if ((load<uint16_t>(kHudFlags) & 0xFFF7) != 0) return;
     store<uint32_t>(kFrameCounter, load<uint32_t>(kFrameCounter) + 1);
@@ -88,20 +82,16 @@ void vmu_match_screen(ContextPointer context, uint32_t screen) {
     const uint32_t playState = load<uint8_t>(kPlayState);
     if (playState == 3 || playState == 4) {
         const uint32_t player = shown_player();
-        const uint32_t end = frame[kLocalFlags + kFlagCount];
-        store<uint32_t>(frame[kLocalWord], end);
-        for (uint32_t flag = frame[kLocalFlags]; flag < load<uint32_t>(frame[kLocalWord]); ++flag) {
+        for (uint32_t i = 0; i < kFlagCount; ++i) {
+            const uint32_t flag = load<uint8_t>(kFlagBytes + i);
             const uint32_t side = 4 * signed_index(load<int8_t>(player + 12));
             const uint32_t masks = load<uint32_t>(load<uint32_t>(ctx + 40) + 496 + side);
-            if ((masks & load<uint32_t>(kFlagMasks + 4 * load<uint8_t>(flag))) == 0) continue;
-            if (call::player_pair_metric(player, static_cast<uint32_t>(load<uint8_t>(flag)),
-                                   guest_ref<float>(frame[kLocalMetric])) == 0) {
-                continue;
-            }
+            if ((masks & load<uint32_t>(kFlagMasks + 4 * flag)) == 0) continue;
+            float metric = 0.0f;
+            if (call::player_pair_metric(player, flag, metric) == 0) continue;
             const uint32_t sideValue = load<uint32_t>(ctx + 40) + 672 + 4 * signed_index(load<int8_t>(player + 12));
-            float gap = load<float>(sideValue);
-            gap = gap - load<float>(frame[kLocalMetric]);
-            const float limit = load<float>(kFlagLimits + 4 * load<uint8_t>(flag));
+            const float gap = load<float>(sideValue) - metric;
+            const float limit = load<float>(kFlagLimits + 4 * flag);
             if (limit > std::fabs(gap)) store<uint8_t>(kWarning, 1);
         }
     } else if (playState == 9) {
@@ -116,7 +106,7 @@ void vmu_match_screen(ContextPointer context, uint32_t screen) {
     call::util_fill_words_384(kScreen, 0u);
 
     constexpr uint32_t kTitleBlock = 1344, kBlankBlock = 4800;
-    switch (load<uint32_t>(frame[kLocalScreen])) {
+    switch (screen) {
         case 0:
             store<uint8_t>(kRowIndex, 7);
             put_block(kTitleBlock);
@@ -134,32 +124,21 @@ void vmu_match_screen(ContextPointer context, uint32_t screen) {
             break;
         case 2: {
             // Port pairs 0, 2, 4, 6: ports 1 / 7, 7 / 13, ... (the pair in front shows its own picture).
-            constexpr uint32_t kLocalFrontPort = 16, kLocalBackPort = 20, kLocalPair = 8, kLocalState = 0;
-            store<uint32_t>(frame[kLocalBackPort], 1);
-            store<uint32_t>(frame[kLocalFrontPort], 1);
-            store<uint32_t>(frame[kLocalPair], 0);
-            for (;;) {
-                uint32_t port;
-                if (load<uint8_t>(kPortPair) == load<uint32_t>(frame[kLocalPair])) {
+            uint32_t port = 1;
+            for (uint32_t pair = 0; pair < 8; pair += 2, port += 6) {
+                if (load<uint8_t>(kPortPair) == pair) {
                     const uint32_t state = load<uint8_t>(kPortStates);
-                    store<uint32_t>(frame[kLocalState], state);
                     if (state == 2) {
                         const uint32_t count = load<uint32_t>(kAnimationFrame) + 1;
                         store<uint32_t>(kAnimationFrame, count);
                         const uint32_t row = (((count - 1) & 2) >> 1) + 26;
-                        store<uint32_t>(frame[kLocalRow], row);
                         put_block(row * kRowBytes);
                         store<uint8_t>(kRowIndex, 26);
                     } else if (state == 4 || state == 3) {
-                        if (load<int32_t>(kAnimationFrame) >= 6) {
-                            store<uint32_t>(frame[kLocalRow], 30);
-                            store<uint32_t>(kAnimationFrame, 0);
-                        } else {
-                            const int32_t count = load<int32_t>(kAnimationFrame) + 1;
-                            store<int32_t>(kAnimationFrame, count);
-                            store<int32_t>(frame[kLocalRow], (count - 1) / 2 + 28);
-                        }
-                        put_block(load<uint32_t>(frame[kLocalRow]) * kRowBytes);
+                        const int32_t shown = load<int32_t>(kAnimationFrame);
+                        const bool last = shown >= 6;
+                        store<int32_t>(kAnimationFrame, last ? 0 : shown + 1);
+                        put_block(static_cast<uint32_t>(last ? 30 : shown / 2 + 28) * kRowBytes);
                         store<uint8_t>(kRowIndex, 30);
                     } else if (state == 12) {
                         draw_warning(kTextA, 16, {{11, 7, 37, 26}, {13, 9, 35, 24}, {14, 10, 34, 23}});
@@ -168,26 +147,20 @@ void vmu_match_screen(ContextPointer context, uint32_t screen) {
                     } else {
                         put_block(kBlankBlock);
                     }
-                    port = load<uint32_t>(frame[kLocalFrontPort]);
                 } else {
                     put_block(kBlankBlock);
-                    port = load<uint32_t>(frame[kLocalBackPort]);
                 }
                 show(port);
-                store<uint32_t>(frame[kLocalBackPort], load<uint32_t>(frame[kLocalBackPort]) + 6);
-                store<uint32_t>(frame[kLocalFrontPort], load<uint32_t>(frame[kLocalFrontPort]) + 6);
-                const uint32_t pair = load<uint32_t>(frame[kLocalPair]) + 2;
-                store<uint32_t>(frame[kLocalPair], pair);
-                if (static_cast<int32_t>(pair) >= 8) break;
             }
             break;
         }
-        case 3:
-            call::match_animate_banner_text(frame[kLocalRow], 1u);
-            store<uint32_t>(frame[kLocalWord], kScreen);
+        case 3: {
+            uint32_t row = 0;
+            call::match_animate_banner_text(row, 1u);
             show(1);
-            call::vmu_lcd_show_frame(load<uint32_t>(frame[kLocalWord]), 7u);
+            show(7);
             break;
+        }
         case 5:
             if (load<uint8_t>(kStateChanged) != 0) {
                 call::match_pick_display_state();
@@ -202,9 +175,8 @@ void vmu_match_screen(ContextPointer context, uint32_t screen) {
                 }
             }
             call::match_vmu_text_effect_frame();
-            store<uint32_t>(frame[kLocalWord], kScreen);
             show(1);
-            call::vmu_lcd_show_frame(load<uint32_t>(frame[kLocalWord]), 7u);
+            show(7);
             break;
         case 6:
             put_block(kTitleBlock);
