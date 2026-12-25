@@ -422,7 +422,7 @@ and d2 the velocity.
 - **Anything else:** `event_push(ev)`.
 - Then, for every word, `echo_command` (inactive).
 
-Observed counts: 37,919 A0, 4,481 A8..AD, and 24,912 others (A4 1 206, A5 11 923, A6 11 783). A7 and B0..FF never came
+Observed counts: 37,919 A0, 4,481 A8..AD, and 24,912 others (A4 1,206, A5 11,923, A6 11,783). A7 and B0..FF never came
 from the ring.
 
 **A0 command words (`voice_command(voice, code, value)` = voice<<24 | value<<16 | code):**
