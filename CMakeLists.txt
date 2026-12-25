@@ -81,14 +81,6 @@ if(VS2_ADDRESS_CHECK)
     target_compile_definitions(vs2 PRIVATE VS2_ADDRESS_CHECK)
 endif()
 
-# Asset inspection tool (validates the extraction and the asset database: run tools/gen_asset_db.py first).
-add_executable(vs2tool EXCLUDE_FROM_ALL
-  tools/vs2tool/src/main.cpp tools/vs2tool/src/assets.cpp tools/vs2tool/src/scan.cpp
-  tools/vs2tool/src/hle/gdfs.cpp tools/vs2tool/src/cpu/sh4.cpp
-  tools/vs2tool/src/assets/pol.cpp tools/vs2tool/src/assets/dtpk.cpp tools/vs2tool/src/assets/tex.cpp)
-target_include_directories(vs2tool PRIVATE tools/vs2tool/include ${GEN})
-target_compile_options(vs2tool PRIVATE -Wall -Wextra)
-
 # The launcher: the disc, the options and the controls in a window, then it starts the game (vs2 next to it).
 pkg_check_modules(FREETYPE2 freetype2)
 pkg_check_modules(FONTCONFIG fontconfig)
