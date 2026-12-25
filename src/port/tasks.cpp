@@ -12,70 +12,23 @@
 // +0x20C live tasks, +0x210 tasks[], +0xD78 current task.
 // Task (0x124 bytes): +0x0C state (0 free, 1 run, 2 kill req, 3 dying),
 // +0x14 wake frame, +0x18 jmp_buf (r15, r14, pr, r13..r1, mach, macl, gbr, fr0-15, fpul, fpscr).
-#include <sys/mman.h>
 #include <cstring>
 #include <unordered_map>
 #include "abi.h"
+#include "host.h"
 #include "rc_runtime.h"
 
 namespace vs2 {
 
 uint64_t g_taskSwitches = 0;     // read by the rewrite checker
 
-// Switches host stacks: saves what a call preserves (x86-64 System V: rbx, rbp, r12..r15, the SSE and x87 control
-// words) on the current stack, stores that stack's pointer in *from and continues with the stack `to` was saved with.
-// swapcontext does the same with two system calls for a signal mask the game never changes.
-extern "C" void vs2_switch_stack(void** from, void* to);
-asm(R"(
-    .text
-    .globl vs2_switch_stack
-    .type vs2_switch_stack, @function
-vs2_switch_stack:
-    pushq %rbp
-    pushq %rbx
-    pushq %r12
-    pushq %r13
-    pushq %r14
-    pushq %r15
-    subq $8, %rsp
-    stmxcsr (%rsp)
-    fnstcw 4(%rsp)
-    movq %rsp, (%rdi)
-    movq %rsi, %rsp
-    ldmxcsr (%rsp)
-    fldcw 4(%rsp)
-    addq $8, %rsp
-    popq %r15
-    popq %r14
-    popq %r13
-    popq %r12
-    popq %rbx
-    popq %rbp
-    ret
-    .size vs2_switch_stack, . - vs2_switch_stack
-)");
-
 namespace {
 
 constexpr uint32_t kTaskCreate = 0x0C0437B6, kTaskCleanup = 0x0C043892;   // cleanup: state = 0, destructor callback
 constexpr uint32_t kCurSched = 0x0C1C1E98, kPrevSched = 0x0C1C1E9C;
-constexpr size_t kHostStack = 1u << 20;
-
-// The saved stack of a coroutine that has not run yet: the first switch to it "returns" into `entry`.
-void* initial_stack(void* stack, void (*entry)()) {
-    uint64_t* top = reinterpret_cast<uint64_t*>(static_cast<char*>(stack) + kHostStack);
-    *--top = 0;                                      // entry's own return address: it never returns
-    *--top = reinterpret_cast<uint64_t>(entry);
-    for (int i = 0; i < 6; ++i) *--top = 0;          // rbp, rbx, r12..r15
-    uint32_t control[2] = {};
-    asm("stmxcsr %0\n\tfnstcw %1" : "=m"(control[0]), "=m"(control[1]));
-    std::memcpy(--top, control, sizeof control);
-    return top;
-}
 
 struct Coro {
-    void* saved = nullptr;       // host stack pointer while suspended
-    void* stack = nullptr;
+    host::Context context;       // its host stack
     Sh4Ctx regs;                 // SH-4 register file while suspended
     uint32_t task = 0;
     uint32_t gen = 0;
@@ -106,7 +59,7 @@ void switch_to(Coro* to) {
     Coro* from = g_cur;
     save_regs(from);
     g_cur = to;
-    vs2_switch_stack(&from->saved, to->saved);
+    host::switch_context(from->context, to->context);
     // back in `from`
     load_regs(from);
 }
@@ -146,15 +99,14 @@ Coro* coro_for(uint32_t task) {
     const uint32_t gen = g_taskGen[task];
     if (it != g_coros.end() && it->second->gen == gen) return it->second;
     if (it != g_coros.end() && it->second != g_cur) {   // stale context from a dead task
-        munmap(it->second->stack, kHostStack);
+        host::destroy_context(it->second->context);
         delete it->second;
         g_coros.erase(it);
     }
     Coro* k = new Coro();
     k->task = task;
     k->gen = gen;
-    k->stack = mmap(nullptr, kHostStack, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-    k->saved = initial_stack(k->stack, task_entry);
+    host::create_context(k->context, task_entry);
     k->regs = g_cpu;
     g_coros[task] = k;
     return k;

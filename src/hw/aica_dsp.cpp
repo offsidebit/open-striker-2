@@ -16,7 +16,12 @@
 #include <type_traits>
 #include <vector>
 
+// Compiled twice, the faster version chosen when the program starts, where the system can do that.
+#if defined(__linux__) && defined(__x86_64__)
 #define VS2_VECTORIZE __attribute__((target_clones("avx2", "default")))
+#else
+#define VS2_VECTORIZE
+#endif
 
 namespace vs2::dsp {
 namespace {

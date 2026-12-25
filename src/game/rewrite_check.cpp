@@ -44,6 +44,12 @@
 #include "last_float.h"
 #include "rewrite_trial.h"
 
+#ifdef _WIN32   // no signals: only VS2_CHECK_FUZZ, which needs them, ends a call early
+#define sigjmp_buf jmp_buf
+#define sigsetjmp(place, mask) setjmp(place)
+#define siglongjmp longjmp
+#endif
+
 namespace vs2 {
 extern uint64_t g_hwAccesses, g_hwOpaqueAccesses;
 extern std::vector<uint32_t>* g_hwWriteLog;

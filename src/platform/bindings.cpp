@@ -1,6 +1,7 @@
 #include "bindings.h"
+#include "host.h"
 
-#include <SDL2/SDL.h>
+#include <SDL.h>
 
 #include <cstdio>
 #include <cstdlib>
@@ -9,10 +10,7 @@
 
 namespace vs2::bindings {
 
-std::string data_dir() {
-    const char* x = getenv("XDG_DATA_HOME");
-    return (x ? std::string(x) : std::string(getenv("HOME") ? getenv("HOME") : ".") + "/.local/share") + "/vs2-native";
-}
+std::string data_dir() { return host::data_dir(); }
 
 std::string settings_path() { return data_dir() + "/config.ini"; }
 

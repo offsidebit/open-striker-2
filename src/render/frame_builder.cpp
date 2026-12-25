@@ -1,7 +1,6 @@
 #include "frame_builder.h"
 
-#include <xmmintrin.h>
-#include <emmintrin.h>
+#include "simd.h"
 
 #include <algorithm>
 #include <cmath>

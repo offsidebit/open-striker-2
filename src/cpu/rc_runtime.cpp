@@ -2,16 +2,29 @@
 // when a function nobody has rewritten is reached.
 #include <algorithm>
 #include <cstdlib>
+#if __has_include(<execinfo.h>)
 #include <dlfcn.h>
 #include <execinfo.h>
+#define VS2_HAS_BACKTRACE
+#endif
 #include <map>
 #include <set>
 #include <string>
 #include <unordered_set>
+#include "host.h"
 #include "rc_runtime.h"
 
-// Every VS2_GAME_FUNCTION and VS2_NATIVE_ENTRY leaves one RcEntry in this section; the linker names its two ends.
-extern "C" const vs2::RcEntry __start_vs2_native[], __stop_vs2_native[];
+// Every VS2_GAME_FUNCTION and VS2_NATIVE_ENTRY leaves one RcEntry in a section of its own; these are its two ends.
+#if defined(_WIN32)   // the linker sorts the parts of .rdata by name
+[[gnu::used, gnu::section(".rdata$vs2_a"), gnu::aligned(16)]] static const vs2::RcEntry kEntriesBegin[1] = {};
+[[gnu::used, gnu::section(".rdata$vs2_z"), gnu::aligned(16)]] static const vs2::RcEntry kEntriesEnd[1] = {};
+#elif defined(__APPLE__)
+extern const vs2::RcEntry kEntriesBegin[] __asm("section$start$__DATA$vs2_native");
+extern const vs2::RcEntry kEntriesEnd[] __asm("section$end$__DATA$vs2_native");
+#else
+extern const vs2::RcEntry kEntriesBegin[] __asm("__start_vs2_native");
+extern const vs2::RcEntry kEntriesEnd[] __asm("__stop_vs2_native");
+#endif
 
 namespace vs2 {
 
@@ -23,7 +36,10 @@ constexpr uint32_t kCodeLo = 0x0C000000, kCodeHi = 0x0C240000;
 
 static RcFunc* build_dispatch() {
     RcFunc* const table = new RcFunc[(kCodeHi - kCodeLo) / 2]();
-    for (const RcEntry* entry = __start_vs2_native; entry != __stop_vs2_native; ++entry) {
+    const RcEntry *entry = kEntriesBegin, *end = kEntriesEnd;
+    asm("" : "+r"(entry), "+r"(end));   // for the compiler these are two unrelated arrays, which never meet
+    for (; entry != end; ++entry) {
+        if (!entry->fn) continue;   // the marker of the beginning
         const uint32_t address = entry->addr & 0x1FFFFFFF;
         if (address < kCodeLo || address >= kCodeHi) sh4_fatal("native function outside the code range", address);
         RcFunc& slot = table[(address - kCodeLo) / 2];
@@ -48,10 +64,7 @@ static void not_migrated(uint32_t address, uint32_t caller) {
     std::fprintf(stderr, "[migrate] not migrated: %08x (called from %08x)\n", address, caller);
     std::string path = getenv("VS2_MIGRATE_LOG")
                            ? getenv("VS2_MIGRATE_LOG")
-                           : std::string(getenv("XDG_DATA_HOME")
-                                             ? getenv("XDG_DATA_HOME")
-                                             : std::string(getenv("HOME") ? getenv("HOME") : ".") + "/.local/share") +
-                                 "/vs2-native/not_migrated.txt";
+                           : host::data_dir() + "/not_migrated.txt";
     if (FILE* f = std::fopen(path.c_str(), "a")) {
         std::fprintf(f, "%08x called-from %08x\n", address, caller);
         std::fclose(f);
@@ -127,6 +140,7 @@ static void rc_spin_idle(uint32_t pc) {
     }
     if ((*g_spinSites)[pc & 0x1FFFFFFF]++ == 0) {
         std::fprintf(stderr, "[timing] spin loop at %08x treated as idle (make it an explicit idle point)\n", pc);
+#ifdef VS2_HAS_BACKTRACE
         if (getenv("VS2_SPIN_TRACE")) {          // host call chain, resolve with tools/spin_trace.py
             void* fr[12];
             const int n = backtrace(fr, 12);
@@ -137,6 +151,7 @@ static void rc_spin_idle(uint32_t pc) {
                     std::fprintf(stderr, " %lx", (unsigned long)((char*)fr[i] - (char*)di.dli_fbase));
             std::fprintf(stderr, "\n");
         }
+#endif
     }
     hw_idle();
 }

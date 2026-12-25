@@ -5,7 +5,7 @@
 #include <atomic>
 #include <chrono>
 #include <ctime>
-#include <emmintrin.h>
+#include "simd.h"
 #include <cstdlib>
 #include <cmath>
 #include <cstring>

@@ -10,6 +10,11 @@
 //   VS2_FUZZ_ONLY=<name>,...   call only these
 //   VS2_FUZZ_SEED=<n>, VS2_FUZZ_EVERY=<frames> (default 40), VS2_FUZZ_CALLS=<calls each time> (default 300)
 // A summary per function is printed at exit. A call that hangs or crashes is abandoned.
+#include "rewrite_trial.h"
+
+#ifdef _WIN32   // it relies on signals
+void vs2::game::fuzz_observe(const char*, bool) {}
+#else
 #include <pthread.h>
 #include <signal.h>
 #include <unistd.h>
@@ -26,7 +31,6 @@
 #include <vector>
 
 #include "abi.h"
-#include "rewrite_trial.h"
 
 namespace vs2::game {
 namespace {
@@ -338,3 +342,4 @@ void fuzz_observe(const char* name, bool outermost) {
 }
 
 }  // namespace vs2::game
+#endif

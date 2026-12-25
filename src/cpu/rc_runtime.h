@@ -15,8 +15,15 @@ extern uint64_t g_interruptsTaken;   // interrupts delivered to the game so far
 extern uint64_t g_taskSwitches;      // coroutine switches of the game's task scheduler
 
 // Binds a native function to a game address: every call of that address by the game runs it.
+#if defined(_WIN32)
+#define VS2_ENTRY_SECTION ".rdata$vs2_m"
+#elif defined(__APPLE__)
+#define VS2_ENTRY_SECTION "__DATA,vs2_native"
+#else
+#define VS2_ENTRY_SECTION "vs2_native"
+#endif
 #define VS2_NATIVE_ENTRY(address, symbol) \
-    [[gnu::used, gnu::section("vs2_native"), gnu::aligned(8)]] static const ::vs2::RcEntry symbol##_entry = {address, symbol};
+    [[gnu::used, gnu::section(VS2_ENTRY_SECTION), gnu::aligned(8)]] static const ::vs2::RcEntry symbol##_entry = {address, symbol};
 
 RcFunc rc_native(uint32_t address);   // the native function bound to an address, or null
 void run_original(Sh4Ctx* c, uint32_t address);   // the original SH-4 function, from the program image (original.cpp)

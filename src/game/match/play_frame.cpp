@@ -27,6 +27,7 @@
 #include "player/team/functions.h"
 #include "sh4ctx.h"
 #include "sound/functions.h"
+#include "host.h"
 
 namespace vs2 { void input_journal_keep(const std::string& tag); }
 
@@ -162,7 +163,7 @@ void play_phase_frame_step(ContextPointer context) {
             const float x = load<float>(entry + 8), z = load<float>(entry + 16);
             const uint32_t st = load<uint32_t>(context.address + 0x34);
             if (have && std::fabs(x - lastX) + std::fabs(z - lastZ) > 4.0f) {
-                if (FILE* f = std::fopen((std::string(getenv("HOME") ? getenv("HOME") : ".") + "/.local/share/vs2-native/ball_jumps.txt").c_str(), "a")) {
+                if (FILE* f = std::fopen((host::data_dir() + "/ball_jumps.txt").c_str(), "a")) {
                     std::fprintf(f, "frame %llu ball (%.2f, %.2f) -> (%.2f, %.2f) phase %d event_frames %d clock %d request %d pr %08x\n",
                                  (unsigned long long)g_frames, lastX, lastZ, x, z, (int)load<int16_t>(st + 4), load<int32_t>(st + 40),
                                  load<int32_t>(st + 48), load<int32_t>(st + 84), g_cpu.pr);
@@ -188,13 +189,12 @@ void play_phase_frame_step(ContextPointer context) {
                 if (load<int32_t>(st + 40) != 0 && dumped < 3) {
                     ++dumped;
                     vs2::input_journal_keep("teleport_" + std::to_string((unsigned long long)g_frames));
-                    const std::string name = std::string(getenv("HOME") ? getenv("HOME") : ".") +
-                                             "/.local/share/vs2-native/ball_jump_" + std::to_string((unsigned long long)g_frames) + ".ram";
+                    const std::string name = host::data_dir() + "/ball_jump_" + std::to_string((unsigned long long)g_frames) + ".ram";
                     if (FILE* r = std::fopen(name.c_str(), "wb")) {
                         std::fwrite(g_ram, 1, kRamSize, r);
                         std::fclose(r);
                     }
-                    if (FILE* f = std::fopen((std::string(getenv("HOME") ? getenv("HOME") : ".") + "/.local/share/vs2-native/ball_jumps.txt").c_str(), "a")) {
+                    if (FILE* f = std::fopen((host::data_dir() + "/ball_jumps.txt").c_str(), "a")) {
                         std::fprintf(f, "  TELEPORT: RAM kept in %s\n", name.c_str());
                         std::fclose(f);
                     }

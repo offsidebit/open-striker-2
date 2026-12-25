@@ -1,7 +1,7 @@
 // The joysticks connected to the machine, kept up to date from SDL's device events. The game and the launcher share
 // this so that both give a joystick the same name and the same player.
 #pragma once
-#include <SDL2/SDL.h>
+#include <SDL.h>
 
 #include <string>
 #include <vector>

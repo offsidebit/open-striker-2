@@ -1,7 +1,11 @@
 // Minimal OpenGL 3.3 core loader (functions fetched through SDL).
 #pragma once
-#include <GL/gl.h>
-#include <GL/glext.h>
+#define GL_SILENCE_DEPRECATION
+#include <SDL.h>
+#include <SDL_opengl.h>
+
+// Windows links only the functions of OpenGL 1.1; elsewhere the system header declares this one too.
+#define glActiveTexture vs2glActiveTexture
 
 namespace vs2gl {
 #define VS2_GL_FUNCS(X)                                                                                               \
@@ -27,7 +31,7 @@ namespace vs2gl {
                                 X(PFNGLRENDERBUFFERSTORAGEPROC, glRenderbufferStorage) X(                             \
                                     PFNGLFRAMEBUFFERRENDERBUFFERPROC, glFramebufferRenderbuffer)                      \
                                     X(PFNGLBLITFRAMEBUFFERPROC, glBlitFramebuffer) X(                                 \
-                                        PFNGLTEXSTORAGE2DPROC, glTexStorage2D) X(PFNGLGENSAMPLERSPROC, glGenSamplers) \
+                                        PFNGLACTIVETEXTUREPROC, glActiveTexture) X(PFNGLGENSAMPLERSPROC, glGenSamplers) \
                                         X(PFNGLSAMPLERPARAMETERIPROC, glSamplerParameteri)                            \
                                             X(PFNGLSAMPLERPARAMETERFPROC, glSamplerParameterf)                        \
                                                 X(PFNGLBINDSAMPLERPROC, glBindSampler)                                \
@@ -41,6 +45,7 @@ namespace vs2gl {
 // Newer or optional functions: null when the driver has none.
 #define VS2_GL_OPTIONAL(X)                                                                                            \
     X(PFNGLCLIPCONTROLPROC, glClipControl)                                                                            \
+    X(PFNGLTEXSTORAGE2DPROC, glTexStorage2D)                                                                          \
     X(PFNGLGENQUERIESPROC, glGenQueries)                                                                              \
     X(PFNGLBEGINQUERYPROC, glBeginQuery)                                                                              \
     X(PFNGLENDQUERYPROC, glEndQuery)                                                                                  \
@@ -51,4 +56,18 @@ VS2_GL_FUNCS(VS2_DECL)
 VS2_GL_OPTIONAL(VS2_DECL)
 #undef VS2_DECL
 bool load(void* (*getProc)(const char*));
+
+// Memory for `levels` sizes of the bound RGBA texture. glTexStorage2D is OpenGL 4.2: macOS stops at 4.1.
+inline void texture_storage(int levels, int width, int height) {
+    if (glTexStorage2D) {
+        glTexStorage2D(GL_TEXTURE_2D, levels, GL_RGBA8, width, height);
+        return;
+    }
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, levels - 1);
+    for (int level = 0; level < levels; ++level) {
+        glTexImage2D(GL_TEXTURE_2D, level, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        width = width > 1 ? width / 2 : 1;
+        height = height > 1 ? height / 2 : 1;
+    }
+}
 }  // namespace vs2gl

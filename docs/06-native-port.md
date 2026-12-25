@@ -1,6 +1,7 @@
 # Native port: architecture
 
-Virtua Striker 2 runs on Linux as a native executable. The game's own code is
+Virtua Striker 2 runs on Linux, Windows and macOS as a native executable. (Paths below are those of Linux; `src/port/host.h`
+is the layer over the operating system, with the data folder of each.) The game's own code is
 **rewritten by hand in C++** (`src/game`, docs/08); the Dreamcast hardware it
 talks to is **replaced by native implementations**.
 

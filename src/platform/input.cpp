@@ -1,6 +1,6 @@
 // Input: the host keyboard, mouse and joysticks mapped onto the two Dreamcast pads, plus the scripted input of
 // automated runs (VS2_PRESS, VS2_PRESS_P2, VS2_RANDOM_INPUT).
-#include <SDL2/SDL.h>
+#include <SDL.h>
 
 #include <algorithm>
 #include <cstring>
@@ -17,6 +17,7 @@
 #include "frontend.h"
 #include "cheats.h"
 #include "joysticks.h"
+#include "host.h"
 
 namespace vs2 {
 extern std::string g_vmuPath;
@@ -26,10 +27,7 @@ namespace {
 // RTC's base (the game reads the clock), and the VMU as it was at the start is kept as input_last.vmu. A rare
 // event (the ball teleport) can then be replayed from boot with VS2_REPLAY_INPUT=<file> VS2_VMU=<vmu copy> and
 // --widescreen when the session was played so. input_journal_keep(tag) copies both under another name.
-std::string journal_dir() {
-    const char* x = getenv("XDG_DATA_HOME");
-    return (x ? std::string(x) : std::string(getenv("HOME") ? getenv("HOME") : ".") + "/.local/share") + "/vs2-native";
-}
+std::string journal_dir() { return host::data_dir(); }
 FILE* g_journal = nullptr;
 PadState g_journalled[2] = {{false}, {false}};   // as last written; port A is always connected, so it is written at once
 }  // namespace
@@ -39,7 +37,7 @@ void input_replay_setup() {
     if (!path || getenv("VS2_RTC_BASE")) return;
     if (FILE* f = std::fopen(path, "r")) {
         char base[64];
-        if (std::fscanf(f, "rtc %63s", base) == 1) setenv("VS2_RTC_BASE", base, 1);
+        if (std::fscanf(f, "rtc %63s", base) == 1) host::set_environment("VS2_RTC_BASE", base);
         std::fclose(f);
     }
 }

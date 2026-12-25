@@ -1,11 +1,14 @@
 // Development measurements of the frontend: CPU per frame over frame windows
 // (VS2_BENCH), per-frame timing logs (VS2_FRAMETIMES, VS2_CPU_TIMES) and a sampling profiler of
 // host program counters (VS2_PROFILE, symbolised by tools/prof_report.py).
+#if defined(__linux__) && defined(__x86_64__)
+#define VS2_HAS_PROFILER
 #include <dirent.h>
 #include <signal.h>
 #include <sys/syscall.h>
 #include <ucontext.h>
 #include <unistd.h>
+#endif
 
 #include <algorithm>
 #include <atomic>
@@ -21,6 +24,7 @@
 #include "renderer.h"
 
 namespace vs2 {
+#ifdef VS2_HAS_PROFILER
 namespace {
 // Samples of each thread's CPU time (in practice one per scheduler tick): the program counter and the thread.
 struct ProfileSample {
@@ -111,6 +115,10 @@ void profiler_dump() {
         fprintf(f, "%lx %d %lx\n", (unsigned long)g_profile[i].pc, g_profile[i].thread, (unsigned long)g_profile[i].top);
     fclose(f);
 }
+#else
+void profiler_start() { std::fprintf(stderr, "VS2_PROFILE: only on Linux with an x86-64 processor\n"); }
+void profiler_dump() {}
+#endif
 
 void bench_frame() {
     static const char* const profileFrom = getenv("VS2_PROFILE") ? getenv("VS2_PROFILE_FROM") : nullptr;

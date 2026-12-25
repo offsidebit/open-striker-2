@@ -7,8 +7,8 @@
 #include <map>
 #include <new>
 #include <vector>
-#include <emmintrin.h>
-#include <sys/mman.h>
+#include "host.h"
+#include "simd.h"
 
 #include "guest.h"
 
@@ -114,12 +114,8 @@ public:
             return new (at) NativeMesh();
         }
         if (!start_) {
-            // Reserved here and given memory by the system as it is used.
-            void* const area = mmap(nullptr, kBytes + kLargePage, PROT_READ | PROT_WRITE,
-                                    MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
-            if (area == MAP_FAILED) return nullptr;
-            start_ = reinterpret_cast<uint8_t*>((reinterpret_cast<uintptr_t>(area) + kLargePage - 1) & ~(kLargePage - 1));
-            madvise(start_, kBytes, MADV_HUGEPAGE);
+            start_ = static_cast<uint8_t*>(host::reserve_memory(kBytes, kLargePage));
+            if (!start_) return nullptr;
         }
         if (kBytes - used_ < lines * kLine) return nullptr;
         void* const at = start_ + used_;

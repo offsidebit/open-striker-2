@@ -10,11 +10,10 @@
 #include <cstdlib>
 #include <cstring>
 #include <deque>
-#include <emmintrin.h>
+#include "host.h"
+#include "simd.h"
 #include <mutex>
-#include <sys/resource.h>
 #include <thread>
-#include <unistd.h>
 #include <unordered_map>
 
 namespace vs2 {
@@ -315,7 +314,7 @@ struct Workers {
     }
     void run() {
         t_serial = true;
-        setpriority(PRIO_PROCESS, (id_t)gettid(), 10);
+        host::lower_thread_priority();
         std::unique_lock<std::mutex> hold(g_lock);
         for (;;) {
             g_wake.wait(hold, [this] { return stop || !g_queue.empty(); });

@@ -25,14 +25,33 @@ elseif(VS2_PROFILE STREQUAL "use")
 endif()
 
 find_package(PkgConfig REQUIRED)
-pkg_check_modules(SDL2 REQUIRED sdl2)
+pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2)
+set(OpenGL_GL_PREFERENCE LEGACY)
+find_package(OpenGL REQUIRED)
+find_package(Threads REQUIRED)
+
+# The game's calculations must give the same bits everywhere: never a * b + c in one step (the SH-4 rounds both), and
+# char is signed as on x86.
+add_compile_options(-ffp-contract=off -fsigned-char)
+if(WIN32)
+  enable_language(RC)
+  set(WINDOWS_RESOURCES src/platform/windows.rc)   # UTF-8 file names
+  add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN __USE_MINGW_ANSI_STDIO=1)
+endif()
+if(NOT CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
+  find_path(SIMDE_INCLUDE_DIR simde/x86/sse2.h)   # src/cpu/simd.h
+  if(NOT SIMDE_INCLUDE_DIR)
+    message(FATAL_ERROR "This processor needs the SIMDe headers: install the package simde (libsimde-dev on Debian and Ubuntu)")
+  endif()
+  include_directories(SYSTEM ${SIMDE_INCLUDE_DIR})
+endif()
 
 find_package(ZLIB REQUIRED)
 
 # Dreamcast hardware and CPU services.
 add_library(vs2hw STATIC
   src/hw/mem.cpp src/hw/holly.cpp src/hw/ta.cpp src/hw/aica.cpp src/hw/aica_dsp.cpp src/hw/bios.cpp src/hw/boot.cpp
-  src/hw/memory_card.cpp
+  src/hw/memory_card.cpp src/port/host_posix.cpp src/port/host_windows.cpp
   src/hw/sound_driver.cpp src/hw/sound_driver_voice.cpp src/hw/sound_driver_notes.cpp
   src/hw/sound_driver_seq.cpp src/hw/sound_driver_ics.cpp src/hw/sound_driver_a123.cpp
   src/cpu/sh4core.cpp)
@@ -63,21 +82,28 @@ add_executable(vs2
   ${PLATFORM_SOURCES}
   src/cpu/rc_runtime.cpp src/cpu/original.cpp
   src/port/tasks.cpp src/port/idle.cpp
-  ${GAME_SOURCES})
-target_include_directories(vs2 PRIVATE src/platform src/render src/game ${SDL2_INCLUDE_DIRS})
-target_link_libraries(vs2 PRIVATE vs2hw ${SDL2_LIBRARIES} GL ZLIB::ZLIB)
-# Game code must round every float operation like the SH-4: never fuse a * b + c into one FMA, whatever the target.
-target_compile_options(vs2 PRIVATE -ffp-contract=off -Wall -Wextra -Wshadow)
+  ${GAME_SOURCES} ${WINDOWS_RESOURCES})
+target_include_directories(vs2 PRIVATE src/platform src/render src/game)
+target_link_libraries(vs2 PRIVATE vs2hw PkgConfig::SDL2 OpenGL::GL ZLIB::ZLIB Threads::Threads)
+target_compile_options(vs2 PRIVATE -Wall -Wextra -Wshadow)
 option(VS2_ADDRESS_CHECK "List loads and stores of game memory whose address is a device's (src/game/guest.h)" OFF)
 if(VS2_ADDRESS_CHECK)
     target_compile_definitions(vs2 PRIVATE VS2_ADDRESS_CHECK)
 endif()
 
 # The launcher: the disc, the options and the controls in a window, then it starts the game (vs2 next to it).
-pkg_check_modules(FREETYPE2 freetype2)
-pkg_check_modules(FONTCONFIG fontconfig)
-if(FREETYPE2_FOUND AND FONTCONFIG_FOUND)
-  add_executable(vs2-launcher src/launcher/launcher.cpp src/platform/bindings.cpp src/platform/joysticks.cpp)
-  target_include_directories(vs2-launcher PRIVATE src/platform ${SDL2_INCLUDE_DIRS} ${FREETYPE2_INCLUDE_DIRS} ${FONTCONFIG_INCLUDE_DIRS})
-  target_link_libraries(vs2-launcher PRIVATE ${SDL2_LIBRARIES} ${FREETYPE2_LIBRARIES} ${FONTCONFIG_LIBRARIES})
+pkg_check_modules(FREETYPE2 IMPORTED_TARGET freetype2)
+if(NOT WIN32 AND NOT APPLE)
+  pkg_check_modules(FONTCONFIG IMPORTED_TARGET fontconfig)
+endif()
+if(FREETYPE2_FOUND AND (FONTCONFIG_FOUND OR WIN32 OR APPLE))
+  add_executable(vs2-launcher WIN32 src/launcher/launcher.cpp src/platform/bindings.cpp src/platform/joysticks.cpp
+                              src/port/host_posix.cpp src/port/host_windows.cpp ${WINDOWS_RESOURCES})
+  target_include_directories(vs2-launcher PRIVATE src/platform src/port)
+  target_link_libraries(vs2-launcher PRIVATE PkgConfig::SDL2 PkgConfig::FREETYPE2)
+  if(WIN32)
+    target_link_libraries(vs2-launcher PRIVATE comdlg32)
+  elseif(NOT APPLE)
+    target_link_libraries(vs2-launcher PRIVATE PkgConfig::FONTCONFIG)
+  endif()
 endif()

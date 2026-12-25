@@ -1,12 +1,10 @@
 // High-level replacement for the Dreamcast BIOS: syscall vectors, GD-ROM
 // commands served from the user's disc image, flash ROM, system info.
-#include <fcntl.h>
-#include <sys/mman.h>
-#include <sys/stat.h>
-#include <unistd.h>
 #include <cstring>
+#include <string_view>
 #include <vector>
 #include "dc.h"
+#include "host.h"
 
 namespace vs2 {
 
@@ -19,23 +17,13 @@ static bool g_haveLow = false, g_haveHigh = false;
 constexpr uint32_t kSec = 2336;
 
 bool disc_open(const std::string& path) {
-    int fd = ::open(path.c_str(), O_RDONLY);
-    if (fd < 0) return false;
-    struct stat st;
-    fstat(fd, &st);
-    g_discSize = (size_t)st.st_size;
-    g_disc = (const uint8_t*)mmap(nullptr, g_discSize, PROT_READ, MAP_PRIVATE, fd, 0);
-    ::close(fd);
-    if (g_disc == MAP_FAILED) {
-        g_disc = nullptr;
-        return false;
-    }
+    g_disc = host::map_file(path, g_discSize);
+    if (!g_disc) return false;
     // Locate ISO9660 primary volume descriptors ("\x01CD001\x01").
-    const uint8_t sig[] = {1, 'C', 'D', '0', '0', '1', 1};
+    const std::string_view image(reinterpret_cast<const char*>(g_disc), g_discSize), sig("\1CD001\1", 7);
     for (size_t off = 0; off + 2048 < g_discSize;) {
-        const void* hit = memmem(g_disc + off, g_discSize - off, sig, sizeof sig);
-        if (!hit) break;
-        size_t pvd = (const uint8_t*)hit - g_disc;
+        const size_t pvd = image.find(sig, off);
+        if (pvd == std::string_view::npos) break;
         off = pvd + 1;
         if (pvd < 16 * kSec) continue;
         uint32_t vsize, root;
@@ -56,8 +44,7 @@ bool disc_open(const std::string& path) {
     }
     // The scan faulted in every page it read. Release them from this process (the file stays in the page cache only
     // as long as the kernel wants) and read the image at random from now on: sectors are paged in as the game asks.
-    madvise(const_cast<uint8_t*>(g_disc), g_discSize, MADV_DONTNEED);
-    madvise(const_cast<uint8_t*>(g_disc), g_discSize, MADV_RANDOM);
+    host::expect_random_reads(g_disc, g_discSize);
     LOGI("disc: %s  low-density base=%#zx  high-density base=%#zx", path.c_str(), g_baseLow, g_baseHigh);
     return g_haveHigh;
 }

@@ -15,7 +15,8 @@ src/hw/         Dreamcast hardware: memory map (mem.cpp), Holly system bus,
 src/platform/   the host: SDL main loop and pacing (main.cpp), input, diagnostics,
                 display list -> triangles, texture cache,
                 OpenGL renderer (gl_renderer.cpp), PNG
-src/port/       what this port changes in the game: widescreen, idle waits,
+src/port/       the layer over the operating system (host.h) and what this
+                port changes in the game: widescreen, idle waits,
                 native coroutines for the game's task scheduler
 src/game/       game functions rewritten by hand, by subsystem;
                 abi.h binds them to the game's calling convention, guest.h

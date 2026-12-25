@@ -4,14 +4,12 @@
 #include "bindings.h"
 #include "cheats.h"
 #include <ctime>
-#include <SDL2/SDL.h>
-#include <signal.h>
-#include <sys/time.h>
-#include <ucontext.h>
+#include <SDL.h>
 #include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <set>
 #include <string>
 #include <thread>
@@ -22,6 +20,7 @@
 #include "texture_upscale.h"
 #include "gpu_models.h"
 #include "renderer.h"
+#include "host.h"
 
 namespace vs2gl {
 #define VS2_DEF(T, N) T N = nullptr;
@@ -269,8 +268,8 @@ static void usage(const char* a0) {
                  "  --card-ui         show the original memory-card screens\n"
                  "                    (default: stop, record it, and ask for a rebuild)\n"
                  "  --lang N          0 Japanese, 1 English (default), 2 German, 3 French, 4 Spanish, 5 Italian\n"
-                 "Saves, seeds and texture packs live in ~/.local/share/vs2-native/\n",
-                 a0);
+                 "Saves, seeds and texture packs live in %s\n",
+                 a0, host::data_dir().c_str());
 }
 
 int main(int argc, char** argv) {
@@ -327,9 +326,9 @@ int main(int argc, char** argv) {
         } else if (a == "--dump-textures")
             dumpTex = true;
         else if (a == "--card-ui")
-            setenv("VS2_CARD_UI", "1", 1);
+            host::set_environment("VS2_CARD_UI", "1");
         else if (a == "--lang" && i + 1 < argc)
-            setenv("VS2_LANG", argv[++i], 1);
+            host::set_environment("VS2_LANG", argv[++i]);
         else if (a == "-h" || a == "--help") {
             usage(argv[0]);
             return 0;
@@ -358,6 +357,9 @@ int main(int argc, char** argv) {
     if (getenv("VS2_FAST")) g_unthrottled = true;
     input_replay_setup();
     if (const char* l = getenv("VS2_LOG")) g_logLevel = atoi(l);
+#ifdef SDL_HINT_WINDOWS_DPI_AWARENESS
+    SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");   // every pixel of a scaled desktop
+#endif
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER | SDL_INIT_AUDIO) != 0) {
         std::fprintf(stderr, "SDL: %s\n", SDL_GetError());
         return 1;
@@ -365,6 +367,9 @@ int main(int argc, char** argv) {
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
+#ifdef __APPLE__
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG);   // macOS has no other core profile
+#endif
     int winW = 1280, winH = 960;
     if (const char* ws = getenv("VS2_WINSIZE")) std::sscanf(ws, "%dx%d", &winW, &winH);
     g_win = SDL_CreateWindow("Virtua Striker 2", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, winW, winH,
@@ -412,12 +417,9 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "audio: %s (continuing without sound)\n", SDL_GetError());
     }
     {
-        std::string dir = getenv("XDG_DATA_HOME")
-                              ? std::string(getenv("XDG_DATA_HOME"))
-                              : std::string(getenv("HOME") ? getenv("HOME") : ".") + "/.local/share";
-        dir += "/vs2-native";
-        std::string cmd = "mkdir -p '" + dir + "/textures'";
-        if (std::system(cmd.c_str()) != 0) {}
+        const std::string dir = host::data_dir();
+        std::error_code failed;   // without the folder nothing can be saved, but the game runs
+        std::filesystem::create_directories(dir + "/textures", failed);
         g_vmuPath = getenv("VS2_VMU") ? getenv("VS2_VMU") : dir + "/vmu_a1.bin";
         texture_pack_init(dir + "/textures", dumpTex);
         if (const char* l = getenv("VS2_LANG")) g_language = atoi(l);

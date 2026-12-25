@@ -3,12 +3,49 @@ name: Build
 on: [push, pull_request]
 permissions:
   contents: read
+env:   # the launcher draws one picture of itself, without a screen
+  SDL_VIDEODRIVER: dummy
+  VS2_LAUNCHER_SHOT: launcher.bmp
 jobs:
-  build:
-    runs-on: ubuntu-24.04
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update
-      - run: sudo apt-get install -y build-essential cmake pkg-config python3 libsdl2-dev zlib1g-dev libgl-dev libfreetype-dev libfontconfig-dev
+      - run: sudo apt-get install -y build-essential cmake pkg-config python3 libsdl2-dev zlib1g-dev libgl-dev libfreetype-dev libfontconfig-dev libsimde-dev fonts-dejavu-core
       - run: ./build.sh
+      - run: build/vs2 --help && build/vs2-launcher
       - run: python3 tools/names_check.py
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install cmake pkgconf sdl2 freetype simde
+      - run: ./build.sh
+      - run: build/vs2 --help && build/vs2-launcher
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          path-type: minimal
+          install: >-
+            git
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-SDL2
+            mingw-w64-ucrt-x86_64-zlib
+            mingw-w64-ucrt-x86_64-freetype
+      - run: ./build.sh
+      - run: build/vs2.exe --help && build/vs2-launcher.exe

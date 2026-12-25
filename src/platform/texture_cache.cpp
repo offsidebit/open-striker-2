@@ -127,7 +127,7 @@ static void place(GLuint& id, int& storedW, int& storedH, const std::vector<uint
         int levels = 1;
         if (g_aniso)
             while ((std::max(w, h) >> levels) > 0) ++levels;
-        glTexStorage2D(GL_TEXTURE_2D, levels, GL_RGBA8, w, h);
+        texture_storage(levels, w, h);
         resident(texture_bytes(w, h));
     } else {
         glBindTexture(GL_TEXTURE_2D, id);
@@ -215,7 +215,7 @@ static GLuint missing_texture(uint32_t tcw, uint32_t sizeBits) {
         const uint32_t texel = 0xFFFFFFFF;
         glGenTextures(1, &white);
         glBindTexture(GL_TEXTURE_2D, white);
-        glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, 1, 1);
+        texture_storage(1, 1, 1);
         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &texel);
     }
     return white;

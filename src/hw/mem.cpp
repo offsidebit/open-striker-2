@@ -4,16 +4,22 @@
 #include <unordered_map>
 #include <vector>
 #include "dc.h"
+#include "host.h"
 #include "registers.h"
 
 namespace vs2 {
 
 Sh4Ctx g_cpu;
 // Arrays, not allocations: their addresses are constants, so an access loads no pointer first, and one at a fixed address
-// is a single instruction. Aligned for the kernel's 2 MB pages.
+// is a single instruction. Aligned for the 2 MB pages of Linux; other systems' executables cannot ask for that much.
+#ifdef __linux__
+constexpr size_t kMemoryAlignment = 2u << 20;
+#else
+constexpr size_t kMemoryAlignment = 4096;
+#endif
 void (*g_discDataArrived)(uint32_t address, uint32_t bytes) = nullptr;
-alignas(2u << 20) uint8_t g_ram[kRamSize + kMemoryMargin];
-alignas(2u << 20) uint8_t g_aram[kAramSize + kMemoryMargin];
+alignas(kMemoryAlignment) uint8_t g_ram[kRamSize + kMemoryMargin];
+alignas(kMemoryAlignment) uint8_t g_aram[kAramSize + kMemoryMargin];
 static uint8_t g_ocram[0x2000];
 int g_logLevel = 1;
 
@@ -492,7 +498,7 @@ void mem_init() {
     if (const char* p = getenv("VS2_CALLCOUNT")) {
         g_callCountPath = p;
         g_callCounts = new std::unordered_map<uint32_t, uint64_t>;
-        g_callLog = std::fopen("/dev/null", "w");   // enables the call hook
+        g_callLog = std::fopen(host::kNullDevice, "w");   // enables the call hook
         std::atexit(call_count_dump);
     }
 }

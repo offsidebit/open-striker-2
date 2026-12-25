@@ -40,7 +40,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
-#include <xmmintrin.h>
+#include "simd.h"
 
 #include "abi.h"
 #include "gfx/native_mesh.h"

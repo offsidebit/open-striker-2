@@ -3,12 +3,18 @@
 // the controls from that file itself (src/platform/bindings.cpp) and takes the options on its command line.
 //
 // The window redraws only when something happens, so it costs nothing while it waits.
-#include <SDL2/SDL.h>
-#include <fontconfig/fontconfig.h>
+#include <SDL.h>
 #include <ft2build.h>
 #include FT_FREETYPE_H
+#ifdef _WIN32
+#include <windows.h>
+#include <commdlg.h>
+#else
 #include <sys/wait.h>
-#include <unistd.h>
+#endif
+#if !defined(_WIN32) && !defined(__APPLE__)
+#include <fontconfig/fontconfig.h>
+#endif
 
 #include <algorithm>
 #include <cstdio>
@@ -18,6 +24,7 @@
 #include <vector>
 
 #include "bindings.h"
+#include "host.h"
 #include "joysticks.h"
 
 using namespace vs2;
@@ -116,6 +123,30 @@ private:
     int ascent_ = 0, height_ = 0;
 };
 
+bool readable(const std::string& path) {
+    FILE* const file = std::fopen(path.c_str(), "rb");
+    if (file) std::fclose(file);
+    return file != nullptr;
+}
+
+#if defined(_WIN32) || defined(__APPLE__)
+// The system's own fonts are always in the same place.
+std::string find_font(bool bold) {
+#ifdef _WIN32
+    const char* const windows = getenv("SystemRoot");
+    const std::string folder = std::string(windows ? windows : "C:/Windows") + "/Fonts/";
+    const std::vector<std::string> names = bold ? std::vector<std::string>{"segoeuib.ttf", "arialbd.ttf"}
+                                                : std::vector<std::string>{"segoeui.ttf", "arial.ttf"};
+#else
+    const std::string folder = "/System/Library/Fonts/";
+    const std::vector<std::string> names = bold ? std::vector<std::string>{"Supplemental/Arial Bold.ttf", "Helvetica.ttc"}
+                                                : std::vector<std::string>{"Supplemental/Arial.ttf", "Helvetica.ttc"};
+#endif
+    for (const std::string& name : names)
+        if (readable(folder + name)) return folder + name;
+    return "";
+}
+#else
 std::string find_font(const char* pattern) {
     std::string path;
     FcPattern* wanted = FcNameParse((const FcChar8*)pattern);
@@ -131,6 +162,13 @@ std::string find_font(const char* pattern) {
     FcPatternDestroy(wanted);
     return path;
 }
+std::string find_font(bool bold) {
+    static const FcBool started = FcInit();
+    if (!started) return "";
+    const std::string path = find_font(bold ? "DejaVu Sans:bold" : "DejaVu Sans");
+    return path.empty() ? find_font("sans") : path;
+}
+#endif
 
 Font g_body, g_small, g_title;
 
@@ -261,7 +299,7 @@ std::string game_path() {
     const auto it = g_settings.find("game");
     if (it != g_settings.end() && !it->second.empty()) return it->second;
     char* base = SDL_GetBasePath();
-    const std::string path = std::string(base ? base : "./") + "vs2";
+    const std::string path = std::string(base ? base : "./") + "vs2" + host::kProgramSuffix;
     SDL_free(base);
     return path;
 }
@@ -519,9 +557,29 @@ void draw() {
 // ---------------------------------------------------------------------------
 // Actions.
 // A desktop file chooser if the system has one; false when none could be run (the caller then lets the user type).
+#ifdef _WIN32
 bool file_dialog(std::string& path) {
-    for (const char* command : {"zenity --file-selection --title='Virtua Striker 2 disc' --file-filter='Disc image | *.cdi *.CDI' 2>/dev/null",
-                                "kdialog --getopenfilename . '*.cdi' 2>/dev/null"}) {
+    char name[4096] = "";
+    OPENFILENAMEA dialog{};
+    dialog.lStructSize = sizeof dialog;
+    dialog.lpstrFilter = "Disc image (*.cdi)\0*.cdi\0";
+    dialog.lpstrFile = name;
+    dialog.nMaxFile = sizeof name;
+    dialog.lpstrTitle = "Virtua Striker 2 disc";
+    dialog.Flags = OFN_FILEMUSTEXIST | OFN_HIDEREADONLY | OFN_NOCHANGEDIR;
+    if (GetOpenFileNameA(&dialog)) path = name;
+    return true;
+}
+#else
+bool file_dialog(std::string& path) {
+    for (const char* command : {
+#ifdef __APPLE__
+             "osascript -e 'POSIX path of (choose file with prompt \"Virtua Striker 2 disc (.cdi)\")' 2>/dev/null"
+#else
+             "zenity --file-selection --title='Virtua Striker 2 disc' --file-filter='Disc image | *.cdi *.CDI' 2>/dev/null",
+             "kdialog --getopenfilename . '*.cdi' 2>/dev/null"
+#endif
+         }) {
         FILE* pipe = popen(command, "r");
         if (!pipe) continue;
         char line[4096] = "";
@@ -536,6 +594,7 @@ bool file_dialog(std::string& path) {
     }
     return false;
 }
+#endif
 
 void choose_disc() {
     std::string path;
@@ -555,36 +614,27 @@ void choose_disc() {
 void play() {
     bindings::save_settings(g_settings);
     const std::string disc = g_settings["disc"];
-    if (disc.empty() || access(disc.c_str(), R_OK) != 0) {
+    if (disc.empty() || !readable(disc)) {
         say(disc.empty() ? "Choose the game disc (.cdi) first." : "Could not read the disc: " + disc, true);
         g_tab = kOptionsTab;
         g_row = 0;
         return;
     }
     const std::vector<std::string> args = command_line();
-    if (access(args[0].c_str(), X_OK) != 0) {
+    if (!readable(args[0])) {
         say("Could not find the game executable: " + args[0], true);
         return;
     }
     joysticks::close_all();   // the game opens them itself
     SDL_HideWindow(g_window);
-    const pid_t child = fork();
-    if (child == 0) {
-        std::vector<char*> argv;
-        for (const std::string& a : args) argv.push_back(const_cast<char*>(a.c_str()));
-        argv.push_back(nullptr);
-        execv(argv[0], argv.data());
-        _exit(127);
-    }
-    int status = 0;
-    if (child > 0) waitpid(child, &status, 0);
+    const int status = host::run_program(args);
     SDL_ShowWindow(g_window);
     SDL_RaiseWindow(g_window);
     SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
     joysticks::open_all();
-    if (child > 0 && WIFEXITED(status) && WEXITSTATUS(status) == 3)
+    if (status == 3)
         say("This is not a disc image of Virtua Striker 2 (USA) that the game can read.", true);
-    else if (child < 0 || !WIFEXITED(status) || WEXITSTATUS(status) != 0)
+    else if (status != 0)
         say("The game exited with an error. Run the launcher from a terminal to see the message.", true);
     else
         say("");
@@ -792,9 +842,8 @@ int main(int argc, char** argv) {
     SDL_RenderSetLogicalSize(g_renderer, kWidth, kHeight);   // mouse positions arrive in these units too
     SDL_EventState(SDL_DROPFILE, SDL_ENABLE);
     SDL_StopTextInput();
-    FcInit();
-    std::string regular = find_font("DejaVu Sans"), bold = find_font("DejaVu Sans:bold");
-    if (regular.empty()) regular = find_font("sans");
+    const std::string regular = find_font(false);
+    std::string bold = find_font(true);
     if (bold.empty()) bold = regular;
     if (FT_Init_FreeType(&g_freetype) != 0 || !g_body.open(regular, 17) || !g_small.open(regular, 14) || !g_title.open(bold, 30)) {
         std::fprintf(stderr, "launcher: no usable font (%s)\n", regular.c_str());

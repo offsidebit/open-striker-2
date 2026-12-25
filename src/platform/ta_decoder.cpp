@@ -1,7 +1,7 @@
 // The geometry the game hands over, put into native frames as it arrives: polygon headers become render::Polygon (the
 // console's material words translated in one place), vertices become render::Vertex, sprites and shadow-volume
 // triangles go to the FrameBuilder. One frame is kept per context (the parameter base the game renders from).
-#include <emmintrin.h>
+#include "simd.h"
 
 #include <cmath>
 #include <cstddef>
