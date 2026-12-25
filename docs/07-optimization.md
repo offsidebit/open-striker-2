@@ -183,3 +183,9 @@ Together: main thread -2.7% and -2.8% (seeds 77 and 303, 6 paired rounds each), 
 pictures of five sessions and the complete check are unchanged.
 - The final sound mix (effect outputs, master volume, clipping, output queue) works on four samples at a time, and the
   queue takes a block at once: main thread -1.4% (seed 77) and -0.8% (303), sound identical in both gates.
+- Tried and dropped: a table of ready-made materials for the polygon headers (about 750 a frame, only 7% like the one
+  before): +0.5% and +1.2%. Skipping reloads of textures already stored: only 2 to 4% of the loaded bytes repeat.
+
+The tuned build of `82d7279` against the one made at 20:34 on 2026-12-24 (5 paired rounds): main thread -14.2% and
+-15.9%, process -11.8% and -12.4% (seeds 77 and 303). At normal speed, scale 3 with 4x MSAA, off screen: 17.3% of one
+core instead of 18.5% (one run each).
