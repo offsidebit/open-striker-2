@@ -65,8 +65,9 @@ This project does not supply the image or help find one.
 ### 2. Download a package
 
 The [releases page](https://github.com/offsidebit/open-striker-2/releases/latest) has packages for Linux (`linux-x86_64`,
-`linux-arm64`), Windows (`windows-x86_64`) and Macs with Apple Silicon (`macos-arm64`). Unpack the whole folder, read
-`READ ME FIRST.txt` in it, and start `vs2-launcher`: continue with [step 4](#4-play), without the `build/` in its paths.
+`linux-arm64`), Windows (`windows-x86_64`) and, when GitHub had a Mac free to build it, Apple Silicon (`macos-arm64`).
+Unpack the whole folder, read `READ ME FIRST.txt` in it, and start `vs2-launcher`: continue with [step 4](#4-play), without
+the `build/` in its paths.
 
 - **Linux:** needs glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora 36) and SDL2, FreeType and fontconfig, which most
   desktops have.

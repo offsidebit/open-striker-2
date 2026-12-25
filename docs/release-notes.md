@@ -6,7 +6,7 @@ included. The port is unfinished; the README says what works and what is left.
 | Windows 10 or later | `windows-x86_64.zip` |
 | Linux, Intel or AMD | `linux-x86_64.tar.gz` |
 | Linux, ARM | `linux-arm64.tar.gz` |
-| macOS, Apple Silicon | `macos-arm64.tar.gz` |
+| macOS, Apple Silicon | `macos-arm64.tar.gz` (added later than the others: GitHub is often short of Macs to build it on) |
 
 Unpack the whole folder and read `READ ME FIRST.txt`, then start `vs2-launcher`. The programs are not signed, so Windows and
 macOS warn about them or block them; the text file says what to do.
