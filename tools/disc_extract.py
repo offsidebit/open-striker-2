@@ -1,10 +1,8 @@
-"""Pull the two executables the build needs out of the user's disc image.
+"""Extract the original program from a disc image, for the disassembler (tools/sh4) and for reference.
 
 usage: disc_extract.py <disc.cdi> <outdir>
-writes <outdir>/IP.BIN (boot sector block), <outdir>/1ST_READ.BIN and
-<outdir>/SNDDRV.BIN and checks their hashes against the known release so a
-wrong/modified disc is reported early. IP.BIN and 1ST_READ.BIN are embedded in
-the game executable; at run time the disc only supplies assets.
+writes <outdir>/IP.BIN (boot sector block), <outdir>/1ST_READ.BIN and <outdir>/SNDDRV.BIN and compares their hashes
+with the supported release. Building the game does not need these files; never commit them.
 """
 import hashlib
 import os

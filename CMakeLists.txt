@@ -27,15 +27,7 @@ endif()
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(SDL2 REQUIRED sdl2)
 
-set(GEN ${CMAKE_CURRENT_SOURCE_DIR}/gen)   # generated from the user's disc, never committed
-if(NOT EXISTS ${GEN}/image/game_image.cpp)
-  message(FATAL_ERROR "gen/image/game_image.cpp missing - run ./build.sh with your disc image first")
-endif()
-
-# The embedded program image.
-add_library(vs2image STATIC ${GEN}/image/game_image.cpp)
-target_include_directories(vs2image PRIVATE src/hw src/cpu)
-target_compile_options(vs2image PRIVATE -fno-lto)   # its data is assembler
+find_package(ZLIB REQUIRED)
 
 # Dreamcast hardware and CPU services.
 add_library(vs2hw STATIC
@@ -47,7 +39,7 @@ add_library(vs2hw STATIC
 target_include_directories(vs2hw PUBLIC src/cpu src/hw src/port)
 target_include_directories(vs2hw PRIVATE src/render)   # frame.h: the lists carry finished vertices
 target_compile_options(vs2hw PRIVATE -Wall -Wextra -Wshadow)
-target_link_libraries(vs2hw PUBLIC vs2image)
+target_link_libraries(vs2hw PRIVATE ZLIB::ZLIB)
 
 set(PLATFORM_SOURCES src/platform/main.cpp src/platform/input.cpp src/platform/bindings.cpp src/platform/joysticks.cpp src/platform/diagnostics.cpp
                      src/platform/ta_decoder.cpp src/platform/pvr_render.cpp src/platform/texture_cache.cpp
@@ -73,7 +65,7 @@ add_executable(vs2
   src/port/tasks.cpp src/port/idle.cpp
   ${GAME_SOURCES})
 target_include_directories(vs2 PRIVATE src/platform src/render src/game ${SDL2_INCLUDE_DIRS})
-target_link_libraries(vs2 PRIVATE vs2hw vs2image ${SDL2_LIBRARIES} GL z)
+target_link_libraries(vs2 PRIVATE vs2hw ${SDL2_LIBRARIES} GL ZLIB::ZLIB)
 # Game code must round every float operation like the SH-4: never fuse a * b + c into one FMA, whatever the target.
 target_compile_options(vs2 PRIVATE -ffp-contract=off -Wall -Wextra -Wshadow)
 option(VS2_ADDRESS_CHECK "List loads and stores of game memory whose address is a device's (src/game/guest.h)" OFF)

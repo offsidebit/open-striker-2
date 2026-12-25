@@ -40,7 +40,6 @@ src/game/       game functions rewritten by hand, by subsystem;
                 one directory per game subsystem
 tools/sh4/      disassembler (disasm.py) and what is known about the original:
                 names.txt, globals.txt, notes.txt
-gen/            the program image from the user's disc, never committed
 ```
 
 Dependencies point one way: `platform` → `hw`, `cpu`; `port` and `game` → `cpu` runtime (memory accessors, `Sh4Ctx`). Nothing in `hw`

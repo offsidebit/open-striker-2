@@ -9,11 +9,10 @@ answers may take long or not come. You never need permission to fork it and cont
 This is the one rule with no exceptions. Keep out of commits, issues and pull requests:
 
 - disc images and files extracted from them
-- anything under `extract/`, `gen/` or `work/`
+- anything under `extract/` or `work/`
 - machine-generated listings of the original program's code
 - libraries, headers, documentation or symbol databases from Sega's development kit
 - screenshots, sound recordings, saves or texture dumps from the game
-- builds of the game, because they embed part of the original program
 - code from other projects whose licence is not compatible with the GPL, version 3
 
 `.gitignore` covers the usual places, but check `git status` before every commit. If something slips in, removing it in a
@@ -21,7 +20,8 @@ later commit is not enough: it has to be removed from the history.
 
 ## Getting started
 
-1. Build the game from your own disc image, as described in the [README](README.md).
+1. Build the game as described in the [README](README.md). Building needs no game files; running and testing need your own
+   disc image.
 2. Read [docs/08](docs/08-source-architecture.md) for the structure of the code and [docs/06](docs/06-native-port.md) for
    the runtime and its diagnostics.
 3. Pick something from [docs/11](docs/11-next-steps.md), or fix what bothers you.

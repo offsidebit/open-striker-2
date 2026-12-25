@@ -4,8 +4,10 @@
 usage: python3 tools/sh4/disasm.py <hex address> [...]
 
 Follows the code from each address (branches, not calls) and prints it in address order, with labels, the values of
-literals, and the names of the functions and globals they point to (names.txt, globals.txt). Reads the program that
-./build.sh extracted from the disc (work/build/1ST_READ.BIN).
+literals, and the names of the functions and globals they point to (names.txt, globals.txt). Reads the
+program from work/build/1ST_READ.BIN, which this command extracts from the disc:
+
+    python3 tools/disc_extract.py <disc.cdi> work/build
 """
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))

@@ -4,6 +4,8 @@ inputs), transitively through calls with constant targets.
 
 usage: tools/reg_liveness.py <hexaddr> [...]     (from the project root)
 
+Reads work/build/1ST_READ.BIN: python3 tools/disc_extract.py <disc.cdi> work/build
+
 Used to check that a rewrite passes every register a callee reads (docs/08).
 
 Float registers are tracked physically: `frchg` swaps the front bank (fr) and

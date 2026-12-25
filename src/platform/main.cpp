@@ -423,7 +423,7 @@ int main(int argc, char** argv) {
         if (const char* l = getenv("VS2_LANG")) g_language = atoi(l);
     }
     uint32_t entry;
-    if (!boot_from_disc(disc, &entry)) return 1;
+    if (!boot_from_disc(disc, &entry)) return 3;   // the launcher explains this status
     if (getenv("VS2_PROFILE") && !getenv("VS2_PROFILE_FROM")) profiler_start();
     rc_run(entry);
     frontend_shutdown();

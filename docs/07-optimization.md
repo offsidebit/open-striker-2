@@ -5,7 +5,7 @@
 | criterion | status |
 |---|---|
 | All game code runs as compiled C++ | done: rewritten by hand in `src/game`; a function no session has reached would run from the original program image and be reported (docs/06) |
-| The disc supplies only assets | done: the boot block (`IP.BIN`) and the program image (`1ST_READ.BIN`) are embedded in `vs2` at build time (`tools/embed_image.py` → `gen/image/`). The sound driver is native code; the game still uploads `SNDDRV.BIN` from the disc into sound RAM like any other data file, and the runtime starts the native driver once that upload matches the built-in copy |
+| The build needs no game files | done: the boot block (`IP.BIN`) and the program image (`1ST_READ.BIN`) are read from the disc when the game starts (`src/hw/boot.cpp`). The sound driver is native code; the game still uploads `SNDDRV.BIN` from the disc into sound RAM like any other data file, and the runtime starts the native driver once that upload matches the built-in copy |
 | Hardware the game talks to is native code | done: video (TA → OpenGL), sound chip and its DSP, BIOS, GD-ROM, controller/VMU are hand-written C++ |
 | No generated code | everything that runs is C++ in `src/`; `src/cpu/original.cpp` runs original code only for the checker and for functions no session has reached |
 
@@ -68,7 +68,7 @@ Main-thread CPU per frame during a match (unthrottled, 16:9, MSAA off):
 | each of those meshes in one piece of memory, in large pages, found through the mesh drawn before it (the order repeats from frame to frame) and fetched ahead (2026-12-24) | `src/game/gfx/native_mesh.cpp` | −2.7% and −2.1% (seeds 77, 303; process −1.2%, −2.3%; control −0.6%) |
 | sine and cosine of the game's 16-bit angles from a polynomial around the nearest quarter turn instead of two calls to the C library; `tools/fsca_check.cpp` finds all 65536 angles identical, and the results no longer depend on the C library's version (2026-12-24) | `src/cpu/sh4ctx.h` | −2.9% and −1.8% (seeds 77, 303, 5 rounds; process −2.7%, −2.9%; control +0.1%, +0.5%) |
 | game data read and written straight in memory: `load` and `store` no longer test the address, device addresses are `bus::load` / `bus::store` (2026-12-24). Every access could call the slow path, so the compiler kept nothing in registers across it; `-DVS2_ADDRESS_CHECK=ON` lists wrong uses, none in 420,000 frames | `src/game/guest.h` | −20% and −18% main thread, −14% and −13% process; the program is 23% smaller |
-| `./build.sh <disc> --tuned`: link-time optimization and a profile of the game playing itself (2026-12-24). Alone: LTO −3%, profile −9%, `-march=native` −1% (not used), `-O2` +17% | `CMakeLists.txt`, `build.sh` | −12% and −11% main thread, −9% and −7% process |
+| `./build.sh --tuned <disc>`: link-time optimization and a profile of the game playing itself (2026-12-24). Alone: LTO −3%, profile −9%, `-march=native` −1% (not used), `-O2` +17% | `CMakeLists.txt`, `build.sh` | −12% and −11% main thread, −9% and −7% process |
 | lists built in RAM as objects that make their triangles at once, instead of recorded parameters replayed by the DMA (2026-12-24) | -3.8% main, -2.5% process (docs/09) |
 | mesh triangles tested against the camera four at a time (2026-12-24) | `src/render/frame_builder.cpp` | −2.6% main, −1.4% process |
 | a register write brings only its own voice up to date, and one that changes nothing is skipped: the voices are mixed 35 samples at a time on average instead of 10 (2026-12-24) | `src/hw/aica.cpp` | −0.7% main |

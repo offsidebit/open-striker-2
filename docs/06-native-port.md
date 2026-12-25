@@ -5,26 +5,24 @@ Virtua Striker 2 runs on Linux as a native executable. The game's own code is
 talks to is **replaced by native implementations**.
 
 ```
- your disc (.cdi) ──► build.sh ──► build/vs2
-                         │
-   1ST_READ.BIN (SH-4) ──┼─► gen/image/game_image.cpp   (the game's data tables, embedded)
-   SNDDRV.BIN  (ARM7) is not run: src/hw/sound_driver*.cpp is its native C++ replacement (docs/10)
-                         + src/*
+ src/ ──► build.sh ──► build/vs2 ◄── your disc (.cdi), when the game starts
+                                       1ST_READ.BIN  the original program: its data tables are read from RAM
+                                       models, textures, sounds, motions
+                                       SNDDRV.BIN    not run: src/hw/sound_driver*.cpp replaces it (docs/10)
 ```
 
 ## Build
 
 ```bash
-./build.sh "/path/to/Virtua Striker 2 (USA).cdi"     # a few minutes on 16 cores
+./build.sh                                     # needs no game files; a few minutes on 16 cores
 build/vs2 "/path/to/Virtua Striker 2 (USA).cdi"
 build/vs2 --help                               # scale, MSAA, fullscreen, texture dump, ...
 ```
 
-The program image comes from Sega's disc: it is extracted on your machine and
-must not be redistributed (`gen/` is git-ignored).
-The program image is embedded in `vs2` (`gen/image/`); at run time the
-disc only supplies the game's assets. See `docs/07-optimization.md` for the
-fully-native criteria, the benchmark/oracle tools and measured optimizations.
+A build contains no game files. When the game starts, `src/hw/boot.cpp` reads the boot block and the program image from
+the disc, checks that they are the supported release, and copies them to the emulated RAM, where the code reads its tables
+and initial values. See `docs/07-optimization.md` for the fully-native criteria, the benchmark tools and the measured
+optimizations.
 
 ## Code that is not rewritten
 

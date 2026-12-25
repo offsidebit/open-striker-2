@@ -1,0 +1,14 @@
+# Builds the game on every push and pull request. No game files are needed or used.
+name: Build
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update
+      - run: sudo apt-get install -y build-essential cmake pkg-config python3 libsdl2-dev zlib1g-dev libgl-dev libfreetype-dev libfontconfig-dev
+      - run: ./build.sh
+      - run: python3 tools/names_check.py

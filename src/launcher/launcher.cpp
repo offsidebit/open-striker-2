@@ -582,7 +582,9 @@ void play() {
     SDL_RaiseWindow(g_window);
     SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
     joysticks::open_all();
-    if (child < 0 || !WIFEXITED(status) || WEXITSTATUS(status) != 0)
+    if (child > 0 && WIFEXITED(status) && WEXITSTATUS(status) == 3)
+        say("This is not a disc image of Virtua Striker 2 (USA) that the game can read.", true);
+    else if (child < 0 || !WIFEXITED(status) || WEXITSTATUS(status) != 0)
         say("The game exited with an error. Run the launcher from a terminal to see the message.", true);
     else
         say("");

@@ -4,7 +4,8 @@ A native Linux port of **Virtua Striker 2** (Sega Dreamcast, USA version). The g
 C++ and runs directly on the PC, with native replacements for the console's graphics, sound, input, saves and disc.
 There is no CPU emulator in the loop.
 
-**This repository contains no game files.** You need your own disc image of the game to build and play it.
+**This repository contains no game files.** Anyone can build it, but to play you need your own disc image of
+the game.
 
 ## Status
 
@@ -37,25 +38,24 @@ The game, its program and its assets are © SEGA. **None of them are in this rep
 That covers:
 
 - disc images (`.cdi`, `.gdi`, `.chd`, `.iso`) and any file extracted from them: programs, models, textures, sounds, music
-- anything generated from the disc, such as `extract/` and `gen/`
+- anything generated from the disc
 - machine-generated listings of the original program's code
 - files from Sega's development kit: libraries, headers, documentation, symbol databases
 - screenshots, recordings, save files and texture dumps that contain the game's art or sound
 
-`build.sh` extracts what it needs from your own disc image, on your own computer. A binary you build **embeds part of the
-original program**, so do not share builds either. Please do not ask for disc images or prebuilt binaries here.
+Building needs no game files, and a build contains none. The game reads its program data and assets from your own disc
+image while it runs. Please do not ask for disc images here.
 
 ## How to play
 
-There is no download that is ready to run: you build the game from your own disc image. It is a few commands and takes a
-few minutes.
+You build the game from this source code, then play it with your own disc image. It takes a few commands and a few minutes.
 
 ### 1. Check what you need
 
 - A PC with 64-bit Linux (x86-64) and a graphics card with OpenGL 3.3 (integrated graphics are fine)
-- Your own copy of **Virtua Striker 2 for the Dreamcast, USA version**, as a `.cdi` image file. Other regions and other
-  formats, such as `.gdi` and `.chd`, do not work yet. The build looks for the game's files inside the image and warns
-  you if they come from a different release. [docs/01](docs/01-disc-image.md) describes the expected layout.
+- Your own copy of **Virtua Striker 2 for the Dreamcast, USA version**, as a `.cdi` image file. It is only needed to play, not
+  to build. Other regions and other formats, such as `.gdi` and `.chd`, do not work yet; the game checks the image when it
+  starts. [docs/01](docs/01-disc-image.md) describes the expected layout.
 
 This project does not supply the image or help find one.
 
@@ -75,10 +75,15 @@ zlib, OpenGL, FreeType and fontconfig.
 ```bash
 git clone https://github.com/offsidebit/open-striker-2.git
 cd open-striker-2
-./build.sh "/path/to/Virtua Striker 2 (USA).cdi"
+./build.sh
 ```
 
-Add `--tuned` at the end for a slower build that needs about 12% less CPU while playing.
+Optional: a slower build that needs about 12% less CPU while playing. It plays some matches by itself to see which code
+matters, so it does need the disc image:
+
+```bash
+./build.sh --tuned "/path/to/Virtua Striker 2 (USA).cdi"
+```
 
 ### 4. Play
 
@@ -86,8 +91,7 @@ Add `--tuned` at the end for a slower build that needs about 12% less CPU while 
 build/vs2-launcher
 ```
 
-1. Click **Game disc** and choose the same `.cdi` file. Keep the file: the game reads its models, textures and sounds from
-   it while you play.
+1. Click **Game disc** and choose your `.cdi` file. Keep the file: the game reads from it every time you play.
 2. Choose the picture options. The *Default* preset suits most PCs; if the game is slow, lower **Internal resolution** and
    **Anti-aliasing**.
 3. In the **Controls** tab, check your keyboard or joystick. To change a control, click it and press the new button.
@@ -103,7 +107,7 @@ build/vs2 --widescreen --fullscreen "/path/to/Virtua Striker 2 (USA).cdi"
 
 | Problem | What to try |
 |---|---|
-| `... not found on disc` or `differs from the supported release` while building | The image is not the USA release, or is in another format |
+| The launcher says it is not a disc image of the game, or the game says it is not the supported release | The image is from another region, is modified, or is in another format |
 | `build/vs2-launcher` was not built | Install the FreeType and fontconfig development files, then build again |
 | The game closes right away | Start the launcher or `build/vs2` from a terminal and read the message |
 | The game is slow | Use internal resolution 1x or 2x, and turn off supersampling and texture upscaling |

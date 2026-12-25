@@ -12,7 +12,7 @@ IP.BIN
 SNDDRV.BIN
 
 # --- Everything generated from the user's disc ---------------------------------------------------------------------
-# (embedded program image, asset database)
+# (older versions of the build wrote the program image here)
 gen/
 
 # --- Build trees, scratch space -----------------------------------------------------------------------------------

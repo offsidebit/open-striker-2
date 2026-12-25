@@ -1,24 +1,21 @@
 #!/usr/bin/env bash
-# Build the native Linux port of Virtua Striker 2 from YOUR OWN disc image.
+# Build the game (build/vs2) and its launcher (build/vs2-launcher). No game files are needed to build.
 #
-#   ./build.sh "/path/to/Virtua Striker 2 (USA).cdi" [--tuned]
+#   ./build.sh
+#   ./build.sh --tuned "/path/to/Virtua Striker 2 (USA).cdi"
 #
 # --tuned builds twice and lets the game play itself for a minute in between, off screen: the compiler then knows which
-# code runs. It takes some minutes and the game needs about 12% less CPU.
-# Extracts the program from the disc (its data tables are embedded in the game binary; at run time the disc supplies the
-# assets) and builds build/vs2 and the launcher.
+# code runs. It takes some minutes and the game needs about 12% less CPU. Only this needs the disc image.
 set -euo pipefail
 cd "$(dirname "$0")"
-DISC="${1:?usage: ./build.sh <Virtua Striker 2 disc image (.cdi)> [--tuned]}"
-TUNED=0; [ "${2:-}" = --tuned ] && TUNED=1
-WORK=work/build
-mkdir -p "$WORK" gen/image
+usage="usage: ./build.sh [--tuned <Virtua Striker 2 disc image (.cdi)>]"
+TUNED=0; DISC=""
+case "$#:${1:-}" in
+    0:) ;;
+    2:--tuned) TUNED=1; DISC="$2"; [ -f "$DISC" ] || { echo "no such file: $DISC" >&2; exit 2; } ;;
+    *) echo "$usage" >&2; exit 2 ;;
+esac
 
-echo "== 1/2 extracting the program from the disc"
-python3 tools/disc_extract.py "$DISC" "$WORK"
-python3 tools/embed_image.py "$WORK/IP.BIN" "$WORK/1ST_READ.BIN" gen/image/game_image.cpp
-
-echo "== 2/2 building the game"
 if [ $TUNED = 1 ]; then
     # Object paths name the profile files, so both builds use the same directory.
     cmake -S . -B build/tuned -DCMAKE_BUILD_TYPE=Release -DVS2_LTO=OFF -DVS2_PROFILE=generate >/dev/null
@@ -41,4 +38,4 @@ else
     cmake --build build -j"$(nproc)"
 fi
 echo
-echo "done: build/vs2 \"$DISC\""
+if [ -f build/vs2-launcher ]; then echo "done: start build/vs2-launcher"; else echo "done: build/vs2 <disc image (.cdi)>"; fi
