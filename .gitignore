@@ -17,6 +17,7 @@ gen/
 
 # --- Build trees, scratch space -----------------------------------------------------------------------------------
 build*/
+dist/
 work/
 compile_commands.json
 CMakeCache.txt

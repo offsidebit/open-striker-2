@@ -50,7 +50,7 @@ image while it runs. Please do not ask for disc images here.
 
 ## How to play
 
-You build the game from this source code, then play it with your own disc image. It takes a few commands and a few minutes.
+Download a ready-made package or build the game from this source code, then play it with your own disc image.
 
 ### 1. Check what you need
 
@@ -62,7 +62,21 @@ You build the game from this source code, then play it with your own disc image.
 
 This project does not supply the image or help find one.
 
-### 2. Install the build tools
+### 2. Download a package
+
+The [releases page](https://github.com/offsidebit/open-striker-2/releases/latest) has packages for Linux (`linux-x86_64`,
+`linux-arm64`), Windows (`windows-x86_64`) and Macs with Apple Silicon (`macos-arm64`). Unpack the whole folder, read
+`READ ME FIRST.txt` in it, and start `vs2-launcher`: continue with [step 4](#4-play), without the `build/` in its paths.
+
+- **Linux:** needs glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora 36) and SDL2, FreeType and fontconfig, which most
+  desktops have.
+- **Windows and macOS:** the programs are not signed, so the system warns about them or blocks them; the text file says what
+  to do.
+
+GitHub builds the packages from this source code, by [this workflow](.github/workflows/build.yml), and checks that both
+programs start. For an Intel Mac or any other system, build the game yourself.
+
+### 3. Or build it yourself
 
 **Debian or Ubuntu:**
 
@@ -88,7 +102,7 @@ xcode-select --install
 brew install cmake pkgconf sdl2 freetype simde
 ```
 
-### 3. Download and build
+**Then, on every system:**
 
 ```bash
 git clone https://github.com/offsidebit/open-striker-2.git

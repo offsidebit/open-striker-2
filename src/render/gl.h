@@ -7,6 +7,12 @@
 // Windows links only the functions of OpenGL 1.1; elsewhere the system header declares this one too.
 #define glActiveTexture vs2glActiveTexture
 
+// OpenGL 4.5, unknown to the headers of older SDL2 releases.
+#ifndef GL_ZERO_TO_ONE
+#define GL_ZERO_TO_ONE 0x935F
+typedef void(APIENTRYP PFNGLCLIPCONTROLPROC)(GLenum origin, GLenum depth);
+#endif
+
 namespace vs2gl {
 #define VS2_GL_FUNCS(X)                                                                                               \
     X(PFNGLGENBUFFERSPROC, glGenBuffers)                                                                              \

@@ -1,0 +1,15 @@
+Virtua Striker 2 (Dreamcast) as a native program. **You need your own disc image** (`.cdi`, USA version): no game files are
+included. The port is unfinished; the README says what works and what is left.
+
+| System | Package |
+|---|---|
+| Windows 10 or later | `windows-x86_64.zip` |
+| Linux, Intel or AMD | `linux-x86_64.tar.gz` |
+| Linux, ARM | `linux-arm64.tar.gz` |
+| macOS, Apple Silicon | `macos-arm64.tar.gz` |
+
+Unpack the whole folder and read `READ ME FIRST.txt`, then start `vs2-launcher`. The programs are not signed, so Windows and
+macOS warn about them or block them; the text file says what to do.
+
+GitHub's machines built the packages and checked that both programs start, without a game disc. The game itself has been
+tested mostly on Linux: nobody has played it on a real Windows PC or a Mac yet, so reports are welcome.
