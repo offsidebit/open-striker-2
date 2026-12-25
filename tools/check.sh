@@ -16,7 +16,7 @@ out="${VS2_CHECK_OUT:-$here/work/out/check}"; mkdir -p "$out"
 sessions=("$@"); [ $# -gt 0 ] || sessions=(77:12001 51:20001 303:40001 13:40001 17:40001)
 run_session() {
     local seed="$1" frames="$2" data; data="$(mktemp -d "${TMPDIR:-/tmp}/vs2check.XXXXXX")"
-    cp -r "$here/work/out/xdg" "$data/xdg"
+    mkdir -p "$data/xdg"; [ ! -d "$here/work/out/xdg" ] || cp -r "$here/work/out/xdg/." "$data/xdg/"
     # No screenshots, so nothing is rasterised: that changes nothing the checker compares.
     env SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy XDG_DATA_HOME="$data/xdg" VS2_FAST=1 VS2_CHECK_REWRITES=1 \
         VS2_DRAW_ONLY_SHOTS=1 VS2_RANDOM_INPUT="$seed" VS2_QUIT_FRAME="$frames" \

@@ -1,15 +1,11 @@
 # 11. Status and next steps
 
-Goal: the best picture quality for the fewest resources on the development machine (Radeon Vega integrated GPU), with
-the game as native as possible: no translation layers and no Dreamcast abstractions.
+The project is unfinished. This page is for anyone who wants to continue it: what is done, what is left, and the tools
+that help.
 
-## Working rules
-
-- Work on `main` only, without worktrees. Every verified step is committed and pushed.
-- Never commit `extract/` or `gen/` (they come from Sega's disc).
-- A performance change stays only if the A/B run shows a gain; a neutral change keeps `tools/gate.sh` identical.
-- Before every commit: build, then pass both gates (16:9 and `--4x3`). The full checker (`tools/check.sh`) runs once per
-  milestone.
+The goal was the best picture quality for the fewest resources on an ordinary PC with integrated graphics, with the game as
+native as possible: no translation layers and no Dreamcast abstractions. [CONTRIBUTING.md](../CONTRIBUTING.md) has the
+working rules.
 
 ## Done
 
@@ -22,7 +18,7 @@ the game as native as possible: no translation layers and no Dreamcast abstracti
 | Native widescreen, launcher, two players | done |
 | Model transforms on the GPU (`--gpu-transform`, docs/13) | experimental, still slower to draw |
 
-## To do
+## What is left
 
 1. **Draw lists.** Done (docs/09): the lists are C++ objects, with no bytes or markers in console RAM. What remains is the
    game's own byte count and the end-of-list interrupts, which go away with the timing model.

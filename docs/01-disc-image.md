@@ -7,7 +7,7 @@
 | File | `Virtua Striker 2 (USA).cdi` |
 | Size | 811,515,694 bytes |
 | MD5 | `7d854ef8016adadaa700a786efc46c1c` |
-| SHA-1 | `eeea54083c65b9b7d2cfa7520626d4d7573835e52a82cc323db45b211652e4bc` |
+| SHA-256 | `eeea54083c65b9b7d2cfa7520626d4d7573835e52a82cc323db45b211652e4bc` |
 
 Despite the `.cdi` extension the file has **no `DiscJuggler` header** at offset 0.
 The first 8 bytes are `00 00 20 00 00 00 20 00`, followed by zeros.

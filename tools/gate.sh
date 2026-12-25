@@ -13,7 +13,7 @@ for a in "$@"; do case "$a" in --rebase) rebase=1 ;; --widescreen|--4x3) mode="$
 bin="${VS2_BIN:-$here/build/vs2}"
 base="$here/work/out/baseline"; [ "$mode" = "--4x3" ] && base="$here/work/out/baseline_43"
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/vs2gate.XXXXXX")"; trap 'rm -rf "$tmp"' EXIT
-cp -r "$here/work/out/xdg" "$tmp/xdg"
+mkdir -p "$tmp/xdg"; [ ! -d "$here/work/out/xdg" ] || cp -r "$here/work/out/xdg/." "$tmp/xdg/"   # saves to start from, if any
 args=(--scale 1 --msaa 1); [ "$mode" = "--widescreen" ] && args+=(--widescreen)
 env SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy XDG_DATA_HOME="$tmp/xdg" VS2_FAST=1 VS2_LOG=0 \
     VS2_RANDOM_INPUT="${VS2_BENCH_SEED:-77}" VS2_DRAW_ONLY_SHOTS=1 VS2_FRAME_HASH=1 VS2_INPUT_PER_PICTURE=1 VS2_WAV="$tmp/audio.raw" \

@@ -15,7 +15,7 @@ bin="${VS2_BIN:-$here/build/vs2}"
 seed="${VS2_BENCH_SEED:-77}"
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/vs2bench.XXXXXX")"
 trap 'rm -rf "$tmp"' EXIT
-cp -r "$here/work/out/xdg" "$tmp/xdg"
+mkdir -p "$here/work/out/xdg"; cp -r "$here/work/out/xdg" "$tmp/xdg"
 run() { env SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy XDG_DATA_HOME="$tmp/xdg" VS2_FAST=1 VS2_LOG=0 \
         VS2_RANDOM_INPUT="$seed" "$@"; }
 case "$mode" in

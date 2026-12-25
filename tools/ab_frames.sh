@@ -16,7 +16,7 @@ running=0
 for ((i = 0; i < rounds; ++i)); do
     n=0
     for bin in "$@"; do
-        cp -r "$here/work/out/xdg" "$tmp/xdg.$n.$i"
+        mkdir -p "$here/work/out/xdg"; cp -r "$here/work/out/xdg" "$tmp/xdg.$n.$i"
         env SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy XDG_DATA_HOME="$tmp/xdg.$n.$i" VS2_FAST=1 VS2_LOG=0 \
             VS2_RANDOM_INPUT="${SEED:-77}" VS2_CPU_TIMES="$tmp/$n.$i.txt" VS2_QUIT_FRAME=$((to + 1)) \
             "$bin" "${args[@]}" "$cdi" > /dev/null 2>&1 &
