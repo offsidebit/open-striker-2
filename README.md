@@ -19,7 +19,7 @@ sound and music work. The main work left:
 - it has mostly been tested by scripted play, on one Linux PC; more play by hand, other graphics cards and other controllers
   would help
 - the Windows version gives the same frames and sound as the Linux one under Wine, but nobody has played it on Windows yet;
-  the macOS version has never been run on a Mac
+  the macOS version builds and its launcher starts on Apple Silicon, but nobody has played it on a Mac yet
 
 The original author does not plan to finish it for now. Contributions and forks are welcome:
 [docs/11](docs/11-next-steps.md) has the details of what is left, and [CONTRIBUTING.md](CONTRIBUTING.md) explains how to

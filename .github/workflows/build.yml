@@ -14,7 +14,7 @@ jobs:
         os: [ubuntu-latest, ubuntu-24.04-arm]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: sudo apt-get update
       - run: sudo apt-get install -y build-essential cmake pkg-config python3 libsdl2-dev zlib1g-dev libgl-dev libfreetype-dev libfontconfig-dev libsimde-dev fonts-dejavu-core
       - run: ./build.sh
@@ -23,7 +23,7 @@ jobs:
   macos:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: brew install cmake pkgconf sdl2 freetype simde
       - run: ./build.sh
       - run: build/vs2 --help && build/vs2-launcher
@@ -33,7 +33,7 @@ jobs:
       run:
         shell: msys2 {0}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: msys2/setup-msys2@v2
         with:
           msystem: UCRT64
