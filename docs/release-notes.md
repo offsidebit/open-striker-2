@@ -1,6 +1,11 @@
 Virtua Striker 2 (Dreamcast) as a native program. **You need your own disc image** (`.cdi`, USA version): no game files are
 included. The port is unfinished; the README says what works and what is left.
 
+New in v0.1.2:
+
+- Shorter sound delay on Bluetooth adapters and other outputs that take sound in large blocks.
+- Sound that starts late or is interrupted no longer leaves everything after it delayed.
+
 New in v0.1.1:
 
 - Sounds are smoothed between samples, like on the console: much less hiss.
