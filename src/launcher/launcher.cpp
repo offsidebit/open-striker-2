@@ -827,6 +827,9 @@ int main(int argc, char** argv) {
     // VS2_LAUNCHER_SHOT=<file.bmp> draws one frame into the file and leaves (VS2_LAUNCHER_TAB=1: the controls tab,
     // VS2_LAUNCHER_PLAYER=2: of player 2).
     const char* shot = getenv("VS2_LAUNCHER_SHOT");
+    // SDL would hold the mouse from a button's press to its release. The disc chooser opens on the press and the launcher
+    // waits for it, so the chooser would never get a click.
+    SDL_SetHint("SDL_MOUSE_AUTO_CAPTURE", "0");
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER) != 0) {
         std::fprintf(stderr, "SDL: %s\n", SDL_GetError());
         return 1;
