@@ -1,6 +1,11 @@
 Virtua Striker 2 (Dreamcast) as a native program. **You need your own disc image** (`.cdi`, USA version): no game files are
 included. The port is unfinished; the README says what works and what is left.
 
+New in v0.1.1:
+
+- Sounds are smoothed between samples, like on the console: much less hiss.
+- Launcher: the mouse works in the window that chooses the disc image.
+
 | System | Package |
 |---|---|
 | Windows 10 or later | `windows-x86_64.zip` |
