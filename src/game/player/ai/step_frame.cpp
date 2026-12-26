@@ -1,19 +1,19 @@
-// The per-frame step of a player object.
+// The per-frame step of the camera.
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "gfx/functions.h"
 #include "guest.h"
 #include "player/ai/functions.h"
 
 namespace vs2::game::player {
 
-// player_step_frame(player): advances the state counters, remembers the position (+0..+8) as the previous one
-// (+12..+20), runs the state handler and finally points the view at the player (gfx_camera_look_at_obj_save, a tail
-// call: identity, look from the player toward its +24 point, saved as the view pair).
+// player_step_frame(camera): advances the state counters, remembers the eye as the previous one, runs the state handler
+// and finally sets the view from the camera (gfx_camera_look_at_obj_save, a tail call: identity, look from the eye
+// toward lookAt, saved as the view pair).
 void step_frame(uint32_t player) {
-    constexpr uint32_t kPosition = 0, kPreviousPosition = 12;
     call::ai_advance_state_counters(player);
-    for (uint32_t i = 0; i < 3; ++i)
-        store<float>(player + kPreviousPosition + 4 * i, load<float>(player + kPosition + 4 * i));
+    camera::CameraRecord& cam = camera::camera_record(player);
+    cam.previousEye = cam.eye;
     call::player_dispatch_state(player);
     call::gfx_camera_look_at_obj_save.tail(player);
 }

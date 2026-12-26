@@ -17,7 +17,6 @@
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kContextCamera = 28;          // context word: the camera
 // The marker record.
 constexpr uint32_t kTag = 144;                   // word: the caller's tag
 constexpr uint32_t kDepthSize = 148;             // word: -(scale * depth), at most 255 (unsigned)
@@ -49,11 +48,11 @@ void project_point_marker(ContextPointer context, uint32_t marker, uint32_t tag,
     store<uint32_t>(marker + kDepthSize, g_cpu.fpul);
 
     // The camera's pitch: the angle of its height drop over its horizontal distance to the point it looks at.
-    uint32_t camera = load<uint32_t>(context.address + kContextCamera);
+    uint32_t camera = camera::camera_address(context);
     const float dz = camera::camera_record(camera).lookAt.z - camera::camera_record(camera).eye.z;
     const float dx = camera::camera_record(camera).lookAt.x - camera::camera_record(camera).eye.x;
     const float squared = dx * dx + dz * dz;   // fmul then fmac: two roundings
-    camera = load<uint32_t>(context.address + kContextCamera);
+    camera = camera::camera_address(context);
     const float distance = kMinSquared > squared ? 0.0f : std::sqrt(squared);
     const float height = camera::camera_record(camera).lookAt.y - camera::camera_record(camera).eye.y;
     g_cpu.fr.f[12] = dz;

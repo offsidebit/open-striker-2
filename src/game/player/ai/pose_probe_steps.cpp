@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "guest.h"
 #include "math/fsca.h"
 #include "math/functions.h"
@@ -15,8 +16,6 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kCtxActionRecord = 28;   // pointer: byte +204 is the current action code
-constexpr uint32_t kActionCode = 204;
 constexpr uint32_t kCtxSlotFlags = 40;      // pointer: bytes +16 indexed by a player's s8 +12
 constexpr uint32_t kSlotFlags = 16;
 constexpr uint32_t kCtxPoseObjects = 56;    // pointer: object pointers indexed by a player's s16 +68
@@ -126,7 +125,7 @@ void pose_step_advance(uint32_t player, ContextPointer context) {
     const int16_t angle = static_cast<int16_t>(
         call::math_atan2_fixed(load<float>(partner + kPlayerX) - load<float>(player + kPlayerX),
                       load<float>(partner + kPlayerZ) - load<float>(player + kPlayerZ)));
-    const uint8_t code = load<uint8_t>(context_word(context, kCtxActionRecord) + kActionCode);
+    const uint8_t code = camera::match_camera(context).action;
     const float time = load<float>(player + kPlayerAnimTime);
     const float window = code == 30 ? 30.0f : 120.0f;
     const uint32_t heading = static_cast<uint16_t>(angle);
@@ -199,7 +198,7 @@ void pose_step_code(uint32_t player, ContextPointer context) {
         load<uint32_t>(context_word(context, kCtxPoseObjects) + 4 * static_cast<uint32_t>(
                                                                        load<int16_t>(player + kPlayerPose)));
     const uint32_t partner = load<uint32_t>(focusAi + kAiPartner);
-    const uint8_t code = load<uint8_t>(context_word(context, kCtxActionRecord) + kActionCode);
+    const uint8_t code = camera::match_camera(context).action;
     const float time = load<float>(player + kPlayerAnimTime);
     mark_slot(player, context);
     const uint32_t probe = ai + kAiProbe;

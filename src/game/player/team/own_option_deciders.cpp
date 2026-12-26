@@ -171,7 +171,7 @@ void own_option_decider(uint32_t side, ContextPointer context) {
         call::ball_set_action_request(ai, table, 0, 6);
     }
 
-    if (camera::camera_record(context_word(context, 28)).action == 1) return;
+    if (camera::match_camera(context).action == 1) return;
     if (load<uint8_t>(context_word(context, kCtxOptions) + kOptionsMode) == 2) return;
     if (call::match_sides_state_pair() == 0) {
         if (lead >= 0) return;

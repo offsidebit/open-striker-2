@@ -1,5 +1,6 @@
 // Entries into fixed player states (the state byte itself is written by player_set_state).
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "guest.h"
 #include "player/fields.h"
 #include "player/functions.h"
@@ -16,12 +17,12 @@ void player_enter_state_21(uint32_t player) {
 // slots' kinds (+14) different, and the slot of the player linked to the current state owner is not busy, the player is
 // first cleared of its flags and its two speed limits are reset (+84/+88 to 4, +120/+124 to 6).
 void player_enter_state_12(uint32_t player, ContextPointer context) {
+    camera::CameraRecord& cam = camera::camera_record(player);
     constexpr uint32_t kState = 12;
     constexpr uint32_t kCtxState = 8, kCtxSlots = 12, kStateOwner = 176, kCtxPlayers = 196;
     constexpr uint32_t kSlotsMode = 9, kSlotsFirst = 36, kSlotSize = 36, kSlotBusy = 24, kSlotKind = 14;
     constexpr uint32_t kFirstKind = 50, kSecondKind = 86;
     constexpr uint8_t kPairMode = 2;
-    constexpr uint32_t kSpeedA = 84, kSpeedB = 88, kLimitA = 120, kLimitB = 124;
     const float kSlow = float_from_bits(0x40800000);  // 4
     const float kFast = float_from_bits(0x40C00000);  // 6
     {
@@ -34,10 +35,10 @@ void player_enter_state_12(uint32_t player, ContextPointer context) {
             const uint32_t slot = load<uint32_t>(context.address + kCtxSlots) + kSlotsFirst + kSlotSize * kind;
             if (load<int8_t>(slot + kSlotBusy) == 0) {
                 call::player_clear_flags(player);
-                store<float>(player + kLimitB, kFast);
-                store<float>(player + kLimitA, kFast);
-                store<float>(player + kSpeedB, kSlow);
-                store<float>(player + kSpeedA, kSlow);
+                cam.distance = kFast;
+                cam.distanceGoal = kFast;
+                cam.pitchGoal = kSlow;
+                cam.pitch = kSlow;
             }
         }
     }

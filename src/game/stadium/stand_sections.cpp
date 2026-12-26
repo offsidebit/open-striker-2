@@ -29,7 +29,6 @@
 namespace vs2::game::stadium {
 namespace {
 
-constexpr uint32_t kCamera = 28;                   // controller: camera record
 constexpr uint32_t kStadiumRecord = 36;            // controller: record whose byte +2 is the stadium mode
 constexpr uint32_t kStadiumMode = 2;
 constexpr uint32_t kObjectViewTan = 16;            // object: float, tan of half the field of view
@@ -52,9 +51,9 @@ void draw_model(int32_t model) { call::model_draw_index_saved_mtx(model); }
 
 // The camera's heading plus `offset`, as a 16-bit angle.
 uint16_t view_heading(ContextPointer context, int32_t offset) {
-    const uint32_t camera = load<uint32_t>(context.address + kCamera);
-    const float dz = camera::camera_record(camera).lookAt.z - camera::camera_record(camera).eye.z;
-    const float dx = camera::camera_record(camera).lookAt.x - camera::camera_record(camera).eye.x;
+    const camera::CameraRecord& cam = camera::match_camera(context);
+    const float dz = cam.lookAt.z - cam.eye.z;
+    const float dx = cam.lookAt.x - cam.eye.x;
     const int32_t angle = call::math_atan2_fixed(dx, dz);
     return static_cast<uint16_t>(static_cast<int16_t>(angle) + offset);
 }
@@ -139,7 +138,6 @@ void draw_section_models(uint32_t table, uint32_t count, bool allowAlways) {
 // section 7 or 8 of layer 1 or 2 is in view, and the 20 models of the table at 0C1719EC.
 void draw_stand_sections(ContextPointer context, uint32_t object) {
     constexpr int32_t kHeadingOffset = 51200;
-    constexpr uint32_t kCameraMode = 176;  // camera record: u8
     constexpr uint32_t kModeRows = 0x0C17198C;  // s16[16] per stadium mode
     constexpr uint32_t kSectionModels = 0x0C1719EC;  // 20 (model, section word) pairs
     constexpr int32_t kLayer1Extras[] = {25782, 25789, 25794, 25801};
@@ -147,7 +145,7 @@ void draw_stand_sections(ContextPointer context, uint32_t object) {
 
     const uint16_t heading = view_heading(context, kHeadingOffset);
     const uint32_t stadiumMode = load<uint8_t>(load<uint32_t>(context.address + kStadiumRecord) + kStadiumMode);
-    const uint32_t cameraMode = load<uint8_t>(load<uint32_t>(context.address + kCamera) + kCameraMode);
+    const uint32_t cameraMode = camera::match_camera(context).state;
     call::hud_show_msg_64b3();
     draw_fixed_parts_and_view(object);
     const uint32_t parity = load<uint32_t>(match_state(context) + kStateParity) & 1;

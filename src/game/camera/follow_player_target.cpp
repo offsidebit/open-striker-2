@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "camera/functions.h"
 #include "guest.h"
 #include "player/functions.h"
@@ -76,15 +77,16 @@ void update_follow_target(uint32_t camera, ContextPointer context) {
 // the stadium's byte at +2 is set, else (-5.2, 1.48, 26.5); otherwise places it with camera_replay_place_toward
 // (offset, 0, 5, 40, 5) as a tail call.
 void replay_adjust_toward_player(uint32_t offset, ContextPointer context) {
+    CameraRecord& cam = camera_record(offset);
     if (player_view(context)) {
         if (load<int8_t>(load<uint32_t>(context.address + kCtxStadium) + 2) != 0) {
-            store<float>(offset + 0, 0.0f);
-            store<float>(offset + 4, 0x1.95c28ep+1f);    // 3.17 (0x404AE147)
-            store<float>(offset + 8, 26.0f);
+            cam.eye.x = 0.0f;
+            cam.eye.y = 0x1.95c28ep+1f;    // 3.17 (0x404AE147)
+            cam.eye.z = 26.0f;
         } else {
-            store<float>(offset + 0, -0x1.4cccccp+2f);   // -5.2 (0xC0A66666)
-            store<float>(offset + 4, 0x1.7ae146p+0f);    // 1.48 (0x3FBD70A3)
-            store<float>(offset + 8, 26.5f);
+            cam.eye.x = -0x1.4cccccp+2f;   // -5.2 (0xC0A66666)
+            cam.eye.y = 0x1.7ae146p+0f;    // 1.48 (0x3FBD70A3)
+            cam.eye.z = 26.5f;
         }
         return;
     }

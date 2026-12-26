@@ -62,6 +62,7 @@ uint32_t world_object(ContextPointer context) {
 // then also tests for phase 16 (kept as written; both cannot hold) before setting x to +-58.24 by the side of the
 // world's ball x.
 void phase17_look_target(uint32_t out, ContextPointer context) {
+    camera::CameraRecord& cam = camera::camera_record(out);
     const MatchContext ctx(context);
     const uint32_t clock = context_word(context, kCtxClockRecord);
     const int32_t phase = load<int16_t>(clock + kClockPhase);
@@ -71,13 +72,13 @@ void phase17_look_target(uint32_t out, ContextPointer context) {
         constexpr uint32_t kWorldBall = 14488;     // pointer: the ball object (x +8)
         constexpr float kGoalX = 0x1.d1eb84p+5f;   // 58.24 (0x4268F5C2)
         const uint32_t ball = load<uint32_t>(context_word(context, 4) + kWorldBall);
-        store<float>(out, load<float>(ball + 8) > 0.0f ? kGoalX : -kGoalX);
+        cam.eye.x = load<float>(ball + 8) > 0.0f ? kGoalX : -kGoalX;
         return;
     }
     const uint32_t player = ctx.player(load<int32_t>(ctx.state() + kStateLooked));
-    store<float>(out + 0, load<float>(player + kPlayerX));
-    store<float>(out + 4, 5.0f);
-    store<float>(out + 8, load<float>(player + kPlayerZ) > 0.0f ? 10.0f : -10.0f);
+    cam.eye.x = load<float>(player + kPlayerX);
+    cam.eye.y = 5.0f;
+    cam.eye.z = load<float>(player + kPlayerZ) > 0.0f ? 10.0f : -10.0f;
 }
 
 // player_ease_and_step_position @0C077646: clears the flags of the context's record +28 and +102, then by the clock's

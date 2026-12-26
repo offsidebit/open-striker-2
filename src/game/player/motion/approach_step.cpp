@@ -21,7 +21,6 @@ namespace vs2::game::player {
 void approach_angle_and_step(uint32_t object, ContextPointer context) {
     camera::CameraRecord& cam = camera::camera_record(object);
     constexpr uint32_t kCtxControl = 24, kCtxClock = 52, kClockFrames = 32, kControlSide = 8;
-    constexpr uint32_t kX = 36, kY = 40, kZ = 44, kSpeed = 124;
     constexpr int32_t kSettleFrames = 90, kTurnFrames = 175;
     constexpr int32_t kTurnTarget = 64, kTurnStep = 46;
     const float kStepX = 0x1.d9d344p-8f;        // 0.00723 (0x3BECE9A2)
@@ -35,14 +34,14 @@ void approach_angle_and_step(uint32_t object, ContextPointer context) {
     const auto clockFrames = [&] {
         return load<int32_t>(load<uint32_t>(context.address + kCtxClock) + kClockFrames);
     };
-    const auto clamp = [&](uint32_t field, float target, float step) {
-        store<float>(object + field, call::math_clamp_offset_float(load<float>(object + field), target, step));
+    const auto clamp = [](float& field, float target, float step) {
+        field = call::math_clamp_offset_float(field, target, step);
     };
 
     if (clockFrames() < kSettleFrames) {
-        clamp(kX, 0.0f, kStepX);
-        clamp(kY, kRestY, kStepY);
-        clamp(kZ, 0.0f, kStepZ);
+        clamp(cam.lookAtTarget.x, 0.0f, kStepX);
+        clamp(cam.lookAtTarget.y, kRestY, kStepY);
+        clamp(cam.lookAtTarget.z, 0.0f, kStepZ);
         const float left = static_cast<float>(kSettleFrames - clockFrames());
         const float pitch = kPitchCurve * (left * left) + kPitchStart;
         cam.pitchGoal = pitch;
@@ -52,7 +51,7 @@ void approach_angle_and_step(uint32_t object, ContextPointer context) {
     const int32_t turnTarget = side == 1 ? kTurnTarget : -kTurnTarget;
     if (clockFrames() < kTurnFrames)
         cam.heading = static_cast<uint32_t>(call::math_approach_angle16(cam.heading, turnTarget, kTurnStep));
-    clamp(kSpeed, kRestSpeed, kSpeedStep);
+    clamp(cam.distance, kRestSpeed, kSpeedStep);
     const uint32_t pitchAngle = op_ftrc((cam.pitchGoal + kPitchLimit) * kDegreeUnits);
     const float slope = call::math_tan_u16(static_cast<int32_t>(static_cast<int16_t>(pitchAngle)));
     call::player_set_position(object, cam.lookAtTarget.x, cam.lookAtTarget.y, cam.lookAtTarget.z);

@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "guest.h"
 #include "match/functions.h"
 #include "player/fields.h"
@@ -206,7 +207,6 @@ void resolve_target_position(uint32_t player, ContextPointer context) {
                       kIndexKeep = 31;
     constexpr int32_t kResolveKeep = -2;
     constexpr uint32_t kFlagFollowing = 0x2000;
-    constexpr uint32_t kCtxPointA = 28;                // pointer to 3 floats
     constexpr uint32_t kCtxObjects = 56;               // pointer to object pointers by slot number
     constexpr uint32_t kWorldRecord = 14488;           // offset in the world record: pointer to a position record
     constexpr uint32_t kOwnerPos = 268;                // 3 floats in the owner record
@@ -266,9 +266,9 @@ void resolve_target_position(uint32_t player, ContextPointer context) {
         return;
     }
     if (index == kIndexPointA) {
-        pos.set_x(load<float>(load<uint32_t>(context.address + kCtxPointA)));
-        pos.set_y(load<float>(load<uint32_t>(context.address + kCtxPointA) + 4));
-        pos.set_z(load<float>(load<uint32_t>(context.address + kCtxPointA) + 8));
+        pos.set_x(camera::match_camera(context).eye.x);
+        pos.set_y(camera::match_camera(context).eye.y);
+        pos.set_z(camera::match_camera(context).eye.z);
         return;
     }
     if (index == kIndexPointB) {

@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "guest.h"
 #include "player/fields.h"
 #include "player/motion/functions.h"
@@ -28,7 +29,6 @@ constexpr uint32_t kTeamHeading = 102;    // u16
 
 constexpr uint32_t kCtxWorld = 4;
 constexpr uint32_t kCtxFocus = 28;        // pointer: record whose byte +204 picks the team's heading
-constexpr uint32_t kFocusTeamHeading = 204;
 constexpr uint32_t kWorldBall = 14488;    // pointer: the ball
 constexpr uint32_t kBallX = 8, kBallZ = 16;  // floats
 
@@ -53,7 +53,7 @@ uint32_t team_of(ContextPointer context, uint32_t player) {
 int32_t target_step_small(uint32_t player, ContextPointer context) {
     const uint32_t record = action_record(player);
     const uint32_t focus = load<uint32_t>(context.address + kCtxFocus);
-    const uint32_t heading = load<uint8_t>(focus + kFocusTeamHeading) == 1
+    const uint32_t heading = camera::camera_record(focus).action == 1
                                  ? uint32_t{load<uint16_t>(team_of(context, player) + kTeamHeading)}
                                  : load<uint32_t>(player + kPlayerHeading);
     call::player_set_target_pos(record, 1, heading, 0.0f, 0.0f);

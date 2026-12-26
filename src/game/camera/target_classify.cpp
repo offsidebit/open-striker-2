@@ -27,7 +27,6 @@ namespace vs2::game::camera {
 namespace {
 
 // The camera record: its aim point.
-constexpr uint32_t kSubjectX = 0x18, kSubjectZ = 0x20;
 
 constexpr uint8_t kClassNearEdge = 0, kClassInside = 1, kClassOutside = 2;
 
@@ -45,8 +44,9 @@ uint32_t team_player(ContextPointer context, uint32_t team) {
 }
 
 float planar_distance_squared(uint32_t subject, uint32_t player) {
-    const float dz = load<float>(player + kPlayerPosition + 8) - load<float>(subject + kSubjectZ);
-    const float dx = load<float>(player + kPlayerPosition) - load<float>(subject + kSubjectX);
+    CameraRecord& cam = camera_record(subject);
+    const float dz = load<float>(player + kPlayerPosition + 8) - cam.lookAt.z;
+    const float dx = load<float>(player + kPlayerPosition) - cam.lookAt.x;
     return gfx::vector_unit::planar_length_squared(dx, dz);
 }
 

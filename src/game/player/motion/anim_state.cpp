@@ -2,6 +2,7 @@
 // of the current interaction state (+484), and when that step reports completion it moves on along the AI's step
 // sequence (+472), which may start a new action through the action pipeline.
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "guest.h"
 #include "last_float.h"
 #include "math/functions.h"
@@ -57,8 +58,6 @@ constexpr uint32_t kStepValue = 0, kStepArgument = 4, kStepTable = 8, kStepState
 constexpr int32_t kStepEnd = -1;  // a step value of -1 ends the sequence; an argument of -1 keeps the AI's
 
 // Match context and the records it points to.
-constexpr uint32_t kCtxActionRecord = 28;  // pointer: record whose byte +204 is the current action code
-constexpr uint32_t kActionCode = 204;      // u8
 constexpr uint32_t kCtxOptionsTable = 12;  // pointer: 36-byte entries from +36, byte +14 compared
 constexpr uint32_t kOptionsEntries = 36, kOptionsEntryBytes = 36, kOptionsEntryLevel = 14;
 constexpr uint32_t kCtxReport = 40;        // pointer: report bytes from +16, one per player number
@@ -110,7 +109,7 @@ void player_anim_state_update(uint32_t player, ContextPointer context) {
     const auto focusPlayer = [&] { return load<int32_t>(ctx.state() + kStateFocusPlayer); };
     const auto isFocus = [&] { return load<int8_t>(player + kPlayerNumber) == focusPlayer(); };
     const auto currentActionCode = [&] {
-        return load<uint8_t>(load<uint32_t>(context.address + kCtxActionRecord) + kActionCode);
+        return camera::match_camera(context).action;
     };
     const auto requestBit = [&] { return static_cast<uint32_t>(load<uint16_t>(ai + kAiRequestBit)); };
 
@@ -125,7 +124,7 @@ void player_anim_state_update(uint32_t player, ContextPointer context) {
         if (current == kAnimHandoverA || current == kAnimHandoverB || current == kAnimHandoverC) {
             actionCode = 27;
             call::player_request_action_with_mates(27);
-            store<uint8_t>(load<uint32_t>(context.address + kCtxActionRecord) + kActionCode, 27);
+            camera::match_camera(context).action = 27;
         }
     }
     call::player_answer_handover(player);

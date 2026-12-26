@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "gfx/functions.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
@@ -57,7 +58,7 @@ void draw_part_model(uint32_t player, uint32_t context, int16_t model) {
     const uint32_t state = load<uint32_t>(context + 52);
     const bool reduced = load<int16_t>(state + 4) == 3 && load<int32_t>(load<uint32_t>(context + 8) + 112) == 3 &&
                          load<int8_t>(player + kTeamIndex) != load<int32_t>(load<uint32_t>(context + 8) + 124) &&
-                         load<uint8_t>(load<uint32_t>(context + 28) + 208) == 1 && load<int16_t>(state + 16) == 11;
+                         camera::match_camera(context).shotStep == 1 && load<int16_t>(state + 16) == 11;
     if (reduced)
         call::model_draw_index_lerp(index, kReducedFraction);
     else

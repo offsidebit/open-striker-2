@@ -6,6 +6,7 @@
 #include <initializer_list>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "engine/functions.h"
 #include "gfx/functions.h"
 #include "guest.h"
@@ -82,7 +83,6 @@ void result_jingle_step(ContextPointer context) {
     constexpr int32_t kLastRow = 4, kLeadMargin = 4;
     constexpr uint8_t kByte33Set = 1;
     constexpr uint32_t kEffect = 109;
-    constexpr uint32_t kMotionByte206 = 206;
     constexpr uint8_t kMotionByte206Value = 255;
     struct Jingle {
         uint32_t sound, track;
@@ -130,7 +130,7 @@ void result_jingle_step(ContextPointer context) {
     const int32_t timer = load<int32_t>(state + kStateTimer) - 1;
     store<int32_t>(state + kStateTimer, timer);
     if (timer != 0) return;
-    store<uint8_t>(load<uint32_t>(context.address + kContextMotionRecord) + kMotionByte206, kMotionByte206Value);
+    camera::match_camera(context).shot = kMotionByte206Value;
     count_step_on(context);
 }
 

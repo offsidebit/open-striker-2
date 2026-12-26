@@ -11,6 +11,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "guest.h"
 #include "libc/runtime.h"
 #include "match/functions.h"
@@ -491,12 +492,11 @@ uint32_t heading_target_angle(ContextPointer context, uint32_t player, uint32_t 
 // order.
 void reset_player_side_blocks(ContextPointer context) {
     constexpr uint32_t kWord6764 = 0x0C2E6764, kByte6760 = 0x0C2E6760;
-    constexpr uint32_t kRecord28 = 28, kRecordByte = 204;
     constexpr int32_t kUnsetA = -1, kUnsetB = -2;
     constexpr uint32_t kPlayers = 22;
     call::player_init_lane_entries_alias();
     store<int32_t>(kWord6764, kUnsetB);
-    store<uint8_t>(load<uint32_t>(context.address + kRecord28) + kRecordByte, 0);
+    camera::match_camera(context).action = 0;
     store<uint8_t>(kByte6760, 0);
     const MatchContext match(context);
     for (uint32_t index = 0; index < kPlayers; ++index) {

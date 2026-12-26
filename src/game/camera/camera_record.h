@@ -1,7 +1,7 @@
 // The match camera's record: the 240 bytes of game memory that context +28 points to.
 //
-// The structure lies over the game's own memory, so the code that uses it and the code that still works with offsets see
-// the same data. Once nothing reaches the record by address, it can move to a host object.
+// The structure lies over the game's own memory, so code that uses it and code that works with addresses see the same
+// data. Once nothing reaches the record by address, it can move to a host object.
 //
 // Pitch coordinates: x runs between the goals, z across the pitch, y up. Angles are in 1/65536 of a turn.
 // A field whose meaning has not been established is named after its offset.
@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "abi.h"
 #include "guest.h"
 
 namespace vs2::game::camera {
@@ -84,5 +85,12 @@ static_assert(offsetof(CameraRecord, swingTimer) == 236);
 inline CameraRecord& camera_record(uint32_t address) {
     return *reinterpret_cast<CameraRecord*>(g_ram + (address & 0xFFFFFF));
 }
+
+// The match's camera: the word at +28 of the match context says where its record is.
+inline constexpr uint32_t kContextCamera = 28;
+inline uint32_t camera_address(uint32_t context) { return load<uint32_t>(context + kContextCamera); }
+inline uint32_t camera_address(ContextPointer context) { return camera_address(context.address); }
+inline CameraRecord& match_camera(uint32_t context) { return camera_record(camera_address(context)); }
+inline CameraRecord& match_camera(ContextPointer context) { return camera_record(camera_address(context)); }
 
 }  // namespace vs2::game::camera

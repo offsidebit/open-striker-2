@@ -87,7 +87,6 @@ constexpr uint32_t kBallLaunchFirstWord = 148, kBallLaunchSecondWord = 144;
 constexpr uint32_t kBallWord168 = 168;
 constexpr uint32_t kControlCueArmed = 10;    // byte of the control record: a cue may be given
 constexpr uint32_t kControlTable = 324;      // bytes of the control record by the player's byte +13
-constexpr uint32_t kPhaseCodeByte = 204;
 constexpr uint32_t kPhaseCode = 16;
 constexpr uint32_t kTeamPartner = 776, kTeamMarker = 796;   // words of a team record: player numbers
 constexpr uint32_t kTeamClaim = 952;         // word of a team record: player number claiming, -2 for none
@@ -641,7 +640,7 @@ void step_default(const Step& s) {
         } else if (id == 567) {
             s.player_call(kPoseStepG);
         } else if (id == 906) {
-            if (load<uint8_t>(s.context_word(kContextPhaseCode) + kPhaseCodeByte) == 2 &&
+            if (camera::camera_record(s.context_word(kContextPhaseCode)).action == 2 &&
                 static_cast<uint32_t>(s.side()) == load<uint32_t>(s.match() + kMatchPhasePlayer)) {
                 s.player_call(kPoseStepC);
             }

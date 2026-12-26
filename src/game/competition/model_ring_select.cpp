@@ -5,6 +5,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "camera/functions.h"
 #include "gfx/functions.h"
 #include "guest.h"
@@ -36,7 +37,6 @@ constexpr uint32_t kRingCount = 30;                    // s8: number of items
 constexpr uint32_t kRingFade = 41;                     // s8: frames of the closing fade, 0 while selecting
 
 // Camera record fields written before the look-at.
-constexpr uint32_t kCameraPosition = 0, kCameraTarget = 24;
 constexpr float kCameraY = 0x1.47ae14p+0f;             // 1.28 (0x3FA3D70A)
 constexpr float kCameraZ = 0x1.ca3d70p+2f;             // 7.16 (0x40E51EB8)
 constexpr float kTargetY = -0x1.8f5c28p+0f;            // -1.56 (0xBFC7AE14)
@@ -55,7 +55,6 @@ constexpr float kFadeWidth = 82.0f, kFadeHeight = 62.0f;
 constexpr float kFadeDepth = 0x1.003ee8p-9f;           // 0.00195499975 (0x3B001F74)
 constexpr float kFadeFrames = 20.0f;
 constexpr int32_t kFadeLastFrame = 20;
-
 
 int32_t ring_byte(uint32_t ring, uint32_t offset) { return load<int8_t>(ring + offset); }
 
@@ -110,12 +109,12 @@ int32_t model_ring_select_step(uint32_t ring, ContextPointer context) {
     call::gfx_set_offset_vec3(0.0f, 0.0f, 1.0f);
     call::camera_set_fov(kFov);
     call::hud_marker_first_pair();
-    store<float>(load<uint32_t>(ctx + kContextCamera) + kCameraPosition, 0.0f);
-    store<float>(load<uint32_t>(ctx + kContextCamera) + kCameraPosition + 4, kCameraY);
-    store<float>(load<uint32_t>(ctx + kContextCamera) + kCameraPosition + 8, kCameraZ);
-    store<float>(load<uint32_t>(ctx + kContextCamera) + kCameraTarget, 0.0f);
-    store<float>(load<uint32_t>(ctx + kContextCamera) + kCameraTarget + 4, kTargetY);
-    store<float>(load<uint32_t>(ctx + kContextCamera) + kCameraTarget + 8, 0.0f);
+    camera::match_camera(ctx).eye.x = 0.0f;
+    camera::match_camera(ctx).eye.y = kCameraY;
+    camera::match_camera(ctx).eye.z = kCameraZ;
+    camera::match_camera(ctx).lookAt.x = 0.0f;
+    camera::match_camera(ctx).lookAt.y = kTargetY;
+    camera::match_camera(ctx).lookAt.z = 0.0f;
     call::gfx_camera_look_at_obj_save(load<uint32_t>(ctx + kContextCamera));
 
     if (ring_byte(ring, kRingTurn) != 0) {

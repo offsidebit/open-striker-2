@@ -4,6 +4,7 @@
 // a flag release, a ring restart or a sound. Most fields are only known by offset. The context (r14) is the match
 // context.
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "guest.h"
 #include "match/functions.h"
 #include "player/ai/functions.h"
@@ -24,14 +25,12 @@ constexpr uint32_t kContextOptions = 12;  // options record: 36-byte team entrie
 constexpr uint32_t kContextKick = 16;  // kick record
 constexpr uint32_t kContextBall = 20;  // ball record
 constexpr uint32_t kContextControl = 24;  // match control record
-constexpr uint32_t kContextPhase = 28;  // record whose byte +204 is a phase code
 constexpr uint32_t kContextObjects = 56;  // table of object records per object index
 constexpr uint32_t kContextControllers = 84;  // controller record per team slot
 
 constexpr uint32_t kStateSide = 204;  // word of the match state: a side
 constexpr uint32_t kBallMode = 288;  // u8 of the ball record
 constexpr uint32_t kControlFlag76 = 76;  // word of the control record, set to 1
-constexpr uint32_t kPhaseCode = 204;  // u8 of the phase record
 constexpr uint32_t kOptionsTeams = 36, kOptionsTeamSize = 36, kOptionsTeamCode = 8;  // s8 code of a team entry
 constexpr uint32_t kControllerByte81 = 81;  // byte of a controller record, cleared
 constexpr uint32_t kControllerRing = 36;  // word of a controller record: non-zero lets the ring restart
@@ -206,7 +205,7 @@ void player_reset_to_default(uint32_t record, uint32_t player, ContextPointer co
         case 70: {
             store<uint32_t>(load<uint32_t>(kCameraState) + kCameraMode, kCameraModeLong);
             store<uint32_t>(load<uint32_t>(kCameraState) + kCameraDuration, kCameraFrames);
-            if (load<uint8_t>(load<uint32_t>(ctx + kContextPhase) + kPhaseCode) == kPhaseWithVoice) {
+            if (camera::match_camera(ctx).action == kPhaseWithVoice) {
                 const int32_t slot = load<int8_t>(player + kPlayerTeamSlot);
                 const uint32_t team = load<uint32_t>(ctx + kContextOptions) + kOptionsTeams +
                                       kOptionsTeamSize * static_cast<uint32_t>(slot);

@@ -17,7 +17,7 @@ namespace vs2::game::hud {
 // of reversed pitch (offset by -2304) added to the halfword +8 of the context's +0x20 record, clamped to 0..627 by its
 // low 16 bits. gfx_set_slot_position (0C0EC1DC) places the layer.
 void backdrop_follow_camera(ContextPointer context) {
-    constexpr uint32_t kCtxCamera = 0x1C, kCtxBackdrop = 0x20;
+    constexpr uint32_t kCtxBackdrop = 0x20;
     constexpr uint32_t kBackdropBaseY = 8;  // u16
     constexpr uint32_t kPanelScale = 0x0C2855D0;  // word
     constexpr uint32_t kHalfTurn = 32768;
@@ -32,17 +32,17 @@ void backdrop_follow_camera(ContextPointer context) {
     uint32_t x;
     int32_t y;
     {
-        uint32_t camera = load<uint32_t>(context.address + kCtxCamera);
+        uint32_t camera = camera::camera_address(context);
         const float headingDz = camera::camera_record(camera).lookAt.z - camera::camera_record(camera).eye.z;
         const float headingDx = camera::camera_record(camera).lookAt.x - camera::camera_record(camera).eye.x;
         const int32_t heading = static_cast<int16_t>(call::math_atan2_fixed(headingDx, headingDz));
 
-        camera = load<uint32_t>(context.address + kCtxCamera);
+        camera = camera::camera_address(context);
         const float dx = camera::camera_record(camera).lookAt.x - camera::camera_record(camera).eye.x;
         const float dz = camera::camera_record(camera).lookAt.z - camera::camera_record(camera).eye.z;
         const float sumSquares = dx * dx + dz * dz;
         const float distance = kEpsilon > sumSquares ? 0.0f : std::sqrt(sumSquares);
-        camera = load<uint32_t>(context.address + kCtxCamera);
+        camera = camera::camera_address(context);
         const float dy = camera::camera_record(camera).lookAt.y - camera::camera_record(camera).eye.y;
         const int32_t pitch = static_cast<int16_t>(call::math_atan2_fixed(dy, distance));
 

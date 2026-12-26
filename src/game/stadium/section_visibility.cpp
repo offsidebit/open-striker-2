@@ -3,6 +3,7 @@
 #include <cstring>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "stadium/stadium_state.h"
 #include "display.h"
 #include "guest.h"
@@ -24,16 +25,16 @@ namespace vs2::game::stadium {
 int32_t section_visible(ContextPointer context, uint32_t spheres, uint32_t view, float tanHalfAngle, float focal) {
     constexpr float kListEnd = -1000.0f;
     constexpr uint32_t kEntrySize = 16;
-    constexpr uint32_t kCtxCamera = 0x1C, kCtxClock = 0x34, kClockPhase = 16;
+    constexpr uint32_t kCtxClock = 0x34, kClockPhase = 16;
     constexpr int16_t kPhaseTight = 2;
     constexpr float kScreenHalfHeight = 240.0f;
 
-    const uint32_t camera = load<uint32_t>(context.address + kCtxCamera);
+    const camera::CameraRecord& cam = camera::match_camera(context);
     for (uint32_t entry = spheres; !(load<float>(entry) == kListEnd); entry += kEntrySize) {
         const float radius = load<float>(entry + 12);
-        const float dx = load<float>(camera) - load<float>(entry);
-        const float dy = load<float>(camera + 4) - load<float>(entry + 4);
-        const float dz = load<float>(camera + 8) - load<float>(entry + 8);
+        const float dx = cam.eye.x - load<float>(entry);
+        const float dy = cam.eye.y - load<float>(entry + 4);
+        const float dz = cam.eye.z - load<float>(entry + 8);
         if (radius * radius > dx * dx + dy * dy + dz * dz) return 0;
     }
 

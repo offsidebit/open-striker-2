@@ -234,6 +234,11 @@ same variable was converted, the ones no session runs included, and a temporary 
 its old offset is the offset of the new field. Game memory, hashed at every render of six sessions (about 190,000
 frames), is the same as before the change.
 
-Still reaching the record by offset: functions of the same files that those sessions never run, and the generic routines
-that serve several records (three floats through a pointer, an axis described by offsets). The record cannot leave game
-memory until they are done.
+A second pass followed the record through the code itself, from where it is read from the context into every parameter
+that receives it, which covers what the sessions never run: 101 functions take it, and none of their accesses through it
+is by offset any more. The loops and tables that walked it by offset are written over the fields, and the dozen names
+different files had for context +28 are `match_camera(context)` or `camera_address(context)`. Calls made through tables
+in game memory are not visible to that analysis.
+
+Still to do before the record can leave game memory: the functions take its address, not a `CameraRecord&`, and many are
+still named `player_*`.

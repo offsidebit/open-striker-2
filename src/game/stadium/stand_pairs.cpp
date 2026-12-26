@@ -34,7 +34,7 @@ constexpr uint32_t kLayerModels[] = {0x0C16EF74, 0x0C16F394};    // s16 per sect
 constexpr uint32_t kExtraModels = 0x0C16F3D4;      // 4 (model, section word) pairs
 constexpr uint32_t kExtraModelCount = 4;
 
-constexpr uint32_t kCtxCamera = 28, kCtxStadium = 36, kCtxState = 52;
+constexpr uint32_t kCtxStadium = 36, kCtxState = 52;
 constexpr uint32_t kStadiumMode = 2;               // u8 in the context's +36 record
 constexpr uint32_t kStateSub = 16;                 // s16
 constexpr uint32_t kStateParity = 44;              // u32, bit 0 picks the sections re-tested
@@ -57,9 +57,9 @@ void draw_rotated(int16_t model) {
 
 // The camera's heading (eye to target, through the context's angle routine) plus the stadium's offset, 16 bits.
 uint16_t view_heading(ContextPointer context) {
-    const uint32_t camera = load<uint32_t>(context.address + kCtxCamera);
-    const float dz = camera::camera_record(camera).lookAt.z - camera::camera_record(camera).eye.z;
-    const float dx = camera::camera_record(camera).lookAt.x - camera::camera_record(camera).eye.x;
+    const camera::CameraRecord& cam = camera::match_camera(context);
+    const float dz = cam.lookAt.z - cam.eye.z;
+    const float dx = cam.lookAt.x - cam.eye.x;
     return static_cast<uint16_t>(static_cast<int16_t>(call::math_atan2_fixed(dx, dz)) + kHeadingOffset);
 }
 

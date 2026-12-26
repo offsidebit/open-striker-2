@@ -2,6 +2,7 @@
 // meaning of the action codes and of the two bits is not established: bit 2 is set from per-code player tests (often
 // match_blend_and_compare_slots failing), bit 4 for a fixed set of codes. The context (r14) is the match context.
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "guest.h"
 #include "libc/runtime.h"
 #include "match/functions.h"
@@ -12,10 +13,8 @@ namespace {
 
 // Fields of the match context and the records it points to.
 constexpr uint32_t kContextState = 8;       // word: match state record; its word +176 is a player number
-constexpr uint32_t kContextMode = 28;       // word: record whose byte +204 is a mode (28 tested)
 constexpr uint32_t kContextPhase = 52;      // word: record whose s16 at +16 is the match phase
 constexpr uint32_t kStateNumber = 176;
-constexpr uint32_t kModeByte = 204;
 constexpr uint32_t kPhaseCode = 16;
 
 constexpr uint32_t kRecordAction = 4;       // word of the AI record: the action record; its first word is the code
@@ -53,7 +52,7 @@ void ai_action_flags(uint32_t record, uint32_t player, uint32_t& flags, ContextP
 
     switch (load<uint32_t>(load<uint32_t>(record + kRecordAction))) {
         case 23: {
-            if (load<uint8_t>(load<uint32_t>(context.address + kContextMode) + kModeByte) != kModeTested) return;
+            if (camera::match_camera(context).action != kModeTested) return;
             const uint32_t number = load<uint32_t>(load<uint32_t>(context.address + kContextState) + kStateNumber);
             if (static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(player + kPlayerNumber))) != number) return;
             if (!blend_holds()) set(kFlagTwo);

@@ -2,6 +2,7 @@
 #include <cmath>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "engine/functions.h"
 #include "guest.h"
 #include "player/events/functions.h"
@@ -89,7 +90,6 @@ void player_request_random_action(uint32_t owner, ContextPointer context) {
 // afterwards the special mode 14 of the match clock record (+52, halfword +16) overrides it with 1 when one of the two
 // players is on the side kept in a global and both have a zero id (+68).
 int32_t player_pair_distance_check(uint32_t first, uint32_t second, ContextPointer context) {
-    constexpr uint32_t kCtxKindRecord = 28, kKindByte = 204;
     constexpr uint32_t kCtxState = 8, kStateSlot = 176, kCtxClock = 52, kClockMode = 16;
     constexpr uint32_t kPlayerSide = 12, kPlayerSlotIndex = 14, kPlayerId = 68;
     constexpr uint32_t kTeamSideWord = 500, kTeamState = 484, kTeamFlags = 480, kTeamFlagBit = 0x40;
@@ -104,7 +104,7 @@ int32_t player_pair_distance_check(uint32_t first, uint32_t second, ContextPoint
     const float kFour = float_from_bits(0x40800000);
     const MatchContext ctx(context);
     int32_t result = 1;
-    const uint32_t kind = load<uint8_t>(load<uint32_t>(context.address + kCtxKindRecord) + kKindByte);
+    const uint32_t kind = camera::match_camera(context).action;
     const float dx = load<float>(second + kPlayerPositionX) - load<float>(first + kPlayerPositionX);
     const float dz = load<float>(second + kPlayerPositionZ) - load<float>(first + kPlayerPositionZ);
     const float squared = dx * dx + dz * dz;

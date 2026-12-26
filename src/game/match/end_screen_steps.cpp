@@ -5,6 +5,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "engine/functions.h"
 #include "gfx/functions.h"
 #include "gfx/sprite_layout.h"
@@ -33,7 +34,6 @@ constexpr uint32_t kPlayerBytes = 88;
 constexpr uint32_t kOptionsSide = 10, kOptionsKind = 11, kSideRecords = 36, kSideRecordBytes = 36;
 constexpr uint32_t kSideKind = 8;        // side record: s8 kind (37: no team)
 constexpr uint32_t kStateFlag = 8, kStateStep = 20, kStateWord = 28, kStateTimer = 32;
-constexpr uint32_t kSlotDisplayMode = 208;
 
 constexpr uint32_t kCurrentSlot = 0x0C2DCEB8;        // word: index into the slot group table
 constexpr uint32_t kSlotGroups = 0x0C165254;         // u32 group per slot
@@ -74,7 +74,7 @@ bool timer_was_not_positive(ContextPointer context) {
 }
 
 void set_display_mode(ContextPointer context, uint8_t mode) {
-    store<uint8_t>(load<uint32_t>(context.address + kCtxSlotBlock) + kSlotDisplayMode, mode);
+    camera::match_camera(context).shotStep = mode;
 }
 
 void clear_panel_layers() {
@@ -564,7 +564,6 @@ void event_track_and_panels(ContextPointer context) {
     constexpr uint32_t kPlayerFacing = 44, kPlayerFlags = 24, kPlayerSlot = 12, kPlayerRole = 17;
     constexpr uint32_t kPlayerX = 1136, kPlayerY = 1140, kPlayerZ = 1144, kPlayerTeamCode = 1228, kPlayerTeam = 3328;
     constexpr uint32_t kOptionsClearA = 64, kOptionsClearB = 100, kOptionsWinner = 35, kResultBits = 48;
-    constexpr uint32_t kSlotBlockByte = 206;
     constexpr int8_t kNoTeam = 37;
     const float kBackRowOffset = -0x1.4p+1f;     // -2.5 (0xC0200000)
     const float kFrontRowOffset = -0x1.0p+1f;    // -2 (0xC0000000)
@@ -662,8 +661,8 @@ void event_track_and_panels(ContextPointer context) {
         }
 
         call::player_init_goal_replay_slot(load<uint32_t>(context.address + kCtxSlotBlock));
-        store<uint8_t>(load<uint32_t>(context.address + kCtxSlotBlock) + kSlotBlockByte, 13);
-        store<uint8_t>(load<uint32_t>(context.address + kCtxSlotBlock) + kSlotDisplayMode, 0);
+        camera::match_camera(context).shot = 13;
+        camera::match_camera(context).shotStep = 0;
         set_timer(context, load<int16_t>(state(context) + kStateFlag) != 0 ? 1200 : 180);
         if (load<int16_t>(state(context) + kStateFlag) == 0) {
             constexpr uint32_t kTitleLayout = 2741, kTitleFrame = 19125;
@@ -724,7 +723,7 @@ void event_track_and_panels(ContextPointer context) {
             call::snd_play_track(track);
         } else if (music == Music::Cup) {
             set_timer(context, 30);
-            store<uint8_t>(load<uint32_t>(context.address + kCtxSlotBlock) + kSlotDisplayMode, 4);
+            camera::match_camera(context).shotStep = 4;
             store<uint16_t>(state(context) + kStateStep, 3);
         }
 

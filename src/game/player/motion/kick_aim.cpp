@@ -45,7 +45,6 @@ constexpr uint32_t kDescPitch = 132;        // word
 constexpr uint32_t kDescTurn = 136;         // word: signed turn of the action
 
 // Other records.
-constexpr uint32_t kCtxMode = 28;           // word: a record whose byte +176 is a mode
 constexpr uint32_t kWorldBall = 14488;      // word: the ball record
 constexpr uint32_t kBallX = 8, kBallZ = 16;   // floats
 constexpr uint32_t kControlHeading = 60;    // u16
@@ -253,7 +252,7 @@ void kick_aim_heading(uint32_t kick, uint32_t player, ContextPointer context) {
     const uint32_t base = static_cast<uint16_t>(turn + static_cast<uint32_t>(load<int16_t>(ai + kAiBaseHeading)));
 
     if (load<uint8_t>(kick + kKickTargetKind) <= 3 && actionClass != kClassLimitedA && actionClass != kClassLimitedB &&
-        camera::camera_record(context_word(context, kCtxMode)).state != kModeNoSpread) {
+        camera::match_camera(context).state != kModeNoSpread) {
         float spread = kSpreadNarrow;
         if (std::fabs(load<float>(player + kPlayerX)) > kWideX && !(kNearPower > load<float>(kick + kKickPower))) {
             spread = kSpreadWide;

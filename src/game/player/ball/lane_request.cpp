@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "guest.h"
 #include "libc/runtime.h"
 #include "math/functions.h"
@@ -24,8 +25,8 @@ namespace vs2::game::player {
 // byte (+12) at +500.
 void request_lane_init(uint32_t side, uint32_t player, uint32_t playerTeam, ContextPointer context) {
     constexpr uint32_t kTeamTable = 0x0C1393C0, kNoTeamTable = 0x0C139280, kPartnerTable = 0x0C139300;
-    constexpr uint32_t kCtxState = 8, kCtxOptions = 12, kCtxSlotBlock = 28, kCtxTeams = 76, kCtxPlayers = 196;
-    constexpr uint32_t kSlotDisplayMode = 204, kStateActive = 176;
+    constexpr uint32_t kCtxState = 8, kCtxOptions = 12, kCtxTeams = 76, kCtxPlayers = 196;
+    constexpr uint32_t kStateActive = 176;
     constexpr uint32_t kOptionsEntries = 36, kOptionsEntryBytes = 36, kEntryKind = 8;
     constexpr int8_t kNoTeam = 37;
     constexpr uint32_t kSideDirection = 72;
@@ -41,7 +42,7 @@ void request_lane_init(uint32_t side, uint32_t player, uint32_t playerTeam, Cont
     const uint32_t team = static_cast<uint8_t>(side);
     const float reach =
         load<float>(load<uint32_t>(context.address + kCtxTeams + 4 * team) + kSideDirection) * kReachScale;
-    store<uint8_t>(load<uint32_t>(context.address + kCtxSlotBlock) + kSlotDisplayMode, 8);
+    camera::match_camera(context).action = 8;
     call::team_action_request_23_step(8u);
     call::player_init_lane_entries_alias();
 

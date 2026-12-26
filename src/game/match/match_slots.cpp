@@ -8,6 +8,7 @@
 #include <initializer_list>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "engine/functions.h"
 #include "gfx/functions.h"
 #include "guest.h"
@@ -631,7 +632,7 @@ int32_t close_side_session(ContextPointer context, uint32_t side) {
     constexpr uint32_t kRecordKind = 0x0B, kRecordByte33 = 33, kRecordByte34 = 34;
     constexpr uint32_t kSlotDuration = 0x00, kSlotHalf04 = 0x04, kSlotByte06 = 0x06, kSlotState = 0x08;
     constexpr uint32_t kSlotByte14 = 0x0E, kSlotByte15 = 0x0F, kSlotByte24 = 0x18, kSlotFlags = 0x1C;
-    constexpr uint32_t kTurnRecord = 0x20, kTurnCount = 1, kCopyRecord = 0x1C, kCopyByte = 209;
+    constexpr uint32_t kTurnRecord = 0x20, kTurnCount = 1;
     constexpr uint32_t kClearBit8 = 0xFFFFFEFF, kClearBit6 = 0xFFFFFFBF;
     constexpr uint8_t kModeFirst = 0, kModeSecond = 1, kModeAfterFirst = 2;
     constexpr uint8_t kTurnCountCap = 3;
@@ -690,7 +691,7 @@ int32_t close_side_session(ContextPointer context, uint32_t side) {
         }
         const int32_t currentIndex = load<int8_t>(record() + kRecordCurrent);
         const uint32_t current = record() + 0x24 + 0x24 * static_cast<uint32_t>(currentIndex);
-        store<int8_t>(load<uint32_t>(context.address + kCopyRecord) + kCopyByte, load<int8_t>(current + kSlotByte14));
+        camera::match_camera(context).listCursor = static_cast<uint8_t>(load<int8_t>(current + kSlotByte14));
         store<int8_t>(current + kSlotByte15, load<int8_t>(current + kSlotByte14));
         store<uint8_t>(current + kSlotByte14, 0);
         store<int8_t>(current + kSlotByte06, static_cast<int8_t>(load<int8_t>(current + kSlotByte06) + 1));
@@ -787,7 +788,7 @@ void slot_transition_apply(ContextPointer context, uint32_t side, uint32_t flag)
 void close_current_side_game(uint32_t single, ContextPointer context) {
     constexpr uint32_t kRecordByte11 = 0x0B, kRecordByte33 = 33;
     constexpr uint32_t kSlotScore = 0x0E, kSlotLastScore = 0x0F, kSlotGoalsFor = 0x10, kSlotGoalsAgainst = 0x11;
-    constexpr uint32_t kCopyRecord = 0x1C, kCopyByte = 209, kTurnRecord = 0x20, kTurnCount = 1;
+    constexpr uint32_t kTurnRecord = 0x20, kTurnCount = 1;
     constexpr uint8_t kByte11Doubled = 4;
     constexpr int32_t kTurnCountCap = 3;
     const auto record = [&] { return load<uint32_t>(context.address + 0x0C); };
@@ -803,7 +804,7 @@ void close_current_side_game(uint32_t single, ContextPointer context) {
         add_byte(record() + kRecordByte11, 1);
     }
     add_byte(record() + kRecordByte11, 1);
-    store<int8_t>(load<uint32_t>(context.address + kCopyRecord) + kCopyByte, load<int8_t>(slot + kSlotScore));
+    camera::match_camera(context).listCursor = static_cast<uint8_t>(load<int8_t>(slot + kSlotScore));
     add_byte(slot + kSlotGoalsFor, load<int8_t>(slot + kSlotScore));
     add_byte(slot + kSlotGoalsAgainst, load<int8_t>(otherSlot + kSlotScore));
     store<int8_t>(slot + kSlotLastScore, load<int8_t>(slot + kSlotScore));

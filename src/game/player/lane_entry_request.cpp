@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "guest.h"
 #include "libc/runtime.h"
 #include "player/ball/functions.h"
@@ -17,7 +18,7 @@ namespace vs2::game::player {
 void lane_entry_request(uint32_t /*unused*/, uint32_t /*unused*/, uint32_t actor, ContextPointer context) {
     constexpr uint32_t kActionTable = 0x0C138CB0, kEntryPointers = 0x0C2E65A4;
     constexpr uint8_t kRequested = 3;
-    store<uint8_t>(load<uint32_t>(context.address + 28) + 204, 4);
+    camera::match_camera(context).action = 4;
     call::player_init_lane_entries_alias();
     call::player_request_action_with_bit(actor, kActionTable, 33u, 0u);
     call::player_set_pending_action(0u, 60u, 0.0f, 0.0f);

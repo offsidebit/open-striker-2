@@ -52,9 +52,6 @@ constexpr uint32_t kScriptStepX = 20, kScriptStepY = 24, kScriptStepZ = 28;  // 
 constexpr uint32_t kScriptPitch = 32, kScriptYaw = 34, kScriptTurn = 36;    // u16 angles
 
 // The camera record.
-constexpr uint32_t kLookX = 24, kLookY = 28, kLookZ = 32;            // floats
-constexpr uint32_t kShotStep = 208;      // s8
-constexpr uint32_t kScriptIndex = 210;   // s16 (the next script entry for shot 14)
 
 // The match context (r14) and its records.
 constexpr uint32_t kCtxWorld = 4, kCtxState = 8, kCtxTeams = 76, kCtxPlayers = 196;
@@ -128,7 +125,7 @@ Next shot_event_player(uint32_t camera, ContextPointer context, uint32_t record)
     const uint32_t event = halfway > now ? previous : current;
     if (halfway == now && load<int8_t>(event + kEventPlayer) != load<int8_t>(previous + kEventPlayer) &&
         bitfield_extract_u32(event + kEventBits, kEventKind) == 2) {
-        store<int16_t>(camera + kScriptIndex, 1);
+        camera_record(camera).counter = 1;
     }
     if (bitfield_extract_u32(event + kEventBits, kEventKind) == 0 &&
         bitfield_extract_u32(event + kEventBits, kEventMark) == 0) {
@@ -148,7 +145,8 @@ Next shot_event_player(uint32_t camera, ContextPointer context, uint32_t record)
 // the way from the ball to the match state's player each frame (60 times) and keep the camera on it at eye height;
 // the step restarts at the last event.
 Next shot_walk_to_player(uint32_t camera, ContextPointer context, uint32_t record) {
-    if (load<int8_t>(camera + kShotStep) == 0) {
+    CameraRecord& cam = camera_record(camera);
+    if (cam.shotStep == 0) {
         const uint32_t ball = world_ball(context);
         set_position(camera, load<float>(ball + kBallX), 1.0f, load<float>(ball + kBallZ));
         WalkBlock& walk = walk_block("player_update_movement_frame");
@@ -170,7 +168,7 @@ Next shot_walk_to_player(uint32_t camera, ContextPointer context, uint32_t recor
         walk.steps.set(walk.steps.get() + 1);
     }
     set_position(camera, walk.x.get(), kEyeHeight, walk.z.get());
-    if (at_last_event(record)) store<int8_t>(camera + kShotStep, 0);
+    if (at_last_event(record)) cam.shotStep = 0;
     return Next::Follow;
 }
 
@@ -178,7 +176,8 @@ Next shot_walk_to_player(uint32_t camera, ContextPointer context, uint32_t recor
 // (at eye height), or in the slowest playback drift a fifth of the way from the look-at point toward it; the step
 // restarts at the last event.
 Next shot_last_player(uint32_t camera, ContextPointer context, uint32_t record, int32_t rate) {
-    if (load<int8_t>(camera + kShotStep) == 0) {
+    CameraRecord& cam = camera_record(camera);
+    if (cam.shotStep == 0) {
         const uint32_t ball = world_ball(context);
         set_position(camera, load<float>(ball + kBallX), 1.0f, load<float>(ball + kBallZ));
         return Next::Follow;
@@ -190,15 +189,15 @@ Next shot_last_player(uint32_t camera, ContextPointer context, uint32_t record, 
         constexpr float kKeep = 0x1.999998p-1f;    // 0.8 (0x3F4CCCCC)
         constexpr float kMove = 0x1.999998p-3f;    // 0.2 (0x3E4CCCCC)
         constexpr float kLift = 0x1.333332p-2f;    // 0.3 (0x3E999999)
-        const float x = kMove * load<float>(player + kPlayerX) + load<float>(camera + kLookX) * kKeep;
-        const float z = kKeep * load<float>(camera + kLookZ) + 0.0f;
-        const float y = kKeep * load<float>(camera + kLookY) + kLift;
+        const float x = kMove * load<float>(player + kPlayerX) + cam.lookAt.x * kKeep;
+        const float z = kKeep * cam.lookAt.z + 0.0f;
+        const float y = kKeep * cam.lookAt.y + kLift;
         set_position(camera, x, y, z);
     } else {
         const float z = load<float>(player + kPlayerZ);
         set_position(camera, load<float>(player + kPlayerX), kEyeHeight, z);
     }
-    if (at_last_event(record)) store<int8_t>(camera + kShotStep, 0);
+    if (at_last_event(record)) cam.shotStep = 0;
     return Next::Follow;
 }
 
@@ -212,7 +211,7 @@ Next shot_scorer(uint32_t camera, ContextPointer context, uint32_t record) {
         const float z = load<float>(player + kPlayerZ);
         const float y = load<float>(player + kPlayerY);
         set_position(camera, load<float>(player + kPlayerX), y, z);
-        store<int8_t>(camera + kShotStep, 2);
+        camera_record(camera).shotStep = 2;
         return Next::Follow;
     }
     return follow_ball(camera);
@@ -412,7 +411,7 @@ Next place_camera(uint32_t camera, ContextPointer context, int32_t rate) {
 void replay_frame(uint32_t camera, ContextPointer context) {
     CameraRecord& cam = camera_record(camera);
     if (static_cast<int8_t>(cam.shot) != static_cast<int8_t>(cam.previousShot)) {
-        cam.previousShot = static_cast<uint8_t>(cam.shot);
+        cam.previousShot = cam.shot;
     }
     const int32_t rate = load<int32_t>(kPlaybackRate);
     Next next = Next::Movement;

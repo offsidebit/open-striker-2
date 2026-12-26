@@ -9,6 +9,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "engine/functions.h"
 #include "gfx/functions.h"
 #include "gfx/native_mesh.h"
@@ -158,7 +159,6 @@ void build_net_edges(ContextPointer context, uint32_t net, float offset_x, float
     constexpr uint32_t kChain = 12;  // 32 points of three floats in the net
     constexpr uint32_t kPointSize = 12;
     constexpr uint32_t kChainBytes = 31 * kPointSize;
-    constexpr uint32_t kCamera = 28;  // controller: camera record, position at +0
     constexpr uint32_t kSteps = 33, kLeadSteps = 3;
     constexpr uint32_t kRowSize = 24, kSecondTable = 33 * kRowSize;
 
@@ -184,11 +184,11 @@ void build_net_edges(ContextPointer context, uint32_t net, float offset_x, float
     store<float>(chain + 8, -offset_z);
 
     const uint32_t world = load<uint32_t>(context.address + 4);
-    const uint32_t camera = load<uint32_t>(context.address + kCamera);
+    const camera::CameraRecord& cam = camera::match_camera(context);
     const uint32_t ball = load<uint32_t>(world + kWorldCurrentBall);
-    const float view_x = load<float>(camera) - load<float>(ball + 8);
-    const float view_y = load<float>(camera + 4) - load<float>(ball + 12);
-    const float view_z = load<float>(camera + 8) - load<float>(ball + 16);
+    const float view_x = cam.eye.x - load<float>(ball + 8);
+    const float view_y = cam.eye.y - load<float>(ball + 12);
+    const float view_z = cam.eye.z - load<float>(ball + 16);
 
     float lag_x = 0.0f, lag_y = 0.0f, lag_z = 0.0f;
     for (uint32_t step = 0; step < kSteps; ++step) {

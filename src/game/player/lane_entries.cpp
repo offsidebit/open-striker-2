@@ -2,6 +2,7 @@
 // (byte +0), a cleared byte and halfword (+1, +2) and three floats: a lateral position (+4, mirrored for even
 // indices), 0 (+8) and a depth (+12).
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "guest.h"
 #include "player/functions.h"
 
@@ -20,8 +21,6 @@ constexpr uint32_t kEntryLateral = 4;   // float
 constexpr uint32_t kEntryMiddle = 8;    // float
 constexpr uint32_t kEntryDepth = 12;    // float
 
-constexpr uint32_t kContextMatch = 28;  // in the context (r14): record whose byte at +204 is the match type
-constexpr uint32_t kMatchType = 204;
 constexpr uint32_t kContextClock = 52;  // in the context: record whose word at +48 is the elapsed time
 constexpr uint32_t kClockElapsed = 48;
 
@@ -43,7 +42,7 @@ void init_lane_entry(uint32_t entry, uint32_t index, ContextPointer context) {
         store<float>(entry + kEntryLateral, kFarLateral);
         store<float>(entry + kEntryDepth, kFarDepth);
     } else {
-        const uint8_t matchType = load<uint8_t>(load<uint32_t>(context.address + kContextMatch) + kMatchType);
+        const uint8_t matchType = camera::match_camera(context).action;
         store<float>(entry + kEntryLateral, kNearLateral);
         const int32_t elapsed = load<int32_t>(load<uint32_t>(context.address + kContextClock) + kClockElapsed);
         const bool wide = !(elapsed >= static_cast<int32_t>(kEarlyTime)) || matchType == 4 || matchType == 8;

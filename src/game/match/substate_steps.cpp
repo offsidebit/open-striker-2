@@ -6,6 +6,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "engine/functions.h"
 #include "gfx/functions.h"
 #include "guest.h"
@@ -110,8 +111,6 @@ void countdown_tick(ContextPointer context) {
 void demo_match_start(ContextPointer context) {
     constexpr uint32_t kEndRequest = 0x0C25B770;         // u32: set to end the demonstration
     constexpr uint32_t kGoalPoints = 0x0C2E4878;         // u32: goal-of-the-day points of the current goal
-    constexpr uint32_t kSlotRecord = 0x1C;               // controller: record whose byte +209 is cleared
-    constexpr uint32_t kSlotRecordByte = 209;
     constexpr int32_t kSoundId = 455, kSoundChannel = 11, kSoundMode = 4;
     const auto state = [&context]() { return load<uint32_t>(context.address + 0x34); };
 
@@ -125,7 +124,7 @@ void demo_match_start(ContextPointer context) {
     const uint32_t substate = state() + kSubstate;
     store<int16_t>(substate, static_cast<int16_t>(load<int16_t>(substate) + 1));
     call::match_setup();
-    store<uint8_t>(load<uint32_t>(context.address + kSlotRecord) + kSlotRecordByte, 0);
+    camera::match_camera(context).listCursor = 0;
     const int32_t next = load<int16_t>(state() + kSubstate);
     call_game(load<uint32_t>(kStepHandlersC + 4 * static_cast<uint32_t>(next)));
     store<uint32_t>(kGoalPoints, 0);

@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "engine/functions.h"
 #include "guest.h"
 #include "math/current_matrix.h"
@@ -35,8 +36,7 @@ int32_t signed_halfword_magnitude(uint32_t value) {
 // frame is already past the limit, or no unit remains, the three words are cleared.
 void probe_advance_to_anim_limit(uint32_t probe, uint32_t player, uint32_t heading, float limit, float x, float z,
                                  ContextPointer context) {
-    constexpr uint32_t kCtxActionRecord = 28, kCtxProbe = 296;
-    constexpr uint32_t kActionCode = 204;            // u8 of the context's +28 record (team_choose_action_code)
+    constexpr uint32_t kCtxProbe = 296;
     constexpr uint32_t kSettingsHeadingOffset = 84, kSettingsLimit = 96, kSettingsCap = 124;
     constexpr uint32_t kProbeTurnStep = 16, kProbeTurn = 172, kProbeTurnPerUnit = 176;
     constexpr uint32_t kPlayerFlags = 24, kPlayerHeading = 44, kPlayerAnimId = 68;
@@ -59,7 +59,7 @@ void probe_advance_to_anim_limit(uint32_t probe, uint32_t player, uint32_t headi
     float units = 0.0f;
     if (!(startFrame > limit)) {
         const uint32_t probeRecord = load<uint32_t>(context.address + kCtxProbe);
-        const uint8_t code = load<uint8_t>(load<uint32_t>(context.address + kCtxActionRecord) + kActionCode);
+        const uint8_t code = camera::match_camera(context).action;
         const float frames = (limit - startFrame) + 1.0f;
         float endFrame;
         if (code == kLongCode) {

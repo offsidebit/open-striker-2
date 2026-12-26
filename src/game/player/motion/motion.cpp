@@ -44,13 +44,12 @@ void player_count_kick_frames(uint32_t player, ContextPointer context) {
     camera::CameraRecord& cam = camera::camera_record(player);
     constexpr uint8_t kActionKick = 4;
     constexpr uint32_t kControlledIndex = 0xB0;   // in the match state record
-    constexpr uint32_t kSeededWord = 0x1C;
-    constexpr uint32_t kSeedBits = 0x3FCB4395;
+    constexpr float kSeededHeight = 0x1.96872ap+0f;  // 1.588 (0x3FCB4395)
     constexpr int16_t kRequiredId = 0x240;
     const MatchContext ctx(context);
     if (cam.action == kActionKick) {
         const uint32_t controlled = ctx.player(load<int32_t>(ctx.state() + kControlledIndex));
-        store<uint32_t>(player + kSeededWord, kSeedBits);
+        cam.lookAt.y = kSeededHeight;
         if (load<int16_t>(controlled + kPlayerSlotNumber) != kRequiredId) return;
     }
     cam.holdTime = static_cast<int16_t>(cam.holdTime + 1);

@@ -6,6 +6,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "engine/functions.h"
 #include "gfx/functions.h"
 #include "guest.h"
@@ -122,7 +123,6 @@ void for_each_team(ContextPointer context, uint32_t step) {
 void restart_step(ContextPointer context) {
     constexpr uint8_t kNoEffects = 0xFF;  // match record +35
     constexpr uint32_t kMatchRecordEffects = 35;
-    constexpr uint32_t kFocusByteA = 204, kFocusByteB = 205;
     constexpr uint32_t kSoundCueLevel = 127;
     constexpr uint32_t kShortWhistle = 309, kLongWhistle = 307;
     constexpr int32_t kRestartFrames = 75;
@@ -174,9 +174,9 @@ void restart_step(ContextPointer context) {
         call::match_clear_ball_state();
         store<uint8_t>(kNetHitMask, 0);
         store<uint32_t>(kGoalPoints, 0);
-        store<uint8_t>(load<uint32_t>(context.address + kContextFocusRecord) + kFocusByteA, 0);
+        camera::match_camera(context).action = 0;
         store<uint16_t>(kCountdown, 0);
-        store<uint8_t>(load<uint32_t>(context.address + kContextFocusRecord) + kFocusByteB, 0);
+        camera::match_camera(context).stance = 0;
         call::snd_queues_reset();
         for (uint32_t side = 0; side < 2; ++side) {
             const int32_t counter = load<int8_t>(MatchRecord(context).slot_at(side) + kSideCounter);

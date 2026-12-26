@@ -26,7 +26,7 @@ constexpr uint32_t kPosition = 4;       // x, y, z
 constexpr uint32_t kVelocity = 16;      // x, y, z
 
 // Context words used besides context.h's.
-constexpr uint32_t kCtxWorld = 0x04, kCtxState = 0x08, kCtxCamera = 0x1C;
+constexpr uint32_t kCtxWorld = 0x04, kCtxState = 0x08;
 constexpr uint32_t kWorldBall = 14488, kWorldPreviousBall = 14492;     // ball records (position at +8, +12, +16)
 constexpr uint32_t kStateHolder = 176;  // s32 in the state record: player-table index of the holder, -2 none
 constexpr uint32_t kClockPhase = 16;    // s16 in the context's +0x34 record
@@ -55,7 +55,7 @@ uint32_t holder(ContextPointer context) {
     if (load<int32_t>(stateRecord + kStateHolder) != kNoHolder)
         player = context_word(context, kCtxPlayers + 4 * load<uint32_t>(stateRecord + kStateHolder));
 
-    if (camera::camera_record(context_record(context, kCtxCamera)).action == 8) {
+    if (camera::match_camera(context).action == 8) {
         const uint32_t first = context_word(context, kCtxPlayers + 4 * load<uint32_t>(stateRecord + kStateHolder));
         const uint32_t squad = load<uint32_t>(first + kPlayerSquad);
         const uint32_t partner = context_word(context, kCtxPlayers + 4 * load<uint32_t>(squad + kSquadPartner));

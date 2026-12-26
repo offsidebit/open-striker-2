@@ -8,6 +8,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "gfx/functions.h"
 #include "guest.h"
 #include "math/functions.h"
@@ -33,7 +34,6 @@ constexpr int16_t kSceneNoEffects = 6, kSubSceneNoEffects = 25;
 constexpr int16_t kSubSceneNoTracking = 16, kSubSceneNoTracking2 = 17;
 
 // Camera record: eye at +0 / +8, target at +24 / +32 (x / z).
-constexpr uint32_t kEyeX = 0, kEyeZ = 8, kTargetX = 24, kTargetZ = 32;
 constexpr float kPointDistance = 12.0f;
 constexpr float kMinDirectionSquared = 0x1.47ae14p-7f;  // game value 0.00999999978 (0x3C23D70A)
 constexpr float kMinSquaredLength = 0x1.ad7f28p-24f;    // game value 9.99999941e-08 (0x33D6BF94)
@@ -90,9 +90,9 @@ void effect_table_frame_step(ContextPointer context) {
     }
 
     // A point kPointDistance along the camera's view direction (or kPointDistance times a very short one).
-    const uint32_t camera = load<uint32_t>(context.address + kContextCamera);
-    const float dx = load<float>(camera + kTargetX) - load<float>(camera + kEyeX);
-    const float dz = load<float>(camera + kTargetZ) - load<float>(camera + kEyeZ);
+    const camera::CameraRecord& cam = camera::match_camera(context);
+    const float dx = cam.lookAt.x - cam.eye.x;
+    const float dz = cam.lookAt.z - cam.eye.z;
     const float squared = dx * dx + dz * dz;
     float scale = kPointDistance;
     if (!(kMinDirectionSquared > squared)) {
@@ -100,8 +100,8 @@ void effect_table_frame_step(ContextPointer context) {
         scale = inverseLength * kPointDistance;
     }
     const uint32_t eye = load<uint32_t>(context.address + kContextCamera);
-    const float pointX = scale * dx + load<float>(eye + kEyeX);
-    const float pointZ = scale * dz + load<float>(eye + kEyeZ);
+    const float pointX = scale * dx + camera::camera_record(eye).eye.x;
+    const float pointZ = scale * dz + camera::camera_record(eye).eye.z;
 
     if (load<uint32_t>(kAlternateMode) != 0) {
         const int16_t subScene = state_halfword(context, kStateSubScene);

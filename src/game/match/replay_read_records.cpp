@@ -13,6 +13,7 @@
 #include <array>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "engine/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
@@ -50,7 +51,6 @@ constexpr uint32_t kGoalPoints = 0x0C2E4878;          // s32
 // Match context.
 constexpr uint32_t kPlayBlock = 8, kPlayTeamIndex = 28, kPlayWord120 = 120;
 constexpr uint32_t kMatchRecord = 12;
-constexpr uint32_t kCamera = 28, kShotCode = 206, kPreviousShotCode = 207;
 constexpr uint32_t kVenue = 32;                       // pointer to a byte
 constexpr uint32_t kHud = 36, kHudWord = 168;
 constexpr uint32_t kTeams = 76;                       // team record pointers
@@ -293,14 +293,14 @@ void replay_read_records_step(ContextPointer context) {
     // The first shot, and the two start frames: 60 frames before the event two before the end (at least 16); the
     // first store of +2, from the last event looked at, is overwritten at once.
     const int32_t count = event_count();
-    store<uint8_t>(load<uint32_t>(ctx + kCamera) + kShotCode, kFirstShot);
+    camera::match_camera(ctx).shot = kFirstShot;
     const int16_t lateFrame = load<int16_t>(event_address(count - 2));
     store<uint16_t>(kGoalRecord + kStart, static_cast<uint16_t>(sign_extend(load<int16_t>(lastEvent)) + 65476u));
     store<uint16_t>(kGoalRecord + kStart, start_before(lateFrame));
     const int32_t early = event_count() - 2 >= 0 ? event_count() - 2 : 0;
     store<uint16_t>(kGoalRecord + kLateStart, start_before(load<int16_t>(event_address(early))));
-    const uint32_t camera = load<uint32_t>(ctx + kCamera);
-    store<int8_t>(camera + kPreviousShotCode, load<int8_t>(camera + kShotCode));
+    camera::CameraRecord& cam = camera::match_camera(ctx);
+    cam.previousShot = cam.shot;
 }
 
 }  // namespace vs2::game::match

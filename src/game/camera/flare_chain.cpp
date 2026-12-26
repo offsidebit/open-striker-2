@@ -51,7 +51,7 @@ constexpr float kDepthPerSprite = 0x1.4F8B58p-17f; // 1e-5 (0x3727C5AC)
 constexpr float kFadeStep = 0x1.333332p-2f;        // 0.3 (0x3E999999)
 constexpr float kSlowFadeStep = 0x1.560418p-3f;    // 0.167 (0x3E2B020C)
 
-constexpr uint32_t kCtxCamera = 28, kCtxStadium = 36, kCtxClock = 52;
+constexpr uint32_t kCtxStadium = 36, kCtxClock = 52;
 constexpr uint32_t kClockMode = 4;                 // s16
 constexpr uint32_t kStadiumPitch = 8, kStadiumYaw = 6, kStadiumMode = 2;
 constexpr uint32_t kFrameCounter = 0x0C29E19E;     // u16
@@ -61,7 +61,7 @@ struct Vec3 {
     float x, y, z;
 };
 
-uint32_t camera(ContextPointer context) { return load<uint32_t>(context.address + kCtxCamera); }
+uint32_t camera(ContextPointer context) { return camera_address(context); }
 
 // The camera's view direction: its heading (x, z) and its pitch (y against the horizontal distance, which is 0
 // below 1e-7 squared), both through the context's angle routine and sign-extended.

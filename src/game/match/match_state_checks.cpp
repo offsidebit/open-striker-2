@@ -6,6 +6,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "guest.h"
 #include "match/functions.h"
 #include "match_record.h"
@@ -96,7 +97,6 @@ void stat_record_kind_count(ContextPointer context, int32_t kind) {
 // a bit with the controller's mask.
 void counter_reset_check(ContextPointer context) {
     constexpr uint32_t kCounter = 0x20, kModeOffset = 0x10;
-    constexpr uint32_t kRulesPointer = 28, kRulesByte = 204;
     constexpr uint32_t kSideOwnerPointer = 8, kSideOwnerIndex = 176, kOwnerExtra = 0xD00, kOwnerFloat = 148;
     constexpr uint32_t kOwnerTable = 92, kMask = 60, kFlagTable = 0x0C192EC8, kFlagEntrySize = 44;
     constexpr uint32_t kPlayerX = 0x470;
@@ -109,12 +109,12 @@ void counter_reset_check(ContextPointer context) {
     const MatchContext controller(context);
     const uint32_t state = controller.match_state();
     const uint32_t marker = load<uint32_t>(load<uint32_t>(context.address + kWorldPointer) + kWorldMarker);
-    const uint8_t rule = load<uint8_t>(load<uint32_t>(context.address + kRulesPointer) + kRulesByte);
+    const uint8_t rule = camera::match_camera(context).action;
     if ((marker & 0xFF) == kIdleMarker) return;
 
     const int16_t mode = load<int16_t>(state + kModeOffset);
     if (mode == kModePenalty) {
-        const uint8_t ruleAgain = load<uint8_t>(load<uint32_t>(context.address + kRulesPointer) + kRulesByte);
+        const uint8_t ruleAgain = camera::match_camera(context).action;
         if (load<int32_t>(state + kCounter) > kPenaltyLimitA && ruleAgain == kRuleHeld) return;
         if (load<int32_t>(state + kCounter) > kPenaltyLimitB) return;
     } else if (mode == kModeOther) {

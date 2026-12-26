@@ -15,6 +15,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "camera/functions.h"
 #include "gfx/functions.h"
 #include "gfx/vector_unit.h"
@@ -229,12 +230,12 @@ int32_t bracket_draw_marker_panel_step(uint32_t record, ContextPointer context) 
     call::gfx_set_offset_vec3(1.0f, -1.0f, 1.0f);
     call::camera_set_fov(6144u);
     call::hud_marker_first_pair();
-    store<float>(load<uint32_t>(ctx + kCtxCamera) + 0, 0.0f);   // the pointer is re-read for every store
-    store<float>(load<uint32_t>(ctx + kCtxCamera) + 4, 0.0f);
-    store<float>(load<uint32_t>(ctx + kCtxCamera) + 8, 5.0f);
-    store<float>(load<uint32_t>(ctx + kCtxCamera) + 24, 0.0f);
-    store<float>(load<uint32_t>(ctx + kCtxCamera) + 28, 0.0f);
-    store<float>(load<uint32_t>(ctx + kCtxCamera) + 32, 0.0f);
+    camera::match_camera(ctx).eye.x = 0.0f;   // the pointer is re-read for every store
+    camera::match_camera(ctx).eye.y = 0.0f;
+    camera::match_camera(ctx).eye.z = 5.0f;
+    camera::match_camera(ctx).lookAt.x = 0.0f;
+    camera::match_camera(ctx).lookAt.y = 0.0f;
+    camera::match_camera(ctx).lookAt.z = 0.0f;
     call::gfx_camera_look_at_obj_save(load<uint32_t>(ctx + kCtxCamera));
     store<int16_t>(record + kAngle, static_cast<int16_t>(s16(record + kAngle) + 24));
 

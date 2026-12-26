@@ -6,6 +6,7 @@
 #include <cstring>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "engine/functions.h"
 #include "gfx/functions.h"
 #include "gfx/vector_unit.h"
@@ -546,34 +547,32 @@ void release_slot_table_and_randomize(ContextPointer context) {
 
 namespace vs2::game::player {
 
-// player_reset_motion_fade_tail @0C0775E8(record): resets the motion record, sets its limits (+0 = 16, +4 = 10,
-// +8 = 0; +108 / +24 / +36 = 0, +112 / +28 / +40 = 0.5, +116 / +32 / +44 = -30) and its byte +176 to 19, resets
-// the screen fade and starts fade 3 over 80 frames (a tail call).
+// player_reset_motion_fade_tail @0C0775E8(camera): resets the camera's motion, puts the eye at (16, 10, 0) and the aim,
+// its target and the blend start at (0, 0.5, -30), sets state 19, resets the screen fade and starts fade 3 over 80
+// frames (a tail call).
 void reset_motion_fade_tail(uint32_t record) {
+    camera::CameraRecord& cam = camera::camera_record(record);
     call::player_reset_motion(record);
-    store<float>(record, match::bits(0x41800000));
-    store<float>(record + 4, match::bits(0x41200000));
-    for (uint32_t offset : {8u, 108u, 24u, 36u}) store<float>(record + offset, 0.0f);
-    for (uint32_t offset : {112u, 28u, 40u}) store<float>(record + offset, match::bits(0x3F000000));
-    for (uint32_t offset : {116u, 32u, 44u}) store<float>(record + offset, match::bits(0xC1F00000));
-    store<uint8_t>(record + 176, 19);
+    cam.eye.x = 16.0f;
+    cam.eye.y = 10.0f;
+    cam.eye.z = 0.0f;
+    cam.blendStart = cam.lookAt = cam.lookAtTarget = {0.0f, 0.5f, -30.0f};
+    cam.state = 19;
     call::screen_fade_reset();
     call::screen_fade_start.tail(3u, 80u);
 }
 
-// player_reset_motion_turn_limits @0C077870(record): resets the motion record and its turn state, then sets the
-// limits +108 / +24 / +36 = 0, +112 / +28 / +40 = 1.5, +116 / +32 / +44 = -40, +0 = 5, +4 = 20, +8 = 25 and the byte
-// +176 to 22.
+// player_reset_motion_turn_limits @0C077870(camera): resets the camera's motion and turn state, then puts the eye at
+// (5, 20, 25) and the aim, its target and the blend start at (0, 1.5, -40), and sets state 22.
 void reset_motion_turn_limits(uint32_t record) {
+    camera::CameraRecord& cam = camera::camera_record(record);
     call::player_reset_motion(record);
     call::player_reset_turn_state(record);
-    for (uint32_t offset : {108u, 24u, 36u}) store<float>(record + offset, 0.0f);
-    for (uint32_t offset : {112u, 28u, 40u}) store<float>(record + offset, match::bits(0x3FC00000));
-    for (uint32_t offset : {116u, 32u, 44u}) store<float>(record + offset, match::bits(0xC2200000));
-    store<float>(record, match::bits(0x40A00000));
-    store<float>(record + 4, match::bits(0x41A00000));
-    store<float>(record + 8, match::bits(0x41C80000));
-    store<uint8_t>(record + 176, 22);
+    cam.blendStart = cam.lookAt = cam.lookAtTarget = {0.0f, 1.5f, -40.0f};
+    cam.eye.x = 5.0f;
+    cam.eye.y = 20.0f;
+    cam.eye.z = 25.0f;
+    cam.state = 22;
 }
 
 }  // namespace vs2::game::player

@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "engine/functions.h"
 #include "gfx/functions.h"
 #include "guest.h"
@@ -348,8 +349,8 @@ void switch_sides_reset_frame(ContextPointer context) {
         }
 
         call::player_init_goal_replay_slot(load<uint32_t>(ctx + kContextGoalRecord));
-        store<uint8_t>(load<uint32_t>(ctx + kContextGoalRecord) + 206, 13);
-        store<uint8_t>(load<uint32_t>(ctx + kContextGoalRecord) + 208, 0);
+        camera::match_camera(ctx).shot = 13;
+        camera::match_camera(ctx).shotStep = 0;
         call::snd_cue_cmd_8();
         const int32_t modeNow = load<int16_t>(match_state(context) + kStateMode);
         if (modeNow != 5 && modeNow != 7) call::snd_play_se_command_3(124u);

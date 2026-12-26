@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "guest.h"
 #include "player/fields.h"
 #include "player/functions.h"
@@ -70,8 +71,6 @@ void answer_handover(uint32_t player, ContextPointer context) {
 // and recording the active slot at +504.
 void request_close_to_active(uint32_t player, ContextPointer context) {
     constexpr uint32_t kStateActive = 176;  // word in the match state: slot of the active player, -2 for none
-    constexpr uint32_t kCtxPhaseRecord = 28;  // word: record whose byte +204 is a phase code
-    constexpr uint32_t kPhaseByte = 204;
     constexpr uint32_t kOwnerPointX = 512, kOwnerPointZ = 516, kOwnerPointY = 520, kOwnerActive = 504;
     constexpr uint8_t kPhaseSkipped = 10;
     constexpr int32_t kModeClose = 10;
@@ -86,7 +85,7 @@ void request_close_to_active(uint32_t player, ContextPointer context) {
     const uint32_t state = ctx.state();
     const uint32_t activeOwner =
         load<uint32_t>(ctx.player(static_cast<int32_t>(load<uint32_t>(state + kStateActive))) + kPlayerOwner);
-    if (load<uint8_t>(load<uint32_t>(context.address + kCtxPhaseRecord) + kPhaseByte) == kPhaseSkipped) return;
+    if (camera::match_camera(context).action == kPhaseSkipped) return;
     if (static_cast<int32_t>(load<uint32_t>(state + kStateActive)) == kNoTarget) return;
     const int8_t side = load<int8_t>(player + kPlayerSide);
     const uint32_t activePlayer = ctx.player(static_cast<int32_t>(load<uint32_t>(state + kStateActive)));

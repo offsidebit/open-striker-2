@@ -149,7 +149,7 @@ uint32_t count_down(ContextPointer context, uint32_t sideData, uint32_t player) 
 constexpr uint32_t kFocusRecord = 0x1C;
 
 uint32_t focus_record(ContextPointer context) { return load<uint32_t>(context.address + kFocusRecord); }
-uint8_t focus_state(ContextPointer context) { return camera::camera_record(focus_record(context)).state; }
+uint8_t focus_state(ContextPointer context) { return camera::match_camera(context).state; }
 
 }  // namespace
 

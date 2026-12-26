@@ -33,7 +33,6 @@ constexpr uint32_t kNearCountRowSize = 44;
 
 // Words of the match context (r14) used here besides context.h's.
 constexpr uint32_t kCtxWorld = 0x04;  // world record; its word +14488 is the ball record
-constexpr uint32_t kCtxCamera = 0x1C;  // camera record: position x/y/z at +0/+4/+8, mode u8 +176, index s16 +210
 constexpr uint32_t kWorldBall = 14488;
 constexpr uint32_t kClockPhase = 16;  // s16 in the context's +0x34 record: the match phase
 constexpr uint32_t kClockMode = 4;  // s16 in the same record
@@ -86,7 +85,7 @@ float dot4_self(float x, float y, float z, float w) { return x * x + y * y + z *
 // camera is smaller than this player's; both measured from a point 1.0 above the ground.
 int32_t count_nearer_to_camera(ContextPointer context, uint32_t player) {
     constexpr int32_t kPlayers = 22;
-    const uint32_t camera = context_record(context, kCtxCamera);
+    const uint32_t camera = camera::camera_address(context);
     const camera::CameraRecord& cam = camera::camera_record(camera);
     const float cameraX = cam.eye.x, cameraY = cam.eye.y, cameraZ = cam.eye.z;
     const VisiblePlayer self(player);
@@ -125,7 +124,7 @@ void update_visibility(ContextPointer context, uint32_t player) {
     if (static_cast<int32_t>(load<uint8_t>(options + 35)) == side)
         highlighted = (load<uint32_t>(options + 64 + 36 * side) & 0x20) == 0x20;
 
-    const uint32_t camera = context_record(context, kCtxCamera);
+    const uint32_t camera = camera::camera_address(context);
     const camera::CameraRecord& cam = camera::camera_record(camera);
     const float distance = std::sqrt(dot4_self(p.x() - cam.eye.x, kEyeHeight - cam.eye.y, p.z() - cam.eye.z, 0.0f));
     p.setCameraDistance(distance);

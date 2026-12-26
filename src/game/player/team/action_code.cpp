@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "engine/functions.h"
 #include "guest.h"
 #include "match/functions.h"
@@ -23,8 +24,6 @@ constexpr uint32_t kCodeHandlers = 0x0C139F74;       // handler(side, player, ai
 constexpr uint32_t kDecisionLatch = 0x0C2E6768;      // word: set once a decision was made this frame
 
 // Match context and the records it points to.
-constexpr uint32_t kCtxActionRecord = 28;            // pointer: record whose byte +204 is the current action code
-constexpr uint32_t kActionCode = 204;                // u8
 constexpr uint32_t kCtxBallObject = 296;             // pointer: object with x +1136, z +1144
 constexpr uint32_t kOptionsMode = 9;                 // u8 of the options record
 constexpr uint32_t kOptionsSide = 35;                // u8: a side index
@@ -184,7 +183,7 @@ void team_choose_action_code(uint32_t side, ContextPointer context) {
             call_game(load<uint32_t>(kCodeHandlers + 4 * static_cast<uint32_t>(code)), side, focus, ai);
         }
     }
-    store<uint8_t>(load<uint32_t>(context.address + kCtxActionRecord) + kActionCode, static_cast<uint8_t>(code));
+    camera::match_camera(context).action = static_cast<uint8_t>(code);
 }
 
 // The other side's counterpart in the match-mode-3 routines: once per frame (the latch 0C2E676C) it hands the side

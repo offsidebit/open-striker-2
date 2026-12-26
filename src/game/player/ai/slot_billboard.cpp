@@ -17,7 +17,6 @@ namespace {
 
 constexpr uint32_t kFrameModels = 0x0C12EBAC;        // s16[6]: the model id of each animation frame
 constexpr uint32_t kOuterBandFlag = 0x0C2E6532;      // u8: non-zero selects the outer heading band
-constexpr uint32_t kCtxCamera = 0x1C;                // context word: the camera record
 
 // The slot record.
 constexpr uint32_t kSlotPosition = 0;    // x, y, z
@@ -51,9 +50,9 @@ void slot_draw_billboard_frame(uint32_t slot, ContextPointer context) {
     if (load<uint8_t>(slot + kSlotActive) == 0) return;
     math::require_single_moves("ai_slot_draw_billboard_frame entered with FPSCR.SZ=1");
 
-    const uint32_t camera = load<uint32_t>(context.address + kCtxCamera);
-    const float dz = camera::camera_record(camera).lookAt.z - camera::camera_record(camera).eye.z;
-    const float dx = camera::camera_record(camera).lookAt.x - camera::camera_record(camera).eye.x;
+    const camera::CameraRecord& cam = camera::match_camera(context);
+    const float dz = cam.lookAt.z - cam.eye.z;
+    const float dx = cam.lookAt.x - cam.eye.x;
     const int32_t heading = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
     if (!in_view(heading)) return;
 

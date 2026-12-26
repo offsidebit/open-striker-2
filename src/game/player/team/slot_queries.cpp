@@ -5,6 +5,7 @@
 #include <cstring>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "guest.h"
 #include "player/player.h"
 #include "player/team/functions.h"
@@ -64,11 +65,10 @@ uint32_t slot_flag_bit8(uint32_t index, ContextPointer context) {
 int32_t slot_role_byte(uint32_t index, ContextPointer context) {
     constexpr uint32_t kRoleStride = 11 * 4;
     constexpr int16_t kStateA = 13, kStateB = 15, kStateC = 21;
-    constexpr uint32_t kGateOffset = 208;
     constexpr uint32_t kGateLimit = 10;
     const int32_t state = load<int16_t>(load<uint32_t>(context.address + kContextCurrent) + 16);
     bool by_player = false;
-    if (state == kStateA && load<uint8_t>(load<uint32_t>(context.address + 28) + kGateOffset) >= kGateLimit) {
+    if (state == kStateA && camera::match_camera(context).shotStep >= kGateLimit) {
         by_player = true;
     } else if (state == kStateB || state == kStateC) {
         by_player = true;

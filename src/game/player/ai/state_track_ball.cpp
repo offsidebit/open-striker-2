@@ -22,8 +22,6 @@ void state_13_track_ball(uint32_t object, ContextPointer context) {
     camera::CameraRecord& cam = camera::camera_record(object);
     constexpr uint32_t kWorldBall = 14488;         // world: pointer to the ball's current sample (x, y, z at +8)
     constexpr uint32_t kSampleX = 8, kSampleY = 12, kSampleZ = 16;
-    constexpr uint32_t kPointX = 0, kPointY = 4, kPointZ = 8;      // object: floats
-    constexpr uint32_t kTargetX = 24, kTargetY = 28, kTargetZ = 32;
     constexpr uint32_t kClockSmoothing = 32;       // clock record: s32
     constexpr float kHalfLength = 58.5f, kHalfWidth = 36.0f;
     constexpr float kRingHeight = 0x1.d3458cp-4f;  // 0.11408 (0x3DE9A2C6)
@@ -31,7 +29,6 @@ void state_13_track_ball(uint32_t object, ContextPointer context) {
 
     const auto world = [&] { return MatchContext(context).world(); };
     const auto ball = [&](uint32_t field) { return load<float>(load<uint32_t>(world() + kWorldBall) + field); };
-    const auto field = [object](uint32_t offset) { return load<float>(object + offset); };
 
     if (ball(kSampleX) > kHalfLength || -kHalfLength > ball(kSampleX) || ball(kSampleZ) > kHalfWidth ||
         -kHalfWidth > ball(kSampleZ)) {
@@ -47,24 +44,23 @@ void state_13_track_ball(uint32_t object, ContextPointer context) {
     cam.lookAt.x = ball(kSampleX);
     cam.lookAt.y = ball(kSampleY);
     cam.lookAt.z = ball(kSampleZ);
-    const float dx = field(kPointX) - field(kTargetX);
-    const float dy = field(kPointY) - field(kTargetY);
-    const float dz = field(kPointZ) - field(kTargetZ);
+    const float dx = cam.eye.x - cam.lookAt.x;
+    const float dy = cam.eye.y - cam.lookAt.y;
+    const float dz = cam.eye.z - cam.lookAt.z;
     const float squared = dz * dz + (dx * dx + dy * dy);
     const float inverseLength = kTinySquare > squared ? 0.0f : 1.0f / std::sqrt(squared);
     const float step = inverseLength * kDistance;
-    const float awayX = step * (field(kPointX) - field(kTargetX)) + field(kTargetX);
-    const float awayY = step * (field(kPointY) - field(kTargetY)) + field(kTargetY);
-    const float awayZ = step * (field(kPointZ) - field(kTargetZ)) + field(kTargetZ);
+    const float awayX = step * (cam.eye.x - cam.lookAt.x) + cam.lookAt.x;
+    const float awayY = step * (cam.eye.y - cam.lookAt.y) + cam.lookAt.y;
+    const float awayZ = step * (cam.eye.z - cam.lookAt.z) + cam.lookAt.z;
 
     const auto smoothing = [&] {
         return static_cast<float>(load<int32_t>(context_word(context, kCtxClock) + kClockSmoothing));
     };
     const float divisor = smoothing() + 1.0f;
-    const float pointX = field(kPointX);
-    cam.eye.x = (smoothing() * pointX + awayX) / divisor;
-    cam.eye.y = (smoothing() * field(kPointY) + awayY) / divisor;
-    cam.eye.z = (smoothing() * field(kPointZ) + awayZ) / divisor;
+    cam.eye.x = (smoothing() * cam.eye.x + awayX) / divisor;
+    cam.eye.y = (smoothing() * cam.eye.y + awayY) / divisor;
+    cam.eye.z = (smoothing() * cam.eye.z + awayZ) / divisor;
 }
 
 }  // namespace vs2::game::player
