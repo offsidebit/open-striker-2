@@ -129,6 +129,10 @@ median CPU work per frame 1.8 ms (sync) / 3.4 ms (exact). Indirect calls use
 an O(1) table. See `docs/07-optimization.md`; `VS2_PROFILE=file` records a
 sampling profile.
 
+The AICA voices interpolate linearly between samples, like the chip. Most sounds are stored below 44.1 kHz, and repeating
+the nearest sample added a hiss: interpolation lowers the match sound by 8 to 13 dB from 9 to 16 kHz and leaves the part
+below 3 kHz as it was.
+
 ## Beyond the original hardware
 
 * internal resolution up to 8× (`--scale`), 4× MSAA by default (`--msaa`)

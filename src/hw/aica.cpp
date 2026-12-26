@@ -69,8 +69,9 @@ struct Voice {
     bool active = false;
     uint64_t posfp = 0;          // position in samples, 18 fractional bits
     uint32_t cur = 0;            // integer position last decoded
-    int32_t sample = 0, prev = 0;
-    int32_t adq = 0x7F, adp = 0; // ADPCM scale / predictor
+    int32_t adq = 0x7F, adp = 0; // ADPCM scale / predictor (the last decoded sample)
+    int32_t adPrev = 0;          // the ADPCM sample before it
+    int32_t adLoopStart = 0;     // the ADPCM sample at the loop start
     int32_t loopq = 0x7F, loopp = 0;
     bool loopSaved = false;
     int played = 0;              // of the samples that wait (g_waiting), the ones this voice is in
@@ -141,9 +142,8 @@ static void key_on(int ch) {
     g_activeMask |= 1ull << ch;
     v.posfp = 0;
     v.cur = 0;
-    v.sample = v.prev = 0;
     v.adq = 0x7F;
-    v.adp = 0;
+    v.adp = v.adPrev = v.adLoopStart = 0;
     v.loopSaved = false;
     v.lpFlag = false;
     v.egState = 0;
@@ -190,13 +190,15 @@ static int32_t fetch(Voice& v, uint32_t pos) {
         const uint8_t byte = g_aram[(sa + (v.cur >> 1)) & 0x1FFFFF];
         const int nib = (v.cur & 1) ? byte >> 4 : byte & 15;
         const int d = nib & 7;
+        v.adPrev = v.adp;
         int step = (d * 2 + 1) * v.adq / 8;
         v.adp += (nib & 8) ? -step : step;
         v.adp = v.adp < -32768 ? -32768 : v.adp > 32767 ? 32767 : v.adp;
         v.adq = v.adq * kAdpcmScale[d] / 256;
         v.adq = v.adq < 127 ? 127 : v.adq > 24576 ? 24576 : v.adq;
-        ++v.cur;
         const uint32_t lsa = v.lsa;
+        if (v.cur == lsa) v.adLoopStart = v.adp;
+        ++v.cur;
         if (v.cur == lsa && !v.loopSaved) {
             v.loopq = v.adq;
             v.loopp = v.adp;
@@ -204,6 +206,28 @@ static int32_t fetch(Voice& v, uint32_t pos) {
         }
     }
     return v.adp;
+}
+
+// The sound at a position between two samples: a straight line from one to the next, as the chip does. Repeating the
+// nearest sample instead adds a loud hiss, since most sounds are stored at much less than 44.1 kHz. `position` has 18
+// fractional bits. After the last sample comes the loop start; a sound without a loop holds its last sample.
+static int32_t sample_between(Voice& v, uint64_t position) {
+    const uint32_t at = (uint32_t)(position >> 18);
+    const int32_t fraction = (int32_t)(position >> 8) & 0x3FF;
+    if (fraction == 0) return fetch(v, at);
+    const bool adpcm = v.fmt >= 2, last = v.lea > 0 && at + 1 >= v.lea;
+    int32_t here, next;
+    if (last) {
+        here = fetch(v, at);
+        next = !(v.r0 & 0x200) ? here : adpcm ? v.adLoopStart : fetch(v, v.lsa);
+    } else if (adpcm) {   // decoded in order: the next one first, which leaves this one in adPrev
+        next = fetch(v, at + 1);
+        here = v.adPrev;
+    } else {
+        here = fetch(v, at);
+        next = fetch(v, at + 1);
+    }
+    return here + (((next - here) * fraction) >> 10);
 }
 
 static const std::array<double, 64> kPerAR = [] {
@@ -297,7 +321,7 @@ static void voice_run(int ch, int count, int32_t* outL, int32_t* outR, int32_t (
             }
         }
         // sample + pitch
-        const int32_t s = fetch(v, (uint32_t)(v.posfp >> 18));
+        const int32_t s = sample_between(v, v.posfp);
         uint64_t step = v.stepBase;
         int tremolo = 0;
         if (lfo & 0xE7) {
