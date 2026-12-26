@@ -35,24 +35,9 @@ jobs:
           name: ${{ matrix.os }}
           path: dist/*.tar.gz
   macos:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v7
-      - run: brew install cmake pkgconf sdl2 freetype simde dylibbundler
-      - run: ./build.sh
-      - run: tools/package.sh "$VERSION"
-      - name: Start the packed programs, with their own libraries only
-        run: |
-          mkdir ../try && tar xf dist/*.tar.gz -C ../try && cd ../try/*/
-          ./vs2 --help
-          DYLD_PRINT_LIBRARIES=1 ./vs2-launcher 2> libraries.txt
-          test -s launcher.bmp
-          grep libs/ libraries.txt
-          ! grep -E '/opt/homebrew|/usr/local' libraries.txt
-      - uses: actions/upload-artifact@v7
-        with:
-          name: macos
-          path: dist/*.tar.gz
+    uses: ./.github/workflows/macos-build.yml
+    with:
+      version: ${{ github.ref_type == 'tag' && github.ref_name || 'main' }}
   windows:
     runs-on: windows-latest
     defaults:
@@ -108,7 +93,7 @@ jobs:
           merge-multiple: true
       - run: cd packages && ls -l && test "$(ls | wc -l)" = 3 && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
       - run: gh release create "$VERSION" packages/* --verify-tag --title "Open Striker 2 $VERSION" --notes-file docs/release-notes.md
-  release-macos:   # adds the macOS package to the release when there is one
+  release-macos:   # adds the macOS package when there is one; macos-retry.yml tries again later if there is not
     needs: [release, macos]
     runs-on: ubuntu-latest
     permissions:
@@ -121,6 +106,6 @@ jobs:
         with:
           name: macos
       - run: |
-          gh release download "$VERSION" --pattern SHA256SUMS.txt
-          sha256sum *.tar.gz >> SHA256SUMS.txt
+          gh release download "$VERSION" --pattern SHA256SUMS.txt --output old.txt
+          { grep -v -- '-macos-' old.txt; sha256sum *.tar.gz; } > SHA256SUMS.txt
           gh release upload "$VERSION" *.tar.gz SHA256SUMS.txt --clobber

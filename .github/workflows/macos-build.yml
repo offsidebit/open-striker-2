@@ -1,0 +1,45 @@
+# Builds, packs and starts the macOS programs, for the workflows build.yml and macos-retry.yml.
+name: macOS build
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+      runner:
+        type: string
+        default: macos-latest
+      tag:   # build this tag instead of the commit that started the workflow
+        type: string
+        default: ''
+permissions:
+  contents: read
+env:
+  VERSION: ${{ inputs.version }}
+  SDL_VIDEODRIVER: dummy   # the launcher draws one picture of itself, without a screen
+  VS2_LAUNCHER_SHOT: launcher.bmp
+jobs:
+  build:
+    runs-on: ${{ inputs.runner }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || '' }}
+      - name: Pack with today's script, so that a mistake in it can be fixed after the release
+        if: inputs.tag != ''
+        run: git fetch --depth 1 origin "$GITHUB_SHA" && git checkout FETCH_HEAD -- tools/package.sh
+      - run: brew install cmake pkgconf sdl2 freetype simde dylibbundler
+      - run: ./build.sh
+      - run: tools/package.sh "$VERSION"
+      - name: Start the packed programs, with their own libraries only
+        run: |
+          mkdir ../try && tar xf dist/*.tar.gz -C ../try && cd ../try/*/
+          ./vs2 --help
+          DYLD_PRINT_LIBRARIES=1 ./vs2-launcher 2> libraries.txt
+          test -s launcher.bmp
+          grep libs/ libraries.txt
+          ! grep -E '/opt/homebrew|/usr/local' libraries.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos
+          path: dist/*.tar.gz

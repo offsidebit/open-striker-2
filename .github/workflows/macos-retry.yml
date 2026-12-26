@@ -1,0 +1,60 @@
+# GitHub is often short of Macs, so a release can come out without its macOS package. This looks at the latest release a
+# few times a day and, while that package is missing, tries to build and add it. Otherwise it does nothing.
+name: macOS package
+on:
+  schedule:
+    - cron: '23 1,7,13,19 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/macos-*.yml, tools/package.sh]
+permissions:
+  contents: read
+concurrency: macos-package
+jobs:
+  check:
+    if: github.repository == 'offsidebit/open-striker-2'
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}   # empty when there is nothing to do
+      runner: ${{ steps.release.outputs.runner }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - id: release
+        run: |
+          tag="$(gh release view --json tagName --jq .tagName)"
+          files="$(gh release view "$tag" --json assets --jq '.assets[].name')"
+          if grep -q -- '-macos-' <<< "$files"; then echo "$tag has its macOS package"; exit; fi
+          # Take turns between two kinds of Mac: one may be free when the other is not.
+          runners=(macos-latest macos-15)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "runner=${runners[GITHUB_RUN_NUMBER % 2]}" >> "$GITHUB_OUTPUT"
+          echo "$tag has no macOS package: trying ${runners[GITHUB_RUN_NUMBER % 2]}"
+  macos:
+    needs: check
+    if: needs.check.outputs.tag != ''
+    uses: ./.github/workflows/macos-build.yml
+    with:
+      version: ${{ needs.check.outputs.tag }}
+      tag: ${{ needs.check.outputs.tag }}
+      runner: ${{ needs.check.outputs.runner }}
+  add:
+    needs: [check, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.check.outputs.tag }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: macos
+      - run: |
+          gh release download "$VERSION" --pattern SHA256SUMS.txt --output old.txt
+          { grep -v -- '-macos-' old.txt; sha256sum *.tar.gz; } > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          gh release upload "$VERSION" *.tar.gz SHA256SUMS.txt --clobber
