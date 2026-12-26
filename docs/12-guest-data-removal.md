@@ -1,7 +1,7 @@
 # Removing the guest memory
 
 State (2026-12-23): `gen/` no longer holds code. Everything that runs is C++ in `src/`; a function without a rewrite
-would run from the original program image (`src/cpu/original.cpp`), and no recorded session reaches one. What is left of
+stops the game (only `vs2-check` can run the original), and no recorded session reaches one. What is left of
 the console is its **data**: the game's state still lives in 16 MB of guest RAM, at the original's addresses and in its
 layouts. Native functions call each other by name (`functions.h`), but arguments still pass through the SH-4's
 registers as well.

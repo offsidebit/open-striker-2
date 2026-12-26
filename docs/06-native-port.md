@@ -30,14 +30,14 @@ optimizations.
 Until 2026-12-23 every function was also recompiled statically from SH-4 to C++ (73 MB of generated source), as the
 original the rewrites were checked against and the fallback for functions nobody had rewritten. That is gone. The
 program image is in memory anyway, and `src/cpu/original.cpp` runs a function of it instruction by instruction
-(`run_original`). It is used in two cases only:
+(`run_original`). Since 2026-12-26 it is not part of the game: only `vs2-check` has it
+(`cmake --build build --target vs2-check`), and the rewrite checker and `VS2_DISABLE_REWRITES` need that program.
 
-* a function without a rewrite is called. No recorded session does that any more; if one does, the game goes on,
-  slower for that call, and the address is reported once and appended to `~/.local/share/vs2-native/not_migrated.txt`
-  (`VS2_MIGRATE_STRICT=1` stops instead);
-* the rewrite checker and `VS2_DISABLE_REWRITES` run the original of a function that has a rewrite.
+The game, `vs2`, stops with the address if a function without a rewrite is called, and records it in
+`~/.local/share/vs2-native/not_migrated.txt`. No recorded session does that.
 
-With `VS2_DISABLE_REWRITES=all` the whole game runs from the original code: slowly, with the same audio, sample for
+With `VS2_DISABLE_REWRITES=all` the whole game runs from the original code in `vs2-check`: slowly, with the same audio,
+sample for
 sample, over the 12,001 frames of the gate session. To read an original: `python3 tools/sh4/disasm.py <address>`.
 
 Function names come from `tools/sh4/names.txt` (`<address> <identifier>
@@ -81,7 +81,7 @@ setjmp/longjmp, runs each task on a host coroutine (`tasks.cpp`), and the wait f
 | `hw/ta.cpp`, `platform/display_list.cpp`, `platform/texture_cache.cpp`, `platform/gl_renderer.cpp` | PowerVR2 tile accelerator: TA command stream → triangles and batches, texture decoding and cache, OpenGL 3.3 drawing |
 | `hw/registers.h` | named addresses of the Holly, PowerVR2, AICA and SH-4 peripheral registers |
 | `hw/aica.cpp`, `hw/aica_dsp.cpp`, `hw/sound_driver*.cpp` | AICA sound chip: 64 voices, ADPCM, envelopes, LFO; its effects processor (reverb), a block of samples at a time; the native sound driver |
-| `cpu/rc_runtime.cpp`, `cpu/original.cpp` | calls by address, the runner for original code, interrupt delivery at safe points, idle points |
+| `cpu/rc_runtime.cpp`, `cpu/original.cpp` | calls by address, the runner for original code (`vs2-check` only), interrupt delivery at safe points, idle points |
 | `cpu/sh4core.cpp` | CPU services: fatal errors, interrupt acceptance, SLEEP, TRAPA |
 | `port/tasks.cpp` | engine task scheduler (native coroutines) |
 | `platform/main.cpp`, `platform/input.cpp`, `platform/diagnostics.cpp` | options, window, frame loop and pacing; keyboard/controller and scripted input; benchmark, frame-time log and sampling profiler |

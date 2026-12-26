@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Check the rewrites against the original code (src/game/rewrite_check.cpp) over played sessions, in parallel:
 #   tools/check.sh <cdi> [seed:frames ...]
-# The default sessions finish matches and reach the result and tournament screens. Any vs2 binary can check itself:
-# it runs the original of each function from the program image. A quick check while working: tools/check.sh <cdi> 77:12001
-#   VS2_BIN=<binary>       (default build/vs2)
+# The default sessions finish matches and reach the result and tournament screens. The checking program, vs2-check,
+# runs the original of each function from the program image. A quick check while working: tools/check.sh <cdi> 77:12001
+#   VS2_BIN=<binary>       (default build/vs2-check, which this script builds in build/)
 #   VS2_CHECK_FIRST=<n>    how many calls of each function are compared before sampling (default 64)
 #   VS2_CHECK_FROM=<n>     compare nothing before frame n; with VS2_CHEAT_WIN=1 that reaches the ending in a minute
 #   VS2_CHECK_BYTES=1      list the bytes that differ (original/rewrite)
@@ -11,7 +11,8 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 cdi="$1"; shift
-bin="${VS2_BIN:-$here/build/vs2}"
+bin="${VS2_BIN:-$here/build/vs2-check}"
+[ -n "${VS2_BIN:-}" ] || cmake --build "$here/build" --target vs2-check -j "$(getconf _NPROCESSORS_ONLN)"
 out="${VS2_CHECK_OUT:-$here/work/out/check}"; mkdir -p "$out"
 sessions=("$@"); [ $# -gt 0 ] || sessions=(77:12001 51:20001 303:40001 13:40001 17:40001)
 run_session() {

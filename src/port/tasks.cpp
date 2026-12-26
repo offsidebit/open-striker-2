@@ -24,7 +24,7 @@ uint64_t g_taskSwitches = 0;     // read by the rewrite checker
 
 namespace {
 
-constexpr uint32_t kTaskCreate = 0x0C0437B6, kTaskCleanup = 0x0C043892;   // cleanup: state = 0, destructor callback
+constexpr uint32_t kSetjmp = 0x0C044774, kTaskCleanup = 0x0C043892;   // cleanup: state = 0, destructor callback
 constexpr uint32_t kCurSched = 0x0C1C1E98, kPrevSched = 0x0C1C1E9C;
 
 struct Coro {
@@ -172,17 +172,34 @@ void task_manager_tick(Sh4Ctx* c) {
     c->pc = ret;
 }
 
-// create(sched, entry, stack, size): original body, then give the slot a fresh coroutine.
+// create(sched, entry, stack, size): fill the first free slot and return its index, or -1 when the scheduler is full;
+// the slot gets a fresh coroutine.
 void task_create(Sh4Ctx* c) {
-    const uint32_t sched = c->r[4];
-    run_original(c, kTaskCreate);
-    const int32_t idx = (int32_t)c->r[0];
-    if (idx < 0) return;
-    const uint32_t slot = sched + 0x210 + (uint32_t)idx * 0x124;
+    const uint32_t sched = c->r[4], entry = c->r[5], stack = c->r[6], words = c->r[7] >> 2, ret = c->pr;
+    c->pc = ret;
+    if (R32(sched + 0x208) == R32(sched + 0x20C)) {
+        c->r[0] = 0xFFFFFFFFu;
+        return;
+    }
+    uint32_t index = 0, slot = sched + 0x210;
+    for (; R32(slot + 0x0C) != 0; ++index) slot += 0x124;
+    W32(slot + 0x00, stack);
+    W32(slot + 0x04, words);
+    W32(slot + 0x08, 0);
+    W32(slot + 0x0C, 1);
+    W32(slot + 0x10, 0);
+    W32(slot + 0x14, R32(sched + 0x204));
+    W32(slot + 0x118, 0);
+    W32(slot + 0x11C, 0);
+    // The task's first register context: a setjmp context whose stack pointer and return address start it.
+    for (uint32_t at = 0x18; at < 0x118; at += 4) W32(slot + at, 0);
+    c->r[4] = slot + 0x18;
+    rc_call(c, kSetjmp, ret);
+    W32(slot + 0x18, stack + (words - 1) * 4);
+    W32(slot + 0x20, entry);
     ++g_taskGen[slot];
-    // Its jmp_buf (+0xBC) got the registers of whoever creates the task: with C++ callers they hold nothing of meaning.
-    game::undefined_value(slot + 0xBC + 4, 4);                 // r14
-    game::undefined_value(slot + 0xBC + 12, 4 * 14 + 2 * 4);   // r13 to r0, mach, macl
+    c->r[0] = index;
+    c->pc = ret;
 }
 
 VS2_NATIVE_ENTRY(0x0C0439EA, task_sleep)

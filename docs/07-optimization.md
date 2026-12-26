@@ -7,7 +7,7 @@
 | All game code runs as compiled C++ | done: rewritten by hand in `src/game`; a function no session has reached would run from the original program image and be reported (docs/06) |
 | The build needs no game files | done: the boot block (`IP.BIN`) and the program image (`1ST_READ.BIN`) are read from the disc when the game starts (`src/hw/boot.cpp`). The sound driver is native code; the game still uploads `SNDDRV.BIN` from the disc into sound RAM like any other data file, and the runtime starts the native driver once that upload matches the built-in copy |
 | Hardware the game talks to is native code | done: video (TA → OpenGL), sound chip and its DSP, BIOS, GD-ROM, controller/VMU are hand-written C++ |
-| No generated code | everything that runs is C++ in `src/`; `src/cpu/original.cpp` runs original code only for the checker and for functions no session has reached |
+| No generated code | everything that runs is C++ in `src/`; `src/cpu/original.cpp` is only in `vs2-check`, the checking program |
 
 The code still reads the program's own data (tables, constants,
 initial values) from the program image in RAM, exactly as on the Dreamcast —

@@ -8,7 +8,7 @@ organised, how a rewrite is written, and how each one is proven not to change th
 ```
 src/cpu/        SH-4 context and helpers (sh4ctx.h), CPU services (sh4core.cpp),
                 calls by address and interrupts (rc_runtime.*), the runner for
-                original code (original.cpp, sh4_instructions.inc)
+                original code (original.cpp, sh4_instructions.inc; only in vs2-check)
 src/hw/         Dreamcast hardware: memory map (mem.cpp), Holly system bus,
                 video registers (holly.cpp), memory card (memory_card.cpp), tile accelerator
                 (ta.cpp), sound chip (aica.cpp, aica_dsp.cpp), BIOS (bios.cpp), boot (boot.cpp)
@@ -181,7 +181,8 @@ Rules that keep a rewrite exact:
   the compiler's own helpers are bound at register level, where every
   register is compared.
 * **One command:** `tools/check.sh <cdi>` runs the checker over five long sessions in parallel and summarises
-  (`tools/check.sh <cdi> 77:12001` for a quick look). Every binary can check itself.
+  (`tools/check.sh <cdi> 77:12001` for a quick look). The checking is done by
+  `vs2-check`, which the script builds.
 * **Reading an original:** `python3 tools/sh4/disasm.py <address>`; `tools/reg_liveness.py <address>` lists its register
   inputs (it follows `frchg` / `fschg`, so XMTRX reads are not mistaken for front-bank reads).
 * **Oracle.** `tools/bench.sh oracle` - eight screenshots across boot, menus

@@ -67,8 +67,9 @@ set(PLATFORM_SOURCES src/platform/main.cpp src/platform/input.cpp src/platform/b
                      src/render/texture_upscale.cpp src/render/gpu_models.cpp src/platform/state_hash.cpp)
 
 # ---------------------------------------------------------------------------
-# The game: the hand-rewritten game modules, the native port layer and the runner for original code that has no
-# rewrite (src/cpu/original.cpp).
+# The game: the hand-rewritten game modules and the native port layer. Two programs share these objects: the game,
+# vs2, which is native code only, and vs2-check, which can also run the original code (src/cpu/original.cpp) to
+# compare the rewrites with it (tools/check.sh).
 file(GLOB_RECURSE GAME_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/src/game/*.cpp)
 # These read and write the same SH-4 registers as floats and as words through separate pointers.
 set(REGISTER_LEVEL engine/block_header_steps gfx/matrix_bank gfx/matrix_register_ops gfx/model_emit_leaves
@@ -78,17 +79,23 @@ set(REGISTER_LEVEL engine/block_header_steps gfx/matrix_bank gfx/matrix_register
 foreach(source ${REGISTER_LEVEL})
   set_source_files_properties(src/game/${source}.cpp PROPERTIES COMPILE_OPTIONS -fno-strict-aliasing)
 endforeach()
-add_executable(vs2
+add_library(vs2game OBJECT
   ${PLATFORM_SOURCES}
-  src/cpu/rc_runtime.cpp src/cpu/original.cpp
+  src/cpu/rc_runtime.cpp
   src/port/tasks.cpp src/port/idle.cpp
-  ${GAME_SOURCES} ${WINDOWS_RESOURCES})
-target_include_directories(vs2 PRIVATE src/platform src/render src/game)
-target_link_libraries(vs2 PRIVATE vs2hw PkgConfig::SDL2 OpenGL::GL ZLIB::ZLIB Threads::Threads)
-target_compile_options(vs2 PRIVATE -Wall -Wextra -Wshadow)
+  ${GAME_SOURCES})
+target_include_directories(vs2game PUBLIC src/platform src/render src/game)
+target_link_libraries(vs2game PUBLIC vs2hw PkgConfig::SDL2 OpenGL::GL ZLIB::ZLIB Threads::Threads)
+target_compile_options(vs2game PRIVATE -Wall -Wextra -Wshadow)
+add_executable(vs2 src/cpu/no_original.cpp ${WINDOWS_RESOURCES})
+add_executable(vs2-check EXCLUDE_FROM_ALL src/cpu/original.cpp ${WINDOWS_RESOURCES})
+foreach(program vs2 vs2-check)
+  target_link_libraries(${program} PRIVATE vs2game)
+  target_compile_options(${program} PRIVATE -Wall -Wextra -Wshadow)
+endforeach()
 option(VS2_ADDRESS_CHECK "List loads and stores of game memory whose address is a device's (src/game/guest.h)" OFF)
 if(VS2_ADDRESS_CHECK)
-    target_compile_definitions(vs2 PRIVATE VS2_ADDRESS_CHECK)
+    target_compile_definitions(vs2game PRIVATE VS2_ADDRESS_CHECK)
 endif()
 
 # The launcher: the disc, the options and the controls in a window, then it starts the game (vs2 next to it).
