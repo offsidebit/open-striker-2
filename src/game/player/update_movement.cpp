@@ -11,13 +11,12 @@
 #include "guest.h"
 #include "math/fsca.h"
 #include "math/functions.h"
+#include "player/functions.h"
 #include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kTargetHeading = 0x0C078EB4;      // motion_target_heading(record) -> heading
-constexpr uint32_t kApplyTurnRate = 0x0C078E6C;      // player_apply_turn_rate(record) -> heading
 
 constexpr uint32_t kPositionZ = 8;  // float
 constexpr uint32_t kLookAtX = 24, kLookAtZ = 32;  // floats
@@ -97,7 +96,7 @@ void update_movement(uint32_t record) {
     const uint8_t state = load<uint8_t>(record + kState);
     const float pitch = call::camera_update_pitch(record);
     const bool targeted = load<uint8_t>(record + kLimitsEasing) == 1 || load<uint8_t>(record + kHoldActive) == 1;
-    const uint32_t heading = call_game<uint32_t>(targeted ? kTargetHeading : kApplyTurnRate, record);
+    const uint32_t heading = targeted ? call::motion_target_heading(record) : call::player_apply_turn_rate(record);
 
     if (load<int8_t>(record + kHoldActive) == 0) update_limits(record, state, kLookAtAxis);
 

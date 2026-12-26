@@ -1226,3 +1226,11 @@ void vmu_select_screen(ContextPointer context, uint32_t phase, uint32_t subMode,
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C10AABC, game::match::vmu_select_screen> match_vmu_select_screen{};
 }  // namespace vs2::game::call
+
+// event_ring.cpp
+namespace vs2::game::match {
+void set_current_position(uint32_t ringAddress, float x, float y, float z);
+}  // namespace vs2::game::match
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C071FE2, game::match::set_current_position> match_event_set_position{};
+}  // namespace vs2::game::call

@@ -19,7 +19,6 @@ constexpr uint32_t kCacheSecondBit = 0x8;
 
 constexpr uint32_t kUncachedMirror = 0xA0000000;
 
-constexpr uint32_t kCpuWriteCcr = 0x0C051814;
 constexpr uint32_t kTimerInit = 0x0C052254;
 constexpr uint32_t kTimerConfigWord = 0x0C12AF0C;  // first argument of the timer configuration
 constexpr uint32_t kTimerConfigArgument = 0x0C18AB68;
@@ -61,7 +60,7 @@ void hardware_init() {
     call::sys_interrupt_regs_init();
     call::sys_icache_invalidate(bus::load<uint32_t>(kTimerConfigWord), bus::load<uint32_t>(kTimerConfigArgument));
     call::sys_noop_hook();
-    call_game<void>(kCpuWriteCcr | kUncachedMirror, bus::load<uint32_t>(kCcrValueWord));
+    call::cpu_write_ccr(bus::load<uint32_t>(kCcrValueWord));
     tail_call_game<void>(kTimerInit);
 }
 

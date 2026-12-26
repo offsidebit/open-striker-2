@@ -1660,3 +1660,19 @@ inline constexpr GameFunction<0x0C02D7B0, game::gfx::gfx_line_outcode> gfx_line_
 inline constexpr GameFunction<0x0C02D870, game::gfx::gfx_clip_point_to_x_slope> gfx_clip_point_to_x_slope{};
 inline constexpr GameFunction<0x0C02D900, game::gfx::gfx_clip_point_to_y_slope> gfx_clip_point_to_y_slope{};
 }  // namespace vs2::game::call
+
+// display_config.cpp
+namespace vs2::game::gfx {
+int32_t gfx_init_device_buffers(int32_t opaque, int32_t opaqueModifier, int32_t translucent, int32_t translucentModifier);
+}  // namespace vs2::game::gfx
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C026520, game::gfx::gfx_init_device_buffers> gfx_init_device_buffers{};
+}  // namespace vs2::game::call
+
+// frame_buffer_init.cpp
+namespace vs2::game::gfx {
+uint32_t gfx_init_frame_buffers_and_builtin_texture(uint32_t a, uint32_t b, uint32_t c, uint32_t d);
+}  // namespace vs2::game::gfx
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C025CA0, game::gfx::gfx_init_frame_buffers_and_builtin_texture> gfx_init_frame_buffers_and_builtin_texture{};
+}  // namespace vs2::game::call

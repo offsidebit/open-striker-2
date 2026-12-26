@@ -619,3 +619,35 @@ void update_movement(uint32_t record);
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C079F2C, game::player::update_movement> player_update_movement{};
 }  // namespace vs2::game::call
+
+// angle_action_code.cpp
+namespace vs2::game::player {
+int32_t pick_action_code_by_angle(uint32_t player, uint32_t other, ContextPointer context);
+}  // namespace vs2::game::player
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C064B90, game::player::pick_action_code_by_angle> ai_pick_action_code_by_angle{};
+}  // namespace vs2::game::call
+
+// state_entry.cpp
+namespace vs2::game::player {
+int32_t pick_action_code(uint32_t player, uint32_t other, ContextPointer context);
+}  // namespace vs2::game::player
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C064FE6, game::player::pick_action_code> ai_pick_action_code{};
+}  // namespace vs2::game::call
+
+// target_heading.cpp
+namespace vs2::game::player {
+int32_t motion_target_heading(uint32_t record, ContextPointer context);
+}  // namespace vs2::game::player
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C078EB4, game::player::motion_target_heading> motion_target_heading{};
+}  // namespace vs2::game::call
+
+// turn_rate.cpp
+namespace vs2::game::player {
+int32_t apply_turn_rate(uint32_t player, ContextPointer context);
+}  // namespace vs2::game::player
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C078E6C, game::player::apply_turn_rate> player_apply_turn_rate{};
+}  // namespace vs2::game::call

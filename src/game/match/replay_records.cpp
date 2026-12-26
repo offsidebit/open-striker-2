@@ -133,8 +133,6 @@ uint32_t replay_read_kind4_record(ContextPointer context, int32_t frame) {
 // crosswise, as the game does: the +8 record's slot (0C29DD34) to the world's
 // owner word +0x38A8 and the world's owner (0C29DD38) to the +8 record's +0x50.
 void replay_restore_ball(ContextPointer context, uint32_t new_track) {
-    constexpr uint32_t kBeginTrack = 0x0C070E30;        // match_begin_event_track(world, x, y, z)
-    constexpr uint32_t kSetPosition = 0x0C071FE2;       // match_event_set_position(world, x, y, z)
     constexpr uint32_t kSavedPosition = 0x0C29DD28;     // three floats
     constexpr uint32_t kFrameRecord8Slot = 0x0C29DD34, kFrameWorldOwner = 0x0C29DD38;
     constexpr uint32_t kKindWord = 0x3B20, kWorldOwnerWord = 0x38A8, kRecord8SlotWord = 0x50;
@@ -144,7 +142,10 @@ void replay_restore_ball(ContextPointer context, uint32_t new_track) {
     const float x = load<float>(kSavedPosition);
     {
         const uint32_t world = load<uint32_t>(context.address + 4);
-        call_game(new_track != 0 ? kBeginTrack : kSetPosition, world, x, y, z);
+        if (new_track != 0)
+            call::match_begin_event_track(world, x, y, z);
+        else
+            call::match_event_set_position(world, x, y, z);
     }
     store<int16_t>(load<uint32_t>(context.address + 4) + kKindWord, kAllNetKinds);
     store<uint32_t>(load<uint32_t>(context.address + 4) + kWorldOwnerWord, load<uint32_t>(kFrameRecord8Slot));

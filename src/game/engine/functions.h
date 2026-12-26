@@ -982,3 +982,19 @@ inline constexpr GameFunction<0x0C021E78, game::engine::disc_pending_file> gd_de
 inline constexpr GameFunction<0x0C021EE8, game::engine::disc_drive_status> gd_dev_call_54{};
 inline constexpr GameFunction<0x0C021DA6, game::engine::disc_shut_down> gd_dev_call_14_and_clear_current{};
 }  // namespace vs2::game::call
+
+// interrupts.cpp
+namespace vs2::game::engine {
+void sys_set_cache_mode(uint32_t mode);
+}  // namespace vs2::game::engine
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C02250C, game::engine::sys_set_cache_mode> sys_set_cache_mode{};
+}  // namespace vs2::game::call
+
+// system_setup.cpp
+namespace vs2::game::engine {
+void cpu_write_ccr(uint32_t value);
+}  // namespace vs2::game::engine
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C051814, game::engine::cpu_write_ccr> cpu_write_ccr{};
+}  // namespace vs2::game::call

@@ -4,12 +4,11 @@
 #include "abi.h"
 #include "guest.h"
 #include "match/functions.h"
+#include "player/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kPickByAngle = 0x0C064B90;   // ai_pick_action_code_by_angle(player, other) -> code
-constexpr uint32_t kPickCode = 0x0C064FE6;      // ai_pick_action_code(player, other) -> code
 constexpr uint32_t kIndexTable = 0x0C12BD94;    // u8 per index
 
 constexpr uint32_t kPlayerId = 68;              // player record: s16, row of the context's type table
@@ -31,7 +30,7 @@ int32_t pick_action_code_store_index(uint32_t /*unused*/, uint32_t player, uint3
     const uint32_t entry = load<uint32_t>(typeTable + 4 * static_cast<uint32_t>(load<int16_t>(player + kPlayerId)));
     const uint32_t type = load<uint8_t>(entry + kTypeByte);
     const int32_t code =
-        call_game<int32_t>(type == kAngleType ? kPickByAngle : kPickCode, player, other);
+        type == kAngleType ? call::ai_pick_action_code_by_angle(player, other) : call::ai_pick_action_code(player, other);
     const uint32_t play = load<uint32_t>(context.address + kContextPlayBlock);
     if (load<int8_t>(play + kPlayCount) >= 1) {
         store<uint32_t>(play + kPlayActionIndex, kFixedIndex);

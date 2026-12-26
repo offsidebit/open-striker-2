@@ -845,3 +845,19 @@ namespace vs2::game::call {
 inline constexpr GameFunction<0x0C032898, game::save::clear_work_block> save_clear_1024_block{};
 inline constexpr GameFunction<0x0C0331A8, game::save::clear_work_tables> save_init_work_tables_helper{};
 }  // namespace vs2::game::call
+
+// vmu_file_io.cpp
+namespace vs2::game::save {
+int32_t vmu_write_file(uint32_t drive, uint32_t name, uint32_t data, uint32_t blocks, uint32_t dateSource, uint32_t flags);
+}  // namespace vs2::game::save
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C0367DE, game::save::vmu_write_file> vmu_write_file{};
+}  // namespace vs2::game::call
+
+// vmu_game_file.cpp
+namespace vs2::game::save {
+int32_t vmu_write_game_file(uint32_t drive, uint32_t name, uint32_t data, uint32_t blocks, uint32_t dateSource, uint32_t flags);
+}  // namespace vs2::game::save
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C0369E4, game::save::vmu_write_game_file> vmu_write_file_verified_dir{};
+}  // namespace vs2::game::call

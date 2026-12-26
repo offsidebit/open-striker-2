@@ -25,8 +25,6 @@ constexpr int32_t kNoDrive = -255;  // result of a routine that found no usable 
 
 
 // The card routines the operation codes name (the original's jump table at 0C032968).
-constexpr uint32_t kWriteFile = 0x0C0367DE;                 // vmu_write_file(drive, name, p3, p4, date, p6)
-constexpr uint32_t kWriteFileVerified = 0x0C0369E4;         // vmu_write_file_verified_dir(same)
 constexpr uint32_t kDispatchReadBlocks = 0x0C033356;        // vmu_slot_dispatch_read_blocks(drive)
 
 // A port's request record.
@@ -108,9 +106,10 @@ bool run_operation(const PortRequest& request, uint32_t operation, uint32_t& res
         case 12:
         case 13:
             set_drive();
-            result = call_game<uint32_t>(operation == 12 ? kWriteFile : kWriteFileVerified, first, request.name(),
-                                         request.parameter(3), request.parameter(4), request.date(),
-                                         request.parameter(6));
+            result = operation == 12 ? call::vmu_write_file(first, request.name(), request.parameter(3), request.parameter(4),
+                                             request.date(), request.parameter(6))
+                                     : call::vmu_write_file_verified_dir(first, request.name(), request.parameter(3), request.parameter(4),
+                                             request.date(), request.parameter(6));
             return true;
         case 14:
             set_drive();
