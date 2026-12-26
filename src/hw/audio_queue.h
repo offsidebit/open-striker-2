@@ -10,6 +10,13 @@
 // card's requests swing around a steady 44,100 per second and keeps a reserve of that size: ~46 ms on a card with small
 // requests, more only where it is needed.
 //
+// Such a card's sound server already holds a burst of its own, so a reserve for the whole burst delays every sound twice.
+// When the requests come in large bursts, the reader therefore answers them a little above the playing speed instead
+// of at once: the server's buffer is full again before its next burst, and the queue here can stay short.
+//
+// Sound that piles up beyond the reserve (the card started late, or paused) is dropped, or it would delay every sound for
+// minutes.
+//
 // When the game stalls and the queue runs dry, the sound fades out and stays silent until there is a reserve again.
 // Playing every sample as it arrives instead leaves a hole in block after block, heard as crackle: 4 to 7 clicks over
 // 0.1 to 0.3 s for each stall, because a display-paced game does not make up for the frames it missed.
@@ -19,6 +26,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <thread>
 
 namespace vs2 {
 
@@ -39,14 +47,23 @@ public:
 
     // Sound card's thread.
     void pull(int16_t* out, int frames) {
+        pace(frames);
         if (flush_.exchange(false)) {
             rd_.store(wr_.load(std::memory_order_acquire), std::memory_order_release);
             waiting_ = true;
         }
         uint32_t rd = rd_.load(std::memory_order_relaxed);
         const uint32_t wr = wr_.load(std::memory_order_acquire);
-        const double fill = wr - rd;
         const double ahead = measure(frames);
+        // Sound queued while the card was late or stopped would delay everything after it, and the speed correction takes
+        // minutes to work it off: it is dropped before playing starts, and later when there is much of it.
+        const double most = frames + reserve_;
+        double fill = wr - rd;
+        if (fill > most + (waiting_ ? 0.0 : kExcess)) {
+            rd = wr - (uint32_t)most;
+            fill = wr - rd;
+            gain_ = 0.0f;
+        }
         if (waiting_ && fill >= frames + std::max(0.0, reserve_ - ahead)) waiting_ = false;
         const double level = fill + ahead - frames;   // the queue as it would be with the card asking steadily
         const double step = 1.0 + 0.005 * std::clamp((level - reserve_) / kReserve, -1.0, 1.0);
@@ -80,17 +97,25 @@ public:
     uint64_t stalls() const { return stalls_; }   // times the queue ran dry while playing
 
 private:
+    // Holds a burst's requests back to kPace times the playing speed. A late request may be made up for at once.
+    void pace(int frames) {
+        if (!paced_) return;
+        const auto now = Clock::now();
+        due_ = std::max(due_, now - kCatchUp);
+        if (due_ > now) std::this_thread::sleep_until(due_);
+        due_ += std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(frames / (44100.0 * kPace)));
+    }
+
     // Follows how far the card's requests run ahead of a steady 44,100 samples per second. The largest swing of the last
     // kSpans * kSpanSeconds, with a frame's jitter, is the reserve to keep. Returns how much of it this request and the
     // ones just before it have used.
     double measure(int frames) {
-        const auto now = std::chrono::steady_clock::now();
+        const auto now = Clock::now();
         const double seconds = std::chrono::duration<double>(now - lastPull_).count();
         lastPull_ = now;
         if (seconds > 1.0) {   // the first request, or the card was stopped: it fills its own buffers now
-            settle_ = 1.0;
-            position_ = 0.0;
-            for (Span& s : spans_) s = Span{};
+            paced_ = false;
+            restart_measure();
             return 0.0;
         }
         position_ -= seconds * 44100.0;
@@ -108,6 +133,13 @@ private:
         }
         spans_[0].low = std::min(spans_[0].low, before);
         spans_[0].high = std::max(spans_[0].high, position_);
+        if (!paced_ && spans_[0].high - spans_[0].low > kLargeBurst) {
+            paced_ = true;
+            margin_ = kFrameJitter;
+            due_ = now;
+            restart_measure();
+            return 0.0;
+        }
         // Each span by itself: the card's clock and this one differ a little, which adds up over a minute.
         double swing = 0.0;
         for (const Span& s : spans_) swing = std::max(swing, s.high - s.low);
@@ -115,6 +147,18 @@ private:
         return position_ - std::min(spans_[0].low, spans_[1].low);
     }
 
+    void restart_measure() {
+        settle_ = 1.0;
+        position_ = spanSeconds_ = 0.0;
+        for (Span& s : spans_) s = Span{};
+        reserve_ = kReserve;
+    }
+
+    using Clock = std::chrono::steady_clock;
+    static constexpr double kLargeBurst = 2646.0;    // 60 ms
+    static constexpr double kPace = 1.15;
+    static constexpr double kExcess = 2646.0;        // 60 ms
+    static constexpr std::chrono::milliseconds kCatchUp{10};
     static constexpr uint32_t kSize = 1u << 15;
     static constexpr double kReserve = 2048.0;       // samples queued (~46 ms) for a card with small requests
     static constexpr double kMaxReserve = 11025.0;   // 250 ms
@@ -132,7 +176,8 @@ private:
     float last_[2] = {0.0f, 0.0f};
     float gain_ = 0.0f;
     bool waiting_ = true;
-    std::chrono::steady_clock::time_point lastPull_{};
+    bool paced_ = false;
+    Clock::time_point lastPull_{}, due_{};
     struct Span {
         double low = 1e18, high = -1e18;   // of position_
     };
