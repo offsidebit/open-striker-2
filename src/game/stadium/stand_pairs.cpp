@@ -13,6 +13,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "camera/functions.h"
 #include "gfx/functions.h"
 #include "guest.h"
@@ -34,7 +35,6 @@ constexpr uint32_t kExtraModels = 0x0C16F3D4;      // 4 (model, section word) pa
 constexpr uint32_t kExtraModelCount = 4;
 
 constexpr uint32_t kCtxCamera = 28, kCtxStadium = 36, kCtxState = 52;
-constexpr uint32_t kCameraEyeX = 0, kCameraEyeZ = 8, kCameraTargetX = 24, kCameraTargetZ = 32;
 constexpr uint32_t kStadiumMode = 2;               // u8 in the context's +36 record
 constexpr uint32_t kStateSub = 16;                 // s16
 constexpr uint32_t kStateParity = 44;              // u32, bit 0 picks the sections re-tested
@@ -58,8 +58,8 @@ void draw_rotated(int16_t model) {
 // The camera's heading (eye to target, through the context's angle routine) plus the stadium's offset, 16 bits.
 uint16_t view_heading(ContextPointer context) {
     const uint32_t camera = load<uint32_t>(context.address + kCtxCamera);
-    const float dz = load<float>(camera + kCameraTargetZ) - load<float>(camera + kCameraEyeZ);
-    const float dx = load<float>(camera + kCameraTargetX) - load<float>(camera + kCameraEyeX);
+    const float dz = camera::camera_record(camera).lookAt.z - camera::camera_record(camera).eye.z;
+    const float dx = camera::camera_record(camera).lookAt.x - camera::camera_record(camera).eye.x;
     return static_cast<uint16_t>(static_cast<int16_t>(call::math_atan2_fixed(dx, dz)) + kHeadingOffset);
 }
 

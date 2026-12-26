@@ -6,6 +6,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "engine/functions.h"
 #include "guest.h"
 #include "math/fsca.h"
@@ -23,8 +24,6 @@ constexpr uint32_t kFadeBlockWord = 4;
 
 // The camera-following record.
 constexpr uint32_t kTargetX = 0, kTargetY = 4, kTargetZ = 8;  // floats: the point it looks at
-constexpr uint32_t kHoldActive = 92;  // u8: 1 while a hold runs
-constexpr uint32_t kHoldTime = 100;   // s16
 
 // The match context (r14) and the records it points to.
 constexpr uint32_t kCtxWorld = 4;
@@ -66,9 +65,10 @@ void set_position(uint32_t self, float x, float y, float z) { call::player_set_p
 void step_toward_target(uint32_t self, float limit) { call::player_step_toward_target_limited(self, limit); }
 
 void set_target(uint32_t self, float x, float y, float z) {
-    store<float>(self + kTargetX, x);
-    store<float>(self + kTargetY, y);
-    store<float>(self + kTargetZ, z);
+    camera::CameraRecord& cam = camera::camera_record(self);
+    cam.eye.x = x;
+    cam.eye.y = y;
+    cam.eye.z = z;
 }
 
 void add_float(uint32_t address, float step) { store<float>(address, load<float>(address) + step); }
@@ -89,6 +89,7 @@ uint32_t player_at(ContextPointer context, int32_t index) {
 // stage 10 with nobody holding it (A) - when the world's cached position is unknown or more than 9.1 off in z. Then
 // the follow step runs with 10.75 (hold running) or 7, time 53 and bytes -2 and 3.
 void ball_check_state(uint32_t self, ContextPointer context) {
+    camera::CameraRecord& cam = camera::camera_record(self);
     constexpr uint8_t kCodeA = 48, kCodeB = 4, kCodeC = 11;
     constexpr int32_t kStageLimit = 10;
     constexpr float kWideZ = 0x1.233332p+3f;  // 9.1 (0x41119999)
@@ -114,20 +115,21 @@ void ball_check_state(uint32_t self, ContextPointer context) {
             arm = std::fabs(float_from_bits(z)) > kWideZ;
         }
     }
-    if (arm) store<int16_t>(self + kHoldTime, 1);
-    const float value = load<uint8_t>(self + kHoldActive) == 1 ? 10.75f : 7.0f;
+    if (arm) cam.holdTime = 1;
+    const float value = cam.holding == 1 ? 10.75f : 7.0f;
     call::player_follow_state_step(self, value, 53, -2, 3);
 }
 
 // 0C078330 (state 8): arms the hold when nobody holds the ball (B) and it is in reach or wide of the control point,
 // then hands over to the follow step with 15 (hold time 1 or clock phase 16) or 7, time 70 and bytes -2 and 3.
 void ball_reach_state(uint32_t self, ContextPointer context) {
+    camera::CameraRecord& cam = camera::camera_record(self);
     constexpr int16_t kPhaseWide = 16;
     if (load<int32_t>(load<uint32_t>(context.address + kCtxWorld) + kWorldHolderB) == kNobody &&
         call::player_ball_in_reach_or_wide(load<uint32_t>(context.address + kCtxControl)) != 0) {
-        store<int16_t>(self + kHoldTime, 1);
+        cam.holdTime = 1;
     }
-    const bool wide = load<int16_t>(self + kHoldTime) == 1 ||
+    const bool wide = cam.holdTime == 1 ||
                       load<int16_t>(load<uint32_t>(context.address + kCtxClock) + kClockPhase) == kPhaseWide;
     call::player_follow_state_step.tail(self, wide ? 15.0f : 7.0f, 70, -2, 3);
 }
@@ -138,6 +140,7 @@ void ball_reach_state(uint32_t self, ContextPointer context) {
 // 960 at (0, lift, 0) looking at (-2, height, 37), past 480 drifting from (0, 0, 0), and below 480 orbiting the point
 // at 32 units, with a fade in at `base` and a fade out at frame 30.
 void timed_orbit_state(uint32_t self, ContextPointer context) {
+    camera::CameraRecord& cam = camera::camera_record(self);
     constexpr int32_t kDelayedMode = 4, kDelay = 1440, kSettle = 240;
     constexpr int32_t kRiseLate = 960, kRiseEarly = 480, kFadeOutFrame = 30;
     constexpr float kHeight = 0.7f;                  // 0x3F333333
@@ -178,9 +181,9 @@ void timed_orbit_state(uint32_t self, ContextPointer context) {
     }
     if (elapsed(context) > kRiseLate) {
         constexpr float kLiftStep = 0x1.999998p-6f;  // 0.025 (0x3CCCCCCC)
-        store<float>(self + kTargetX, -2.0f);
-        store<uint32_t>(self + kTargetY, load<uint32_t>(kOrbitHeight));
-        store<float>(self + kTargetZ, 37.0f);
+        cam.eye.x = -2.0f;
+        cam.eye.y = load<float>(kOrbitHeight);
+        cam.eye.z = 37.0f;
         set_position(self, 0.0f, load<float>(kOrbitLift), 0.0f);
         step_toward_target(self, 1.0f);
         add_float(kOrbitLift, kLiftStep);
@@ -191,9 +194,9 @@ void timed_orbit_state(uint32_t self, ContextPointer context) {
         constexpr float kDriftX = 0x1.47ae14p-6f;    // 0.02 (0x3CA3D70A)
         constexpr float kDriftY = 0x1.47ae14p-7f;    // 0.01 (0x3C23D70A)
         constexpr float kDriftZ = 0x1.1eb85p-4f;     // 0.07 (0x3D8F5C28)
-        store<float>(self + kTargetX, load<float>(self + kTargetX) - kDriftX);
-        store<float>(self + kTargetY, load<float>(self + kTargetY) + kDriftY);
-        store<float>(self + kTargetZ, load<float>(self + kTargetZ) - kDriftZ);
+        cam.eye.x = cam.eye.x - kDriftX;
+        cam.eye.y = cam.eye.y + kDriftY;
+        cam.eye.z = cam.eye.z - kDriftZ;
         set_position(self, 0.0f, 0.0f, 0.0f);
         step_toward_target(self, 1.0f);
         store<float>(kOrbitLift, 1.0f + 1.0f);
@@ -208,9 +211,9 @@ void timed_orbit_state(uint32_t self, ContextPointer context) {
     if (elapsed(context) == base) restart_fade(1, kFadeOutFrame);
     set_position(self, 0.0f, load<float>(kOrbitLift), 0.0f);
     step_toward_target(self, 1.0f);
-    store<float>(self + kTargetX, orbit.cos * kOrbitRadius);
-    store<uint32_t>(self + kTargetY, load<uint32_t>(kOrbitHeight));
-    store<float>(self + kTargetZ, orbit.sin * kOrbitRadius);
+    cam.eye.x = orbit.cos * kOrbitRadius;
+    cam.eye.y = load<float>(kOrbitHeight);
+    cam.eye.z = orbit.sin * kOrbitRadius;
     add_float(kOrbitLift, kLiftStep);
     add_float(kOrbitHeight, kOrbitHeightStep);
     if (elapsed(context) == kFadeOutFrame) restart_fade(0, kFadeOutFrame);

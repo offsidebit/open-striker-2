@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "guest.h"
 #include "math/fsca.h"
 #include "math/functions.h"
@@ -39,30 +40,31 @@ uint32_t ai_of(uint32_t player) { return load<uint32_t>(player + Player::kTeamPo
 // flag sets +205 to 5 or 6 and the heading (+96, +200) to face the pitch for the focus player's side, moves the
 // position x (+24 from +0) by the heading's sine and z (+32 from +8) by its cosine, then sets state 16.
 void reset_state_step(uint32_t record, ContextPointer context) {
+    camera::CameraRecord& cam = camera::camera_record(record);
     const MatchContext ctx(context);
     const uint32_t focus = ctx.player(load<int32_t>(ctx.state() + kStateFocus));
     call::player_clear_flags(record);
-    store<uint8_t>(record + 93, 1);
+    cam.limitsEasing = 1;
     const uint32_t entry = context_word(context, kCtxOptions) + kOptionsEntries +
                            kOptionsEntrySize * signed_index(load<int8_t>(focus + kPlayerSide));
     uint32_t angle;
     if (load<int8_t>(entry + kEntryFlag) != 0) {
-        store<uint8_t>(record + 205, 5);
+        cam.stance = 5;
         angle = load<int8_t>(focus + kPlayerSide) == 0 ? 47104 : 18432;
     } else {
-        store<uint8_t>(record + 205, 6);
+        cam.stance = 6;
         angle = load<int8_t>(focus + kPlayerSide) == 0 ? 49152 : 16384;
     }
     angle &= 0xFFFF;
-    store<uint32_t>(record + 96, angle);
-    store<uint32_t>(record + 200, angle);
+    cam.aimHeading = angle;
+    cam.headingCopy = angle;
     const math::SineCosine first = math::fsca_sin_cos(angle);
     const uint32_t keptAngle = angle;
     const float sinKept = first.sin;
-    store<float>(record + 24, load<float>(record) + sinKept);
+    cam.lookAt.x = cam.eye.x + sinKept;
     const math::SineCosine second = math::fsca_sin_cos(keptAngle);
     const float cosKept = second.cos;
-    store<float>(record + 32, load<float>(record + 8) + cosKept);
+    cam.lookAt.z = cam.eye.z + cosKept;
     call::player_set_state(record, 16);
 }
 

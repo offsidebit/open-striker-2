@@ -17,6 +17,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "camera/functions.h"
 #include "gfx/functions.h"
 #include "gfx/vector_unit.h"
@@ -25,15 +26,8 @@
 namespace vs2::game::camera {
 namespace {
 
-// The subject record.
-constexpr uint32_t kSubjectX = 0x18, kSubjectZ = 0x20, kSubjectValue = 0x2C;
-constexpr uint32_t kSubjectModeByte = 0x5D;          // u8: 1 decides the class from the sign of +0x2C
-constexpr uint32_t kFollowValue = 0x78;              // float: the value camera_smooth_follow eases toward
-constexpr uint32_t kFollowFallback = 0x7C;           // float: kept for class 0
-constexpr uint32_t kSubjectClass = 0x84;             // u8
-constexpr uint32_t kSubjectFrames = 0x88;            // u32
-constexpr uint32_t kSubjectState = 0xB0;             // u8
-constexpr uint32_t kSubjectCode = 0xCE;              // u8
+// The camera record: its aim point.
+constexpr uint32_t kSubjectX = 0x18, kSubjectZ = 0x20;
 
 constexpr uint8_t kClassNearEdge = 0, kClassInside = 1, kClassOutside = 2;
 
@@ -57,15 +51,16 @@ float planar_distance_squared(uint32_t subject, uint32_t player) {
 }
 
 bool outside_zone(uint32_t subject) {
-    return (static_cast<uint32_t>(call::camera_outside_zone(load<float>(subject + kSubjectX),
-                                                            load<float>(subject + kSubjectZ))) &
+    CameraRecord& cam = camera_record(subject);
+    return (static_cast<uint32_t>(call::camera_outside_zone(cam.lookAt.x, cam.lookAt.z)) &
             0xFF) != 0;
 }
 
 // The player the camera classifies: in state 3 the farther (planar distance) of the two teams' players - the second
 // one only when strictly farther - else the player of the team the state record picks.
 uint32_t followed_player(ContextPointer context, uint32_t subject) {
-    if (load<uint8_t>(subject + kSubjectState) != 2 && load<uint8_t>(subject + kSubjectState) == 3) {
+    CameraRecord& cam = camera_record(subject);
+    if (cam.state != 2 && cam.state == 3) {
         const uint32_t teams = context.address + kCtxTeams;
         const uint32_t first = team_player(context, load<uint32_t>(teams));
         const uint32_t second = team_player(context, load<uint32_t>(teams + 4));
@@ -108,19 +103,20 @@ struct FollowChoice {
 
 // The follow values of the subject states 2 and 3 (others: 21 and 15), from the subject's x/z and +0x2C.
 FollowChoice follow_choice(uint32_t subject, float base) {
+    CameraRecord& cam = camera_record(subject);
     constexpr float kOutsideDefault = 21.0f, kInsideDefault = 15.0f;
-    const float z = load<float>(subject + kSubjectZ);
-    const uint8_t state = load<uint8_t>(subject + kSubjectState);
+    const float z = cam.lookAt.z;
+    const uint8_t state = cam.state;
     if (state == 2) {
         float a, b;    // added to 15.5 and 11.3
-        if (load<float>(subject + kSubjectValue) > 32.0f) {
+        if (cam.lookAtTarget.z > 32.0f) {
             b = base + 2.0f;
             a = base + -2.5f;
         } else if (!(z > -17.0f)) {
             const bool outside = outside_zone(subject);
             b = outside ? 13.0f : 5.5f;
             a = outside ? 10.0f : 4.0f;
-        } else if (std::fabs(load<float>(subject + kSubjectX)) > 0x1.D11EB8p+4f) {    // 29.07 (0x41E88F5C)
+        } else if (std::fabs(cam.lookAt.x) > 0x1.D11EB8p+4f) {    // 29.07 (0x41E88F5C)
             b = 8.5f, a = 7.0f;
         } else if (!(z > 0.0f)) {
             b = 2.0f, a = 2.0f;
@@ -151,78 +147,78 @@ FollowChoice follow_choice(uint32_t subject, float base) {
 // chosen by class, then limited near the far end (z + value <= 45.3), raised while the ball is above 1 (17 plus
 // 3 or 2.5 times its height), scaled by 0.4 in clock phase 11 (unless the code byte is 16) and kept at least 1.
 void classify_target(uint32_t subject, ContextPointer context) {
-    const uint8_t state = load<uint8_t>(subject + kSubjectState);
+    CameraRecord& cam = camera_record(subject);
+    const uint8_t state = cam.state;
     if (state == 10 || state == 16) {
         call::camera_pick_follow_target(subject);
         return;
     }
     if (state == 9) {
-        store<float>(subject + kFollowValue, 6.0f);
-        store<uint8_t>(subject + kSubjectClass, kClassInside);
+        cam.distanceGoal = 6.0f;
+        cam.subjectClass = kClassInside;
         return;
     }
     if (state == 12) {
-        store<float>(subject + kFollowValue, 25.0f);
-        store<uint8_t>(subject + kSubjectClass, kClassOutside);
+        cam.distanceGoal = 25.0f;
+        cam.subjectClass = kClassOutside;
         return;
     }
     const uint32_t clock = load<uint32_t>(context.address + kCtxClock);
     if (load<int16_t>(clock + kClockPhase) == 3) {
-        store<float>(subject + kFollowValue, 22.0f);
-        store<float>(subject + kFollowFallback, 22.0f);
-        store<uint8_t>(subject + kSubjectClass, kClassInside);
+        cam.distanceGoal = 22.0f;
+        cam.distance = 22.0f;
+        cam.subjectClass = kClassInside;
         return;
     }
 
     float base;    // 2.0 when outside the zone, else 0.0
     if (outside_zone(subject)) {
-        store<uint8_t>(subject + kSubjectClass, kClassOutside);
+        cam.subjectClass = kClassOutside;
         base = 2.0f;
     } else {
         const uint32_t player = followed_player(context, subject);
-        store<uint8_t>(subject + kSubjectClass, project_player(player));
+        cam.subjectClass = project_player(player);
         base = 0.0f;
     }
 
-    if (load<uint8_t>(subject + kSubjectState) == 2 && load<uint32_t>(subject + kSubjectFrames) > 60 &&
+    if (cam.state == 2 && cam.stateFrames > 60 &&
         !outside_zone(subject)) {
-        store<uint8_t>(subject + kSubjectClass, kClassInside);
+        cam.subjectClass = kClassInside;
     }
-    if (load<uint8_t>(subject + kSubjectModeByte) == 1) {
-        store<uint8_t>(subject + kSubjectClass,
-                       load<float>(subject + kSubjectValue) > 0.0f ? kClassInside : kClassOutside);
+    if (cam.limitsEasing == 1) {
+        cam.subjectClass = cam.lookAtTarget.z > 0.0f ? kClassInside : kClassOutside;
     }
 
     const FollowChoice choice = follow_choice(subject, base);
-    const uint8_t cls = load<uint8_t>(subject + kSubjectClass);
+    const uint8_t cls = cam.subjectClass;
     if (cls == kClassOutside)
-        store<float>(subject + kFollowValue, choice.outside);
+        cam.distanceGoal = choice.outside;
     else if (cls == kClassInside)
-        store<float>(subject + kFollowValue, choice.inside);
+        cam.distanceGoal = choice.inside;
     else if (cls == kClassNearEdge)
-        store<float>(subject + kFollowValue, load<float>(subject + kFollowFallback));
+        cam.distanceGoal = cam.distance;
 
     constexpr float kFarLimit = 0x1.6A6666p+5f;    // 45.3 (0x42353333)
-    if (load<float>(subject + kSubjectZ) + load<float>(subject + kFollowValue) > kFarLimit) {
-        store<float>(subject + kFollowValue, -load<float>(subject + kSubjectZ) + kFarLimit);
+    if (cam.lookAt.z + cam.distanceGoal > kFarLimit) {
+        cam.distanceGoal = -cam.lookAt.z + kFarLimit;
     }
 
     const auto ballHeight = [&] {
         return load<float>(load<uint32_t>(load<uint32_t>(context.address + kCtxWorld) + kWorldBall) + kBallHeight);
     };
     if (ballHeight() > 1.0f) {
-        const float rate = load<float>(subject + kSubjectZ) > 0x1.419998p+4f ? 3.0f : 2.5f;    // 20.1 (0x41A0CCCC)
-        store<float>(subject + kFollowValue, ballHeight() * rate + 17.0f);
+        const float rate = cam.lookAt.z > 0x1.419998p+4f ? 3.0f : 2.5f;    // 20.1 (0x41A0CCCC)
+        cam.distanceGoal = ballHeight() * rate + 17.0f;
     }
 
     if (load<int16_t>(load<uint32_t>(context.address + kCtxClock) + kClockPhase) == 11 &&
-        load<uint8_t>(subject + kSubjectCode) != 16) {
+        cam.shot != 16) {
         constexpr uint32_t kCloseUpBits = 0x3ECCCCCC;    // 0.4
         constexpr float kCloseUp = 0x1.999998p-2f;
         g_cpu.fpul = kCloseUpBits;    // the original loads the factor through FPUL
-        store<float>(subject + kFollowValue, load<float>(subject + kFollowValue) * kCloseUp);
+        cam.distanceGoal = cam.distanceGoal * kCloseUp;
     }
-    if (1.0f > load<float>(subject + kFollowValue)) store<float>(subject + kFollowValue, 1.0f);
+    if (1.0f > cam.distanceGoal) cam.distanceGoal = 1.0f;
 }
 
 }  // namespace vs2::game::camera

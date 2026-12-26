@@ -1,6 +1,7 @@
 // Ball position helpers: a point at a polar offset stored into the ball's entry record, a near-zone check and a zone
 // membership test.
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "guest.h"
 #include "math/functions.h"
 #include "player/ball/functions.h"
@@ -91,7 +92,7 @@ uint32_t frame_check_target(uint32_t ball, ContextPointer context) {
     constexpr uint32_t kFlagWord = 0x0C2E677C;
     constexpr uint32_t kCtxModeRecord = 52, kModeValue = 16, kCtxLookup = 24;
     constexpr uint32_t kLookupSide = 8, kLookupSlot = 9, kTeamSlot = 792, kStateActive = 176;
-    constexpr uint32_t kBallPhase = 204, kPhaseSelected = 31;
+    constexpr uint32_t kPhaseSelected = 31;
     constexpr uint32_t kPlayerOwner = 3328, kOwnerTarget = 500, kPlayerId = 68, kPlayerReach = 1184;
     constexpr int32_t kModeKick = 9;
     constexpr uint32_t kTargetId = 629;
@@ -119,7 +120,7 @@ uint32_t frame_check_target(uint32_t ball, ContextPointer context) {
     } else {
         player = by_lookup_slot();
     }
-    if (load<uint8_t>(ball + kBallPhase) == kPhaseSelected) {
+    if (camera::camera_record(ball).action == kPhaseSelected) {
         const uint32_t owner = load<uint32_t>(player + kPlayerOwner);
         const uint32_t target = ctx.player(static_cast<int32_t>(load<uint32_t>(owner + kOwnerTarget)));
         if (static_cast<uint16_t>(load<int16_t>(target + kPlayerId)) == kTargetId) {

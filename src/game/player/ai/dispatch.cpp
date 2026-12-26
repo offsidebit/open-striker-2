@@ -1,6 +1,7 @@
 // Player AI steps that dispatch to other checks or advance a small state counter. They read the caller's "current
 // object" (r14) as a ContextPointer; its fields are named by offset only because what it is has not been established.
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "guest.h"
 #include "player/ai/functions.h"
 #include "player/motion/functions.h"
@@ -31,8 +32,9 @@ void refresh_from_entry(uint32_t player, uint32_t other) {
 // the word at +0x8C counts down while the 16-bit word at +0x10 of the context's +0x34 record is 2. The original also
 // tests byte +0x66 against a copy of itself (it can never differ), so that block is not reproduced.
 void advance_state_counters(uint32_t player, ContextPointer context) {
-    const uint8_t value = load<uint8_t>(player + 176);
-    store<uint8_t>(player + 177, value);
+    camera::CameraRecord& cam = camera::camera_record(player);
+    const uint8_t value = cam.state;
+    cam.motionDirty = static_cast<int8_t>(value);
     if (value != 2 && value != 3) return;  // the original stops here: the counters below are not touched
     {
         const uint32_t control = load<uint32_t>(context.address + 8);
@@ -52,16 +54,16 @@ void advance_state_counters(uint32_t player, ContextPointer context) {
             }
             replace = limit > load<float>(team + 148);
         }
-        store<uint8_t>(player + 176, replace ? 2 : 3);
+        cam.state = replace ? 2 : 3;
     }
-    if (load<uint8_t>(player + 176) == 2) {
-        store<uint32_t>(player + 136, load<uint32_t>(player + 136) + 1);
+    if (cam.state == 2) {
+        cam.stateFrames = cam.stateFrames + 1;
     } else {
-        store<uint32_t>(player + 136, 0);
+        cam.stateFrames = 0;
     }
     if (load<int16_t>(load<uint32_t>(context.address + 52) + 16) == 2) {
-        const uint32_t counter = load<uint32_t>(player + 140);
-        if (counter != 0) store<uint32_t>(player + 140, counter - 1);
+        const uint32_t counter = cam.tracking;
+        if (counter != 0) cam.tracking = counter - 1;
     }
 }
 

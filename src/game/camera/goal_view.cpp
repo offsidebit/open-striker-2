@@ -9,6 +9,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "camera/functions.h"
 #include "gfx/functions.h"
 #include "guest.h"
@@ -27,12 +28,12 @@ public:
     static constexpr uint32_t kPitch = 84;          // float: current pitch value, eased towards kPitchGoal
     static constexpr uint32_t kPitchGoal = 88;      // float: value the pitch eases towards
     static constexpr uint32_t kGoalVisible = 94;    // u8: cleared when the goal mouth is on screen
-    float heading() const { return load<float>(at(0)); }       // float at +0 (scaled to a binary angle)
-    float x() const { return load<float>(at(24)); }
-    float z() const { return load<float>(at(32)); }
-    uint8_t flag_93() const { return load<uint8_t>(at(93)); }  // 1 selects the faster easing in state 3
-    uint32_t timer() const { return load<uint32_t>(at(136)); }
-    uint8_t state() const { return load<uint8_t>(at(176)); }    // state code (the byte player_set_state writes)
+    float heading() const { return camera_record(at(0)).eye.x; }       // float at +0 (scaled to a binary angle)
+    float x() const { return camera_record(at(0)).lookAt.x; }
+    float z() const { return camera_record(at(0)).lookAt.z; }
+    uint8_t flag_93() const { return static_cast<uint8_t>(camera_record(at(0)).limitsEasing); }  // 1: eases faster
+    uint32_t timer() const { return camera_record(at(0)).stateFrames; }
+    uint8_t state() const { return camera_record(at(0)).state; }    // state code (the byte player_set_state writes)
 };
 
 }  // namespace
@@ -66,7 +67,7 @@ int32_t goal_mouth_off_screen(ContextPointer context, uint32_t targetAddress) {
     call::camera_project_point(view, other, screenY, goalX, kPostHalfHeight, kPostZ, 0.0f, scale);
     if (std::fabs(other) > std::fabs(farthest)) farthest = other;
     if (std::fabs(farthest) > kScreenHalfWidth) return 1;
-    store<uint8_t>(targetAddress + Target::kGoalVisible, 0);
+    camera_record(targetAddress).targetHeld = 0;
     return 0;
 }
 
@@ -81,6 +82,7 @@ int32_t goal_mouth_off_screen(ContextPointer context, uint32_t targetAddress) {
 // itself), state 9 uses 6 and states 10 and 16 take the goal from
 // camera_pick_state_param. Other states keep the current goal.
 float update_pitch(uint32_t targetAddress) {
+    CameraRecord& cam = camera_record(targetAddress);
     constexpr float kPitchBias = 6.0f;
     constexpr float kDefaultStep = 0x1.999998p-5f;      // 0.05 (0x3D4CCCCC)
     constexpr float kTouchLine = 34.0f;
@@ -108,7 +110,7 @@ float update_pitch(uint32_t targetAddress) {
                 const math::SineCosine angle = math::fsca_sin_cos(op_ftrc(turn) & 0xFFFF);
                 goal = goal - angle.cos * 1.0f;
                 goal = goal + offset;
-                store<float>(targetAddress + Target::kPitchGoal, goal);
+                cam.pitchGoal = goal;
             } else if (target.timer() > 60) {
                 constexpr float kNear = -0x1.13333p+3f;      // -8.6 (0xC1099998)
                 constexpr float kFar = 0x1.119998p+4f;       // 17.1 (0x4188CCCC)
@@ -122,7 +124,7 @@ float update_pitch(uint32_t targetAddress) {
                     offset = !(target.z() > kFar) ? kMiddle : kRampBase;
                 }
                 goal += offset;
-                store<float>(targetAddress + Target::kPitchGoal, goal);
+                cam.pitchGoal = goal;
                 step = kStep2Steady;
             }
             break;
@@ -133,23 +135,23 @@ float update_pitch(uint32_t targetAddress) {
             } else {
                 goal += 5.0f;
             }
-            store<float>(targetAddress + Target::kPitchGoal, goal);
+            cam.pitchGoal = goal;
             step = target.flag_93() == 1 ? kStep3Flagged : kStep3;
             break;
         case 4:
         case 5:
         case 6:
         case 7:
-            store<float>(targetAddress + Target::kPitchGoal, 8.0f);
-            store<float>(targetAddress + Target::kPitch, 8.0f);
+            cam.pitchGoal = 8.0f;
+            cam.pitch = 8.0f;
             break;
         case 8:
-            store<float>(targetAddress + Target::kPitchGoal, 12.0f);
-            store<float>(targetAddress + Target::kPitch, 12.0f);
+            cam.pitchGoal = 12.0f;
+            cam.pitch = 12.0f;
             break;
-        case 12: store<float>(targetAddress + Target::kPitchGoal, -3.0f); break;
+        case 12: cam.pitchGoal = -3.0f; break;
         case 9:
-            store<float>(targetAddress + Target::kPitchGoal, kPitchBias);
+            cam.pitchGoal = kPitchBias;
             step = kStepParam;
             break;
         case 10:
@@ -160,9 +162,8 @@ float update_pitch(uint32_t targetAddress) {
         default: break;
     }
 
-    const float pitch = call::math_clamp_offset_float(load<float>(targetAddress + Target::kPitch),
-                                         load<float>(targetAddress + Target::kPitchGoal), step);
-    store<float>(targetAddress + Target::kPitch, pitch);
+    const float pitch = call::math_clamp_offset_float(cam.pitch, cam.pitchGoal, step);
+    cam.pitch = pitch;
     const int16_t angle = static_cast<int16_t>(op_ftrc((pitch + kPitchBias) * kDegreesToAngle));
     return call::math_tan_u16(static_cast<int32_t>(angle));
 }

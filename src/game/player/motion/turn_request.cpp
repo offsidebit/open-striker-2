@@ -5,6 +5,7 @@
 #include <cmath>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "guest.h"
 #include "math/functions.h"
 #include "player/ai/functions.h"
@@ -27,10 +28,6 @@ constexpr uint32_t kWorldBall = 14488;  // word in the world record: the ball re
 constexpr uint32_t kBallX = 8, kBallZ = 16;  // floats in the ball record
 
 // Fields of a player record.
-constexpr uint32_t kPlayerTurnTimer = 160;  // word
-constexpr uint32_t kPlayerTurnMode = 164;  // byte
-constexpr uint32_t kPlayerTurnValue = 36;  // float passed to player_turn_limit_near_corner
-constexpr uint32_t kPlayerTurnLimit = 44;  // float passed to player_turn_limit_near_corner
 constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;
 
 float distance_to_ball(uint32_t player, uint32_t ball) {
@@ -49,6 +46,7 @@ float distance_to_ball(uint32_t player, uint32_t ball) {
 // the ball turned by half a turn exceeds 2730 either way; a ball at negative x negates the result and adds 2 to the
 // mode. Otherwise the mode becomes 14 with timer 240 and the result is player_turn_limit_near_corner(player, 0, +36, +44).
 int32_t turn_request_from_ball(uint32_t player, ContextPointer context) {
+    camera::CameraRecord& cam = camera::camera_record(player);
     constexpr uint32_t kStateCodeAlternate = 10;
     constexpr float kFarFromBall = 15.0f;
     constexpr uint32_t kHalfTurn = 0xFFFF8000;  // added to the angle, then taken as a signed 16-bit value
@@ -76,10 +74,9 @@ int32_t turn_request_from_ball(uint32_t player, ContextPointer context) {
     const float second_distance = distance_to_ball(second, load<uint32_t>(world_b + kWorldBall));
 
     if (!(first_distance > kFarFromBall) || !(second_distance > kFarFromBall)) {
-        store<uint8_t>(player + kPlayerTurnMode, kModeOwn);
-        store<uint32_t>(player + kPlayerTurnTimer, kOwnTime);
-        return call::player_turn_limit_near_corner(player, 0u, load<float>(player + kPlayerTurnValue),
-                                  load<float>(player + kPlayerTurnLimit));
+        cam.turnMode = kModeOwn;
+        cam.turnTimer = kOwnTime;
+        return call::player_turn_limit_near_corner(player, 0u, cam.lookAtTarget.x, cam.lookAtTarget.z);
     }
 
     const uint32_t world = load<uint32_t>(context.address + kContextWorld);
@@ -88,19 +85,18 @@ int32_t turn_request_from_ball(uint32_t player, ContextPointer context) {
     const float dx = load<float>(ball + kBallX) - load<float>(first + kPlayerX);
     const int32_t angle = static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
     const int32_t turned = static_cast<int16_t>(static_cast<uint32_t>(angle) + kHalfTurn);
-    store<uint8_t>(player + kPlayerTurnMode, kModeAim);
-    store<uint32_t>(player + kPlayerTurnTimer, kAimTime);
+    cam.turnMode = kModeAim;
+    cam.turnTimer = kAimTime;
     const int32_t magnitude = static_cast<int32_t>(static_cast<uint32_t>(turned >= 0 ? turned : -turned) & 0xFFFF);
     int32_t result = 0;
     if (magnitude > kMaxTurn) {
-        store<uint8_t>(player + kPlayerTurnMode, kModeAimClamped);
+        cam.turnMode = kModeAimClamped;
         result = kMaxTurn;
     }
     const uint32_t ball_now = load<uint32_t>(load<uint32_t>(context.address + kContextWorld) + kWorldBall);
     if (0.0f > load<float>(ball_now + kBallX)) {
         result = -result;
-        store<int8_t>(player + kPlayerTurnMode,
-                      static_cast<int8_t>(load<int8_t>(player + kPlayerTurnMode) + kModeMirrored));
+        cam.turnMode = static_cast<int8_t>(cam.turnMode + kModeMirrored);
     }
     return result;
 }

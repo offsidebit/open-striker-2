@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "gfx/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
@@ -29,12 +30,13 @@ uint32_t stack_header(int8_t slot) { return kStackHeaders + kHeaderSize * static
 // pair built from inverse square roots of the horizontal and full squared
 // lengths, then the translation by -eye.
 void look_at(uint32_t eye, uint32_t target, uint32_t rollArgument) {
+    CameraRecord& cam = camera_record(target);
     const uint32_t roll = rollArgument & 0xFFFF;
     if (roll != 0) call::gfx_mtx_rotate_z_u16_angle(roll);
 
-    const float dx = load<float>(target) - load<float>(eye);
-    const float dy = load<float>(target + 4) - load<float>(eye + 4);
-    const float dz = load<float>(target + 8) - load<float>(eye + 8);
+    const float dx = cam.eye.x - camera_record(eye).eye.x;
+    const float dy = cam.eye.y - camera_record(eye).eye.y;
+    const float dz = cam.eye.z - camera_record(eye).eye.z;
     // Both sums as the original's fmac: the new square added to the rounded rest.
     const float squaredZ = dz * dz;
     const float horizontal = dx * dx + squaredZ;

@@ -8,6 +8,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "camera/functions.h"
 #include "guest.h"
 #include "math/fsca.h"
@@ -16,12 +17,7 @@
 namespace vs2::game::hud {
 namespace {
 
-
 constexpr uint32_t kContextCamera = 28;          // context word: the camera
-// Camera floats: its position (+0, +4, +8) and the point it looks at (+24, +28, +32).
-constexpr uint32_t kCameraX = 0, kCameraY = 4, kCameraZ = 8;
-constexpr uint32_t kTargetX = 24, kTargetY = 28, kTargetZ = 32;
-
 // The marker record.
 constexpr uint32_t kTag = 144;                   // word: the caller's tag
 constexpr uint32_t kDepthSize = 148;             // word: -(scale * depth), at most 255 (unsigned)
@@ -54,12 +50,12 @@ void project_point_marker(ContextPointer context, uint32_t marker, uint32_t tag,
 
     // The camera's pitch: the angle of its height drop over its horizontal distance to the point it looks at.
     uint32_t camera = load<uint32_t>(context.address + kContextCamera);
-    const float dz = load<float>(camera + kTargetZ) - load<float>(camera + kCameraZ);
-    const float dx = load<float>(camera + kTargetX) - load<float>(camera + kCameraX);
+    const float dz = camera::camera_record(camera).lookAt.z - camera::camera_record(camera).eye.z;
+    const float dx = camera::camera_record(camera).lookAt.x - camera::camera_record(camera).eye.x;
     const float squared = dx * dx + dz * dz;   // fmul then fmac: two roundings
     camera = load<uint32_t>(context.address + kContextCamera);
     const float distance = kMinSquared > squared ? 0.0f : std::sqrt(squared);
-    const float height = load<float>(camera + kTargetY) - load<float>(camera + kCameraY);
+    const float height = camera::camera_record(camera).lookAt.y - camera::camera_record(camera).eye.y;
     g_cpu.fr.f[12] = dz;
     g_cpu.fr.f[13] = dx;
     g_cpu.fr.f[15] = size;

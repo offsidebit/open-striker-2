@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "guest.h"
 #include "match/functions.h"
 #include "player/context.h"
@@ -18,6 +19,7 @@ namespace vs2::game::player {
 // smoothing word (+32; the original reads it again for each axis, the divisor only once). The direction comes from
 // the reciprocal square root (fsrra) of the squared distance, 0 below the tiny square.
 void state_13_track_ball(uint32_t object, ContextPointer context) {
+    camera::CameraRecord& cam = camera::camera_record(object);
     constexpr uint32_t kWorldBall = 14488;         // world: pointer to the ball's current sample (x, y, z at +8)
     constexpr uint32_t kSampleX = 8, kSampleY = 12, kSampleZ = 16;
     constexpr uint32_t kPointX = 0, kPointY = 4, kPointZ = 8;      // object: floats
@@ -42,9 +44,9 @@ void state_13_track_ball(uint32_t object, ContextPointer context) {
         call::match_ring_begin_at_point(world(), x, kRingHeight, z);
     }
 
-    store<float>(object + kTargetX, ball(kSampleX));
-    store<float>(object + kTargetY, ball(kSampleY));
-    store<float>(object + kTargetZ, ball(kSampleZ));
+    cam.lookAt.x = ball(kSampleX);
+    cam.lookAt.y = ball(kSampleY);
+    cam.lookAt.z = ball(kSampleZ);
     const float dx = field(kPointX) - field(kTargetX);
     const float dy = field(kPointY) - field(kTargetY);
     const float dz = field(kPointZ) - field(kTargetZ);
@@ -60,9 +62,9 @@ void state_13_track_ball(uint32_t object, ContextPointer context) {
     };
     const float divisor = smoothing() + 1.0f;
     const float pointX = field(kPointX);
-    store<float>(object + kPointX, (smoothing() * pointX + awayX) / divisor);
-    store<float>(object + kPointY, (smoothing() * field(kPointY) + awayY) / divisor);
-    store<float>(object + kPointZ, (smoothing() * field(kPointZ) + awayZ) / divisor);
+    cam.eye.x = (smoothing() * pointX + awayX) / divisor;
+    cam.eye.y = (smoothing() * field(kPointY) + awayY) / divisor;
+    cam.eye.z = (smoothing() * field(kPointZ) + awayZ) / divisor;
 }
 
 }  // namespace vs2::game::player

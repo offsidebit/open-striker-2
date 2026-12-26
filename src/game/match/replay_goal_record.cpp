@@ -23,6 +23,7 @@
 #include <array>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "engine/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
@@ -87,7 +88,7 @@ constexpr uint32_t kZeroPair = 0x0C140E84;           // two floats (0, 0): where
 constexpr uint32_t kWorld = 4, kWorldBall = 14488, kBallZ = 16;   // the ball object and its z
 constexpr uint32_t kPlayBlock = 8, kPlayMode = 112, kPlaySlot = 176;
 constexpr uint32_t kMatchRecord = 12, kHighlightSlot = 11;
-constexpr uint32_t kCamera = 28, kShotCode = 206, kPreviousShotCode = 207;
+constexpr uint32_t kCamera = 28, kShotCode = 206;
 constexpr uint32_t kVenue = 32;                      // pointer to a byte
 constexpr uint32_t kHud = 36, kHudWord = 168;
 constexpr uint32_t kMatchState = 52, kStateCode = 16, kStateCode2 = 18, kStateMode = 84;
@@ -721,7 +722,7 @@ private:
         record_.set_frame_field(kLateStart, replayStart_);
 
         const uint32_t camera = load<uint32_t>(context_ + kCamera);
-        store<int8_t>(camera + kPreviousShotCode, load<int8_t>(camera + kShotCode));
+        camera::camera_record(camera).previousShot = static_cast<uint8_t>(camera::camera_record(camera).shot);
         if (load<uint32_t>(kGoalType) == 13) set_shot(10);
     }
 

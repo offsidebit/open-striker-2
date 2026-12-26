@@ -16,6 +16,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "camera/functions.h"
 #include "gfx/functions.h"
 #include "guest.h"
@@ -29,7 +30,6 @@ namespace vs2::game::stadium {
 namespace {
 
 constexpr uint32_t kCamera = 28;                   // controller: camera record
-constexpr uint32_t kCameraPosition = 0, kCameraTarget = 24;
 constexpr uint32_t kStadiumRecord = 36;            // controller: record whose byte +2 is the stadium mode
 constexpr uint32_t kStadiumMode = 2;
 constexpr uint32_t kObjectViewTan = 16;            // object: float, tan of half the field of view
@@ -53,8 +53,8 @@ void draw_model(int32_t model) { call::model_draw_index_saved_mtx(model); }
 // The camera's heading plus `offset`, as a 16-bit angle.
 uint16_t view_heading(ContextPointer context, int32_t offset) {
     const uint32_t camera = load<uint32_t>(context.address + kCamera);
-    const float dz = load<float>(camera + kCameraTarget + 8) - load<float>(camera + kCameraPosition + 8);
-    const float dx = load<float>(camera + kCameraTarget) - load<float>(camera + kCameraPosition);
+    const float dz = camera::camera_record(camera).lookAt.z - camera::camera_record(camera).eye.z;
+    const float dx = camera::camera_record(camera).lookAt.x - camera::camera_record(camera).eye.x;
     const int32_t angle = call::math_atan2_fixed(dx, dz);
     return static_cast<uint16_t>(static_cast<int16_t>(angle) + offset);
 }

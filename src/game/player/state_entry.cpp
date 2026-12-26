@@ -2,6 +2,7 @@
 // functions that clear flags and then switch state. Where r14 is read it is a ContextPointer whose fields are named by
 // offset only.
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "gfx/functions.h"
 #include "guest.h"
 #include "match/functions.h"
@@ -14,7 +15,6 @@ namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kTypeTraitTable = 0x0C12BF13;           // one byte per 4: low three bits are a trait code
-constexpr uint32_t kStateByte = 0xB0;                      // the player's state byte
 
 // 16-bit value that a few state entries store at +0x60: the context's +0x18 record's signed 16-bit word at +0x3C,
 // offset by 0x8000.
@@ -27,36 +27,37 @@ uint32_t heading_word(ContextPointer context) {
 
 // Sets the player's state byte (+0xB0) and then flushes the dirty graphics state.
 void set_state(uint32_t player, uint32_t state) {
-    store<uint8_t>(player + kStateByte, static_cast<uint8_t>(state));
+    camera::camera_record(player).state = static_cast<uint8_t>(state);
     call::gfx_flush_dirty_state.tail();
 }
 
 // Clears the player's flag bytes (+0x5C..+0x66) and timers (+0x68..+0x9C), then the turn accumulators.
 void clear_flags(uint32_t player) {
-    store<uint8_t>(player + 93, 0);
-    store<uint8_t>(player + 94, 0);
-    store<uint8_t>(player + 92, 0);
-    store<uint8_t>(player + 102, 0);
-    store<uint8_t>(player + 95, 0);
-    store<float>(player + 156, 0.0f);
-    store<float>(player + 104, 0.0f);
-    store<float>(player + 148, 0.0f);
-    store<float>(player + 152, 0.0f);
-    store<float>(player + 144, 0.0f);
+    camera::CameraRecord& cam = camera::camera_record(player);
+    cam.limitsEasing = 0;
+    cam.targetHeld = 0;
+    cam.holding = 0;
+    cam.blendMode = 0;
+    cam.targetKnownFrames = 0;
+    cam.offsetReach = 0.0f;
+    cam.blendStep = 0.0f;
+    cam.offset.y = 0.0f;
+    cam.offset.z = 0.0f;
+    cam.offset.x = 0.0f;
     call::player_reset_turn_state.tail(player);
 }
 
 // State 5 entry: clear flags, store the heading word at +0x60, set the state.
 void enter_state_5(uint32_t player, ContextPointer context) {
     call::player_clear_flags(player);
-    store<uint32_t>(player + 96, heading_word(context));
+    camera::camera_record(player).aimHeading = heading_word(context);
     call::player_set_state.tail(player, 5u);
 }
 
 // State 7 entry: as state 5.
 void enter_state_7(uint32_t player, ContextPointer context) {
     call::player_clear_flags(player);
-    store<uint32_t>(player + 96, heading_word(context));
+    camera::camera_record(player).aimHeading = heading_word(context);
     call::player_set_state.tail(player, 7u);
 }
 
@@ -81,7 +82,7 @@ void enter_state_3_or_4(uint32_t player, ContextPointer context) {
     if (load<uint32_t>(load<uint32_t>(record) + 120) != 0 && !(load<float>(record + 32) > 0.0f)) {
         state = 3;
     } else {
-        store<uint32_t>(player + 96, heading_word(context));
+        camera::camera_record(player).aimHeading = heading_word(context);
     }
     call::player_set_state.tail(player, state);
 }

@@ -5,6 +5,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "engine/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
@@ -43,7 +44,6 @@ constexpr uint32_t kOptionsEntries = 36, kOptionsEntrySize = 36;
 constexpr uint32_t kEntryKind = 8;            // s8: 37 is special
 constexpr uint32_t kEntryLevel = 14;          // u8
 constexpr uint32_t kEntryFlag = 24;           // s8
-constexpr uint32_t kActionCode = 204;         // u8 of the context's action record +28
 
 // Team record.
 constexpr uint32_t kTeamFirst = 4, kTeamSecond = 8, kTeamLast = 44;  // player numbers
@@ -171,7 +171,7 @@ void own_option_decider(uint32_t side, ContextPointer context) {
         call::ball_set_action_request(ai, table, 0, 6);
     }
 
-    if (load<uint8_t>(context_word(context, 28) + kActionCode) == 1) return;
+    if (camera::camera_record(context_word(context, 28)).action == 1) return;
     if (load<uint8_t>(context_word(context, kCtxOptions) + kOptionsMode) == 2) return;
     if (call::match_sides_state_pair() == 0) {
         if (lead >= 0) return;

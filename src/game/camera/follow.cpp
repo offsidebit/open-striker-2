@@ -8,6 +8,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "camera/functions.h"
 #include "guest.h"
 #include "match/match_record.h"
@@ -70,6 +71,7 @@ uint32_t current_ball(ContextPointer context) {
 // held for two frames or more and is not already close - creeps by
 // dead_zone / 20. The step is then added to the angle.
 void smooth_follow(ContextPointer context, uint32_t subjectAddress, float dead_zone) {
+    CameraRecord& cam = camera_record(subjectAddress);
     const FollowSubject subject(subjectAddress);
     const float delta = subject.target_angle() - subject.angle();
     if (subject.locked() == 1) return;
@@ -103,21 +105,21 @@ void smooth_follow(ContextPointer context, uint32_t subjectAddress, float dead_z
                 rate = toward(delta, kDefaultRate);
             }
         }
-        store<float>(subjectAddress + FollowSubject::kStep, excess * rate);
+        cam.distanceStep = excess * rate;
         // Re-read: the step just stored is what is tested and replaced.
-        if (kMinStep > std::fabs(load<float>(subjectAddress + FollowSubject::kStep))) {
-            const float stored = load<float>(subjectAddress + FollowSubject::kStep);
-            store<float>(subjectAddress + FollowSubject::kStep, toward(stored, kMinStep));
+        if (kMinStep > std::fabs(cam.distanceStep)) {
+            const float stored = cam.distanceStep;
+            cam.distanceStep = toward(stored, kMinStep);
         }
     } else {
         float step = 0.0f;
         if (subject.hold_count() >= 2 && !(kMinStep > std::fabs(delta))) {
             step = delta > 0.0f ? dead_zone / kSettleDivisor : -dead_zone / kSettleDivisor;
         }
-        store<float>(subjectAddress + FollowSubject::kStep, step);
+        cam.distanceStep = step;
     }
     const uint32_t angle = subjectAddress + FollowSubject::kAngle;
-    store<float>(angle, load<float>(angle) + load<float>(subjectAddress + FollowSubject::kStep));
+    store<float>(angle, load<float>(angle) + cam.distanceStep);
 }
 
 // camera_pick_follow_target: picks the value the subject eases toward (+0x78) by its state codes
@@ -144,7 +146,7 @@ void update_target_pose(ContextPointer context, uint32_t subjectAddress) {
     const uint32_t controlled = load<uint32_t>(load<uint32_t>(context.address + 8) + 0xB0);
     const uint32_t player = load<uint32_t>(context.address + 0xC4 + 4 * controlled);
     store<float>(target, kInitialTarget);
-    store<uint8_t>(subjectAddress + FollowSubject::kMode84, 1);
+    camera_record(subjectAddress).subjectClass = 1;
 
     float value;
     switch (subject.substate()) {
@@ -182,7 +184,7 @@ void update_target_pose(ContextPointer context, uint32_t subjectAddress) {
 // ball is more than one unit high its height is followed at 0.2 of it (0.12
 // beyond z = -31); otherwise at height 0.
 void follow_ball(ContextPointer context, uint32_t record) {
-    constexpr uint32_t kOffsetX = 0x90, kOffsetY = 0x94, kOffsetZ = 0x98;
+    CameraRecord& cam = camera_record(record);
     constexpr float kHeightFollow = 0x1.999998p-3f;     // 0.2 as the game stores it (0x3E4CCCCC)
     constexpr float kFarZ = -31.0f;
     constexpr float kFarHeightFollow = 0x1.333332p-1f;  // 0.6 as the game stores it (0x3F199999)
@@ -195,9 +197,9 @@ void follow_ball(ContextPointer context, uint32_t record) {
         if (kFarZ > load<float>(ball + 16)) height = height * kFarHeightFollow;
     }
     const uint32_t ball = current_ball(context);
-    const float x = load<float>(ball + 8) + load<float>(record + kOffsetX);
-    const float z = load<float>(ball + 16) + load<float>(record + kOffsetZ);
-    height = height + load<float>(record + kOffsetY);
+    const float x = load<float>(ball + 8) + cam.offset.x;
+    const float z = load<float>(ball + 16) + cam.offset.z;
+    height = height + cam.offset.y;
     height = height + kLift;
     call::player_set_position.tail(record, x, height, z);
 }

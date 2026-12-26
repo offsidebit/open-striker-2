@@ -1,5 +1,6 @@
 // Resets of player sub-states (pass target, timers, flag blocks) and a few tests on the player's state byte and flags.
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "guest.h"
 #include "player/player.h"
 
@@ -79,70 +80,71 @@ void reset_state_600(uint32_t player) {
 // 11.3, the slot byte at +0xCF to 0xFF (no slot), the bytes at +0xA4/+0xA5 to 14. The stores appear in the order of the
 // original, which is not address order.
 void reset_motion(uint32_t player) {
+    camera::CameraRecord& cam = camera::camera_record(player);
     constexpr float kRestScale = 11.299999237060547f;
     constexpr uint8_t kNoSlot = 0xFF;
-    store<float>(player + 0x54, 0.0f);
-    store<float>(player + 0x58, 0.0f);
-    store<float>(player + 0x50, 0.0f);
-    store<float>(player + 0x4C, 0.0f);
-    store<float>(player + 0x48, 0.0f);
-    store<float>(player + 0x38, 0.0f);
-    store<float>(player + 0x34, 0.0f);
-    store<float>(player + 0x30, 0.0f);
-    store<float>(player + 0x44, 0.0f);
-    store<float>(player + 0x40, 0.0f);
-    store<float>(player + 0x3C, 0.0f);
-    store<float>(player + 0x2C, 0.0f);
-    store<float>(player + 0x28, 0.0f);
-    store<float>(player + 0x24, 0.0f);
-    store<float>(player + 0x20, 0.0f);
-    store<float>(player + 0x1C, 0.0f);
-    store<float>(player + 0x18, 0.0f);
-    store<float>(player + 0x14, 0.0f);
-    store<float>(player + 0x10, 0.0f);
-    store<float>(player + 0xC, 0.0f);
-    store<float>(player + 0x8, 0.0f);
-    store<float>(player + 0x4, 0.0f);
-    store<float>(player + 0x0, 0.0f);
-    store<uint8_t>(player + 0x5E, 0);
-    store<uint8_t>(player + 0x5D, 0);
-    store<uint8_t>(player + 0x5C, 0);
-    store<uint16_t>(player + 0x64, 0);
-    store<uint8_t>(player + 0x5F, 0);
-    store<uint32_t>(player + 0x60, 0);
-    store<float>(player + 0x68, 0.0f);
-    store<float>(player + 0x74, 0.0f);
-    store<float>(player + 0x70, 0.0f);
-    store<float>(player + 0x6C, 0.0f);
-    store<uint8_t>(player + 0x66, 0);
-    store<uint8_t>(player + 0xB1, 0);
-    store<uint8_t>(player + 0xB0, 0);
-    store<float>(player + 0x78, kRestScale);
-    store<float>(player + 0x7C, kRestScale);
-    store<float>(player + 0x80, 0.0f);
-    store<uint8_t>(player + 0xCE, 0);
-    store<uint32_t>(player + 0x8C, 0);
-    store<uint8_t>(player + 0x84, 0);
-    store<uint32_t>(player + 0x88, 0);
-    store<uint8_t>(player + 0xCF, kNoSlot);
-    store<float>(player + 0x9C, 0.0f);
-    store<float>(player + 0x98, 0.0f);
-    store<float>(player + 0x94, 0.0f);
-    store<float>(player + 0x90, 0.0f);
-    store<uint8_t>(player + 0xA5, 14);
-    store<uint8_t>(player + 0xA4, 14);
-    store<uint32_t>(player + 0xA8, 0);
-    store<uint32_t>(player + 0xAC, 0);
-    store<uint32_t>(player + 0xA0, 0);
-    store<float>(player + 0xC0, 0.0f);
-    store<float>(player + 0xBC, 0.0f);
-    store<float>(player + 0xB8, 0.0f);
-    store<float>(player + 0xB4, 0.0f);
-    store<uint32_t>(player + 0xC4, 0);
-    store<uint32_t>(player + 0xC8, 0);
-    store<uint8_t>(player + 0xCC, 0);
-    store<uint8_t>(player + 0xE8, 0);
-    store<float>(player + 0xEC, 0.0f);
+    cam.pitch = 0.0f;
+    cam.pitchGoal = 0.0f;
+    cam.eyeStep.z = 0.0f;
+    cam.eyeStep.y = 0.0f;
+    cam.eyeStep.x = 0.0f;
+    cam.eyeTarget.z = 0.0f;
+    cam.eyeTarget.y = 0.0f;
+    cam.eyeTarget.x = 0.0f;
+    cam.lookAtStep.z = 0.0f;
+    cam.lookAtStep.y = 0.0f;
+    cam.lookAtStep.x = 0.0f;
+    cam.lookAtTarget.z = 0.0f;
+    cam.lookAtTarget.y = 0.0f;
+    cam.lookAtTarget.x = 0.0f;
+    cam.lookAt.z = 0.0f;
+    cam.lookAt.y = 0.0f;
+    cam.lookAt.x = 0.0f;
+    cam.previousEye.z = 0.0f;
+    cam.previousEye.y = 0.0f;
+    cam.previousEye.x = 0.0f;
+    cam.eye.z = 0.0f;
+    cam.eye.y = 0.0f;
+    cam.eye.x = 0.0f;
+    cam.targetHeld = 0;
+    cam.limitsEasing = 0;
+    cam.holding = 0;
+    cam.holdTime = 0;
+    cam.targetKnownFrames = 0;
+    cam.aimHeading = 0;
+    cam.blendStep = 0.0f;
+    cam.blendStart.z = 0.0f;
+    cam.blendStart.y = 0.0f;
+    cam.blendStart.x = 0.0f;
+    cam.blendMode = 0;
+    cam.motionDirty = 0;
+    cam.state = 0;
+    cam.distanceGoal = kRestScale;
+    cam.distance = kRestScale;
+    cam.distanceStep = 0.0f;
+    cam.shot = 0;
+    cam.tracking = 0;
+    cam.subjectClass = 0;
+    cam.stateFrames = 0;
+    cam.previousShot = kNoSlot;
+    cam.offsetReach = 0.0f;
+    cam.offset.z = 0.0f;
+    cam.offset.y = 0.0f;
+    cam.offset.x = 0.0f;
+    cam.appliedTurnMode = 14;
+    cam.turnMode = 14;
+    cam.turnTick = 0;
+    cam.lastTurnTick = 0;
+    cam.turnTimer = 0;
+    cam.lookAtZMax = 0.0f;
+    cam.lookAtZMin = 0.0f;
+    cam.eyeZMax = 0.0f;
+    cam.eyeZMin = 0.0f;
+    cam.heading = 0;
+    cam.headingCopy = 0;
+    cam.action = 0;
+    cam.hold = 0;
+    cam.swingTimer = 0.0f;
 }
 
 }  // namespace vs2::game::player

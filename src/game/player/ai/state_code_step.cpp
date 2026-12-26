@@ -10,6 +10,7 @@
 #include <cmath>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "engine/functions.h"
 #include "guest.h"
 #include "last_float.h"
@@ -278,13 +279,13 @@ void step_code23(const Step& s, int32_t object) {
         return;
     }
     const uint32_t phaseRecord = s.context_word(kContextPhaseCode);
-    if (object == 33 && load<uint8_t>(phaseRecord + kPhaseCodeByte) == 8) {
+    if (object == 33 && camera::camera_record(phaseRecord).action == 8) {
         const uint32_t number = load<uint32_t>(s.match() + kMatchPhasePlayer);
         const uint32_t other = s.context_word(kContextPlayers + 4 * number);
         if (load<uint32_t>(load<uint32_t>(other + kPlayerAi) + kAiWord500) == 8) s.player_call(kPoseStepB);
         return;
     }
-    if (load<uint8_t>(s.context_word(kContextPhaseCode) + kPhaseCodeByte) != 2) return;
+    if (camera::camera_record(s.context_word(kContextPhaseCode)).action != 2) return;
     if (static_cast<uint32_t>(s.side()) == load<uint32_t>(s.match() + kMatchPhasePlayer)) s.player_call(kPoseStepC);
 }
 

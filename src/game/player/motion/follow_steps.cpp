@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "camera/functions.h"
 #include "gfx/functions.h"
 #include "guest.h"
@@ -31,12 +32,7 @@ constexpr uint32_t kPlayerX = 1136, kPlayerY = 1140, kPlayerZ = 1144;
 // The camera-following record.
 constexpr uint32_t kTargetX = 0, kTargetY = 4, kTargetZ = 8;  // floats written by some steps
 constexpr uint32_t kOwnX = 36, kOwnY = 40, kOwnZ = 44;         // its own position target
-constexpr uint32_t kHoldActive = 92;     // u8
-constexpr uint32_t kHoldTime = 100;      // s16
 constexpr uint32_t kRateBoost = 102;     // s8: non-zero scales the follow limit by +104
-constexpr uint32_t kRateScale = 104;     // float
-constexpr uint32_t kOffsetX = 144, kOffsetY = 148, kOffsetZ = 152;  // floats added to the target
-constexpr uint32_t kState = 176;         // s8
 
 // Control record (match context +24).
 constexpr uint32_t kControlFollowedRef = 0;   // pointer to a record whose word +792 is a player number
@@ -138,6 +134,7 @@ void ease_and_step_position(uint32_t self, ContextPointer context) {
 // -z * 0.0882 when the record's z is not above -26 and the object is higher than 1, else by -z * 0.0588 when z is
 // not positive.
 void ease_motion_set_position(uint32_t self, ContextPointer context) {
+    camera::CameraRecord& cam = camera::camera_record(self);
     constexpr float kHeightScale = 0x1.999998p-4f;   // 0.1 (0x3DCCCCCC)
     constexpr float kFarScale = 0x1.333332p-1f;      // 0.6 (0x3F199999)
     constexpr float kHighSlope = 0x1.696968p-4f;     // 0.0882 (0x3DB4B4B4)
@@ -157,21 +154,21 @@ void ease_motion_set_position(uint32_t self, ContextPointer context) {
         }
         const uint32_t world = context_word(context, kCtxWorld);
         const uint32_t object = load<uint32_t>(world + kWorldObject);
-        const float z = load<float>(object + kObjectZ) + load<float>(self + kOffsetZ);
-        lift = lift + load<float>(self + kOffsetY);
-        const float x = load<float>(object + kObjectX) + load<float>(self + kOffsetX);
+        const float z = load<float>(object + kObjectZ) + cam.offset.z;
+        lift = lift + cam.offset.y;
+        const float x = load<float>(object + kObjectX) + cam.offset.x;
         call::player_set_position(self, x, lift + kHalf, z);
 
         if (load<int16_t>(context_word(context, kCtxClockRecord) + kClockPhase) == 3)
             limit = kHalf;
-        else if (load<int8_t>(self + kRateBoost) != 0)
-            limit = -(load<float>(self + kRateScale) * kRateStep) + kPlainRate;
+        else if (cam.blendMode != 0)
+            limit = -(cam.blendStep * kRateStep) + kPlainRate;
         else
             limit = kBaseRate;
-        if (!(load<float>(self + kOwnZ) > -26.0f) && load<float>(world_object(context) + kObjectHeight) > 1.0f)
-            limit = limit * -(load<float>(self + kOwnZ) * kHighSlope);
-        else if (!(load<float>(self + kOwnZ) > 0.0f))
-            limit = limit * -(load<float>(self + kOwnZ) * kLowSlope);
+        if (!(cam.lookAtTarget.z > -26.0f) && load<float>(world_object(context) + kObjectHeight) > 1.0f)
+            limit = limit * -(cam.lookAtTarget.z * kHighSlope);
+        else if (!(cam.lookAtTarget.z > 0.0f))
+            limit = limit * -(cam.lookAtTarget.z * kLowSlope);
     }
     call::player_follow_target_step.tail(self, limit);
 }
@@ -180,21 +177,22 @@ void ease_motion_set_position(uint32_t self, ContextPointer context) {
 // player +60 (x, 0.5, z) plus the record's offsets; the follow step's limit is 0.08 + 0.004 * +104 with the rate
 // boost, else 0.16, scaled by -z * 0.0441 when the record's z is not above -17.
 void ease_motion_then_follow(uint32_t self, ContextPointer context) {
+    camera::CameraRecord& cam = camera::camera_record(self);
     constexpr float kSlope = 0x1.696968p-5f;  // 0.0441 (0x3D34B4B4)
     float limit;
     {
         const MatchContext ctx(context);
         const uint32_t source = ctx.player(load<int32_t>(ctx.state() + kStateViewSource));
         call::player_ease_motion_offsets(self);
-        const float z = load<float>(source + kPlayerZ) + load<float>(self + kOffsetZ);
-        const float y = load<float>(self + kOffsetY) + kHalf;
-        const float x = load<float>(source + kPlayerX) + load<float>(self + kOffsetX);
+        const float z = load<float>(source + kPlayerZ) + cam.offset.z;
+        const float y = cam.offset.y + kHalf;
+        const float x = load<float>(source + kPlayerX) + cam.offset.x;
         call::player_set_position(self, x, y, z);
-        if (load<int8_t>(self + kRateBoost) != 0)
-            limit = kRateStep * load<float>(self + kRateScale) + kBaseRate;
+        if (cam.blendMode != 0)
+            limit = kRateStep * cam.blendStep + kBaseRate;
         else
             limit = kPlainRate;
-        if (!(load<float>(self + kOwnZ) > -17.0f)) limit = limit * -(load<float>(self + kOwnZ) * kSlope);
+        if (!(cam.lookAtTarget.z > -17.0f)) limit = limit * -(cam.lookAtTarget.z * kSlope);
     }
     call::player_follow_target_step.tail(self, limit);
 }
@@ -202,29 +200,30 @@ void ease_motion_then_follow(uint32_t self, ContextPointer context) {
 // player_follow_camera_update @0C077F7A: moves to its own target, follows, steps and updates the movement; then a
 // running hold (+92 = 1) counts +100 down and, once below zero, ends with state 3; without a hold +100 is cleared.
 void follow_camera_update(uint32_t self) {
-    call::player_set_position(self, load<float>(self + kOwnX), load<float>(self + kOwnY), load<float>(self + kOwnZ));
+    camera::CameraRecord& cam = camera::camera_record(self);
+    call::player_set_position(self, cam.lookAtTarget.x, cam.lookAtTarget.y, cam.lookAtTarget.z);
     call::camera_smooth_follow(self, kHalf);
     call::player_step_toward_target_limited(self, kSmallStep);
     call::player_update_movement(self);
-    if (load<uint8_t>(self + kHoldActive) == 1) {
-        const int16_t time = static_cast<int16_t>(load<int16_t>(self + kHoldTime) - 1);
-        store<int16_t>(self + kHoldTime, time);
+    if (cam.holding == 1) {
+        const int16_t time = static_cast<int16_t>(cam.holdTime - 1);
+        cam.holdTime = time;
         if (time >= 0) return;
-        store<int8_t>(self + kState, 3);
-        store<uint8_t>(self + kHoldActive, 0);
+        cam.state = 3;
+        cam.holding = 0;
     } else {
-        store<int16_t>(self + kHoldTime, 0);
+        cam.holdTime = 0;
     }
 }
 
 // player_follow_view_matrix_tail @0C0783CA: moves to its own target, follows, steps and updates the movement, then
 // projects the world object's point (x, z) as marker kind 7 of the context's marker record +36 (scale 2, alpha 255).
 void follow_view_matrix_tail(uint32_t self, ContextPointer context) {
+    camera::CameraRecord& cam = camera::camera_record(self);
     uint32_t matrix;
     float focal, x, z;
     {
-        call::player_set_position(self, load<float>(self + kOwnX), load<float>(self + kOwnY),
-                                  load<float>(self + kOwnZ));
+        call::player_set_position(self, cam.lookAtTarget.x, cam.lookAtTarget.y, cam.lookAtTarget.z);
         call::camera_smooth_follow(self, kHalf);
         call::player_step_toward_target_limited(self, kSmallStep);
         call::player_update_movement(self);
@@ -249,7 +248,7 @@ void set_position_follow_tail(uint32_t self, ContextPointer context) {
         uint32_t followed = ctx.player(load<int32_t>(ctx.state() + kStateFollowed));
         if (load<int32_t>(ctx.state() + kStateFollowedMode) == 3)
             followed = ctx.player(load<int8_t>(ctx.state() + kStateFollowedAlt));
-        store<uint8_t>(self + kHoldActive, 1);
+        camera::camera_record(self).holding = 1;
         float y;
         if (load<int8_t>(ctx.state() + kStateFocusBias) >= 1) {
             followed = ctx.player(load<int32_t>(ctx.state() + kStateFocus));
@@ -266,15 +265,16 @@ void set_position_follow_tail(uint32_t self, ContextPointer context) {
 // player_set_state_from_byte_92 @0C078022: the follow state step with value 11.5 while the hold runs (+92 = 1), else
 // 7, and 15 when +100 is 1; hold time 30, byte +95 -2 and byte +102 3.
 void follow_state_from_hold(uint32_t self) {
-    float value = load<uint8_t>(self + kHoldActive) == 1 ? 11.5f : 7.0f;
-    if (load<int16_t>(self + kHoldTime) == 1) value = 15.0f;
+    camera::CameraRecord& cam = camera::camera_record(self);
+    float value = cam.holding == 1 ? 11.5f : 7.0f;
+    if (cam.holdTime == 1) value = 15.0f;
     call::player_follow_state_step.tail(self, value, 30, -2, 3);
 }
 
 // player_set_state_from_word_100 @0C0780B2: the follow state step with value 15 when +100 is 1, else 7; hold time 80,
 // byte +95 -2 and byte +102 0.
 void follow_state_from_time(uint32_t self) {
-    const float value = load<int16_t>(self + kHoldTime) == 1 ? 15.0f : 7.0f;
+    const float value = camera::camera_record(self).holdTime == 1 ? 15.0f : 7.0f;
     call::player_follow_state_step.tail(self, value, 80, -2, 0);
 }
 
@@ -309,7 +309,7 @@ void state6_follow_step(uint32_t self, ContextPointer context) {
             byte95 = 2;
             time = 40;
         }
-        if (load<int16_t>(self + kHoldTime) == 1 && negativeSide == 1) {
+        if (camera::camera_record(self).holdTime == 1 && negativeSide == 1) {
             value = 15.0f;
         } else {
             const uint32_t heading = load<uint16_t>(context_word(context, kCtxControlRecord) + kControlHeading);

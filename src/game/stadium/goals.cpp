@@ -16,6 +16,7 @@
 #include <cstring>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "camera/functions.h"
 #include "display.h"
 #include "gfx/functions.h"
@@ -40,7 +41,7 @@ constexpr uint32_t kGoalModelSimple = 28848, kGoalModelFull = 28849;
 constexpr uint32_t kHalfTurn = 32768;
 
 constexpr uint32_t kCtxCamera = 0x1C, kCtxSideRecord = 0x18;   // context: camera record; record whose +8 is a side
-constexpr uint32_t kCameraX = 0, kCameraMode = 176;      // camera record: x; u8 camera mode
+constexpr uint32_t kCameraX = 0;      // camera record: x; u8 camera mode
 constexpr uint32_t kModeGoalSide = 8;                    // u8 in the context's +24 record: which goal mode 7 shows
 constexpr uint8_t kCameraModeFour = 4, kCameraModeSeven = 7;
 
@@ -96,7 +97,7 @@ void draw_goals_if_visible(ContextPointer context) {
     math::require_single_moves("stadium_draw_goals_if_visible entered with FPSCR.SZ=1");
     const float focal = call::camera_get_focal();
     const uint32_t camera = load<uint32_t>(context.address + kCtxCamera);
-    const uint8_t cameraMode = load<uint8_t>(camera + kCameraMode);
+    const uint8_t cameraMode = camera::camera_record(camera).state;
     const bool notModeSeven = cameraMode != kCameraModeSeven;
     const bool simpleAllowed = cameraMode != kCameraModeFour && notModeSeven;
 

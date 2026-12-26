@@ -1,6 +1,7 @@
 // Setting a player's position: blends towards the requested position over a few steps, then limits the x coordinate; and the store of a point
 // mirrored into the world record.
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "guest.h"
 #include "player/fields.h"
 #include "player/motion/functions.h"
@@ -9,13 +10,6 @@
 namespace vs2::game::player {
 namespace {
 
-// Offsets in the player: three-float groups are (x, y, z) at +0, +4, +8 from the base given.
-constexpr uint32_t kPosition = 36;  // current position (+0x24)
-constexpr uint32_t kBlendStart = 108;  // position the blend starts from (+0x6C)
-constexpr uint32_t kBlendOffset = 144;  // offset added to the start position (+0x90)
-constexpr uint32_t kBlendMode = 102;  // byte: 0 = no blend, 2 = long blend, 3 = short blend, else medium
-constexpr uint32_t kBlendStep = 104;  // float: blend progress, in steps
-constexpr uint32_t kClampFlag = 92;  // byte: when non-zero the x clamp is limited to certain contexts
 constexpr uint32_t kModeLong = 2;
 constexpr uint32_t kModeShort = 3;
 constexpr float kLongSteps = 50.0f;
@@ -37,42 +31,43 @@ constexpr float kXLimitHigh = 55.5f;
 // switching off) once it passes the blend's length. Finally the x coordinate is clamped to +-55.5, unless the clamp
 // flag is set and the rules or ball state say otherwise.
 void set_position(uint32_t player, float x, float y, float z, ContextPointer context) {
-    const int8_t mode = load<int8_t>(player + kBlendMode);
+    camera::CameraRecord& cam = camera::camera_record(player);
+    const int8_t mode = static_cast<int8_t>(cam.blendMode);
     if (mode == 0) {
-        store<float>(player + kBlendStart, x);
-        store<float>(player + kPosition, x);
-        store<float>(player + kBlendStart + 8, z);
-        store<float>(player + kPosition + 8, z);
-        store<float>(player + kBlendStart + 4, y);
-        store<float>(player + kPosition + 4, y);
+        cam.blendStart.x = x;
+        cam.lookAtTarget.x = x;
+        cam.blendStart.z = z;
+        cam.lookAtTarget.z = z;
+        cam.blendStart.y = y;
+        cam.lookAtTarget.y = y;
     } else {
         float startX, startY, startZ, length;
-        if (load<uint8_t>(player + kBlendMode) != kModeShort) {
-            startX = load<float>(player + kBlendStart) + load<float>(player + kBlendOffset);
-            startZ = load<float>(player + kBlendStart + 8) + load<float>(player + kBlendOffset + 8);
-            startY = load<float>(player + kBlendStart + 4) + load<float>(player + kBlendOffset + 4);
-            length = load<uint8_t>(player + kBlendMode) == kModeLong ? kLongSteps : kMediumSteps;
+        if (cam.blendMode != kModeShort) {
+            startX = cam.blendStart.x + cam.offset.x;
+            startZ = cam.blendStart.z + cam.offset.z;
+            startY = cam.blendStart.y + cam.offset.y;
+            length = cam.blendMode == kModeLong ? kLongSteps : kMediumSteps;
         } else {
-            startX = load<float>(player + kBlendStart);
-            startZ = load<float>(player + kBlendStart + 8);
-            startY = load<float>(player + kBlendStart + 4);
+            startX = cam.blendStart.x;
+            startZ = cam.blendStart.z;
+            startY = cam.blendStart.y;
             length = kShortSteps;
         }
-        const float step = load<float>(player + kBlendStep);
-        store<float>(player + kPosition, ((length - step) * startX + x * step) / length);
-        const float stepZ = load<float>(player + kBlendStep);
-        store<float>(player + kPosition + 8, ((length - stepZ) * startZ + z * stepZ) / length);
-        const float stepY = load<float>(player + kBlendStep);
-        store<float>(player + kPosition + 4, ((length - stepY) * startY + y * stepY) / length);
-        const float next = load<float>(player + kBlendStep) + 1.0f;
-        store<float>(player + kBlendStep, next);
+        const float step = cam.blendStep;
+        cam.lookAtTarget.x = ((length - step) * startX + x * step) / length;
+        const float stepZ = cam.blendStep;
+        cam.lookAtTarget.z = ((length - stepZ) * startZ + z * stepZ) / length;
+        const float stepY = cam.blendStep;
+        cam.lookAtTarget.y = ((length - stepY) * startY + y * stepY) / length;
+        const float next = cam.blendStep + 1.0f;
+        cam.blendStep = next;
         if (next > length) {
-            store<float>(player + kBlendStep, 0.0f);
-            store<uint8_t>(player + kBlendMode, 0);
+            cam.blendStep = 0.0f;
+            cam.blendMode = 0;
         }
     }
 
-    if (load<int8_t>(player + kClampFlag) != 0) {
+    if (cam.holding != 0) {
         if (load<int16_t>(load<uint32_t>(context.address + kContextRules) + kRulesOffset) != kRulesFreeKick) return;
         const uint32_t ball = load<uint32_t>(context.address + kContextBall);
         if (load<uint32_t>(load<uint32_t>(ball) + kBallOwnerFlag) != 1) return;
@@ -84,25 +79,25 @@ void set_position(uint32_t player, float x, float y, float z, ContextPointer con
     const float high = kXLimitHigh;
     float clamped;
     if (low > high) {
-        const float current = load<float>(player + kPosition);
+        const float current = cam.lookAtTarget.x;
         if (high > current) {
             clamped = high;
         } else if (current > low) {
             clamped = low;
         } else {
-            clamped = load<float>(player + kPosition);
+            clamped = cam.lookAtTarget.x;
         }
     } else {
-        const float current = load<float>(player + kPosition);
+        const float current = cam.lookAtTarget.x;
         if (low > current) {
             clamped = low;
-        } else if (load<float>(player + kPosition) > high) {
+        } else if (cam.lookAtTarget.x > high) {
             clamped = high;
         } else {
-            clamped = load<float>(player + kPosition);
+            clamped = cam.lookAtTarget.x;
         }
     }
-    store<float>(player + kPosition, clamped);
+    cam.lookAtTarget.x = clamped;
 }
 
 // Stores the point (x, z) in the record at +28/+32, mirrors it into the world record (+14692/+14696) and refreshes the

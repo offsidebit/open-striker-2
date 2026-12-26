@@ -11,6 +11,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "camera/functions.h"
 #include "gfx/functions.h"
 #include "guest.h"
@@ -36,7 +37,6 @@ constexpr uint32_t kExtraModelCount = 20;
 constexpr uint32_t kVariantOverride = 0x0C2855CC;  // u32: nonzero keeps the plain variant
 
 constexpr uint32_t kCtxCamera = 28, kCtxVariant = 12, kCtxStadium = 36, kCtxState = 52;
-constexpr uint32_t kCameraEyeX = 0, kCameraEyeZ = 8, kCameraTargetX = 24, kCameraTargetZ = 32;
 constexpr uint32_t kVariantWordA = 100, kVariantWordB = 64;   // words of the controller's +12 record
 constexpr uint32_t kVariantBit = 0x20;
 constexpr uint32_t kStadiumMode = 2;               // u8 in the controller's +36 record
@@ -56,8 +56,8 @@ void draw_saved(int32_t model) { call::model_draw_index_saved_mtx(static_cast<ui
 // The camera's heading (eye to target, through the controller's angle routine) plus the stadium's offset, 16 bits.
 uint16_t view_heading(ContextPointer context) {
     const uint32_t camera = load<uint32_t>(context.address + kCtxCamera);
-    const float dz = load<float>(camera + kCameraTargetZ) - load<float>(camera + kCameraEyeZ);
-    const float dx = load<float>(camera + kCameraTargetX) - load<float>(camera + kCameraEyeX);
+    const float dz = camera::camera_record(camera).lookAt.z - camera::camera_record(camera).eye.z;
+    const float dx = camera::camera_record(camera).lookAt.x - camera::camera_record(camera).eye.x;
     return static_cast<uint16_t>(static_cast<int16_t>(call::math_atan2_fixed(dx, dz)) + kHeadingOffset);
 }
 

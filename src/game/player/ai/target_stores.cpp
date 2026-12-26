@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "engine/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
@@ -113,17 +114,17 @@ void slot_random_offset(uint32_t slot, ContextPointer context) {
 // differ the turn is requested (ai_set_turn_request(record, `request`, angle)) and +165 takes +164. Returns the
 // angle.
 int32_t turn_request_smoothstep(uint32_t record, uint32_t request) {
+    camera::CameraRecord& cam = camera::camera_record(record);
     constexpr uint32_t kCurve = 0x0C2E4970;           // word: the curve record
-    constexpr uint32_t kTick = 168, kLastTick = 172, kWanted = 164, kDone = 165;
     const float kUnitsPerRadian = 0x1.45f306p+13f;   // 10430.378 (0x4622F983)
-    const uint32_t tick = load<uint32_t>(record + kTick);
+    const uint32_t tick = cam.turnTick;
     const float value = call::curve_smoothstep_eval(load<uint32_t>(kCurve), tick);
     const int32_t angle = static_cast<int32_t>(op_ftrc(value * kUnitsPerRadian));
-    if (static_cast<uint8_t>(static_cast<uint32_t>(call::util_ge_u32(load<uint32_t>(record + kLastTick), tick))) == 0)
-        store<uint32_t>(record + kTick, tick + 1);
-    if (load<int8_t>(record + kDone) != load<int8_t>(record + kWanted))
+    if (static_cast<uint8_t>(static_cast<uint32_t>(call::util_ge_u32(cam.lastTurnTick, tick))) == 0)
+        cam.turnTick = tick + 1;
+    if (cam.appliedTurnMode != cam.turnMode)
         call::ai_set_turn_request(record, request, angle);
-    store<int8_t>(record + kDone, load<int8_t>(record + kWanted));
+    cam.appliedTurnMode = cam.turnMode;
     return angle;
 }
 

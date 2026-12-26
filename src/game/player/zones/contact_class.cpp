@@ -2,6 +2,7 @@
 #include <cmath>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "engine/functions.h"
 #include "guest.h"
 #include "player/fields.h"
@@ -73,17 +74,18 @@ int32_t player_classify_contact(uint32_t player, ContextPointer context) {
 // for the rest. In the match phase 9 it then forces 8 when a slot of the controlled pair is the next in the queue
 // and free, else 7.
 void player_choose_stance(uint32_t player, ContextPointer context) {
+    camera::CameraRecord& cam = camera::camera_record(player);
     constexpr uint32_t kCtxState = 8, kStateSlot = 176, kCtxClock = 52, kClockPhase = 16, kCtxQueue = 24;
     constexpr uint32_t kCtxSlots = 12, kSlotsFirst = 36, kSlotSize = 36, kSlotBusy = 24;
     constexpr uint32_t kQueueFirst = 8, kQueueSecond = 9, kQueueNext = 125;
-    constexpr uint32_t kPlayerAction = 204, kPlayerStance = 205, kLinkedKind = 14;
+    constexpr uint32_t kLinkedKind = 14;
     constexpr int16_t kPhaseNine = 9;
     const float kLikely = float_from_bits(0x3EB33333), kHalf = float_from_bits(0x3F000000);
     const MatchContext ctx(context);
     const uint32_t state = load<uint32_t>(context.address + kCtxState);
     const uint32_t linked = ctx.player(static_cast<int32_t>(load<uint32_t>(state + kStateSlot)));
-    const uint32_t action = load<uint8_t>(player + kPlayerAction);
-    const auto set_stance = [&](uint8_t value) { store<uint8_t>(player + kPlayerStance, value); };
+    const uint32_t action = cam.action;
+    const auto set_stance = [&](uint8_t value) { cam.stance = value; };
     const auto by_link = [&](bool zero_gives_three) {
         const bool zero = load<int8_t>(linked + kLinkedKind) == 0;
         set_stance(zero == zero_gives_three ? 3 : 4);
@@ -100,7 +102,7 @@ void player_choose_stance(uint32_t player, ContextPointer context) {
         if (kHalf > roll) {
             set_stance(0);
         } else {
-            const uint32_t again = load<uint8_t>(player + kPlayerAction);
+            const uint32_t again = cam.action;
             if (again == 24 || again == 25 || again == 7 || again == 26 || again == 28) {
                 by_link(true);
             } else if (load<int8_t>(linked + kLinkedKind) == 1) {

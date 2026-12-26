@@ -1,12 +1,11 @@
 // The state machine of a player object: player_step_frame runs the handler of the object's current state every frame.
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "guest.h"
 #include "player/context.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kPlayerState = 0xB0;  // byte: index into kStateHandlers
 
 // The match clock record (context +0x34): a 16-bit mode at +16 and a 16-bit sub-state at +8.
 constexpr uint32_t kClockSubState = 8, kClockMode = 16;
@@ -60,7 +59,7 @@ void dispatch_player_state(uint32_t player, ContextPointer context) {
             return;
         }
     }
-    const uint32_t state = load<uint8_t>(player + kPlayerState);
+    const uint32_t state = camera::camera_record(player).state;
     if (state >= kStateCount) return;
     const uint32_t handler = kStateHandlers[state];
     if (handler == kNoHandler) return;

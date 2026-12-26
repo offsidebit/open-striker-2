@@ -12,6 +12,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "engine/functions.h"
 #include "gfx/functions.h"
 #include "guest.h"
@@ -146,10 +147,9 @@ uint32_t count_down(ContextPointer context, uint32_t sideData, uint32_t player) 
 // Context +0x1C: a player-like record whose u8 state at +176 is the byte
 // player_set_state writes.
 constexpr uint32_t kFocusRecord = 0x1C;
-constexpr uint32_t kFocusState = 176;
 
 uint32_t focus_record(ContextPointer context) { return load<uint32_t>(context.address + kFocusRecord); }
-uint8_t focus_state(ContextPointer context) { return load<uint8_t>(focus_record(context) + kFocusState); }
+uint8_t focus_state(ContextPointer context) { return camera::camera_record(focus_record(context)).state; }
 
 }  // namespace
 

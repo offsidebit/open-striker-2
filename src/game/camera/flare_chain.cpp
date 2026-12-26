@@ -18,6 +18,7 @@
 #include <cstring>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "camera/functions.h"
 #include "display.h"
 #include "gfx/functions.h"
@@ -51,7 +52,6 @@ constexpr float kFadeStep = 0x1.333332p-2f;        // 0.3 (0x3E999999)
 constexpr float kSlowFadeStep = 0x1.560418p-3f;    // 0.167 (0x3E2B020C)
 
 constexpr uint32_t kCtxCamera = 28, kCtxStadium = 36, kCtxClock = 52;
-constexpr uint32_t kCameraEye = 0, kCameraTarget = 24;    // x, y, z each
 constexpr uint32_t kClockMode = 4;                 // s16
 constexpr uint32_t kStadiumPitch = 8, kStadiumYaw = 6, kStadiumMode = 2;
 constexpr uint32_t kFrameCounter = 0x0C29E19E;     // u16
@@ -67,17 +67,17 @@ uint32_t camera(ContextPointer context) { return load<uint32_t>(context.address 
 // below 1e-7 squared), both through the context's angle routine and sign-extended.
 int32_t camera_heading(ContextPointer context) {
     const uint32_t cam = camera(context);
-    const float dz = load<float>(cam + kCameraTarget + 8) - load<float>(cam + kCameraEye + 8);
-    const float dx = load<float>(cam + kCameraTarget) - load<float>(cam + kCameraEye);
+    const float dz = camera_record(cam).lookAt.z - camera_record(cam).eye.z;
+    const float dx = camera_record(cam).lookAt.x - camera_record(cam).eye.x;
     return static_cast<int16_t>(call::math_atan2_fixed(dx, dz));
 }
 int32_t camera_pitch(ContextPointer context) {
     const uint32_t cam = camera(context);
-    const float dx = load<float>(cam + kCameraTarget) - load<float>(cam + kCameraEye);
-    const float dz = load<float>(cam + kCameraTarget + 8) - load<float>(cam + kCameraEye + 8);
+    const float dx = camera_record(cam).lookAt.x - camera_record(cam).eye.x;
+    const float dz = camera_record(cam).lookAt.z - camera_record(cam).eye.z;
     const float squared = dx * dx + dz * dz;
     const float horizontal = kMinSquared > squared ? 0.0f : std::sqrt(squared);
-    const float dy = load<float>(cam + kCameraTarget + 4) - load<float>(cam + kCameraEye + 4);
+    const float dy = camera_record(cam).lookAt.y - camera_record(cam).eye.y;
     return static_cast<int16_t>(call::math_atan2_fixed(dy, horizontal));
 }
 
@@ -170,11 +170,11 @@ void draw_flare_chain(ContextPointer context) {
     const float side = static_cast<float>(sideSign);
 
     uint32_t cam = camera(context);
-    const float farX = kFarDistance * (side * direction.x) + load<float>(cam + kCameraEye);
+    const float farX = kFarDistance * (side * direction.x) + camera_record(cam).eye.x;
     cam = camera(context);
-    const float farY = kFarDistance * (side * direction.y) + load<float>(cam + kCameraEye + 4);
+    const float farY = kFarDistance * (side * direction.y) + camera_record(cam).eye.y;
     cam = camera(context);
-    const float farZ = kFarDistance * (side * direction.z) + load<float>(cam + kCameraEye + 8);
+    const float farZ = kFarDistance * (side * direction.z) + camera_record(cam).eye.z;
     const Vec3 far{farX, farY, farZ};
 
     float screenX = 0.0f, screenY = 0.0f;
@@ -215,11 +215,11 @@ void draw_flare_chain(ContextPointer context) {
     call::math_sincos_angle(static_cast<uint32_t>(static_cast<int32_t>(nearPitch)), static_cast<uint32_t>(nearYaw),
                             nearDirection.x, nearDirection.y, nearDirection.z);
     cam = camera(context);
-    const float nearX = kNearDistance * nearDirection.x + load<float>(cam + kCameraEye);
+    const float nearX = kNearDistance * nearDirection.x + camera_record(cam).eye.x;
     cam = camera(context);
-    const float nearY = kNearDistance * nearDirection.y + load<float>(cam + kCameraEye + 4);
+    const float nearY = kNearDistance * nearDirection.y + camera_record(cam).eye.y;
     cam = camera(context);
-    const float nearZ = kNearDistance * nearDirection.z + load<float>(cam + kCameraEye + 8);
+    const float nearZ = kNearDistance * nearDirection.z + camera_record(cam).eye.z;
 
     const uint32_t scales = kSpriteScales + 32 * cls;
     const uint32_t modelColumn = 2 * (static_cast<uint32_t>(radiusStep) & 0xFFFF);

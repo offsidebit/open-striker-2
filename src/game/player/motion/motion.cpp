@@ -2,6 +2,7 @@
 #include <cmath>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "guest.h"
 #include "player/events/functions.h"
 #include "player/fields.h"
@@ -40,20 +41,19 @@ int32_t player_can_move(uint32_t player, ContextPointer context) {
 // float constant, and the frame is only counted when the controlled player's object (the state's +0xB0 index) has
 // the id 0x240 at +0x44.
 void player_count_kick_frames(uint32_t player, ContextPointer context) {
-    constexpr uint32_t kAction = 0xCC;
+    camera::CameraRecord& cam = camera::camera_record(player);
     constexpr uint8_t kActionKick = 4;
     constexpr uint32_t kControlledIndex = 0xB0;   // in the match state record
     constexpr uint32_t kSeededWord = 0x1C;
     constexpr uint32_t kSeedBits = 0x3FCB4395;
     constexpr int16_t kRequiredId = 0x240;
-    constexpr uint32_t kFrameCounter = 0x64;
     const MatchContext ctx(context);
-    if (load<uint8_t>(player + kAction) == kActionKick) {
+    if (cam.action == kActionKick) {
         const uint32_t controlled = ctx.player(load<int32_t>(ctx.state() + kControlledIndex));
         store<uint32_t>(player + kSeededWord, kSeedBits);
         if (load<int16_t>(controlled + kPlayerSlotNumber) != kRequiredId) return;
     }
-    store<uint16_t>(player + kFrameCounter, static_cast<uint16_t>(load<int16_t>(player + kFrameCounter) + 1));
+    cam.holdTime = static_cast<int16_t>(cam.holdTime + 1);
 }
 
 // Whether the record's team (+0x0E) lists the record's index (+0x0C) in its word at +0x318, and the object of the

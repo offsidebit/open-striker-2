@@ -2,6 +2,7 @@
 #include <cmath>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "guest.h"
 #include "libc/runtime.h"
 #include "player/fields.h"
@@ -14,7 +15,7 @@ namespace vs2::game::player {
 // selects the table) and, when the player's stance is 7, from a global flag. 0x3FFF and 0xBFFF are opposite
 // directions; a queue byte of 1 or more switches to the pairs 0x31C7 / 0xCE38 and 0xB1C7 / 0x4E38.
 int32_t player_queue_angle(uint32_t player, ContextPointer context) {
-    constexpr uint32_t kCtxQueue = 24, kQueueFirst = 8, kQueueNext = 125, kPlayerStance = 205;
+    constexpr uint32_t kCtxQueue = 24, kQueueFirst = 8, kQueueNext = 125;
     constexpr uint8_t kStanceSeven = 7;
     constexpr uint32_t kGlobalFlag = 0x0C2E677C;
     constexpr int32_t kAngleA = 16383, kAngleB = 49151, kAngleC = 12743, kAngleD = 52792, kAngleE = 45511,
@@ -22,7 +23,7 @@ int32_t player_queue_angle(uint32_t player, ContextPointer context) {
     const uint32_t queue = load<uint32_t>(context.address + kCtxQueue);
     const uint8_t next = load<uint8_t>(queue + kQueueNext);
     const uint8_t first = load<uint8_t>(queue + kQueueFirst);
-    if (load<uint8_t>(player + kPlayerStance) == kStanceSeven) {
+    if (camera::camera_record(player).stance == kStanceSeven) {
         if (next == 0) return first == 0 ? kAngleA : kAngleB;
         const bool flag = load<uint32_t>(kGlobalFlag) != 0;
         if (next == 1) return flag ? kAngleB : kAngleA;

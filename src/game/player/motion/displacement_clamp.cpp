@@ -10,12 +10,11 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "guest.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kTargetKnownFrames = 95;  // s8 in the player record: frames since the target became known
 
 // Parameter table.
 constexpr uint32_t kLengthFactor = 0;  // float: the result is clamped to |d|^2 times this
@@ -51,13 +50,14 @@ void scale_displacement(uint32_t outX, uint32_t outY, uint32_t outZ, float facto
 // vec_clamp_length3 @0C07A590.
 void clamp_displacement(uint32_t player, uint32_t table, uint32_t outX, uint32_t outY, float limit, float dx, float dy,
                         float dz, uint32_t outZ) {
+    camera::CameraRecord& cam = camera::camera_record(player);
     const float length = guarded_length(dz * dz + (dx * dx + dy * dy));
     if (!(length > limit)) {
         float factor = 0.0f;
-        if (load<int8_t>(player + kTargetKnownFrames) >= kKnownFramesBeforeDamping) {
+        if (cam.targetKnownFrames >= kKnownFramesBeforeDamping) {
             factor = load<float>(table + kDamping);
         } else {
-            store<int8_t>(player + kTargetKnownFrames, load<int8_t>(player + kTargetKnownFrames) + 1);
+            cam.targetKnownFrames = cam.targetKnownFrames + 1;
         }
         scale_displacement(outX, outY, outZ, factor);
         return;

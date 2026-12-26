@@ -4,21 +4,13 @@
 #include <cmath>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "guest.h"
 #include "math/fsca.h"
 #include "math/functions.h"
 
 namespace vs2::game::player {
 namespace {
-
-constexpr uint32_t kPlayerX = 36;            // float: x position (on the pitch's long axis)
-constexpr uint32_t kPlayerZ = 44;            // float: z position
-constexpr uint32_t kPlayerSpeed = 124;       // float: scaled into the reach target in mode 2
-constexpr uint32_t kOffsetSide = 144;        // float: eased towards the side target
-constexpr uint32_t kOffsetLift = 148;        // float: eased towards 0 or 1 (z beyond 29)
-constexpr uint32_t kOffsetForward = 152;     // float: eased towards the forward target
-constexpr uint32_t kOffsetReach = 156;       // float: eased first; feeds the side/forward targets in mode 2
-constexpr uint32_t kPlayerMode = 176;        // byte: 2 and 3 are special
 
 constexpr uint32_t kContextActive = 8;       // word: record whose word at +60 is the active player index
 constexpr uint32_t kActiveIndex = 60;
@@ -36,6 +28,7 @@ float ease(float value, float target, float step) { return call::math_clamp_offs
 // lift target is 1, and beyond |x| 47.5 the side target is first pulled towards the inward unit direction.
 // Returns the last eased value (lift), which the original leaves in fr0.
 float ease_motion_offsets(uint32_t player, ContextPointer context) {
+    camera::CameraRecord& cam = camera::camera_record(player);
     constexpr int32_t kModeReach = 2, kModeLow = 3;
     constexpr float kReachStep = 0x1.bed61ap-6f;  // game value 0.0272727255 (0x3CDF6B0D)
     constexpr float kOffsetStep = 0x1.bed61ap-5f;  // game value 0.054545451 (0x3D5F6B0D)
@@ -55,39 +48,38 @@ float ease_motion_offsets(uint32_t player, ContextPointer context) {
     float reachStep = kReachStep;
     float offsetStep = kOffsetStep;
     float side, forward;
-    const uint8_t mode = load<uint8_t>(player + kPlayerMode);
+    const uint8_t mode = cam.state;
     if (mode == kModeReach) {
         const uint32_t ctx = context.address;
         const uint32_t active = load<uint32_t>(load<uint32_t>(ctx + kContextActive) + kActiveIndex);
         const uint32_t record = load<uint32_t>(ctx + kContextPlayers + 4 * active);
         const uint32_t heading = load<uint32_t>(load<uint32_t>(record + kPlayerTeam) + kTeamHeading);
-        const float target = load<float>(player + kPlayerSpeed) * 1.0f / kSpeedDivisor + 1.0f;
-        store<float>(player + kOffsetReach, ease(load<float>(player + kOffsetReach), target, reachStep));
+        const float target = cam.distance * 1.0f / kSpeedDivisor + 1.0f;
+        cam.offsetReach = ease(cam.offsetReach, target, reachStep);
         const math::SineCosine direction = math::fsca_sin_cos(heading);
-        const float reach = load<float>(player + kOffsetReach);
+        const float reach = cam.offsetReach;
         side = reach * direction.sin;
         forward = direction.cos * reach + kForwardBias;
     } else {
         side = 0.0f;
         forward = 0.0f;
-        if (mode == kModeLow && !(load<float>(player + kPlayerZ) > kLowZLimit)) {
+        if (mode == kModeLow && !(cam.lookAtTarget.z > kLowZLimit)) {
             reachStep = kLowReachStep;
             offsetStep = kLowOffsetStep;
         }
-        store<float>(player + kOffsetReach, ease(load<float>(player + kOffsetReach), 0.0f, reachStep));
+        cam.offsetReach = ease(cam.offsetReach, 0.0f, reachStep);
     }
 
-    if (!(load<float>(player + kPlayerZ) > kNearEndZ) && !(forward > kMinForward)) forward = kMinForward;
-    const float lift = load<float>(player + kPlayerZ) > kLiftZ ? 1.0f : 0.0f;
-    if (std::fabs(load<float>(player + kPlayerX)) > kSideLimitX) {
-        const float inward = load<float>(player + kPlayerX) > 0.0f ? -1.0f : 1.0f;
+    if (!(cam.lookAtTarget.z > kNearEndZ) && !(forward > kMinForward)) forward = kMinForward;
+    const float lift = cam.lookAtTarget.z > kLiftZ ? 1.0f : 0.0f;
+    if (std::fabs(cam.lookAtTarget.x) > kSideLimitX) {
+        const float inward = cam.lookAtTarget.x > 0.0f ? -1.0f : 1.0f;
         side = ease(side, inward, kSideStep);
     }
-    store<float>(player + kOffsetSide, ease(load<float>(player + kOffsetSide), side, offsetStep));
-    store<float>(player + kOffsetForward,
-                 ease(load<float>(player + kOffsetForward), forward, offsetStep * kForwardStepScale));
-    const float eased = ease(load<float>(player + kOffsetLift), lift, offsetStep * kLiftStepScale);
-    store<float>(player + kOffsetLift, eased);
+    cam.offset.x = ease(cam.offset.x, side, offsetStep);
+    cam.offset.z = ease(cam.offset.z, forward, offsetStep * kForwardStepScale);
+    const float eased = ease(cam.offset.y, lift, offsetStep * kLiftStepScale);
+    cam.offset.y = eased;
     return eased;
 }
 

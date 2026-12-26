@@ -23,8 +23,8 @@ registers as well.
 
 ## Order that removes layers without a flag day
 
-1. Pick one subsystem whose data is self-contained (e.g. camera, 595 accesses), give its records host structs, keep a
-   bridge that mirrors them to guest memory for the generated code that still reads them.
+1. Pick one subsystem whose data is self-contained and give its records C++ structures. While other code still reaches a
+   record by address, the structure lies over game memory; once nothing does, it moves to a host object.
 2. Gate-identical per subsystem; delete the bridge when no generated function reads that record.
 3. `call_game` bridges disappear as their callee subsystem is converted (1,196 left, `tools/calls_check.py` counts them).
 4. When no live code reads guest RAM: delete `Sh4Ctx`, `rc_call`, then the TA byte path and the timing model.
@@ -220,3 +220,20 @@ gone, the multiply helpers only multiply, and the checker does not compare the r
 drawers read it. In `src/game/gfx/model_*` it still carries the address of the normals from the strip emitters to their
 leaves. It showed as a mismatch of `maple_get_device_entry` in the attract sequence since `c4f506f`, without effect.
 Checked: both gates and 235,917 pictures of five sessions identical, no mismatch in the complete check.
+
+## The camera record (2026-12-26)
+
+The first record with named fields: the match camera, the 240 bytes that context +28 points to
+(`game/camera/camera_record.h`). Its code is spread over camera, player, hud and stadium, much of it under `player_*`
+names. The structure lies over game memory, so it mixes freely with code that still uses offsets and the layout does not
+change.
+
+The lines that touch the record were found by noting the address of every load and store in six sessions, not by reading
+names. A line that also reaches other records was left alone. In the functions that changed, every access through the
+same variable was converted, the ones no session runs included, and a temporary `static_assert` on each one checked that
+its old offset is the offset of the new field. Game memory, hashed at every render of six sessions (about 190,000
+frames), is the same as before the change.
+
+Still reaching the record by offset: functions of the same files that those sessions never run, and the generic routines
+that serve several records (three floats through a pointer, an axis described by offsets). The record cannot leave game
+memory until they are done.

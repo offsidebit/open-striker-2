@@ -5,6 +5,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "camera/functions.h"
 #include "guest.h"
 #include "player/functions.h"
@@ -25,18 +26,6 @@ constexpr uint32_t kFollowedA = 1136;   // used as the target x
 constexpr uint32_t kFollowedB = 1144;   // its sign picks the side; also the base of the limits below
 constexpr uint32_t kFollowedC = 1148;   // alternative target x
 constexpr uint32_t kFollowedD = 1156;   // alternative target z
-
-// Fields of the record this step runs for.
-constexpr uint32_t kHoldActive = 92;    // u8: 1 while the hold runs
-constexpr uint32_t kByte93 = 93;        // u8
-constexpr uint32_t kTargetHeld = 94;    // u8: non-zero keeps the position target unchanged
-constexpr uint32_t kByte95 = 95;        // u8
-constexpr uint32_t kHoldTime = 100;     // s16: counts the hold down
-constexpr uint32_t kByte102 = 102;      // u8
-constexpr uint32_t kFloat120 = 120, kFloat124 = 124;
-constexpr uint32_t kState = 176;        // s8: the state byte
-constexpr uint32_t kLimitFarNegative = 180, kLimitFarPositive = 184;    // floats
-constexpr uint32_t kLimitNearNegative = 188, kLimitNearPositive = 192;  // floats
 
 constexpr uint8_t kStateFour = 4, kStateSix = 6, kStateSeven = 7, kStateEight = 8;
 constexpr int8_t kStateAfterHold = 3;
@@ -65,9 +54,10 @@ constexpr float kStepLimit = 1e-6f;                         // 0x358637BD
 // target runs and player_update_movement finishes the step.
 void follow_state_step(uint32_t self, float value, uint32_t holdTime, uint32_t byte95, uint32_t byte102,
                        ContextPointer context) {
+    camera::CameraRecord& cam = camera::camera_record(self);
     // Three saved registers, fr13..fr15, pr and 12 bytes of locals.
     {
-        const uint8_t state = static_cast<uint8_t>(load<int8_t>(self + kState));
+        const uint8_t state = static_cast<uint8_t>(static_cast<int8_t>(cam.state));
         const uint32_t control = load<uint32_t>(load<uint32_t>(context.address + kContextControl));
         const uint32_t followedIndex = load<uint32_t>(control + kControlFollowed);
         const uint32_t followed = load<uint32_t>(context.address + kContextPlayers + 4 * followedIndex);
@@ -77,38 +67,38 @@ void follow_state_step(uint32_t self, float value, uint32_t holdTime, uint32_t b
         float targetX = load<float>(followed + kFollowedA);
         float targetY = kDefaultHeight;
 
-        if (load<uint8_t>(self + kHoldActive) != 1) {
-            store<float>(self + kFloat124, value);
-            store<float>(self + kFloat120, value);
-            store<uint8_t>(self + kByte93, 1);
-            store<uint8_t>(self + kByte95, 0);
-            store<uint16_t>(self + kHoldTime, static_cast<uint16_t>(holdTime));
+        if (cam.holding != 1) {
+            cam.distance = value;
+            cam.distanceGoal = value;
+            cam.limitsEasing = 1;
+            cam.targetKnownFrames = 0;
+            cam.holdTime = static_cast<int16_t>(holdTime);
             if (negativeSide == 1) {
-                store<float>(self + kLimitNearNegative, load<float>(followed + kFollowedB) + -kNearOffset);
-                store<float>(self + kLimitFarNegative, load<float>(followed + kFollowedB) + -kFarOffset);
+                cam.lookAtZMin = load<float>(followed + kFollowedB) + -kNearOffset;
+                cam.eyeZMin = load<float>(followed + kFollowedB) + -kFarOffset;
             } else {
-                store<float>(self + kLimitNearPositive, load<float>(followed + kFollowedB) + kNearOffset);
-                store<float>(self + kLimitFarPositive, load<float>(followed + kFollowedB) + kFarOffset);
+                cam.lookAtZMax = load<float>(followed + kFollowedB) + kNearOffset;
+                cam.eyeZMax = load<float>(followed + kFollowedB) + kFarOffset;
             }
         } else {
-            store<float>(self + kFloat120, value);
-            store<uint8_t>(self + kTargetHeld, 0);
-            const int16_t remaining = static_cast<int16_t>(load<int16_t>(self + kHoldTime) - 1);
-            store<int16_t>(self + kHoldTime, remaining);
+            cam.distanceGoal = value;
+            cam.targetHeld = 0;
+            const int16_t remaining = static_cast<int16_t>(cam.holdTime - 1);
+            cam.holdTime = remaining;
             if (remaining == 0) {
-                if (state == kStateFour && negativeSide == 1) store<uint8_t>(self + kByte93, 0);
+                if (state == kStateFour && negativeSide == 1) cam.limitsEasing = 0;
                 if (negativeSide != 0 || (state != kStateFour && state != kStateSix)) {
-                    store<float>(self + kFloat124, value);
+                    cam.distance = value;
                 }
-                store<int8_t>(self + kState, kStateAfterHold);
-                store<uint8_t>(self + kHoldActive, 0);
-                store<uint8_t>(self + kByte102, static_cast<uint8_t>(byte102));
-                store<uint8_t>(self + kByte95, static_cast<uint8_t>(byte95));
+                cam.state = kStateAfterHold;
+                cam.holding = 0;
+                cam.blendMode = static_cast<uint8_t>(byte102);
+                cam.targetKnownFrames = static_cast<int8_t>(byte95);
             }
         }
 
         if (state == kStateFour) {
-            if (negativeSide == 0 && load<int16_t>(self + kHoldTime) < kStateFourWindow) {
+            if (negativeSide == 0 && cam.holdTime < kStateFourWindow) {
                 targetX = load<float>(load<uint32_t>(load<uint32_t>(context.address + kContextWorld) + kWorldObject) +
                                       kObjectX);
             }
@@ -119,14 +109,14 @@ void follow_state_step(uint32_t self, float value, uint32_t holdTime, uint32_t b
             }
             targetY = kStateEightHeight;
         } else if (state == kStateSeven) {
-            if (load<uint8_t>(self + kHoldActive) == 1 && load<int16_t>(self + kHoldTime) < kStateSevenWindow) {
+            if (cam.holding == 1 && cam.holdTime < kStateSevenWindow) {
                 const uint32_t object = load<uint32_t>(load<uint32_t>(context.address + kContextWorld) + kWorldObject);
                 targetX = load<float>(object + kObjectX);
                 targetZ = load<float>(object + kObjectZ);
             }
         }
 
-        if (load<int8_t>(self + kTargetHeld) == 0) call::player_set_position(self, targetX, targetY, targetZ);
+        if (cam.targetHeld == 0) call::player_set_position(self, targetX, targetY, targetZ);
         call::camera_smooth_follow(self, kFollowRate);
         call::player_step_toward_target_limited(self, kStepLimit);
     }

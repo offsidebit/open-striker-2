@@ -1,6 +1,7 @@
 // Initialisers and small mutators of the records that sit next to the players: AI slots, turn state, step cursors, and the store of a word pair.
 // What exactly each record stands for is not known; fields are named by offset.
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "guest.h"
 #include "player/player.h"
 
@@ -18,15 +19,17 @@ constexpr int8_t kNoStep = -2;  // cursor value meaning "no current step"
 
 // Stores a byte at +0x5C and a half-word at +0x64 of the player.
 void set_flags_pair(uint32_t player, uint32_t byteValue, uint32_t halfValue) {
-    store<uint8_t>(player + 0x5C, static_cast<uint8_t>(byteValue));
-    store<uint16_t>(player + 0x64, static_cast<uint16_t>(halfValue));
+    camera::CameraRecord& cam = camera::camera_record(player);
+    cam.holding = static_cast<uint8_t>(byteValue);
+    cam.holdTime = static_cast<int16_t>(halfValue);
 }
 
 // Zeroes the player's turn accumulators (+0xA8, +0xAC) and four fields of the record the global pointer designates.
 // The pointer is read again before every store, as the original does.
 void reset_turn_state(uint32_t player) {
-    store<uint32_t>(player + 0xAC, 0);
-    store<uint32_t>(player + 0xA8, 0);
+    camera::CameraRecord& cam = camera::camera_record(player);
+    cam.lastTurnTick = 0;
+    cam.turnTick = 0;
     store<uint32_t>(load<uint32_t>(kTurnStatePointer) + 8, 0);
     store<uint32_t>(load<uint32_t>(kTurnStatePointer) + 12, 0);
     store<float>(load<uint32_t>(kTurnStatePointer) + 16, 0.0f);
@@ -36,9 +39,10 @@ void reset_turn_state(uint32_t player) {
 // Copies the player's position (+0x18, +0x1C, +0x20) to three output addresses, one component at a time (the outputs
 // may alias the player).
 void get_pos_out(uint32_t player, float& outX, float& outY, float& outZ) {
-    outX = load<float>(player + 0x18);
-    outY = load<float>(player + 0x1C);
-    outZ = load<float>(player + 0x20);
+    camera::CameraRecord& cam = camera::camera_record(player);
+    outX = cam.lookAt.x;
+    outY = cam.lookAt.y;
+    outZ = cam.lookAt.z;
 }
 
 // Resets a record: bytes 0..3 become 0, 0, 0xFE, 0; words +8..+0x1C and +0x24, +0x28 become 0, and some bytes at

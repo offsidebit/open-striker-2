@@ -17,6 +17,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "camera/functions.h"
 #include "camera/replay_state.h"
 #include "engine/functions.h"
@@ -102,39 +103,39 @@ constexpr float kLowestHeight = 0x1.999998p-4f;      // 0.1 (0x3DCCCCCC): no sho
 class ReplayCamera : public GuestRecord {
 public:
     using GuestRecord::GuestRecord;
-    float x() const { return load<float>(at(0)); }
-    float y() const { return load<float>(at(4)); }
-    float z() const { return load<float>(at(8)); }
-    void set_x(float value) const { store<float>(at(0), value); }
-    void set_y(float value) const { store<float>(at(4), value); }
-    void set_z(float value) const { store<float>(at(8), value); }
-    float look_x() const { return load<float>(at(24)); }   // the point the camera aims at
-    float look_y() const { return load<float>(at(28)); }
-    float look_z() const { return load<float>(at(32)); }
-    void set_byte_92(uint8_t value) const { store<uint8_t>(at(92), value); }   // set by shot 13; meaning unknown
-    uint8_t shot() const { return load<uint8_t>(at(206)); }
-    uint8_t step() const { return load<uint8_t>(at(208)); }
-    int8_t signed_step() const { return load<int8_t>(at(208)); }
-    void set_step(uint8_t value) const { store<uint8_t>(at(208), value); }
-    void advance_step() const { store<uint8_t>(at(208), static_cast<uint8_t>(signed_step() + 1)); }
-    void step_back() const { store<uint8_t>(at(208), static_cast<uint8_t>(signed_step() - 1)); }
-    uint8_t list_cursor() const { return load<uint8_t>(at(209)); }    // the result shot's sprite-list position
-    int8_t signed_list_cursor() const { return load<int8_t>(at(209)); }
-    void set_list_cursor(uint8_t value) const { store<uint8_t>(at(209), value); }
-    uint16_t counter() const { return load<uint16_t>(at(210)); }      // a per-shot frame counter or angle
-    int16_t signed_counter() const { return load<int16_t>(at(210)); }
-    void set_counter(int32_t value) const { store<uint16_t>(at(210), static_cast<uint16_t>(value)); }
-    int16_t target_rate() const { return load<int16_t>(at(212)); }    // > 0 a rate to reach, <= 0 a rate change
-    void set_target_rate(int32_t value) const { store<uint16_t>(at(212), static_cast<uint16_t>(value)); }
-    float saved_x() const { return load<float>(at(216)); }            // a remembered position
-    float saved_y() const { return load<float>(at(220)); }
-    float saved_z() const { return load<float>(at(224)); }
-    void set_saved_x(float value) const { store<float>(at(216), value); }
-    void set_saved_y(float value) const { store<float>(at(220), value); }
-    void set_saved_z(float value) const { store<float>(at(224), value); }
-    float scratch() const { return load<float>(at(228)); }            // a distance, ratio or step of the shot
-    void set_scratch(float value) const { store<float>(at(228), value); }
-    int8_t hold() const { return load<int8_t>(at(232)); }
+    float x() const { return camera_record(at(0)).eye.x; }
+    float y() const { return camera_record(at(0)).eye.y; }
+    float z() const { return camera_record(at(0)).eye.z; }
+    void set_x(float value) const { camera_record(at(0)).eye.x = value; }
+    void set_y(float value) const { camera_record(at(0)).eye.y = value; }
+    void set_z(float value) const { camera_record(at(0)).eye.z = value; }
+    float look_x() const { return camera_record(at(0)).lookAt.x; }   // the point the camera aims at
+    float look_y() const { return camera_record(at(0)).lookAt.y; }
+    float look_z() const { return camera_record(at(0)).lookAt.z; }
+    void set_byte_92(uint8_t value) const { camera_record(at(0)).holding = value; }   // set by shot 13; meaning unknown
+    uint8_t shot() const { return camera_record(at(0)).shot; }
+    uint8_t step() const { return camera_record(at(0)).shotStep; }
+    int8_t signed_step() const { return static_cast<int8_t>(camera_record(at(0)).shotStep); }
+    void set_step(uint8_t value) const { camera_record(at(0)).shotStep = value; }
+    void advance_step() const { camera_record(at(0)).shotStep = static_cast<uint8_t>(signed_step() + 1); }
+    void step_back() const { camera_record(at(0)).shotStep = static_cast<uint8_t>(signed_step() - 1); }
+    uint8_t list_cursor() const { return camera_record(at(0)).listCursor; }    // the result shot's sprite-list position
+    int8_t signed_list_cursor() const { return static_cast<int8_t>(camera_record(at(0)).listCursor); }
+    void set_list_cursor(uint8_t value) const { camera_record(at(0)).listCursor = value; }
+    uint16_t counter() const { return camera_record(at(0)).counter; }      // a per-shot frame counter or angle
+    int16_t signed_counter() const { return static_cast<int16_t>(camera_record(at(0)).counter); }
+    void set_counter(int32_t value) const { camera_record(at(0)).counter = static_cast<uint16_t>(value); }
+    int16_t target_rate() const { return camera_record(at(0)).targetRate; }    // > 0: rate to reach, else a change
+    void set_target_rate(int32_t value) const { camera_record(at(0)).targetRate = static_cast<int16_t>(value); }
+    float saved_x() const { return camera_record(at(0)).savedEye.x; }            // a remembered position
+    float saved_y() const { return camera_record(at(0)).savedEye.y; }
+    float saved_z() const { return camera_record(at(0)).savedEye.z; }
+    void set_saved_x(float value) const { camera_record(at(0)).savedEye.x = value; }
+    void set_saved_y(float value) const { camera_record(at(0)).savedEye.y = value; }
+    void set_saved_z(float value) const { camera_record(at(0)).savedEye.z = value; }
+    float scratch() const { return camera_record(at(0)).scratch; }            // a distance, ratio or step of the shot
+    void set_scratch(float value) const { camera_record(at(0)).scratch = value; }
+    int8_t hold() const { return static_cast<int8_t>(camera_record(at(0)).hold); }
 };
 
 // An event of a goal record: one touch of the ball in the build-up.

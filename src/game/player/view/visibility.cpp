@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "camera/functions.h"
 #include "display.h"
 #include "gfx/functions.h"
@@ -34,7 +35,6 @@ constexpr uint32_t kNearCountRowSize = 44;
 constexpr uint32_t kCtxWorld = 0x04;  // world record; its word +14488 is the ball record
 constexpr uint32_t kCtxCamera = 0x1C;  // camera record: position x/y/z at +0/+4/+8, mode u8 +176, index s16 +210
 constexpr uint32_t kWorldBall = 14488;
-constexpr uint32_t kCameraMode = 176, kCameraIndex = 210;
 constexpr uint32_t kClockPhase = 16;  // s16 in the context's +0x34 record: the match phase
 constexpr uint32_t kClockMode = 4;  // s16 in the same record
 constexpr uint32_t kClockTicks = 32;  // s32 in the same record
@@ -87,7 +87,8 @@ float dot4_self(float x, float y, float z, float w) { return x * x + y * y + z *
 int32_t count_nearer_to_camera(ContextPointer context, uint32_t player) {
     constexpr int32_t kPlayers = 22;
     const uint32_t camera = context_record(context, kCtxCamera);
-    const float cameraX = load<float>(camera), cameraY = load<float>(camera + 4), cameraZ = load<float>(camera + 8);
+    const camera::CameraRecord& cam = camera::camera_record(camera);
+    const float cameraX = cam.eye.x, cameraY = cam.eye.y, cameraZ = cam.eye.z;
     const VisiblePlayer self(player);
     const float own = dot4_self(self.x() - cameraX, 1.0f - cameraY, self.z() - cameraZ, 0.0f);
 
@@ -125,8 +126,8 @@ void update_visibility(ContextPointer context, uint32_t player) {
         highlighted = (load<uint32_t>(options + 64 + 36 * side) & 0x20) == 0x20;
 
     const uint32_t camera = context_record(context, kCtxCamera);
-    const float distance = std::sqrt(dot4_self(p.x() - load<float>(camera), kEyeHeight - load<float>(camera + 4),
-                                               p.z() - load<float>(camera + 8), 0.0f));
+    const camera::CameraRecord& cam = camera::camera_record(camera);
+    const float distance = std::sqrt(dot4_self(p.x() - cam.eye.x, kEyeHeight - cam.eye.y, p.z() - cam.eye.z, 0.0f));
     p.setCameraDistance(distance);
 
     const int32_t inMatchMode = call::player_slot_in_match_mode(player);
@@ -187,7 +188,7 @@ void update_visibility(ContextPointer context, uint32_t player) {
             basic_detail(0);
         } else {
             enum class Detail { Hide, Near, Mid, Far } detail;
-            const int16_t cameraIndex = load<int16_t>(camera + kCameraIndex);
+            const int16_t cameraIndex = static_cast<int16_t>(cam.counter);
             if (load<int8_t>(kCrowdRuleFlag) != 0) {
                 if (load<uint32_t>(squad + 200) == 0) {
                     detail = Detail::Hide;
@@ -256,7 +257,7 @@ void update_visibility(ContextPointer context, uint32_t player) {
             near_detail();
         }
     } else {
-        const uint8_t cameraMode = load<uint8_t>(camera + kCameraMode);
+        const uint8_t cameraMode = cam.state;
         if (cameraMode == 17) {
             const bool earlyInOptionMode4 =
                 load<uint8_t>(options + 11) == 4 && !(load<int32_t>(clock + kClockTicks) > 1440);
@@ -311,7 +312,7 @@ void update_visibility(ContextPointer context, uint32_t player) {
                     const float laneX =
                         kLaneScaleA * load<float>(laneTeam + 72) + load<float>(laneTeam + 76) * kLaneScaleB;
                     const float dx = p.x() - laneX;
-                    const float dz = p.z() - load<float>(camera + 8);
+                    const float dz = p.z() - cam.eye.z;
                     const float squared = dx * dx + dz * dz;
                     const float laneDistance = kMinSquaredLength > squared ? 0.0f : std::sqrt(squared);
                     if (!(laneDistance > load<float>(kNearDistance)))

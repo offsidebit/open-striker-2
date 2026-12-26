@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "engine/functions.h"
 #include "guest.h"
 #include "match/functions.h"
@@ -48,7 +49,6 @@ constexpr uint32_t kCtxMode = 28;           // word: a record whose byte +176 is
 constexpr uint32_t kWorldBall = 14488;      // word: the ball record
 constexpr uint32_t kBallX = 8, kBallZ = 16;   // floats
 constexpr uint32_t kControlHeading = 60;    // u16
-constexpr uint32_t kModeByte = 176;         // u8: 8 leaves the aim point alone
 constexpr uint32_t kTeamUpperLimit = 80, kTeamLowerLimit = 84;  // words: headings the kick is cut back to
 constexpr uint32_t kTeamForward = 88;       // word: the team's forward heading
 
@@ -253,7 +253,7 @@ void kick_aim_heading(uint32_t kick, uint32_t player, ContextPointer context) {
     const uint32_t base = static_cast<uint16_t>(turn + static_cast<uint32_t>(load<int16_t>(ai + kAiBaseHeading)));
 
     if (load<uint8_t>(kick + kKickTargetKind) <= 3 && actionClass != kClassLimitedA && actionClass != kClassLimitedB &&
-        load<uint8_t>(context_word(context, kCtxMode) + kModeByte) != kModeNoSpread) {
+        camera::camera_record(context_word(context, kCtxMode)).state != kModeNoSpread) {
         float spread = kSpreadNarrow;
         if (std::fabs(load<float>(player + kPlayerX)) > kWideX && !(kNearPower > load<float>(kick + kKickPower))) {
             spread = kSpreadWide;

@@ -1,5 +1,6 @@
 // Turn-rate selection: picks the turn rate for the player's current state and hands it to the shared turning step.
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "guest.h"
 #include "player/ai/functions.h"
 #include "player/motion/functions.h"
@@ -8,7 +9,6 @@
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kStateOffset = 0xB0;           // byte: movement state (1, 2 and 3 have turn rates)
 constexpr uint32_t kContextRecord = 24;           // in the context: address of a record
 constexpr uint32_t kContextRecordSide = 8;        // byte in that record: 1 selects the positive fixed rate
 constexpr int32_t kFixedTurnRate = 64;            // state 1: rate magnitude, sign from the side byte
@@ -19,7 +19,7 @@ constexpr int32_t kFixedTurnRate = 64;            // state 1: rate magnitude, si
 // context record's side byte; anything else 0) and tail-calls the turning step with it.
 int32_t apply_turn_rate(uint32_t player, ContextPointer context) {
     int32_t rate = 0;
-    switch (load<uint8_t>(player + kStateOffset)) {
+    switch (camera::camera_record(player).state) {
         case 2: rate = static_cast<int32_t>(call::player_turn_class_from_heading_delta(player)); break;
         case 3: rate = call::player_turn_request_from_ball(player); break;
         case 1: {

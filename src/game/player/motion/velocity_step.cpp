@@ -2,15 +2,13 @@
 // the caller chooses (player_dispatch_state passes it per state). The same scheme as clamp_velocity
 // (velocity_clamp.cpp) on the record's +24 block, with the clamp's parameter table at 0C12C1E0.
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "guest.h"
 #include "player/motion/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
-constexpr uint32_t kTargetKnownOffset = 95;      // byte: below 2 means the position must first be reset
-constexpr uint32_t kPosition = 24;               // x, y, z floats: position before the step
-constexpr uint32_t kTarget = 36;                 // x, y, z floats: requested position
 constexpr uint32_t kClamped = 60;                // x, y, z floats: the clamped displacement
 constexpr uint32_t kClampTable = 0x0C12C1E0;     // parameter table handed to the clamp
 
@@ -19,23 +17,24 @@ constexpr uint32_t kClampTable = 0x0C12C1E0;     // parameter table handed to th
 // When the "known" byte is below 2 the displacement is cleared and the position set to the target. The
 // displacement (target - position) is clamped to `limit` by vec_clamp_length3 and added to the position.
 void step_toward_target_limited(uint32_t player, float limit) {
-    if (load<int8_t>(player + kTargetKnownOffset) < 2) {
+    camera::CameraRecord& cam = camera::camera_record(player);
+    if (cam.targetKnownFrames < 2) {
         const float zero = 0.0f;
-        store<float>(player + kClamped + 8, zero);
-        store<float>(player + kClamped + 4, zero);
-        store<float>(player + kClamped, zero);
-        store<float>(player + kPosition, load<float>(player + kTarget));
-        store<float>(player + kPosition + 4, load<float>(player + kTarget + 4));
-        store<float>(player + kPosition + 8, load<float>(player + kTarget + 8));
+        cam.lookAtStep.z = zero;
+        cam.lookAtStep.y = zero;
+        cam.lookAtStep.x = zero;
+        cam.lookAt.x = cam.lookAtTarget.x;
+        cam.lookAt.y = cam.lookAtTarget.y;
+        cam.lookAt.z = cam.lookAtTarget.z;
     }
-    const float dx = load<float>(player + kTarget) - load<float>(player + kPosition);
-    const float dy = load<float>(player + kTarget + 4) - load<float>(player + kPosition + 4);
-    const float dz = load<float>(player + kTarget + 8) - load<float>(player + kPosition + 8);
+    const float dx = cam.lookAtTarget.x - cam.lookAt.x;
+    const float dy = cam.lookAtTarget.y - cam.lookAt.y;
+    const float dz = cam.lookAtTarget.z - cam.lookAt.z;
     call::vec_clamp_length3(player, kClampTable, player + kClamped, player + kClamped + 4, limit, dx, dy, dz,
                             player + kClamped + 8);
-    store<float>(player + kPosition, load<float>(player + kPosition) + load<float>(player + kClamped));
-    store<float>(player + kPosition + 4, load<float>(player + kPosition + 4) + load<float>(player + kClamped + 4));
-    store<float>(player + kPosition + 8, load<float>(player + kPosition + 8) + load<float>(player + kClamped + 8));
+    cam.lookAt.x = cam.lookAt.x + cam.lookAtStep.x;
+    cam.lookAt.y = cam.lookAt.y + cam.lookAtStep.y;
+    cam.lookAt.z = cam.lookAt.z + cam.lookAtStep.z;
 }
 
 }  // namespace vs2::game::player

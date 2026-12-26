@@ -2,6 +2,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "guest.h"
 #include "player/ai/functions.h"
 
@@ -13,12 +14,6 @@ constexpr uint32_t kTimerOwnerSlot = 60;
 constexpr uint32_t kContextPlayers = 196;  // context: player records per slot
 constexpr uint32_t kPlayerHeadingRecord = 3328;  // word in the owner: record whose s16 +640 is the heading
 constexpr uint32_t kHeading = 640;
-
-// Player record.
-constexpr uint32_t kTurnClass = 164;       // s8: 0, 1, 2; +3 for a negative difference
-constexpr uint32_t kTurnState = 165;       // s8
-constexpr uint32_t kTurnStateWord = 160;   // word
-constexpr uint32_t kTargetX = 36, kTargetZ = 44;   // floats
 
 constexpr int32_t kHalfTurn = 32768;
 constexpr int32_t kSmallTurn = 2730;       // about 15 degrees
@@ -33,32 +28,33 @@ constexpr uint32_t kStateWordSpecial = 137, kStateWordNormal = 110;
 // gives the class (|d| below kSmallTurn: 0, from kLargeTurn: 2, else 1, plus 3 when d is negative) and the turn
 // limit handed on (kSmallTurn for class 1, else 0, negated with d). Returns player_turn_limit_near_corner's result.
 uint32_t turn_class_from_heading_delta(uint32_t player, ContextPointer context) {
+    camera::CameraRecord& cam = camera::camera_record(player);
     const uint32_t slot = load<uint32_t>(load<uint32_t>(context.address + kContextTimer) + kTimerOwnerSlot);
     const uint32_t owner = load<uint32_t>(context.address + kContextPlayers + 4 * slot);
     const uint32_t headingRecord = load<uint32_t>(owner + kPlayerHeadingRecord);
     const int32_t difference = static_cast<int16_t>(load<int16_t>(headingRecord + kHeading) - kHalfTurn);
     const int32_t magnitude = static_cast<uint16_t>(difference >= 0 ? difference : -difference);
-    const int8_t turnState = load<int8_t>(player + kTurnState);
+    const int8_t turnState = cam.appliedTurnMode;
 
     int32_t limit = 0;
     if (magnitude < kSmallTurn) {
-        store<int8_t>(player + kTurnClass, 0);
+        cam.turnMode = 0;
     } else if (magnitude < kLargeTurn) {
         limit = kSmallTurn;
-        store<int8_t>(player + kTurnClass, 1);
+        cam.turnMode = 1;
     } else {
-        store<int8_t>(player + kTurnClass, 2);
+        cam.turnMode = 2;
     }
     if (difference < 0) {
         limit = -limit;
-        store<int8_t>(player + kTurnClass, static_cast<int8_t>(load<int8_t>(player + kTurnClass) + kNegativeClasses));
+        cam.turnMode = static_cast<int8_t>(cam.turnMode + kNegativeClasses);
     }
 
     const uint8_t state = static_cast<uint8_t>(turnState);
     const bool special = state == kStateSixA || state == kStateSixB;
-    store<uint32_t>(player + kTurnStateWord, special ? kStateWordSpecial : kStateWordNormal);
-    return static_cast<uint32_t>(call::player_turn_limit_near_corner(player, limit, load<float>(player + kTargetX),
-                               load<float>(player + kTargetZ)));
+    cam.turnTimer = special ? kStateWordSpecial : kStateWordNormal;
+    return static_cast<uint32_t>(call::player_turn_limit_near_corner(player, limit, cam.lookAtTarget.x,
+                               cam.lookAtTarget.z));
 }
 
 }  // namespace vs2::game::player

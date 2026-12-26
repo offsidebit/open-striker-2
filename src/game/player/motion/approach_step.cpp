@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "guest.h"
 #include "math/fsca.h"
 #include "math/functions.h"
@@ -18,9 +19,9 @@ namespace vs2::game::player {
 // (+48 = +24 - sin * speed, +52 = tan(pitch + 6 degrees in 1/65536 turn) * speed, +56 = 1.0 * cos * speed + +32)
 // before player_step_toward_target_clamped.
 void approach_angle_and_step(uint32_t object, ContextPointer context) {
+    camera::CameraRecord& cam = camera::camera_record(object);
     constexpr uint32_t kCtxControl = 24, kCtxClock = 52, kClockFrames = 32, kControlSide = 8;
-    constexpr uint32_t kX = 36, kY = 40, kZ = 44, kPitch = 88, kHeading = 196, kSpeed = 124;
-    constexpr uint32_t kBaseX = 24, kBaseZ = 32, kVelocityX = 48, kVelocityY = 52, kVelocityZ = 56;
+    constexpr uint32_t kX = 36, kY = 40, kZ = 44, kSpeed = 124;
     constexpr int32_t kSettleFrames = 90, kTurnFrames = 175;
     constexpr int32_t kTurnTarget = 64, kTurnStep = 46;
     const float kStepX = 0x1.d9d344p-8f;        // 0.00723 (0x3BECE9A2)
@@ -44,27 +45,25 @@ void approach_angle_and_step(uint32_t object, ContextPointer context) {
         clamp(kZ, 0.0f, kStepZ);
         const float left = static_cast<float>(kSettleFrames - clockFrames());
         const float pitch = kPitchCurve * (left * left) + kPitchStart;
-        store<float>(object + kPitch, pitch);
-        if (pitch > kPitchLimit) store<float>(object + kPitch, kPitchLimit);
+        cam.pitchGoal = pitch;
+        if (pitch > kPitchLimit) cam.pitchGoal = kPitchLimit;
     }
     const uint8_t side = load<uint8_t>(load<uint32_t>(context.address + kCtxControl) + kControlSide);
     const int32_t turnTarget = side == 1 ? kTurnTarget : -kTurnTarget;
     if (clockFrames() < kTurnFrames)
-        store<uint32_t>(object + kHeading,
-                        static_cast<uint32_t>(call::math_approach_angle16(load<uint32_t>(object + kHeading), turnTarget, kTurnStep)));
+        cam.heading = static_cast<uint32_t>(call::math_approach_angle16(cam.heading, turnTarget, kTurnStep));
     clamp(kSpeed, kRestSpeed, kSpeedStep);
-    const uint32_t pitchAngle = op_ftrc((load<float>(object + kPitch) + kPitchLimit) * kDegreeUnits);
+    const uint32_t pitchAngle = op_ftrc((cam.pitchGoal + kPitchLimit) * kDegreeUnits);
     const float slope = call::math_tan_u16(static_cast<int32_t>(static_cast<int16_t>(pitchAngle)));
-    call::player_set_position(object, load<float>(object + kX), load<float>(object + kY), load<float>(object + kZ));
+    call::player_set_position(object, cam.lookAtTarget.x, cam.lookAtTarget.y, cam.lookAtTarget.z);
     call::player_step_toward_target_limited(object, kStepLimit);
 
-    const math::SineCosine heading = math::fsca_sin_cos(load<uint32_t>(object + kHeading));
+    const math::SineCosine heading = math::fsca_sin_cos(cam.heading);
     const float sinKept = heading.sin;
     const float cosKept = heading.cos;
-    store<float>(object + kVelocityX, load<float>(object + kBaseX) - load<float>(object + kSpeed) * sinKept);
-    store<float>(object + kVelocityZ,
-                 1.0f * (load<float>(object + kSpeed) * cosKept) + load<float>(object + kBaseZ));
-    store<float>(object + kVelocityY, slope * load<float>(object + kSpeed));
+    cam.eyeTarget.x = cam.lookAt.x - cam.distance * sinKept;
+    cam.eyeTarget.z = 1.0f * (cam.distance * cosKept) + cam.lookAt.z;
+    cam.eyeTarget.y = slope * cam.distance;
     call::player_step_toward_target_clamped(object);
 }
 

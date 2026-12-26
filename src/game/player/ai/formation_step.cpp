@@ -12,6 +12,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "math/functions.h"
 #include "engine/functions.h"
 #include "guest.h"
@@ -34,7 +35,6 @@ constexpr uint32_t kContextControllers = 84;
 constexpr uint32_t kContextPlayers = 196;
 constexpr uint32_t kKickX = 32, kKickZ = 36, kKickValue = 68, kKickKind = 88;
 constexpr uint32_t kBallHeading = 148;
-constexpr uint32_t kPhaseCodeByte = 204;
 constexpr uint32_t kMatchReceiver = 176;          // word: a player number
 constexpr uint32_t kTeamWord120 = 120;
 constexpr uint32_t kControllerRecord = 4, kControllerFlag18 = 18, kControllerBusy = 56;
@@ -440,7 +440,7 @@ void formation_step(uint32_t slot, uint32_t player, uint32_t animationArgument, 
         clear();
         return;
     }
-    const uint32_t phaseCode = load<uint8_t>(context_word(kContextPhaseCode) + kPhaseCodeByte);
+    const uint32_t phaseCode = camera::camera_record(context_word(kContextPhaseCode)).action;
     if (phaseCode == 30 || phaseCode == 31) {
         const uint32_t receiver = load<uint32_t>(context_word(kContextMatch) + kMatchReceiver);
         const uint32_t receiverAi = load<uint32_t>(context_word(kContextPlayers + 4 * receiver) + kPlayerAi);

@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "math/functions.h"
 #include "gfx/functions.h"
 #include "guest.h"
@@ -17,7 +18,6 @@ namespace vs2::game::hud {
 // low 16 bits. gfx_set_slot_position (0C0EC1DC) places the layer.
 void backdrop_follow_camera(ContextPointer context) {
     constexpr uint32_t kCtxCamera = 0x1C, kCtxBackdrop = 0x20;
-    constexpr uint32_t kEyeX = 0, kEyeY = 4, kEyeZ = 8, kAtX = 24, kAtY = 28, kAtZ = 32;
     constexpr uint32_t kBackdropBaseY = 8;  // u16
     constexpr uint32_t kPanelScale = 0x0C2855D0;  // word
     constexpr uint32_t kHalfTurn = 32768;
@@ -33,17 +33,17 @@ void backdrop_follow_camera(ContextPointer context) {
     int32_t y;
     {
         uint32_t camera = load<uint32_t>(context.address + kCtxCamera);
-        const float headingDz = load<float>(camera + kAtZ) - load<float>(camera + kEyeZ);
-        const float headingDx = load<float>(camera + kAtX) - load<float>(camera + kEyeX);
+        const float headingDz = camera::camera_record(camera).lookAt.z - camera::camera_record(camera).eye.z;
+        const float headingDx = camera::camera_record(camera).lookAt.x - camera::camera_record(camera).eye.x;
         const int32_t heading = static_cast<int16_t>(call::math_atan2_fixed(headingDx, headingDz));
 
         camera = load<uint32_t>(context.address + kCtxCamera);
-        const float dx = load<float>(camera + kAtX) - load<float>(camera + kEyeX);
-        const float dz = load<float>(camera + kAtZ) - load<float>(camera + kEyeZ);
+        const float dx = camera::camera_record(camera).lookAt.x - camera::camera_record(camera).eye.x;
+        const float dz = camera::camera_record(camera).lookAt.z - camera::camera_record(camera).eye.z;
         const float sumSquares = dx * dx + dz * dz;
         const float distance = kEpsilon > sumSquares ? 0.0f : std::sqrt(sumSquares);
         camera = load<uint32_t>(context.address + kCtxCamera);
-        const float dy = load<float>(camera + kAtY) - load<float>(camera + kEyeY);
+        const float dy = camera::camera_record(camera).lookAt.y - camera::camera_record(camera).eye.y;
         const int32_t pitch = static_cast<int16_t>(call::math_atan2_fixed(dy, distance));
 
         // Reversed heading plus half a turn, times the scale, as a 16.16 value rounded toward zero.

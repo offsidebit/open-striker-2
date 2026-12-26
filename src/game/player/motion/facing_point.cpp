@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "guest.h"
 #include "math/fsca.h"
 #include "math/functions.h"
@@ -20,21 +21,18 @@ namespace vs2::game::player {
 // the reverse of the direction from the record's position (+0x00, +0x08) to its point ahead (+0x18, +0x20). The point
 // ahead is then set to the position plus (sin, cos) of the heading.
 void motion_record_update_facing(uint32_t record, ContextPointer context) {
+    camera::CameraRecord& cam = camera::camera_record(record);
     constexpr uint32_t kStateOwner = 0xB0;         // word of the match state: a player number
     constexpr uint32_t kWorldTracked = 0x3898;     // pointer in the world record
     constexpr uint32_t kTrackedX = 0x08, kTrackedZ = 0x10;
     constexpr uint32_t kPlayerAi = 0xD00, kAiNamedPlayer = 0x1F4;
     constexpr uint32_t kPlayerX = 0x470, kPlayerZ = 0x478;
-    constexpr uint32_t kRecordX = 0x00, kRecordZ = 0x08;
-    constexpr uint32_t kRecordAheadX = 0x18, kRecordAheadZ = 0x20;
-    constexpr uint32_t kRecordHeading = 0x60, kRecordHeadingCopy = 0xC8;
-    constexpr uint32_t kRecordAction = 0xCC, kRecordStance = 0xCD;  // u8
     constexpr uint32_t kHalfTurn = 0x8000;
 
     const MatchContext match(context);
     const uint32_t owner = match.player(static_cast<int32_t>(load<uint32_t>(match.state() + kStateOwner)));
-    const uint8_t stance = load<uint8_t>(record + kRecordStance);
-    const uint8_t action = load<uint8_t>(record + kRecordAction);
+    const uint8_t stance = cam.stance;
+    const uint8_t action = cam.action;
     const auto direction = [&](float dx, float dz) { return call::math_atan2_fixed(dx, dz); };
 
     uint32_t heading;
@@ -53,16 +51,16 @@ void motion_record_update_facing(uint32_t record, ContextPointer context) {
     } else if (stance == 8 || stance == 7) {
         heading = static_cast<uint32_t>(call::player_queue_angle(record)) & 0xFFFF;
     } else {
-        const float dz = load<float>(record + kRecordAheadZ) - load<float>(record + kRecordZ);
-        const float dx = load<float>(record + kRecordAheadX) - load<float>(record + kRecordX);
+        const float dz = cam.lookAt.z - cam.eye.z;
+        const float dx = cam.lookAt.x - cam.eye.x;
         heading = (static_cast<uint32_t>(direction(dx, dz)) + kHalfTurn) & 0xFFFF;
     }
-    store<uint32_t>(record + kRecordHeading, heading);
-    store<uint32_t>(record + kRecordHeadingCopy, heading);
+    cam.aimHeading = heading;
+    cam.headingCopy = heading;
 
     const math::SineCosine unit = math::fsca_sin_cos(heading);
-    store<float>(record + kRecordAheadX, load<float>(record + kRecordX) + unit.sin);
-    store<float>(record + kRecordAheadZ, load<float>(record + kRecordZ) + unit.cos);
+    cam.lookAt.x = cam.eye.x + unit.sin;
+    cam.lookAt.z = cam.eye.z + unit.cos;
 }
 
 // The per-frame state update of a motion record: clears its flags, then - unless the options record (context +0x0C)
@@ -70,13 +68,12 @@ void motion_record_update_facing(uint32_t record, ContextPointer context) {
 // stance and facing and sets state 10. Both endings are tail jumps.
 void motion_record_update_state(uint32_t record, ContextPointer context) {
     constexpr uint32_t kCtxOptions = 0x0C, kOptionsMode = 0x09;
-    constexpr uint32_t kRecordAction = 0xCC;
     constexpr int32_t kState = 10;
 
     bool special = false;
     call::player_clear_flags(record);
     if (load<uint8_t>(load<uint32_t>(context.address + kCtxOptions) + kOptionsMode) == 2) {
-        const int32_t action = load<uint8_t>(record + kRecordAction);
+        const int32_t action = camera::camera_record(record).action;
         special = !(action > 27) && action >= 24;
     }
     if (!special) {

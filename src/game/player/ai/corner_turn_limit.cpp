@@ -7,6 +7,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
 
@@ -14,11 +15,6 @@ namespace vs2::game::player {
 
 using gfx::vector_unit::planar_length_squared;
 namespace {
-
-constexpr uint32_t kRecordTurnValue = 160;     // word
-constexpr uint32_t kRecordTurnMode = 164;      // s8
-constexpr uint32_t kRecordState = 165;         // u8: the player's state code
-constexpr uint32_t kRecordAction = 176;        // u8
 
 constexpr float kSideLimitX = 0x1.c11eb8p+4f;  // |x| beyond which the corner rules apply (28.07)
 constexpr float kCornerX = 52.5f, kCornerZ = 34.0f;
@@ -31,19 +27,20 @@ constexpr uint32_t kCornerValue = 240, kBlockedValue = 60, kDefaultValue = 90, k
 }  // namespace
 
 int32_t turn_limit_near_corner(uint32_t record, int32_t limit, float x, float z) {
+    camera::CameraRecord& cam = camera::camera_record(record);
     if (!(std::fabs(x) > kSideLimitX)) return limit;
     const float cornerX = x > 0.0f ? kCornerX : -kCornerX;
 
     const float squared = planar_length_squared(x - cornerX, z - kCornerZ);
 
-    const uint8_t state = load<uint8_t>(record + kRecordState);
+    const uint8_t state = static_cast<uint8_t>(cam.appliedTurnMode);
     if (kCornerRadiusSquared > squared) {
         limit = kNearLimit;
         uint32_t value = kDefaultValue;
         switch (state) {
             case 6:
             case 8:
-                if (load<uint8_t>(record + kRecordAction) == 3) value = kCornerValue;
+                if (cam.state == 3) value = kCornerValue;
                 break;
             case 14: value = kCornerValue; break;
             case 10:
@@ -52,18 +49,18 @@ int32_t turn_limit_near_corner(uint32_t record, int32_t limit, float x, float z)
             case 13: value = kBlockedValue; break;
             default: break;
         }
-        store<uint32_t>(record + kRecordTurnValue, value);
-        store<uint8_t>(record + kRecordTurnMode, kNearMode);
+        cam.turnTimer = value;
+        cam.turnMode = kNearMode;
     } else {
         limit = kWideLimit;
         const bool cornerState = state == 14 || state == 10 || state == 11 || state == 12 || state == 13;
-        store<uint32_t>(record + kRecordTurnValue, cornerState ? kCornerValue : kFarValue);
-        store<uint8_t>(record + kRecordTurnMode, kWideMode);
+        cam.turnTimer = cornerState ? kCornerValue : kFarValue;
+        cam.turnMode = kWideMode;
     }
 
     if (0.0f > x) {
         limit = -limit;
-        store<uint8_t>(record + kRecordTurnMode, load<int8_t>(record + kRecordTurnMode) + 2);
+        cam.turnMode = static_cast<int8_t>(cam.turnMode + 2);
     }
     return limit;
 }

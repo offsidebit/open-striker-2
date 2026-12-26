@@ -8,6 +8,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "camera/functions.h"
 #include "camera/replay_state.h"
 #include "gfx/vector_unit.h"
@@ -51,15 +52,9 @@ constexpr uint32_t kScriptStepX = 20, kScriptStepY = 24, kScriptStepZ = 28;  // 
 constexpr uint32_t kScriptPitch = 32, kScriptYaw = 34, kScriptTurn = 36;    // u16 angles
 
 // The camera record.
-constexpr uint32_t kPositionX = 0, kPositionY = 4, kPositionZ = 8;   // floats
 constexpr uint32_t kLookX = 24, kLookY = 28, kLookZ = 32;            // floats
-constexpr uint32_t kTargetX = 36, kTargetY = 40, kTargetZ = 44;      // floats
-constexpr uint32_t kDesiredX = 48, kDesiredY = 52, kDesiredZ = 56;   // floats
-constexpr uint32_t kShot = 206, kPreviousShot = 207;  // s8
 constexpr uint32_t kShotStep = 208;      // s8
 constexpr uint32_t kScriptIndex = 210;   // s16 (the next script entry for shot 14)
-constexpr uint32_t kSavedX = 216, kSavedY = 220, kSavedZ = 224;  // floats
-constexpr uint32_t kHeld = 232;          // s8
 
 // The match context (r14) and its records.
 constexpr uint32_t kCtxWorld = 4, kCtxState = 8, kCtxTeams = 76, kCtxPlayers = 196;
@@ -227,7 +222,7 @@ uint32_t script_entry(uint32_t index) { return kScript + index * kScriptEntrySiz
 
 // The entry before the camera's script index (index - 1, as a 32-bit product).
 uint32_t current_script_entry(uint32_t camera) {
-    const uint32_t index = static_cast<uint32_t>(load<uint16_t>(camera + kScriptIndex)) - 1;
+    const uint32_t index = static_cast<uint32_t>(camera_record(camera).counter) - 1;
     return kScript + index * kScriptEntrySize;
 }
 
@@ -236,41 +231,42 @@ uint32_t current_script_entry(uint32_t camera) {
 // set and the index advances; the look-at point is the position turned by the entry's angles, or the ball (which
 // also becomes the target) for a curve entry.
 void script_start_entry(uint32_t camera, ContextPointer context) {
+    CameraRecord& cam = camera_record(camera);
     const int32_t mirrored = load<int8_t>(load<uint32_t>(context.address + kCtxTeams) + kTeamMirrored);
-    const uint32_t entry = script_entry(load<uint16_t>(camera + kScriptIndex));
+    const uint32_t entry = script_entry(cam.counter);
     float x = load<float>(entry + kScriptX), y = load<float>(entry + kScriptY), z = load<float>(entry + kScriptZ);
     if (load<uint16_t>(entry + kScriptKind) == 1 && static_cast<uint8_t>(mirrored) != 0) {
         x = -x;
         z = -z;
     }
-    store<float>(camera + kDesiredX, x);
-    store<float>(camera + kPositionX, x);
-    store<float>(camera + kSavedX, x);
-    store<float>(camera + kDesiredY, y);
-    store<float>(camera + kPositionY, y);
-    store<float>(camera + kSavedY, y);
-    store<float>(camera + kDesiredZ, z);
-    store<float>(camera + kPositionZ, z);
-    store<float>(camera + kSavedZ, z);
+    cam.eyeTarget.x = x;
+    cam.eye.x = x;
+    cam.savedEye.x = x;
+    cam.eyeTarget.y = y;
+    cam.eye.y = y;
+    cam.savedEye.y = y;
+    cam.eyeTarget.z = z;
+    cam.eye.z = z;
+    cam.savedEye.z = z;
 
-    store<uint32_t>(kPlaybackRate, load<uint32_t>(script_entry(load<uint16_t>(camera + kScriptIndex)) + kScriptRate));
-    store<int16_t>(camera + kScriptIndex, static_cast<int16_t>(load<int16_t>(camera + kScriptIndex) + 1));
+    store<uint32_t>(kPlaybackRate, load<uint32_t>(script_entry(cam.counter) + kScriptRate));
+    cam.counter = static_cast<uint16_t>(static_cast<int16_t>(cam.counter) + 1);
     if (load<int16_t>(current_script_entry(camera) + kScriptKind) == 0) {
         const math::SineCosine yaw = math::fsca_sin_cos(load<uint16_t>(current_script_entry(camera) + kScriptYaw));
-        store<float>(camera + kLookX, load<float>(camera + kPositionX) + yaw.sin);
+        cam.lookAt.x = cam.eye.x + yaw.sin;
         const math::SineCosine pitch = math::fsca_sin_cos(load<uint16_t>(current_script_entry(camera) + kScriptPitch));
-        store<float>(camera + kLookY, load<float>(camera + kPositionY) + pitch.sin);
+        cam.lookAt.y = cam.eye.y + pitch.sin;
         const math::SineCosine yawAgain = math::fsca_sin_cos(load<uint16_t>(current_script_entry(camera) + kScriptYaw));
-        store<float>(camera + kLookZ, load<float>(camera + kPositionZ) + yawAgain.cos);
+        cam.lookAt.z = cam.eye.z + yawAgain.cos;
         return;
     }
-    store<uint32_t>(camera + kTargetX, load<uint32_t>(world_ball(context) + kBallX));
-    store<uint32_t>(camera + kLookX, load<uint32_t>(world_ball(context) + kBallX));
-    store<uint32_t>(camera + kTargetY, load<uint32_t>(world_ball(context) + kBallY));
-    store<uint32_t>(camera + kLookY, load<uint32_t>(world_ball(context) + kBallY));
-    const uint32_t ballZ = load<uint32_t>(world_ball(context) + kBallZ);
-    store<uint32_t>(camera + kTargetZ, ballZ);
-    store<uint32_t>(camera + kLookZ, ballZ);
+    cam.lookAtTarget.x = load<float>(world_ball(context) + kBallX);
+    cam.lookAt.x = load<float>(world_ball(context) + kBallX);
+    cam.lookAtTarget.y = load<float>(world_ball(context) + kBallY);
+    cam.lookAt.y = load<float>(world_ball(context) + kBallY);
+    const float ballZ = load<float>(world_ball(context) + kBallZ);
+    cam.lookAtTarget.z = ballZ;
+    cam.lookAt.z = ballZ;
 }
 
 // Shot 14, an entry that holds: XMTRX becomes the rotation about y by the entry's turn angle and turns the offset
@@ -278,10 +274,11 @@ void script_start_entry(uint32_t camera, ContextPointer context) {
 // (mirrored for the first team playing the other way); any other entry moves it by the entry's steps. An entry of
 // kind 0 then looks along the turned offset and ends the frame; the others go on to the follow step.
 Next script_hold_entry(uint32_t camera, ContextPointer context) {
+    CameraRecord& cam = camera_record(camera);
     const int32_t mirrored = load<int8_t>(load<uint32_t>(context.address + kCtxTeams) + kTeamMirrored);
-    const float offsetX = load<float>(camera + kLookX) - load<float>(camera + kPositionX);
-    const float offsetY = load<float>(camera + kLookY) - load<float>(camera + kPositionY);
-    const float offsetZ = load<float>(camera + kLookZ) - load<float>(camera + kPositionZ);
+    const float offsetX = cam.lookAt.x - cam.eye.x;
+    const float offsetY = cam.lookAt.y - cam.eye.y;
+    const float offsetZ = cam.lookAt.z - cam.eye.z;
     vu::load_identity();
     const math::SineCosine turn = math::fsca_sin_cos(load<uint16_t>(current_script_entry(camera) + kScriptTurn));
     vu::rotate_y(turn.sin, turn.cos);
@@ -300,42 +297,40 @@ Next script_hold_entry(uint32_t camera, ContextPointer context) {
         const int32_t fromCentre = static_cast<int32_t>(load<uint16_t>(kDisplayClock)) + kCentre;
         const float curveX = squared(fromCentre) * kTwo / kWidthX;
         if (mirrored == 0) {
-            store<float>(camera + kPositionX, -curveX + 62.0f);
+            cam.eye.x = -curveX + 62.0f;
         } else {
-            store<float>(camera + kPositionX, curveX + -62.0f);
+            cam.eye.x = curveX + -62.0f;
         }
         const int32_t fromTop = kTop - static_cast<int32_t>(load<uint16_t>(kDisplayClock));
-        store<float>(camera + kPositionY, kRise * squared(fromTop) + kBaseY);
+        cam.eye.y = kRise * squared(fromTop) + kBaseY;
         const int32_t again = static_cast<int32_t>(load<uint16_t>(kDisplayClock)) + kCentre;
         const float curveZ = squared(again) * kTwo / kWidthZ;
-        store<float>(camera + kPositionZ, mirrored == 0 ? curveZ + -30.0f : -curveZ + 30.0f);
+        cam.eye.z = mirrored == 0 ? curveZ + -30.0f : -curveZ + 30.0f;
     } else {
-        store<float>(camera + kPositionX,
-                     load<float>(camera + kPositionX) + load<float>(current_script_entry(camera) + kScriptStepX));
-        store<float>(camera + kPositionY,
-                     load<float>(camera + kPositionY) + load<float>(current_script_entry(camera) + kScriptStepY));
-        store<float>(camera + kPositionZ,
-                     load<float>(camera + kPositionZ) + load<float>(current_script_entry(camera) + kScriptStepZ));
+        cam.eye.x = cam.eye.x + load<float>(current_script_entry(camera) + kScriptStepX);
+        cam.eye.y = cam.eye.y + load<float>(current_script_entry(camera) + kScriptStepY);
+        cam.eye.z = cam.eye.z + load<float>(current_script_entry(camera) + kScriptStepZ);
     }
     if (load<int16_t>(current_script_entry(camera) + kScriptKind) != 0) return Next::Follow;
-    store<float>(camera + kLookX, load<float>(camera + kPositionX) + turned.x);
-    store<float>(camera + kLookY, load<float>(camera + kPositionY) + turned.y);
-    store<float>(camera + kLookZ, load<float>(camera + kPositionZ) + turned.z);
+    cam.lookAt.x = cam.eye.x + turned.x;
+    cam.lookAt.y = cam.eye.y + turned.y;
+    cam.lookAt.z = cam.eye.z + turned.z;
     return Next::Done;
 }
 
 // Shot 14: step 0 restarts the script at entry 0 (and moves to step 1); in step 1 the entry holds until the display
 // clock passes its time, then the next one starts. Other steps do nothing here.
 Next shot_script(uint32_t camera, ContextPointer context) {
-    const uint8_t step = load<uint8_t>(camera + kShotStep);
+    CameraRecord& cam = camera_record(camera);
+    const uint8_t step = cam.shotStep;
     if (step == 0) {
-        store<int16_t>(camera + kScriptIndex, 0);
-        store<int8_t>(camera + kShotStep, static_cast<int8_t>(load<int8_t>(camera + kShotStep) + 1));
+        cam.counter = 0;
+        cam.shotStep = static_cast<uint8_t>(static_cast<int8_t>(cam.shotStep) + 1);
     } else if (step != 1) {
         return Next::Follow;
     }
     const uint32_t entryTime = static_cast<uint32_t>(
-        int32_t{load<int16_t>(script_entry(load<uint16_t>(camera + kScriptIndex)) + kScriptTime)});
+        int32_t{load<int16_t>(script_entry(cam.counter) + kScriptTime)});
     const uint32_t clock = static_cast<uint32_t>(int32_t{load<int16_t>(kDisplayClock)});
     if (entryTime > clock) return script_hold_entry(camera, context);
     script_start_entry(camera, context);
@@ -349,15 +344,16 @@ Next shot_player(uint32_t camera, ContextPointer context, int32_t number) {
 }
 
 Next place_camera(uint32_t camera, ContextPointer context, int32_t rate) {
+    CameraRecord& cam = camera_record(camera);
     const uint32_t record = kGoalRecords + static_cast<uint32_t>(load<uint8_t>(kRecordIndex)) * kGoalRecordSize;
     const int32_t shotPlayer = load<int8_t>(kShotPlayer);
-    switch (load<uint8_t>(camera + kShot)) {
+    switch (cam.shot) {
     case 4:
         return shot_event_player(camera, context, record);
     case 13: {
-        const uint8_t step = load<uint8_t>(camera + kShotStep);
+        const uint8_t step = cam.shotStep;
         if (step >= 10) return shot_player(camera, context, shotPlayer);
-        set_position(camera, 0.0f, load<uint8_t>(camera + kShotStep) == 3 ? 3.0f : 1.0f, 0.0f);
+        set_position(camera, 0.0f, cam.shotStep == 3 ? 3.0f : 1.0f, 0.0f);
         return Next::Follow;
     }
     case 8:
@@ -384,10 +380,10 @@ Next place_camera(uint32_t camera, ContextPointer context, int32_t rate) {
     }
     case 49: case 19: case 21: {
         // Steps 0 and 1 look at the ball (movement update only); later steps stand on it.
-        if (load<uint8_t>(camera + kShotStep) < 2) {
-            store<uint32_t>(camera + kLookX, load<uint32_t>(world_ball(context) + kBallX));
-            store<uint32_t>(camera + kLookY, load<uint32_t>(world_ball(context) + kBallY));
-            store<uint32_t>(camera + kLookZ, load<uint32_t>(world_ball(context) + kBallZ));
+        if (cam.shotStep < 2) {
+            cam.lookAt.x = load<float>(world_ball(context) + kBallX);
+            cam.lookAt.y = load<float>(world_ball(context) + kBallY);
+            cam.lookAt.z = load<float>(world_ball(context) + kBallZ);
             return Next::Movement;
         }
         const uint32_t ball = world_ball(context);
@@ -399,7 +395,7 @@ Next place_camera(uint32_t camera, ContextPointer context, int32_t rate) {
     case 20: {
         // Unless slowed or held: over the ball at height 0.5, x at most 48.5.
         constexpr float kMaxX = 48.5f;
-        if (load<int32_t>(kSlowMotion) != 0 || load<int8_t>(camera + kHeld) != 0) return Next::Follow;
+        if (load<int32_t>(kSlowMotion) != 0 || cam.hold != 0) return Next::Follow;
         float x = load<float>(world_ball(context) + kBallX);
         if (x > kMaxX) x = kMaxX;
         set_position(camera, x, kHalf, load<float>(world_ball(context) + kBallZ));
@@ -414,8 +410,9 @@ Next place_camera(uint32_t camera, ContextPointer context, int32_t rate) {
 
 // player_update_movement_frame @0C0D20A0 (state 11 of the camera record): see the file comment.
 void replay_frame(uint32_t camera, ContextPointer context) {
-    if (load<int8_t>(camera + kShot) != load<int8_t>(camera + kPreviousShot)) {
-        store<int8_t>(camera + kPreviousShot, load<int8_t>(camera + kShot));
+    CameraRecord& cam = camera_record(camera);
+    if (static_cast<int8_t>(cam.shot) != static_cast<int8_t>(cam.previousShot)) {
+        cam.previousShot = static_cast<uint8_t>(cam.shot);
     }
     const int32_t rate = load<int32_t>(kPlaybackRate);
     Next next = Next::Movement;

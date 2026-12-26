@@ -7,6 +7,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 #include "camera/functions.h"
 #include "guest.h"
 #include "math/fsca.h"
@@ -17,17 +18,10 @@
 namespace vs2::game::player {
 namespace {
 
-
 constexpr uint32_t kPositionZ = 8;  // float
-constexpr uint32_t kLookAtX = 24, kLookAtZ = 32;  // floats
-constexpr uint32_t kDesiredX = 48, kDesiredY = 52, kDesiredZ = 56;  // floats
-constexpr uint32_t kHoldActive = 92;  // byte: 1 while a hold runs
-constexpr uint32_t kLimitsEasing = 93;  // byte: non-zero while the limits ease toward the outer values
-constexpr uint32_t kDistance = 124;  // float
-constexpr uint32_t kState = 176;  // byte
+constexpr uint32_t kLookAtZ = 32;  // floats
 constexpr uint32_t kLimitFarNegative = 180, kLimitFarPositive = 184;  // floats: limits of the position's z
 constexpr uint32_t kLimitNearNegative = 188, kLimitNearPositive = 192;  // floats: limits of the look-at z
-constexpr uint32_t kKind = 205;  // byte
 
 constexpr uint8_t kStateWidenA = 2, kStateWidenB = 3, kStateEleven = 11, kStateFifteen = 15;
 constexpr uint8_t kKindSix = 6;
@@ -62,7 +56,7 @@ float limit_between(float value, float upper, float lower) {
 
 void update_limits(uint32_t record, uint8_t state, const LimitedAxis& axis) {
     const auto value = [&] { return load<float>(record + axis.value); };
-    if (load<int8_t>(record + kLimitsEasing) == 0) {
+    if (camera::camera_record(record).limitsEasing == 0) {
         store<float>(record + axis.upperLimit, axis.upperOuter);
         store<float>(record + axis.lowerLimit, axis.lowerOuter);
     } else if (state == kStateWidenB || state == kStateWidenA) {
@@ -93,17 +87,18 @@ bool inside_outer(uint32_t record, const LimitedAxis& axis) {
 // instead of the step toward the desired position; kind 6 adds its own step, and a desired height
 // below zero is raised to zero.
 void update_movement(uint32_t record) {
-    const uint8_t state = load<uint8_t>(record + kState);
+    camera::CameraRecord& cam = camera::camera_record(record);
+    const uint8_t state = cam.state;
     const float pitch = call::camera_update_pitch(record);
-    const bool targeted = load<uint8_t>(record + kLimitsEasing) == 1 || load<uint8_t>(record + kHoldActive) == 1;
+    const bool targeted = cam.limitsEasing == 1 || cam.holding == 1;
     const uint32_t heading = targeted ? call::motion_target_heading(record) : call::player_apply_turn_rate(record);
 
-    if (load<int8_t>(record + kHoldActive) == 0) update_limits(record, state, kLookAtAxis);
+    if (cam.holding == 0) update_limits(record, state, kLookAtAxis);
 
     const math::SineCosine direction = math::fsca_sin_cos(heading);
-    store<float>(record + kDesiredX, direction.sin * load<float>(record + kDistance) + load<float>(record + kLookAtX));
-    store<float>(record + kDesiredZ, load<float>(record + kDistance) * direction.cos + load<float>(record + kLookAtZ));
-    store<float>(record + kDesiredY, pitch * load<float>(record + kDistance));
+    cam.eyeTarget.x = direction.sin * cam.distance + cam.lookAt.x;
+    cam.eyeTarget.z = cam.distance * direction.cos + cam.lookAt.z;
+    cam.eyeTarget.y = pitch * cam.distance;
 
     if (state == kStateEleven) {
         call::camera_replay_shot_step(record);
@@ -112,13 +107,13 @@ void update_movement(uint32_t record) {
     } else {
         call::player_step_toward_target_clamped(record);
     }
-    if (load<uint8_t>(record + kKind) == kKindSix) call::player_clamp_pos_58_24(record);
-    if (0.0f > load<float>(record + kDesiredY)) store<float>(record + kDesiredY, 0.0f);
+    if (cam.stance == kKindSix) call::player_clamp_pos_58_24(record);
+    if (0.0f > cam.eyeTarget.y) cam.eyeTarget.y = 0.0f;
 
-    if (load<int8_t>(record + kHoldActive) == 0) update_limits(record, state, kPositionAxis);
+    if (cam.holding == 0) update_limits(record, state, kPositionAxis);
 
     if (inside_outer(record, kLookAtAxis) && inside_outer(record, kPositionAxis)) {
-        store<uint8_t>(record + kLimitsEasing, 0);
+        cam.limitsEasing = 0;
     }
 }
 
