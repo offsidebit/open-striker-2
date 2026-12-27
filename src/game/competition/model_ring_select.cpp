@@ -7,6 +7,7 @@
 #include "abi.h"
 #include "camera/camera_record.h"
 #include "camera/functions.h"
+#include "competition/records.h"
 #include "gfx/functions.h"
 #include "guest.h"
 #include "hud/functions.h"
@@ -18,7 +19,6 @@
 namespace vs2::game::competition {
 namespace {
 
-constexpr uint32_t kModeRecordPointer = 0x0C2DA628;    // word: mode record; s8 +2 above 1 hands the screen to side 2
 constexpr uint32_t kRepeatCounter = 0x0C345FA4;        // s8: frames a direction has been held
 
 // Match context.
@@ -82,7 +82,7 @@ bool move_requested(uint32_t context, uint32_t mask) {
 }  // namespace
 
 // model_ring_select_step @0C085090(ring): returns 1 when the closing fade has passed frame 20, else 0.
-// The side is the match record's side byte, or 2 (both ports) when the mode record's byte +2 is above 1. The repeat
+// The side is the match record's side byte, or 2 (both ports) when the session's human count is above 1. The repeat
 // counter counts the frames a direction is held, restarts at 0 on a press and runs 8..15 cyclically after 8 frames.
 // While the ring is turning (turn offset non-zero) the offset moves one step towards 0; otherwise the front item's
 // spin counts up and, unless the fade has started, button 4 starts it (two sounds) or bit 6 / bit 7 turn the ring
@@ -91,7 +91,7 @@ bool move_requested(uint32_t context, uint32_t mask) {
 int32_t model_ring_select_step(uint32_t ring, ContextPointer context) {
     const uint32_t ctx = context.address;
     int32_t side = load<int8_t>(load<uint32_t>(ctx + kContextMatch) + kMatchSide);
-    if (load<int8_t>(load<uint32_t>(kModeRecordPointer) + 2) > 1) side = kSharedSide;
+    if (session().humanCount > 1) side = kSharedSide;
     call::side_controller_class(static_cast<uint32_t>(side));
     const uint32_t ports = static_cast<uint32_t>(side + 1);
 

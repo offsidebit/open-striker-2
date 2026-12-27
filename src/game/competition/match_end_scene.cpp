@@ -86,12 +86,11 @@ int32_t match_end_marker_panel(ContextPointer context) {
 
 // scene_match_end_sides_release @0C09A0B8: waits for the memory card while its request is outstanding. Then fades the
 // sound, releases channel 10 and asset block 28695 and either sets up the final that follows the bracket's last round
-// (the bracket's open cell against the cell of the session's round 16), as match mode 15, or releases the scene and
-// goes on to phase 7.
+// (the bracket's open cell against the champion's cell, when the session has 16 teams), as match mode 15, or releases
+// the scene and goes on to phase 7.
 void match_end_release_sides(ContextPointer context) {
     constexpr uint32_t kUndoRequest = 0x0C2DCEBC;     // word
-    constexpr uint32_t kSessionRound = 1;             // s8 of the session record
-    constexpr int8_t kOpenCell = 112, kFinalRound = 16;
+    constexpr int8_t kOpenCell = 112, kSixteenTeams = 16;
     constexpr uint32_t kContextMatchRecord = 12, kRecordCurrentSlot = 10;
     constexpr int16_t kFinalMode = 15;
 
@@ -104,7 +103,7 @@ void match_end_release_sides(ContextPointer context) {
     call::slot_table_release();
     const Knockout& bracket = knockout();
     if (bracket.champion.mark != kOpenCell &&
-        load<int8_t>(session_record() + kSessionRound) == kFinalRound) {
+        session().teamCount == kSixteenTeams) {
         TeamCell opponent{0, static_cast<int8_t>(bracket.champion.team == 0 ? 1 : 0)};
         int8_t swapFlag;
         store<uint8_t>(load<uint32_t>(context.address + kContextMatchRecord) + kRecordCurrentSlot, 0);

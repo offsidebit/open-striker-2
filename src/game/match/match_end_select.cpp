@@ -18,7 +18,6 @@ namespace {
 constexpr uint32_t kSelectSlot = 0x0C09A972;              // match_select_slot(screen)
 
 constexpr uint32_t kRecordBlock = 0x0C2E208C;             // word: the block match_reset_record_block resets
-constexpr uint32_t kSessionRecord = 0x0C2DA628;           // word: record with an s16 match count at +10
 constexpr uint32_t kTrainingRecord = 0x0C2E48F4;          // word: record with a round byte at +0 and a count at +8
 constexpr uint32_t kPendingWord = 0x0C2855CC;             // cleared when the match ends
 
@@ -65,7 +64,7 @@ void release_assets_and_switch(ContextPointer context) {
     switch (match_mode(context)) {
         case 3:
             call::competition_store_player_bytes();
-            count_up_s16(load<uint32_t>(kSessionRecord) + 10);
+            count_up_s16(load<uint32_t>(competition::kSessionPointer) + offsetof(competition::Session, pairingIndex));
             screen = kScreenSession;
             break;
         case 1:
@@ -136,7 +135,8 @@ void release_store_and_select(ContextPointer context) {
                 break;
             case 3:
                 call::match_release_assets();
-                count_up_s16(load<uint32_t>(kSessionRecord) + 10);
+                count_up_s16(load<uint32_t>(competition::kSessionPointer) +
+                             offsetof(competition::Session, pairingIndex));
                 screen = kScreenSession;
                 break;
             case 1:

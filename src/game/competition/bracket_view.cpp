@@ -41,9 +41,7 @@ constexpr int8_t kFinalRound = 4;
 constexpr int8_t kChampionDecided = 5;                       // past this shown round only the champion stays lit
 constexpr int8_t kFirstStep = 0;
 
-// The session record (its number of teams).
-constexpr uint32_t kSessionRecordPointer = 0x0C2DA628;
-constexpr uint32_t kSessionTeams = 1;                        // signed byte: 4, 8 or 16
+// The session's number of teams (Session::teamCount): 4, 8 or 16.
 constexpr int8_t kFourTeams = 4, kEightTeams = 8;
 constexpr uint32_t kLayoutSixteen = 0x0C192B60, kLayoutEight = 0x0C192B80, kLayoutFour = 0x0C192BA0;
 
@@ -97,7 +95,7 @@ constexpr uint32_t kStillIn = 80;
 
 int8_t s8(uint32_t address) { return load<int8_t>(address); }
 
-int8_t session_teams() { return s8(load<uint32_t>(kSessionRecordPointer) + kSessionTeams); }
+int8_t session_teams() { return session().teamCount; }
 
 // Cell `cell` of the run of cells at `cells`. The original addresses entry cell / 2, half cell % 2 - the same place.
 uint32_t cell_at(uint32_t record, uint32_t cells, int32_t cell) {

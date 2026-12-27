@@ -24,13 +24,14 @@
 namespace vs2::game::competition {
 namespace {
 
-constexpr uint32_t kSessionRecordPointer = 0x0C2DA628;
 // The mode settings rows of the saved settings, 4 bytes per slot.
 constexpr uint32_t kSettingsSlots = save::kSettingsAddress + offsetof(save::SettingsRecord, modeSettings);
 
-// The session record.
-constexpr uint32_t kTeamCount = 1, kPairCount = 10, kCells = 17, kRowBytes = 117, kCellBytes = 3;
-constexpr uint32_t kMarks = 6064, kPairs = 4580, kPlayerFlags = 6278, kPlayersPerTeam = 10;
+// The session record's tables, reached by address. Its pairingIndex field holds the pairing count here.
+constexpr uint32_t kCells = offsetof(Session, headToHead), kRowBytes = sizeof(Session::headToHead[0]);
+constexpr uint32_t kCellBytes = sizeof(MatchResult), kMarks = offsetof(Session, entrants);
+constexpr uint32_t kPairs = offsetof(Session, pairings), kPlayerFlags = offsetof(Session, playerBytes);
+constexpr uint32_t kPlayersPerTeam = sizeof(Session::playerBytes[0]);
 // The packed form.
 constexpr uint32_t kPackedMarks = offsetof(PackedSession, teams);
 constexpr uint32_t kPackedResults = offsetof(PackedSession, pairingResults);  // indexed past by a large pair count
@@ -46,7 +47,7 @@ constexpr uint32_t kFlagFields[4] = {0x0002, 0x0202, 0x0402, 0x0602};
 constexpr uint32_t kClockObject = 52, kClockHalfword = 8;
 constexpr int32_t kSlots = 6;
 
-uint32_t session_address() { return load<uint32_t>(kSessionRecordPointer); }
+uint32_t session_address() { return address_of(session()); }
 int32_t byte_at(uint32_t address) { return load<int8_t>(address); }
 
 uint32_t settings_slot(uint32_t context) {
@@ -74,17 +75,17 @@ void session_unpack(uint32_t packed, ContextPointer context) {
     constexpr int32_t kUnattended = 'p';
 
     const PackedSession& saved = in_game_memory<PackedSession>(packed);
-    store<uint8_t>(session_address() + kTeamCount, saved.teamCount);
-    store<uint16_t>(session_address() + kPairCount, saved.pairingCount);
+    session().teamCount = static_cast<int8_t>(saved.teamCount);
+    session().pairingIndex = static_cast<int16_t>(saved.pairingCount);   // the pairing count
     uint32_t attended = 0;
     for (uint32_t offset = 0; offset < kMarkBytes; offset += 2) {
         copy_bytes(session_address() + kMarks + offset, packed + kPackedMarks + offset, 2);
-        if (byte_at(session_address() + kMarks + offset) != kUnattended) ++attended;
+        if (session().entrants[offset / 2].mark != kUnattended) ++attended;
     }
-    store<uint8_t>(session_address() + 2, static_cast<uint8_t>(attended));
+    session().humanCount = static_cast<int8_t>(attended);
     call::hud_draw_box_clamped(session_address());
 
-    for (int32_t pair = 0; pair < load<int16_t>(session_address() + kPairCount); ++pair) {
+    for (int32_t pair = 0; pair < session().pairingIndex; ++pair) {
         const uint32_t teams = session_address() + kPairs + 2 * static_cast<uint32_t>(pair);
         const int32_t a = byte_at(teams), b = byte_at(teams + 1);
         const uint32_t ab = cell_address(session_address(), a, b), ba = cell_address(session_address(), b, a);
@@ -138,13 +139,13 @@ void session_unpack(uint32_t packed, ContextPointer context) {
 // match_mode_setting_column2) and the player flags (two bits each).
 void session_pack(uint32_t packed, ContextPointer context) {
     PackedSession& saved = in_game_memory<PackedSession>(packed);
-    saved.teamCount = load<uint8_t>(session_address() + kTeamCount);
-    saved.pairingCount = load<uint16_t>(session_address() + kPairCount);
+    saved.teamCount = static_cast<uint8_t>(session().teamCount);
+    saved.pairingCount = static_cast<uint16_t>(session().pairingIndex);   // the pairing count
     for (uint32_t offset = 0; offset < kMarkBytes; offset += 2) {
         copy_bytes(packed + kPackedMarks + offset, session_address() + kMarks + offset, 2);
     }
 
-    for (int32_t pair = 0; pair < load<int16_t>(session_address() + kPairCount); ++pair) {
+    for (int32_t pair = 0; pair < session().pairingIndex; ++pair) {
         const uint32_t teams = session_address() + kPairs + 2 * static_cast<uint32_t>(pair);
         const int32_t a = byte_at(teams), b = byte_at(teams + 1);
         const uint32_t destination = packed + kPackedResults + 3 * static_cast<uint32_t>(pair);

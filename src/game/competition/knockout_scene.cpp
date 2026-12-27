@@ -21,7 +21,6 @@ namespace {
 using namespace scene_steps;
 
 constexpr uint32_t kTeamBoardLines = 0x0C25B738;   // s8 per team: the board line shown for it
-constexpr uint32_t kSessionTeams = 1;      // s8 of the session record, tested for 16 and 8 here
 constexpr int32_t kModeSecondKnockout = 12;
 constexpr int32_t kFinalRound = 4;
 
@@ -97,7 +96,7 @@ void start_knockout_round(ContextPointer context) {
             call::competition_start_round_match(record);
             const Knockout& roundRecord = knockout();
             const int8_t round = roundRecord.roundPlayed;
-            if (match_mode(context) == kModeSecondKnockout && load<int8_t>(session_record() + kSessionTeams) == 16) {
+            if (match_mode(context) == kModeSecondKnockout && session().teamCount == 16) {
                 switch (round) {
                     case 0: show_stadium_board(context, 30.0f > random_percent() ? 2 : 3, 0); break;
                     case 1: show_stadium_board(context, 2, 0); break;
@@ -108,7 +107,7 @@ void start_knockout_round(ContextPointer context) {
                     case 4: show_stadium_board(context, 0, 1); break;
                     default: show_stadium_board(context, 3, 0); break;
                 }
-            } else if (load<int8_t>(session_record() + kSessionTeams) == 8) {
+            } else if (session().teamCount == 8) {
                 switch (round) {
                     case 1: show_stadium_board(context, 80.0f > random_percent() ? 3 : 4, 0); break;
                     case 2: show_stadium_board(context, 2, roundRecord.matchPlayed + 1); break;

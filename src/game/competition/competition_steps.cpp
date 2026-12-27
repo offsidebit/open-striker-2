@@ -26,8 +26,6 @@ namespace {
 constexpr uint32_t kStateMode = 0x08;                // match state: s16 match mode
 constexpr uint32_t kStateTimer = 0x20;               // match state: s32 step timer
 
-constexpr uint32_t kSessionRecordPointer = 0x0C2DA628;
-
 // The two teams' slot records for outfield player `player` (0..9): the first team's players are slots 1..10, the
 // second team's 12..21.
 uint32_t first_team_player(ContextPointer context, int32_t player) {
@@ -101,18 +99,18 @@ void release_match_assets() {
 // Other modes store nothing.
 void store_competition_player_bytes(ContextPointer context) {
     constexpr int16_t kSessionMode = 3, kGroupMode = 1, kKnockoutMode = 2, kKnockoutMode12 = 12;
-    constexpr uint32_t kSessionPairs = 4580, kSessionPairIndex = 10, kSessionTable = 6278, kSessionSwap = 12;
     constexpr uint32_t kGroupPairings = 0x0C192D14;  // s8 place pairs, two matches per matchday
     constexpr int32_t kTeamsPerGroup = 4;
     constexpr int32_t kKnockoutCellCount = 16, kNotFound = -1;
     const int16_t mode =
         load<int16_t>(load<uint32_t>(context.address + match::controller_fields::kMatchState) + kStateMode);
     if (mode == kSessionMode) {
-        const uint32_t record = load<uint32_t>(kSessionRecordPointer);
-        const int32_t pairIndex = load<int16_t>(record + kSessionPairIndex);
-        const uint32_t pair = record + kSessionPairs + 2 * static_cast<uint32_t>(pairIndex);
-        copy_player_bytes(context, kSessionRecordPointer, kSessionSwap, kSessionTable, load<int8_t>(pair),
-                          load<int8_t>(pair + 1));
+        const Session& record = session();
+        const int32_t pairIndex = record.pairingIndex;
+        const uint32_t pair =
+            address_of(record) + offsetof(Session, pairings) + 2 * static_cast<uint32_t>(pairIndex);
+        copy_player_bytes(context, kSessionPointer, offsetof(Session, sidesSwapped), offsetof(Session, playerBytes),
+                          load<int8_t>(pair), load<int8_t>(pair + 1));
     } else if (mode == kGroupMode) {
         const Group& record = group();
         const int32_t matchday = record.matchday;
@@ -144,7 +142,8 @@ void store_competition_player_bytes(ContextPointer context) {
 void start_competition_match(uint32_t record, ContextPointer context) {
     constexpr uint32_t kRecordCurrentSlot = 0x0A;  // match record: s8
     constexpr uint32_t kRecordByte11 = 0x0B;  // match record: u8
-    constexpr uint32_t kFirstWord = 6064, kSecondWord = 6066, kCells = 12;
+    constexpr uint32_t kFirstCell = offsetof(Session, entrants), kSecondCell = kFirstCell + sizeof(TeamCell);
+    constexpr uint32_t kSwapFlag = offsetof(Session, sidesSwapped);
     int32_t slot;
     slot =
         load<int8_t>(load<uint32_t>(context.address + match::controller_fields::kMatchRecord) + kRecordCurrentSlot);
@@ -152,8 +151,8 @@ void start_competition_match(uint32_t record, ContextPointer context) {
     call::match_init_slot_record(1u);
     store<uint8_t>(load<uint32_t>(context.address + match::controller_fields::kMatchRecord) + kRecordByte11, 0);
     call::player_clear_listed_flags();
-    call::match_set_up_sides.tail(guest_ref<TeamCell>(record + kFirstWord), guest_ref<TeamCell>(record + kSecondWord),
-                                   guest_ref<int8_t>(record + kCells), slot);
+    call::match_set_up_sides.tail(guest_ref<TeamCell>(record + kFirstCell), guest_ref<TeamCell>(record + kSecondCell),
+                                   guest_ref<int8_t>(record + kSwapFlag), slot);
 }
 
 // competition_store_bracket_entry: enters a result into the bracket of `record`: the low byte of its word +4 goes to

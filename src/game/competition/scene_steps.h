@@ -6,6 +6,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "competition/records.h"
 #include "engine/functions.h"
 #include "guest.h"
 #include "match/controller_fields.h"
@@ -23,9 +24,9 @@ constexpr uint32_t kStateSubstate = 14;   // s16: the scene's sub-state (the dis
 constexpr uint32_t kStateTimer = 28;      // u32: frames until the match scene moves on
 
 // The competition records, one per match mode, each reached through a global pointer (competition_steps.cpp).
-constexpr uint32_t kSessionRecordPointer = 0x0C2DA628;
-constexpr uint32_t kGroupRecordPointer = 0x0C2DB3D8;
-constexpr uint32_t kKnockoutRecordPointer = 0x0C2DB094;
+constexpr uint32_t kSessionRecordPointer = kSessionPointer;
+constexpr uint32_t kGroupRecordPointer = kGroupPointer;
+constexpr uint32_t kKnockoutRecordPointer = kKnockoutPointer;
 
 inline uint32_t session_record() { return load<uint32_t>(kSessionRecordPointer); }
 inline uint32_t group_record() { return load<uint32_t>(kGroupRecordPointer); }

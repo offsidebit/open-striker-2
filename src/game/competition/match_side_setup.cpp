@@ -8,6 +8,7 @@
 
 #include "abi.h"
 #include "competition/functions.h"
+#include "competition/records.h"
 #include "engine/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
@@ -16,7 +17,6 @@
 namespace vs2::game::competition {
 namespace {
 
-constexpr uint32_t kModeRecordPointer = 0x0C2DA628; // word: mode record; byte +2
 constexpr uint32_t kSpecialCodePointer = 0x0C2E48E0;
 constexpr uint32_t kSpecialCodeBase = 30;           // byte per slot: 38 marks a slot with a drawn team
 constexpr uint32_t kSwitchWord = 0x0C2855CC;        // word: 1 once a side has code 39
@@ -45,7 +45,7 @@ constexpr int8_t kCodeFull = 38, kCodeHalf = 39, kCodeThree = 3, kCodeRandomWord
 constexpr uint32_t kFullValue = 264, kHalfValue = 72, kThreeValue = 8;
 constexpr uint8_t kSpecialMarker = 38;
 constexpr int32_t kModeSideOne = 1;
-constexpr int8_t kModeRecordExchange = 1;
+constexpr int8_t kExchangeHumanCount = 1;
 constexpr int16_t kClockExchange = 7;
 constexpr int32_t kDrawSpan = 36, kTeamCount = 37;  // drawn team = (other cell's code + rand % 36) % 37
 constexpr float kRandomWordScale = 2.0f;
@@ -97,7 +97,7 @@ void draw_random_word(uint32_t address) {
 //  * both cells marked ('p'): no exchange;
 //  * neither marked: the match record's byte +8 becomes 1 and the cells are exchanged when the first mark is greater;
 //  * one marked: byte +8 becomes 0 and the cells are exchanged when the tested cell is the marked one - the second
-//    cell when `mode` is 1 and the mode record has 1 at +2 or the clock record has 7 at +8, otherwise the first.
+//    cell when `mode` is 1 and the session has a human count of 1 or the clock record has 7 at +8, otherwise the first.
 // The flag byte (1 for an exchange) is read back to exchange them. Then the record's flag byte (+35) is set to 255,
 // the switch word and both per-side words cleared, each side set up (followed by match_slot_transition_apply with
 // the flag byte for side 0 and 0 for side 1, and the side's unmarked byte), and the random words drawn.
@@ -119,7 +119,7 @@ void match_set_up_sides(TeamCell& first, TeamCell& second, int8_t& swapFlag, uin
             bool testSecond = false;
             if (modeByte == kModeSideOne) {
                 testSecond =
-                    load<int8_t>(load<uint32_t>(kModeRecordPointer) + 2) == kModeRecordExchange ||
+                    session().humanCount == kExchangeHumanCount ||
                     load<int16_t>(load<uint32_t>(context.address + kContextClock) + kClockState) == kClockExchange;
             }
             exchange = marked(testSecond ? secondCell : firstCell);

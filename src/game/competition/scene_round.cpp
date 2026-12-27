@@ -56,19 +56,15 @@ constexpr uint32_t kBonusBoardLine = 2, kSessionBonusBoardLine = 10;
 constexpr float kFirstDepth = 0x1.0385c4p-9f;    // 0x3B01C2E2
 constexpr float kSecondDepth = 0x1.04d55p-9f;    // 0x3B026AA8
 
-// The session record's fields used here (session_scene.cpp).
-constexpr uint32_t kSessionStep = 0, kSessionTeams = 1, kSessionFrames = 13;
-constexpr uint32_t kSessionMarks = 6064, kSessionRanking = 6182;
-
 constexpr uint32_t kContextMatchRecord = 12;   // context: the match record
 constexpr uint32_t kMatchRecordByte10 = 10;    // u8 of the match record, cleared before a bonus match
 
 // The {mark, team code} pair of the session team at place `place` of the ranking (the ranking's byte, an s8, picks
 // the pair).
 uint32_t ranked_team_pair(uint32_t place) {
-    const uint32_t session = session_record();
-    const int32_t team = load<int8_t>(session + kSessionRanking + place);
-    return session + kSessionMarks + static_cast<uint32_t>(2 * team);
+    const Session& record = session();
+    const int32_t team = record.ranking[place];   // places 0..2
+    return address_of(record) + offsetof(Session, entrants) + static_cast<uint32_t>(2 * team);
 }
 
 bool is_unattended(uint32_t pair) { return load<int8_t>(pair) == kUnattended; }
@@ -207,8 +203,8 @@ void session_end_dispatch(ContextPointer context) {
 void session_end_fade(ContextPointer context) {
     call::screen_fade_reset();
     call::team_select_clear_flag_4(session_record());
-    store<uint8_t>(session_record() + kSessionFrames, 0);
-    store<uint8_t>(session_record() + kSessionStep, 0);
+    session().fadeFrame = 0;
+    session().screenStep = 0;
     if (!is_unattended(ranked_team_pair(0))) raise_settings_flags(1024);
     advance_substate(context, 1);
 }
@@ -264,7 +260,7 @@ void session_end_next(ContextPointer context) {
     call::snd_channel_release(kChannelA);
     call::sprite_layer_clear_flags_all_thunk();
     if (knockout().champion.mark != kUnattended &&
-        load<int8_t>(session_record() + kSessionTeams) >= 8)
+        session().teamCount >= 8)
         set_up_bonus_match(context, kSessionBonusBoardLine, kModeSessionBonus);
     else
         leave_to_title();

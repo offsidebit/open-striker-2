@@ -102,71 +102,66 @@ void reset_pair_table(uint32_t record) {
     for (uint32_t entry = kTable; entry < kTable + kTableSize; entry += kTableRow) clear_bytes(entry, kTableRow);
 }
 
-// ai_reset_group_record: resets a record that lists 39 items in six groups. Header bytes (+1 = 3, +2 = 1, +8 = -2, the
-// rest 0) and 16 bytes at +6222 are cleared; for each item i: the pair at +6064 + 2i becomes (112, -2), its index
-// byte at +6142 + i is i and its flag at +6238 + i is cleared, its 39 three-byte cells at +17 + 117i are cleared
-// (the third byte of cell i set to 7) and its 10 bytes at +6278 + 10i cleared. Then the two 40-byte index tables
-// (+6142, +6182) are refilled with 0..39, the flags cleared again and +15 set to 6 when the enabled mask at
-// 0C2DB4E4 has bit 5 or 6, else 5. Finally each group's item list (count byte, then item bytes, 11 bytes per group at
-// 0C25ABDC) is rebuilt from the group tables: an item whose mask word is zero or shares a bit with the enabled mask
-// is appended (and counted at +16), any other item gets its flag at +6238 set. The byte at 0C345FA4 is cleared.
+// ai_reset_group_record: resets the session, which lists 39 items in six groups. Header bytes (team count 3, human
+// count 1, shown team -2, the rest 0; byte14 is left) and the 16 bytes at cleared6222 are cleared; for each item: its
+// entrant cell becomes (112, -2), its shuffled index is the item and its taken flag is cleared, its row of head-to-head
+// cells is cleared (the result of its own cell set to 7) and its 10 player bytes cleared. Then the two 40-byte index
+// tables (shuffled, ranking) are refilled with 0..39, the taken flags cleared again and the group count set to 6 when
+// the enabled mask at 0C2DB4E4 has bit 5 or 6, else 5. Finally each group's item list (count byte, then item bytes, 11
+// bytes per group at 0C25ABDC) is rebuilt from the group tables: an item whose mask word is zero or shares a bit with
+// the enabled mask is appended (and counted in enabledTeams), any other item gets its taken flag set. The byte at
+// 0C345FA4 is cleared.
 void reset_group_record(uint32_t record) {
     constexpr int32_t kItemCount = 39, kIndexCount = 40, kGroupCount = 6;
-    constexpr uint32_t kCleared = 6222, kClearedSize = 16;
-    constexpr uint32_t kItemPairs = 6064;  // (112, -2) pair per item
-    constexpr uint32_t kIndexA = 6142, kIndexB = 6182;
-    constexpr uint32_t kItemFlags = 6238;  // byte per item: 1 when the item is not enabled
-    constexpr uint32_t kItemCells = 17, kItemCellsStride = 117, kCellSize = 3;
-    constexpr uint32_t kItemBytes = 6278, kItemBytesSize = 10;
-    constexpr uint32_t kGroupMode = 15, kEnabledCount = 16;
-    constexpr uint8_t kPairFirst = 112, kOwnCell = 7;
+    constexpr int8_t kPairFirst = 112;
+    constexpr uint8_t kOwnCell = 7;
     constexpr uint32_t kEnabledModeBits = 32, kEnabledModeBitsAlt = 64;
-    constexpr uint8_t kModeExtended = 6, kModeNormal = 5;
+    constexpr int8_t kModeExtended = 6, kModeNormal = 5;
     constexpr uint32_t kGroupEntries = 0x0C192B48;  // word per group: 8-byte entries {s8 item, ..., word mask at +4}
     constexpr uint32_t kGroupSizes = 0x0C12D774;  // s8 per group: number of entries
     constexpr uint32_t kGroupLists = 0x0C25ABDC, kGroupListSize = 11;
     constexpr uint32_t kEntrySize = 8, kEntryMask = 4;
     constexpr uint32_t kDisplayFlag = 0x0C345FA4;
 
-    store<uint8_t>(record + 0, 0);
-    store<uint8_t>(record + 1, 3);
-    store<uint8_t>(record + 2, 1);
-    for (uint32_t offset = 3; offset < 8; ++offset) store<uint8_t>(record + offset, 0);
-    store<uint16_t>(record + 10, 0);
-    store<uint8_t>(record + 12, 0);
-    store<int8_t>(record + 8, kNoEntry);
-    store<uint8_t>(record + 13, 0);
-    store<uint8_t>(record + kEnabledCount, 0);
-    // A do-while on an unsigned address compare, as in the original.
-    uint32_t address = record + kCleared;
-    do {
-        store<uint8_t>(address, 0);
-        ++address;
-    } while (address < record + kCleared + kClearedSize);
+    // The record is the session (competition/records.h), not the group stage's record. Teams, cells and lists picked by
+    // the constant-bounded loops below are indexed; the team taken from the group tables is not bounded.
+    competition::Session& state = in_game_memory<competition::Session>(record);
+    state.screenStep = 0;
+    state.teamCount = 3;
+    state.humanCount = 1;
+    state.choosingEntrant = 0;
+    state.byte4 = 0;
+    state.byte5 = 0;
+    state.byte6 = 0;
+    state.byte7 = 0;
+    state.pairingIndex = 0;
+    state.sidesSwapped = 0;
+    state.shownTeam = kNoEntry;
+    state.fadeFrame = 0;
+    state.enabledTeams = 0;
+    for (uint8_t& cleared : state.cleared6222) cleared = 0;
 
     for (int32_t item = 0; item < kItemCount; ++item) {
-        const uint32_t i = static_cast<uint32_t>(item);
-        store<uint8_t>(record + kItemPairs + 2 * i, kPairFirst);
-        store<int8_t>(record + kItemPairs + 2 * i + 1, kNoEntry);
-        store<uint8_t>(record + kIndexA + i, static_cast<uint8_t>(i));
-        store<uint8_t>(record + kItemFlags + i, 0);
+        state.entrants[item].mark = kPairFirst;
+        state.entrants[item].team = kNoEntry;
+        state.shuffled[item] = static_cast<int8_t>(item);
+        state.taken[item] = 0;
         for (int32_t other = 0; other < kItemCount; ++other) {
-            const uint32_t cell = record + kItemCells + kItemCellsStride * i + kCellSize * static_cast<uint32_t>(other);
-            store<uint8_t>(cell + 2, other == item ? kOwnCell : 0);
-            store<uint8_t>(cell, 0);
-            store<uint8_t>(cell + 1, 0);
+            auto& cell = state.headToHead[item][other];
+            cell.outcome = other == item ? kOwnCell : 0;
+            cell.goalsFor = 0;
+            cell.goalsAgainst = 0;
         }
-        clear_bytes(record + kItemBytes + kItemBytesSize * i, kItemBytesSize);
+        for (uint8_t& byte : state.playerBytes[item]) byte = 0;
     }
     for (int32_t index = 0; index < kIndexCount; ++index) {
-        const uint32_t i = static_cast<uint32_t>(index);
-        store<uint8_t>(record + kIndexA + i, static_cast<uint8_t>(i));
-        store<uint8_t>(record + kIndexB + i, static_cast<uint8_t>(i));
-        store<uint8_t>(record + kItemFlags + i, 0);
+        state.shuffled[index] = static_cast<int8_t>(index);
+        state.ranking[index] = static_cast<int8_t>(index);
+        state.taken[index] = 0;
     }
     const uint32_t enabled = save::settings().unlockFlags;
     const bool extended = (enabled & kEnabledModeBits) != 0 || (enabled & kEnabledModeBitsAlt) != 0;
-    store<uint8_t>(record + kGroupMode, extended ? kModeExtended : kModeNormal);
+    state.groupCount = extended ? kModeExtended : kModeNormal;
 
     for (int32_t group = 0; group < kGroupCount; ++group) {
         const uint32_t g = static_cast<uint32_t>(group);
@@ -180,10 +175,11 @@ void reset_group_record(uint32_t record) {
                 const int32_t listed = load<int8_t>(list);
                 store<int8_t>(list + 1 + static_cast<uint32_t>(listed), load<int8_t>(entry));
                 store<int8_t>(list, static_cast<int8_t>(load<int8_t>(list) + 1));
-                store<int8_t>(record + kEnabledCount, static_cast<int8_t>(load<int8_t>(record + kEnabledCount) + 1));
+                state.enabledTeams = static_cast<int8_t>(state.enabledTeams + 1);
             } else {
                 const int32_t item = load<int8_t>(entry);
-                store<uint8_t>(record + kItemFlags + static_cast<uint32_t>(item), 1);
+                const uint32_t taken = record + offsetof(competition::Session, taken);
+                store<uint8_t>(taken + static_cast<uint32_t>(item), 1);
             }
         }
     }

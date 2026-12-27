@@ -172,7 +172,6 @@ void draw_team_cell_row(ContextPointer context, uint32_t record, int32_t cellBas
 // request, which a later frame resolves (back to the cursor's page, or to phase 1). The fade (sprite 17856 over the
 // screen, opacity frames / 18) runs for 30 frames.
 int32_t draw_side_menu_rows(ContextPointer context, uint32_t record) {
-    constexpr uint32_t kSessionRecord = 0x0C2DA628;  // u32: a record whose byte +2 is a mode
     constexpr uint32_t kPageTitles = 0x0C12E5F4;  // s16 sprite ids per page
     constexpr uint32_t kPressed = 0x44, kHeld = 0x3C;
     constexpr int8_t kPhaseOpening = 0, kPhaseUpper = 1, kPhaseLower = 2, kPanelSteps = 15;
@@ -208,7 +207,7 @@ int32_t draw_side_menu_rows(ContextPointer context, uint32_t record) {
 
     const int32_t cells = 4 * menu.groupShown;
     int32_t side = load<int8_t>(load<uint32_t>(context.address + 12) + 10);
-    if (load<int8_t>(load<uint32_t>(kSessionRecord) + 2) > 1) side = 2;
+    if (competition::session().humanCount > 1) side = 2;
     call::side_controller_class(sx(side));
     const int32_t page = cells / 4;
     const int32_t nextCells = cells + 4, previousCells = cells - 4;

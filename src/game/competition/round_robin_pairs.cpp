@@ -2,20 +2,22 @@
 // greedy pass over the team pairs gives. The pairs go to record + 4580 (two team bytes per match, the side order
 // by the teams' bytes at record + 6064: the lower one first); the head-to-head table (hud/head_to_head_results.cpp)
 // later finds each match's teams there.
+#include <cstddef>
 #include <cstdint>
 
 #include <array>
 
 #include "abi.h"
+#include "competition/records.h"
 #include "guest.h"
 #include "libc/runtime.h"
 
 namespace vs2::game::competition {
 namespace {
 
-constexpr uint32_t kTeamCount = 1;          // s8
-constexpr uint32_t kMatchPairs = 4580;      // 2 bytes per match
-constexpr uint32_t kTeamOrder = 6064;       // s8 per team; 2 bytes apart
+// Both are reached by address: the team count read from memory bounds the indexes.
+constexpr uint32_t kMatchPairs = offsetof(Session, pairings);   // 2 bytes per match
+constexpr uint32_t kTeamOrder = offsetof(Session, entrants);    // each team's mark byte; 2 bytes apart
 
 constexpr int32_t kMaxTeams = 39;
 
@@ -26,7 +28,7 @@ constexpr int32_t kMaxTeams = 39;
 // first later step t still flagged whose team b = t mod n has not met a, and records the match a-b: both cells and
 // both steps' flags cleared, the pair stored and counted.
 void build_league_pairs(uint32_t record) {
-    const int32_t n = load<int8_t>(record + kTeamCount);
+    const int32_t n = in_game_memory<Session>(record).teamCount;
     const int32_t passLength = n * n;
     std::array<bool, kMaxTeams * kMaxTeams> stepFree;
     stepFree.fill(true);

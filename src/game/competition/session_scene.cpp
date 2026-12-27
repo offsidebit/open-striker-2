@@ -7,6 +7,7 @@
 // s8 team count at +1, the current pairing's s16 index at +10 into the byte pairs at +4580, the head-to-head table
 // of 3-byte cells {goals for, goals against, result} at +17 (117 bytes a row), per team a byte pair {mark, team code}
 // at +6064 (mark 'p': nobody plays this team) and the ranking, team indices best first, at +6182.
+#include <cstddef>
 #include <cstdint>
 
 #include "abi.h"
@@ -29,20 +30,23 @@ using namespace scene_steps;
 constexpr uint32_t kSlotRecord = kPackedSessionAddress;
 constexpr uint32_t kSlotRecordPointer = 0x0C2DAFA0;
 
-constexpr uint32_t kTeams = 1, kPairIndex = 10, kPairs = 4580;
-constexpr uint32_t kCells = 17, kRowBytes = 117, kCellBytes = 3, kResult = 2;
-constexpr uint32_t kMarks = 6064, kRanking = 6182;
+// Teams and pairings read from memory index these tables, so they are reached by address.
+constexpr uint32_t kPairs = offsetof(Session, pairings), kCells = offsetof(Session, headToHead);
+constexpr uint32_t kRowBytes = sizeof(Session::headToHead[0]), kCellBytes = sizeof(MatchResult);
+constexpr uint32_t kResult = offsetof(MatchResult, outcome);
+constexpr uint32_t kMarks = offsetof(Session, entrants), kRanking = offsetof(Session, ranking);
 constexpr int8_t kUnattended = 'p';
 
 // Result codes of a cell: won, won on penalties, won the shoot-out / lost, ...; 3 is a draw.
 constexpr int32_t kWin = 1, kShootoutWin = 6, kPkWin = 4, kLoss = 2, kShootoutLoss = 7, kPkLoss = 5, kDraw = 3;
 
-int32_t team_count(uint32_t record) { return load<int8_t>(record + kTeams); }
+int32_t team_count(uint32_t record) { return in_game_memory<Session>(record).teamCount; }
 uint32_t cell_row(uint32_t record, int32_t team) {
     return record + kCells + multiply_32(static_cast<uint32_t>(team), kRowBytes);
 }
 uint32_t pair_address(uint32_t record) {
-    return record + kPairs + 2 * static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(record + kPairIndex)));
+    const int32_t index = in_game_memory<Session>(record).pairingIndex;
+    return record + kPairs + 2 * static_cast<uint32_t>(index);
 }
 int32_t mark(uint32_t record, int32_t team) {
     return load<int8_t>(record + kMarks + 2 * static_cast<uint32_t>(team));
@@ -51,7 +55,7 @@ int32_t mark(uint32_t record, int32_t team) {
 // The number of pairings of a round robin of the session record's teams: n (n - 1) / 2
 // and halved rounding towards zero as the originals do.
 int32_t pairing_count() {
-    const int32_t teams = team_count(session_record());
+    const int32_t teams = session().teamCount;
     const int32_t product = static_cast<int32_t>(
         multiply_32(static_cast<uint32_t>(teams), static_cast<uint32_t>(teams - 1)));
     return (product + (product < 0 ? 1 : 0)) >> 1;
@@ -68,7 +72,7 @@ void clear_slot_bytes(uint32_t record) {
 }
 
 // team_select_clear_flag_4 @0C07FB0C: clears the byte at +4 of the record.
-void clear_record_byte_4(uint32_t record) { store<uint8_t>(record + 4, 0); }
+void clear_record_byte_4(uint32_t record) { in_game_memory<Session>(record).byte4 = 0; }
 
 // hud_store_record_words_8_4 @0C0844FA: the results of the current pairing's two teams against every team counted
 // together: wins (also on penalties or in the shoot-out) minus losses.
@@ -95,7 +99,7 @@ int32_t pairing_win_balance(uint32_t record) {
 // marked 'p', simulates the pairing into both head-to-head cells and moves the argument's index on.
 void simulate_unattended_pairings(uint32_t record) {
     for (bool first = true;; first = false) {
-        const int32_t played = load<int16_t>(session_record() + kPairIndex);
+        const int32_t played = session().pairingIndex;
         if (played >= pairing_count()) return;
         const uint32_t pair = pair_address(record);
         if (mark(record, load<int8_t>(pair)) != kUnattended || mark(record, load<int8_t>(pair + 1)) != kUnattended)
@@ -106,7 +110,8 @@ void simulate_unattended_pairings(uint32_t record) {
         const uint32_t teamB = static_cast<uint32_t>(load<int8_t>(record + kMarks + 2 * static_cast<uint32_t>(b) + 1));
         call::group_simulate_match(teamA, teamB, guest_ref<MatchResult>(rowA + kCellBytes * static_cast<uint32_t>(b)),
                                    guest_ref<MatchResult>(rowB + kCellBytes * static_cast<uint32_t>(a)));
-        store<int16_t>(record + kPairIndex, static_cast<int16_t>(load<int16_t>(record + kPairIndex) + 1));
+        Session& table = in_game_memory<Session>(record);
+        table.pairingIndex = static_cast<int16_t>(table.pairingIndex + 1);
     }
 }
 
@@ -207,8 +212,11 @@ void session_round_begin(ContextPointer context) {
         clear_record_byte_4(session_record());
         simulate_unattended_pairings(session_record());
         rank_session_table(session_record());
-        for (const uint32_t offset : {0u, 13u, 4u, 5u}) store<uint8_t>(session_record() + offset, 0);
-        const int32_t played = load<int16_t>(session_record() + kPairIndex);
+        session().screenStep = 0;
+        session().fadeFrame = 0;
+        session().byte4 = 0;
+        session().byte5 = 0;
+        const int32_t played = session().pairingIndex;
         if (played >= pairing_count())
             call::match_select_slot(kSessionOverSlot);
         else

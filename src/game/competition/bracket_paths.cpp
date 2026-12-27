@@ -3,6 +3,7 @@
 // words) ended by a piece whose x is not positive. Cells in the right half of the bracket draw the pieces mirrored
 // about x = 641 / 2; each round's pieces are moved down by a per-pair offset in the first two rounds.
 #include "abi.h"
+#include "competition/records.h"
 #include "guest.h"
 #include "hud/functions.h"
 
@@ -18,7 +19,6 @@ constexpr int32_t kMirrorEdge = 641;
 // session's number of teams).
 constexpr uint32_t kFirstRoundOffsets = 0x0C12E2D0;
 constexpr uint32_t kSecondRoundOffsets = 0x0C12E2D8, kSecondRoundOffsetsEight = 0x0C12E2DC;
-constexpr uint32_t kSessionRecordPointer = 0x0C2DA628, kSessionTeams = 1;
 constexpr int8_t kEightTeams = 8;
 constexpr int32_t kFirstRoundHalf = 8, kSecondRoundHalf = 4, kThirdRoundHalf = 2, kLaterRoundHalf = 1;
 
@@ -54,7 +54,7 @@ void draw_bracket_path(int32_t round, int32_t cell, uint32_t lit, uint32_t layou
         offset = load<int16_t>(kFirstRoundOffsets + 2 * static_cast<uint32_t>(cell % 8 / 2));
         halfStart = kFirstRoundHalf;
     } else if (round == 1) {
-        const bool eightTeams = load<int8_t>(load<uint32_t>(kSessionRecordPointer) + kSessionTeams) == kEightTeams;
+        const bool eightTeams = session().teamCount == kEightTeams;
         const uint32_t table = eightTeams ? kSecondRoundOffsetsEight : kSecondRoundOffsets;
         offset = load<int16_t>(table + 2 * static_cast<uint32_t>(cell % 4 / 2));
         halfStart = kSecondRoundHalf;

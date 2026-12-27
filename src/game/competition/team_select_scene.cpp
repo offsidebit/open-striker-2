@@ -1,15 +1,17 @@
 // The team selection state of the match scene (state 4, scene_team_select_dispatch, handlers 0C1346A0 by the
-// sub-state): 0 moves on, 1 sets the screen up (music, assets, the session record's selection bytes), 2 runs the
+// sub-state): 0 moves on, 1 sets the screen up (music, assets, the session record's counts), 2 runs the
 // team selection screen until it is done and then prepares the match entry (phase 10), 3 hands over to the
 // competition of the match mode (group draw, bracket, a match start) and selects its slot.
 //
-// The session record (0C2DA628) is the team selection screen's: +0 its step (7 once the teams are chosen), +1 and
-// +2 selection bytes set per match mode (+2 above 1: a second human side), +6064 the cells the group and bracket
-// draws read.
+// The session record (competition/records.h) is the team selection screen's here: its step (7 once the teams are
+// chosen), the team and human counts set per match mode (humans above 1: a second human side), and the entrant cells
+// the group and bracket draws read.
+#include <cstddef>
 #include <cstdint>
 
 #include "abi.h"
 #include "competition/functions.h"
+#include "competition/records.h"
 #include "competition/scene_steps.h"
 #include "engine/functions.h"
 #include "gfx/functions.h"
@@ -26,7 +28,6 @@ namespace {
 
 using namespace scene_steps;
 
-constexpr uint32_t kSessionStep = 0, kSessionByte1 = 1, kSessionSides = 2, kSessionCells = 6064;
 constexpr int8_t kStepTeamsChosen = 7;
 constexpr uint32_t kMatchRecordFlag10 = 10;              // u8 of the match record (context +12)
 constexpr uint32_t kRandomPicksPointer = 0x0C2E48F4;     // where competition_pick_random_entries writes
@@ -41,8 +42,6 @@ constexpr uint32_t kSpriteLayer = 3, kTitleX = 4, kSubtitleX = 10, kTitleY = 6;
 constexpr uint32_t kSubtitleFrame = 21677;
 constexpr uint32_t kMatchEntryPhase = 10;
 constexpr uint32_t kChannelB = 11, kChannelC = 9, kChannelCount = 11;
-
-void store_session_byte(uint32_t offset, uint8_t value) { store<uint8_t>(session_record() + offset, value); }
 
 // The screen's title sprite (frame by match mode) and, in modes 5..8, a subtitle below it.
 void place_title_sprites(int32_t mode) {
@@ -70,7 +69,7 @@ int32_t team_select_begin(ContextPointer context) { return advance_substate(cont
 
 // Sub-state 1: clears the sprite layers, re-initialises the layer slots, loads the screen's music (sound 500 and
 // track 43 for the group stage, 481 and 29 otherwise), updates the screen's assets and group 29, resets the
-// session record and sets its step (3) and selection bytes by the match mode. Returns the new sub-state.
+// session record and sets its step (3) and counts by the match mode. Returns the new sub-state.
 int32_t team_select_set_up(ContextPointer context) {
     call::sprite_layer_clear_flags_all_thunk();
     call::util_init_six_slots();
@@ -86,24 +85,24 @@ int32_t team_select_set_up(ContextPointer context) {
     call::ai_reset_group_record(session_record());
     switch (match_mode(context)) {
         case 2:
-            store_session_byte(kSessionSides, 1);
-            store_session_byte(kSessionByte1, 4);
+            session().humanCount = 1;
+            session().teamCount = 4;
             break;   // the step stays as the reset left it
         case 4:
-            store_session_byte(kSessionSides, 1);
-            store_session_byte(kSessionByte1, 5);
-            store_session_byte(kSessionStep, 3);
+            session().humanCount = 1;
+            session().teamCount = 5;
+            session().screenStep = 3;
             break;
         case 7:
         case 5:
         case 8:
-            store_session_byte(kSessionSides, 2);
-            store_session_byte(kSessionStep, 3);
+            session().humanCount = 2;
+            session().screenStep = 3;
             break;
         case 6:
-            store_session_byte(kSessionSides, load<int8_t>(kSideFlagA) != 0 || load<int8_t>(kSideFlagB) != 0 ? 1 : 2);
-            store_session_byte(kSessionByte1, 2);
-            store_session_byte(kSessionStep, 3);
+            session().humanCount = load<int8_t>(kSideFlagA) != 0 || load<int8_t>(kSideFlagB) != 0 ? 1 : 2;
+            session().teamCount = 2;
+            session().screenStep = 3;
             break;
         default: break;
     }
@@ -122,7 +121,7 @@ void team_select_run_screen(ContextPointer context) {
         call::hud_place_panel_cells(4u);
         place_title_sprites(match_mode(context));
         if (call::team_select_screen_step(session_record()) == 0) return;
-        if (load<int8_t>(session_record() + kSessionStep) != kStepTeamsChosen) {
+        if (session().screenStep != kStepTeamsChosen) {
             advance_substate(context, 1);
             return;
         }
@@ -170,46 +169,47 @@ void team_select_start_match(ContextPointer context) {
         call::save_update_record(0u);
         call::save_update_record(1u);
         const int32_t mode = match_mode(context);
-        if ((mode == 1 || mode == 2 || mode == 3) && load<int8_t>(session_record() + kSessionSides) > 1) {
+        if ((mode == 1 || mode == 2 || mode == 3) && session().humanCount > 1) {
             const auto matchRecord = [context] { return load<uint32_t>(context.address + fields::kMatchRecord); };
             if (load<int8_t>(matchRecord() + kMatchRecordFlag10) == 1)
                 store<uint8_t>(matchRecord() + kMatchRecordFlag10, 0);
         }
-        const uint32_t session = session_record();
+        const uint32_t sessionAddress = session_record();
+        Session& record = in_game_memory<Session>(sessionAddress);
         switch (match_mode(context)) {
             case 3:
-                call::hud_draw_box_clamped(session);
+                call::hud_draw_box_clamped(sessionAddress);
                 slot = 8;
                 break;
             case 2:
-                call::bracket_draw(knockout_record(), session + kSessionCells,
-                          static_cast<int32_t>(load<int8_t>(session + kSessionByte1)));
+                call::bracket_draw(knockout_record(), sessionAddress + offsetof(Session, entrants),
+                          static_cast<int32_t>(record.teamCount));
                 slot = 6;
                 break;
             case 1:
-                call::group_draw(group_record(), session + kSessionCells);
+                call::group_draw(group_record(), sessionAddress + offsetof(Session, entrants));
                 slot = 5;
                 break;
             case 7:
-                store<uint8_t>(session + kSessionSides, 1);
+                record.humanCount = 1;
                 call::competition_start_match_twin(session_record());
                 slot = 9;
                 break;
             case 5:
-                call::competition_start_match(session);
+                call::competition_start_match(sessionAddress);
                 slot = 9;
                 break;
             case 4:
-                call::competition_pick_random_entries(load<uint32_t>(kRandomPicksPointer), session);
+                call::competition_pick_random_entries(load<uint32_t>(kRandomPicksPointer), sessionAddress);
                 slot = 10;
                 break;
             case 8:
-                store<uint8_t>(session + kSessionSides, 1);
+                record.humanCount = 1;
                 call::match_init_slot_and_clear_flags(session_record());
                 slot = 9;
                 break;
             case 6:
-                call::competition_start_match(session);
+                call::competition_start_match(sessionAddress);
                 show_stadium_board(context, 4, 0);
                 finish_match_setup(context);
                 return;

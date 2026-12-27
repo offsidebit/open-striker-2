@@ -36,8 +36,6 @@ namespace {
 // frame counter word at +44, the phase halfword at +10).
 constexpr uint32_t kCtxControl = 12, kControlSide = 10;
 constexpr uint32_t kCtxCamera = 28, kCtxClock = 52, kClockCounter = 44, kClockPhase = 10;
-constexpr uint32_t kSessionRecordPointer = 0x0C2DA628;
-constexpr uint32_t kSessionMode = 2;            // signed byte
 constexpr int32_t kSharedMode = 1, kSharedSide = 2;
 
 // The record (r4) is the knockout record: the rows show the champion's cell, the other cell of the final and the
@@ -147,7 +145,7 @@ int32_t bracket_draw_marker_panel_step(uint32_t record, ContextPointer context) 
     const uint32_t ctx = context.address;
 
     int32_t side = s8(load<uint32_t>(ctx + kCtxControl) + kControlSide);
-    if (s8(load<uint32_t>(kSessionRecordPointer) + kSessionMode) > kSharedMode) side = kSharedSide;
+    if (session().humanCount > kSharedMode) side = kSharedSide;
     call::side_controller_class(static_cast<uint32_t>(side));
 
     // The frame of the panel.

@@ -18,9 +18,7 @@ namespace {
 
 constexpr uint32_t kContextOptions = 0x0C;  // context word: the match options record
 constexpr uint32_t kOptionsSide = 10;  // options: s8 side whose controller is read
-constexpr uint32_t kModeRecordPointer = 0x0C2DA628;  // u32: a record whose byte +2 is a mode
-constexpr uint32_t kModeByte = 2;
-constexpr int8_t kSingleModeLimit = 1;  // above this mode the screen reads side 2
+constexpr int8_t kSingleModeLimit = 1;  // above this many humans (Session::humanCount) the screen reads side 2
 constexpr uint32_t kBothSides = 2;
 
 constexpr int32_t kPageCount = 8;
@@ -61,7 +59,7 @@ void opening_phase_tick(uint32_t screen, ContextPointer context) {
         static_cast<int32_t>(load<int8_t>(load<uint32_t>(context.address + kContextOptions) + kOptionsSide)));
     if (record.frame == 0) call::snd_play_se_command_3(kOpenSound);
     call::hud_draw_unit_sprite(kTitleSprite, kTitleX, kTitleY, kTitleDepth);
-    if (load<int8_t>(load<uint32_t>(kModeRecordPointer) + kModeByte) > kSingleModeLimit) side = kBothSides;
+    if (session().humanCount > kSingleModeLimit) side = kBothSides;
     call::side_controller_class(side);
 
     for (int32_t page = 0; page < kPageCount; ++page) {

@@ -3,13 +3,15 @@
 // for and against, won, drawn, lost) and one row per opponent (hud_draw_unit_row_full), 21 rows a page; the pad's
 // up/down scrolls the page by 3 rows, button 4 returns to the table.
 //
-// The session record (see match_setup_screen.cpp): s8 team count +1, cursor row +4, s8 scroll +6, frame counter +13,
-// the head-to-head cells from +17 (117 bytes a team, 3 a cell {goals for, goals against, result}), per team
-// {mark, team code} from +6064, the ranking from +6182.
+// The session (competition/records.h) holds the team count, the cursor row (byte4), the scroll (byte6), the fade frame,
+// the head-to-head cells, the entrant cells {mark, team code} and the ranking.
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 
 #include "abi.h"
+#include "competition/functions.h"
+#include "competition/records.h"
 #include "guest.h"
 #include "hud/functions.h"
 #include "input/functions.h"
@@ -21,19 +23,22 @@
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kSessionRecordPointer = 0x0C2DA628;
 constexpr uint32_t kRepeatCounter = 0x0C345FA4;      // s8 frames a direction is held (auto-repeat)
 constexpr uint32_t kTeamCrestAssets = 0x0C12E604;    // s16 per team code, 8 bytes a team
 constexpr uint32_t kTeamTitleAssets = 0x0C12DB50;    // s16 per team code
 constexpr uint32_t kTeamNameAssets = 0x0C12DB00;     // s16 per team code
 constexpr uint32_t kDigitAssets = 0x0C12DC52;        // s16 per digit
 
-// Record fields.
-constexpr uint32_t kState = 0, kTeams = 1, kCursor = 4, kScroll = 6, kFrames = 13;
-constexpr uint32_t kCells = 17, kRowBytes = 117, kCellBytes = 3;
-constexpr uint32_t kMarks = 6064, kRanking = 6182;
+// The record is the session (competition/records.h). Here its byte4 is the table's cursor row and byte6 the scroll; the
+// ranking place, the team numbers and so the head-to-head cells are not bounded, so those stay addressed.
+using competition::MatchResult;
+using competition::Session;
+using competition::TeamCell;
+Session& as_session(uint32_t record) { return in_game_memory<Session>(record); }
+int32_t cursor_row(uint32_t record) { return static_cast<int8_t>(as_session(record).byte4); }
 // A head-to-head cell.
-constexpr uint32_t kGoalsFor = 0, kGoalsAgainst = 1, kResult = 2;
+constexpr uint32_t kGoalsFor = offsetof(MatchResult, goalsFor), kGoalsAgainst = offsetof(MatchResult, goalsAgainst);
+constexpr uint32_t kResult = offsetof(MatchResult, outcome);
 
 // Context (r14) fields.
 constexpr uint32_t kPadObject = 12, kClockObject = 52, kHeld = 60, kPressed = 68;
@@ -96,14 +101,16 @@ void update_repeat_counter(uint32_t context, int32_t pad) {
 
 // The team at the ranking cursor (its index).
 int32_t cursor_team(uint32_t record) {
-    return byte_at(record + kRanking + static_cast<uint32_t>(byte_at(record + kCursor)));
+    return byte_at(record + offsetof(Session, ranking) + static_cast<uint32_t>(cursor_row(record)));
 }
 uint32_t cell_address(uint32_t record, int32_t team, int32_t opponent) {
-    return record + kCells + static_cast<uint32_t>(team * static_cast<int32_t>(kRowBytes)) +
-           static_cast<uint32_t>(opponent * static_cast<int32_t>(kCellBytes));
+    return record + offsetof(Session, headToHead) +
+           static_cast<uint32_t>(team * static_cast<int32_t>(sizeof(Session::headToHead[0]))) +
+           static_cast<uint32_t>(opponent * static_cast<int32_t>(sizeof(MatchResult)));
 }
 int32_t team_code(uint32_t record, int32_t team) {
-    return byte_at(record + kMarks + 2 * static_cast<uint32_t>(team) + 1);
+    return byte_at(record + offsetof(Session, entrants) + sizeof(TeamCell) * static_cast<uint32_t>(team) +
+                   offsetof(TeamCell, team));
 }
 
 // One digit sprite.
@@ -193,7 +200,7 @@ uint32_t session_team_record(uint32_t record, ContextPointer context) {
 
     int32_t pad = byte_at(load<uint32_t>(ctx + kPadObject) + 10);
     const int32_t code = team_code(record, cursor_team(record));
-    if (byte_at(load<uint32_t>(kSessionRecordPointer) + 2) > 1) pad = 2;
+    if (competition::session().humanCount > 1) pad = 2;
     call::side_controller_class(pad);
     update_repeat_counter(ctx, pad);
 
@@ -219,7 +226,7 @@ uint32_t session_team_record(uint32_t record, ContextPointer context) {
         const float y = static_cast<float>(line * 32 + 192);
         int32_t column_x = 32;
         for (int32_t column = 0; column < kRowsPerLine; ++column) {
-            if (slot >= byte_at(record + kTeams) - 1) {
+            if (slot >= as_session(record).teamCount - 1) {
                 const float x = static_cast<float>(column_x);
                 draw_alpha(19758, x, y, kOne, kOne, kSlotDepth, kShade);
                 draw_alpha(17856, x, y, 24.0f, 3.0f, kSlotBarDepth, kShade);
@@ -232,7 +239,7 @@ uint32_t session_team_record(uint32_t record, ContextPointer context) {
     // The totals over the played cells. The original also sums points (3, 2 and 1 for results 1, 6 and 4, 1 for 3)
     // and never uses them.
     int32_t goals_for = 0, goals_against = 0, won = 0, drawn = 0, lost = 0;
-    for (int32_t opponent = 0; opponent < byte_at(record + kTeams); ++opponent) {
+    for (int32_t opponent = 0; opponent < as_session(record).teamCount; ++opponent) {
         if (cursor_team(record) == opponent) continue;
         switch (byte_at(cell_address(record, cursor_team(record), opponent) + kResult)) {
         case 1:
@@ -256,10 +263,10 @@ uint32_t session_team_record(uint32_t record, ContextPointer context) {
 
     // The opponents' rows of the page.
     int32_t listed = 0;
-    for (int32_t opponent = 0; opponent < byte_at(record + kTeams); ++opponent) {
+    for (int32_t opponent = 0; opponent < as_session(record).teamCount; ++opponent) {
         if (cursor_team(record) == opponent) continue;
-        if (listed - kRowsPerLine * byte_at(record + kScroll) >= 0) {
-            const int32_t row = listed - kRowsPerLine * byte_at(record + kScroll);
+        if (listed - kRowsPerLine * as_session(record).byte6 >= 0) {
+            const int32_t row = listed - kRowsPerLine * as_session(record).byte6;
             const uint32_t cell = cell_address(record, cursor_team(record), opponent);
             const int32_t opponent_code = team_code(record, opponent);
             call::hud_draw_opponent_row(row, opponent_code, static_cast<uint32_t>(load<uint8_t>(cell + kGoalsFor)),
@@ -267,38 +274,38 @@ uint32_t session_team_record(uint32_t record, ContextPointer context) {
                                         byte_at(cell + kResult));
         }
         ++listed;
-        if (listed - kRowsPerLine * byte_at(record + kScroll) >= kRowsPerPage) opponent = byte_at(record + kTeams);
+        if (listed - kRowsPerLine * as_session(record).byte6 >= kRowsPerPage) opponent = as_session(record).teamCount;
     }
 
     // Closing: count 20 frames, then back to the table (state 0).
-    if (byte_at(record + kFrames) != 0) {
-        store<uint8_t>(record + kFrames, static_cast<uint8_t>(byte_at(record + kFrames) + 1));
-        if (byte_at(record + kFrames) >= 20) {
-            store<uint8_t>(record + kState, 0);
-            store<uint8_t>(record + kFrames, 0);
+    if (as_session(record).fadeFrame != 0) {
+        as_session(record).fadeFrame = static_cast<int8_t>(as_session(record).fadeFrame + 1);
+        if (as_session(record).fadeFrame >= 20) {
+            as_session(record).screenStep = 0;
+            as_session(record).fadeFrame = 0;
         }
         return 0;
     }
     // The scroll arrows, blinking, and the pad.
-    if (byte_at(record + kScroll) > 0) {
+    if (as_session(record).byte6 > 0) {
         draw_alpha(19777, 32.0f, 176.0f, kOne, kOne, kDepth, pulse_alpha(ctx));
         if (direction(ctx, pad_mask(pad, 0x10))) {
-            store<uint8_t>(record + kScroll, static_cast<uint8_t>(byte_at(record + kScroll) - 1));
+            as_session(record).byte6 = static_cast<int8_t>(as_session(record).byte6 - 1);
             play(kScrollEffect);
         }
     }
-    if (kRowsPerLine * byte_at(record + kScroll) < byte_at(record + kTeams) - kRowsPerPage) {
+    if (kRowsPerLine * as_session(record).byte6 < as_session(record).teamCount - kRowsPerPage) {
         draw_alpha(19774, 32.0f, 408.0f, kOne, kOne, kDepth, pulse_alpha(ctx));
         if (direction(ctx, pad_mask(pad, 0x20))) {
-            store<uint8_t>(record + kScroll, static_cast<uint8_t>(byte_at(record + kScroll) + 1));
+            as_session(record).byte6 = static_cast<int8_t>(as_session(record).byte6 + 1);
             play(kScrollEffect);
         }
     }
     if (call::input_button_4_free(pad) != 0) {
-        store<uint8_t>(record + kState, 1);
+        as_session(record).screenStep = 1;
         play(286);
         play(285);
-        store<uint8_t>(record + kFrames, 1);
+        as_session(record).fadeFrame = 1;
     }
     return 0;
 }

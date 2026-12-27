@@ -29,7 +29,6 @@ constexpr uint32_t kQualifiedCells = kQualifiedAddress + offsetof(Qualified, cel
 constexpr uint32_t kQualifiedPlayerBytes = kQualifiedAddress + offsetof(Qualified, playerBytes);
 constexpr uint32_t kQualifiedBits = kQualifiedAddress + offsetof(Qualified, settingsBits);
 constexpr uint32_t kRowIndexTable = 0x0C12E774;        // 16 signed bytes: the table entry shown by each row
-constexpr uint32_t kStatusPointer = 0x0C2DA628;        // word: address of the current screen's status record
 constexpr uint32_t kRowCount = 16, kColumnCount = 10;
 constexpr uint8_t kMarkByte = 112;                     // 'p'
 
@@ -39,7 +38,7 @@ constexpr uint8_t kMarkByte = 112;                     // 'p'
 // player bytes of the qualified team the row's table entry (a signed byte of 0C12E774) designates into the knockout
 // record's first round, counts the rows whose mark is not 'p', and stores the two fields extracted from the
 // Qualified record's settingsBits in the settings record. When more than one row differs the panel's mode byte (+10
-// of the context's word +12) is cleared; the status record's byte +1 is set to 16. The knockout record is the second
+// of the context's word +12) is cleared; the session's teamCount is set to 16. The knockout record is the second
 // argument (r5): the original overwrites r4 with the Qualified record's address before reading it, and the context
 // is the caller's r14.
 void decode_signed_bitfield_row(ContextPointer context, uint32_t /*unused (r4)*/, uint32_t record) {
@@ -64,7 +63,7 @@ void decode_signed_bitfield_row(ContextPointer context, uint32_t /*unused (r4)*/
         if (static_cast<int32_t>(++row) >= static_cast<int32_t>(kRowCount)) break;
     }
     if (differing > 1) store<uint8_t>(load<uint32_t>(context.address + 12) + 10, 0);
-    store<uint8_t>(load<uint32_t>(kStatusPointer) + 1, 16);
+    competition::session().teamCount = 16;
 }
 
 // hud_stat_panel_offset_check @0C08BFA4(record): 1 when the mark of any of the group record's 16 qualified cells is

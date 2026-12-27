@@ -233,19 +233,17 @@ void set_up_side(uint32_t matchRecord, uint32_t slot, TeamCell cell, uint32_t ow
 //  * both cells marked: no exchange;
 //  * neither marked: the match record's byte +8 becomes 1 and the cell with the smaller mark goes first;
 //  * one marked: byte +8 becomes 0 and the cells are exchanged when the tested cell is the marked one. On side 1
-//    (match record byte +10) the tested cell is the second one when the mode record at 0C2DA628 has 1 at +2 or the
+//    (match record byte +10) the tested cell is the second one when the session record has a humanCount of 1 or the
 //    context's clock record has 7 at +8, otherwise it is the first.
 // The record's per-side words (+64 / +100), its flag byte (+35, set to 255 first) and the word at 0C2855CC are then
 // set from each cell's team code and match_set_slot_value / match_update_slot_roles tell the slot records; bytes +60 and +96 say
 // whether the first and second cell are unmarked.
 void assign_match_sides(TeamCell& first, TeamCell& second, ContextPointer context) {
-    constexpr uint32_t kModeRecordPointer = 0x0C2DA628;
     constexpr uint32_t kSwitchWord = 0x0C2855CC;
     constexpr uint32_t kContextMatchRecord = 12, kContextClock = 52, kClockSeed = 44, kClockMode = 8;
     constexpr uint32_t kRecordPairing = 8, kRecordSide = 10, kRecordFlag = 35;
     constexpr uint32_t kRecordFirstWord = 64, kRecordSecondWord = 100;
     constexpr uint32_t kRecordFirstUnmarked = 60, kRecordSecondUnmarked = 96;
-    constexpr uint32_t kModeByte = 2;
     constexpr int8_t kMark = 112;
     constexpr int16_t kClockModeSpecial = 7;
 
@@ -263,7 +261,7 @@ void assign_match_sides(TeamCell& first, TeamCell& second, ContextPointer contex
         } else {
             store<uint8_t>(load<uint32_t>(matchRecord) + kRecordPairing, 0);
             if (side == 1 &&
-                (load<int8_t>(load<uint32_t>(kModeRecordPointer) + kModeByte) == 1 ||
+                (session().humanCount == 1 ||
                  load<int16_t>(load<uint32_t>(context.address + kContextClock) + kClockMode) == kClockModeSpecial)) {
                 exchange = marked(secondCell);
             } else {

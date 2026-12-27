@@ -36,9 +36,7 @@ constexpr int32_t kFirstRoundMatches = 8;  // halved each round
 constexpr uint32_t kControlRecord = 12, kControlSide = 10;
 constexpr uint32_t kPadPressed = 0x44, kPadHeld = 0x3C;
 constexpr uint32_t kButton4 = 0x4, kBlockingButtons = 1795;  // 0x703
-constexpr uint32_t kSessionRecordPointer = 0x0C2DA628;
-constexpr uint32_t kSessionMode = 2, kSessionTeams = 1;  // signed bytes
-constexpr int8_t kSharedMode = 1;  // above it, the screen reads side 2
+constexpr int8_t kSharedMode = 1;  // above that many humans, the screen reads side 2
 constexpr int32_t kSharedSide = 2;
 constexpr int8_t kFourTeams = 4, kEightTeams = 8;
 constexpr uint32_t kLayoutSixteen = 0x0C192B60, kLayoutEight = 0x0C192B80, kLayoutFour = 0x0C192BA0;
@@ -77,7 +75,7 @@ bool button_4_confirmed(uint32_t side) {
 // The cells come from the pair tables of rounds 0..2 and of the final (round 4); round 3 draws nothing.
 void step_bracket_screen(uint32_t record, ContextPointer context) {
     int32_t side = s8(load<uint32_t>(context.address + kControlRecord) + kControlSide);
-    if (s8(load<uint32_t>(kSessionRecordPointer) + kSessionMode) > kSharedMode) side = kSharedSide;
+    if (session().humanCount > kSharedMode) side = kSharedSide;
     const uint32_t pad = static_cast<uint32_t>(side);
     call::side_controller_class(pad);
     call::bracket_screen_draw(record);
@@ -116,9 +114,9 @@ void step_bracket_screen(uint32_t record, ContextPointer context) {
         slot = address_of(bracket) + offsetof(Knockout, champion);
     }
     // The layout table for the session's number of teams.
-    const uint32_t session = load<uint32_t>(kSessionRecordPointer);
-    const auto layout = [session] {
-        const int32_t teams = s8(session + kSessionTeams);
+    const Session& header = session();
+    const auto layout = [&header] {
+        const int32_t teams = header.teamCount;
         if (teams == kFourTeams) return kLayoutFour;
         if (teams == kEightTeams) return kLayoutEight;
         return kLayoutSixteen;

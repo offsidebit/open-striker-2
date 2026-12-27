@@ -21,7 +21,6 @@ namespace {
 
 constexpr float float_from_bits(uint32_t bits) { return __builtin_bit_cast(float, bits); }
 
-constexpr uint32_t kStatusPointer = 0x0C2DA628;       // word: address of the current screen's status record
 
 constexpr uint32_t kControllerMask = 68;              // context +68: held-button bits, four per side
 
@@ -64,7 +63,7 @@ uint32_t draw_bordered_stat_panel(ContextPointer context, uint32_t panel) {
     constexpr float kTopY = float_from_bits(0x42200000);   // 40
     call::hud_draw_unit_sprite(20305u, float_from_bits(0x42A00000), kTopY, kZIntro);
     call::hud_draw_unit_sprite(20307u, float_from_bits(0x439C0000), kTopY, kZIntro);
-    if (load<int8_t>(load<uint32_t>(kStatusPointer) + 2) > 1) side = 2;
+    if (competition::session().humanCount > 1) side = 2;
     call::side_controller_class(side);
 
     for (int32_t row = 0; row < kRowCount; ++row) {

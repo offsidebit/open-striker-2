@@ -2,6 +2,7 @@
 #include <cstring>
 #include "abi.h"
 #include "competition/functions.h"
+#include "competition/records.h"
 #include "engine/functions.h"
 #include "gfx/functions.h"
 #include "hud/functions.h"
@@ -105,19 +106,19 @@ void match_intro_release(ContextPointer context) {
 
 // scene_bracket_release_and_reset (context in r14): runs a step of the VMU file screen (mode 1) and acts on its result.
 //   4: releases the stage's asset group, resets the match variables, restores the session record from the packed
-//      record at 0C2DAFA0, clears the options' byte +10 when the session's byte +2 is above 1, and selects slot 8
+//      record at 0C2DAFA0, clears the options' byte +10 when the session's human count is above 1, and selects slot 8
 //      (a tail call).
 //   3: the back-out of back_out_to_menu.
 //   anything else: nothing.
 void bracket_release_and_reset(ContextPointer context) {
-    constexpr uint32_t kPackedSession = 0x0C2DAFA0, kSession = 0x0C2DA628;
-    constexpr uint32_t kCtxOptions = 12, kOptionsByte = 10, kSessionCount = 2;
+    constexpr uint32_t kPackedSession = 0x0C2DAFA0;
+    constexpr uint32_t kCtxOptions = 12, kOptionsByte = 10;
     const uint32_t status = call::vmu_file_screen_entry_step(1u);
     if (status == 4) {
         release_stage_group();
         call::match_reset_vars(0u);
         call::session_unpack(load<uint32_t>(kPackedSession));
-        if (load<int8_t>(load<uint32_t>(kSession) + kSessionCount) > 1)
+        if (session().humanCount > 1)
             store<uint8_t>(load<uint32_t>(context.address + kCtxOptions) + kOptionsByte, 0);
         call::match_select_slot.tail(8u);
         return;
@@ -270,17 +271,17 @@ int32_t match_post_counter_bump(ContextPointer context) { return advance_step(co
 
 // scene_match_intro_fade_play (context in r14): resets the screen fade, loads sound 493 on channel 11, plays track
 // 41, updates the asset slot of the step record's mode (s16 +8: 1 and 12 -> 58, 3 -> 57, else 56), clears the
-// session's byte +13, sets its halfword +10 to 1500 and advances the step. Returns the new counter.
+// session's fade frame, sets its pairing index (the panel screen's countdown here) to 1500 and advances the step.
+// Returns the new counter.
 int32_t match_post_fade_play(ContextPointer context) {
-    constexpr uint32_t kSession = 0x0C2DA628;
     call::screen_fade_reset();
     call::snd_channel_load_sound(493u, 11u, 4u);
     call::snd_play_track(41u);
     const int16_t mode = load<int16_t>(load<uint32_t>(context.address + kCtxRecord) + kStepMode);
     const uint32_t slot = (mode == 1 || mode == 12) ? 58u : mode == 3 ? 57u : 56u;
     call::asset_slot_update(slot);
-    store<uint8_t>(load<uint32_t>(kSession) + 13, 0);
-    store<uint16_t>(load<uint32_t>(kSession) + 10, 1500);
+    session().fadeFrame = 0;
+    session().pairingIndex = 1500;   // the countdown of match_post_intro_panels
     return advance_step(context);
 }
 
@@ -299,20 +300,18 @@ void match_post_vmu_sync() {
     call::match_set_phase.tail(7u);
 }
 
-// scene_match_intro_panels (context in r14): the panel screen after the match. Clears the layer flags, places the
-// panel cells (layer 4) and draws sprite 17856 at (-8, -8) scaled (82, 62) with alpha = session byte +13 / 20. While
-// the session timer (s16 +10, counted down from 1500) has run less than 52 frames, twelve copies of sprite 19520 fly
-// in from the screen centre: four corners (x side -1/+1 by column parity, y side -1/+1 by row) times three trails
-// 6 frames apart, each at progress p = clamp((timer + trail - 1460) / 40, 0, 1), scale 1 + 5p, alpha 1, 2/3, 1/3;
-// sound 91 plays at 20 frames. After that sprite 19520 is drawn once at (172, 212). Then, with the fade (byte +13)
-// at 0: past 80 frames the pad button of the current option (the context's word +68, bit 2 or bit 17 by the option
-// byte +10 of the record at +12, or option 2 when the session's byte +2 is over 1) plays sound 289 and starts the
-// fade; otherwise the timer counts down and starts the fade when it goes negative. With the fade running it counts up;
-// past 21 the music fades out (cue 127), the stage's asset group (58, 57 or 56 by the step mode) is released, the
-// step advances and the card sync is flagged. The dispatcher ignores r0, so nothing is returned.
+// scene_match_intro_panels (context in r14): the panel screen after the match. Clears the layer flags, places the panel
+// cells (layer 4) and draws sprite 17856 at (-8, -8) scaled (82, 62) with alpha = session fade frame / 20. While the
+// session timer (its pairing index, counted down from 1500) has run less than 52 frames, twelve copies of sprite 19520
+// fly in from the screen centre: four corners (x side -1/+1 by column parity, y side -1/+1 by row) times three trails 6
+// frames apart, each at progress p = clamp((timer + trail - 1460) / 40, 0, 1), scale 1 + 5p, alpha 1, 2/3, 1/3; sound
+// 91 plays at 20 frames. After that sprite 19520 is drawn once at (172, 212). Then, with the fade frame at 0: past 80
+// frames the pad button of the current option (the context's word +68, bit 2 or bit 17 by the option byte +10 of the
+// record at +12, or option 2 when the session's human count is over 1) plays sound 289 and starts the fade; otherwise
+// the timer counts down and starts the fade when it goes negative. With the fade running it counts up; past 21 the
+// music fades out (cue 127), the stage's asset group (58, 57 or 56 by the step mode) is released, the step advances and
+// the card sync is flagged. The dispatcher ignores r0, so nothing is returned.
 void match_post_intro_panels(ContextPointer context) {
-    constexpr uint32_t kSession = 0x0C2DA628;
-    constexpr uint32_t kSessionCount = 2, kSessionTimer = 10, kSessionFade = 13;
     constexpr uint32_t kBackdrop = 17856, kPanel = 19520;
     constexpr int32_t kTimerStart = 1500;
     const auto bits = [](uint32_t word) {
@@ -323,14 +322,15 @@ void match_post_intro_panels(ContextPointer context) {
     const float backdropZ = bits(0x3B016EFE), panelZ = bits(0x3B026AA8);
 
     int32_t option = load<int8_t>(load<uint32_t>(context.address + 12) + 10);
-    if (load<int8_t>(load<uint32_t>(kSession) + kSessionCount) > 1) option = 2;
+    if (session().humanCount > 1) option = 2;
     const int32_t keptOption = option;
     call::sprite_layer_clear_flags_all();
     call::hud_place_panel_cells(4u);
-    const float fade = static_cast<float>(load<int8_t>(load<uint32_t>(kSession) + kSessionFade)) / 20.0f;
+    const float fade = static_cast<float>(session().fadeFrame) / 20.0f;
     call::hud_draw_sprite_alpha(kBackdrop, -8.0f, -8.0f, 82.0f, 62.0f, backdropZ, fade);
 
-    const auto elapsed = [&] { return kTimerStart - load<int16_t>(load<uint32_t>(kSession) + kSessionTimer); };
+    // The session's pairing index is this screen's countdown.
+    const auto elapsed = [&] { return kTimerStart - session().pairingIndex; };
     if (elapsed() >= 52) {
         call::hud_draw_unit_sprite(kPanel, 172.0f, 212.0f, panelZ);
     } else {
@@ -340,7 +340,7 @@ void match_post_intro_panels(ContextPointer context) {
             const float columnSide = static_cast<float>((corner % 2 != 0 ? 1 : 0) * 2 - 1);
             int32_t weight = 3;
             for (int32_t trail = 0; trail < 18; trail += 6, --weight) {
-                const int32_t t = load<int16_t>(load<uint32_t>(kSession) + kSessionTimer) + trail - 1460;
+                const int32_t t = session().pairingIndex + trail - 1460;
                 float progress = static_cast<float>(t) / 40.0f;
                 const float alpha = static_cast<float>(weight) / 3.0f;
                 if (0.0f > progress) progress = 0.0f;
@@ -353,10 +353,10 @@ void match_post_intro_panels(ContextPointer context) {
         }
     }
 
-    const uint32_t session = load<uint32_t>(kSession);
-    if (load<int8_t>(session + kSessionFade) == 0) {
+    Session& record = session();
+    if (record.fadeFrame == 0) {
         bool pressed = false;
-        if (kTimerStart - load<int16_t>(session + kSessionTimer) > 80) {
+        if (kTimerStart - record.pairingIndex > 80) {
             const uint32_t next = static_cast<uint32_t>(keptOption + 1);
             const uint32_t buttons = ((next & 1) << 2) | ((next & 2) << 17);
             pressed = (load<uint32_t>(context.address + 68) & buttons) != 0;
@@ -366,14 +366,14 @@ void match_post_intro_panels(ContextPointer context) {
             call::snd_play_se_command_2(289u);
             startFade = true;
         } else {
-            store<int16_t>(session + kSessionTimer, static_cast<int16_t>(load<int16_t>(session + kSessionTimer) - 1));
-            startFade = load<int16_t>(load<uint32_t>(kSession) + kSessionTimer) < 0;
+            record.pairingIndex = static_cast<int16_t>(record.pairingIndex - 1);
+            startFade = session().pairingIndex < 0;
         }
-        if (startFade) store<uint8_t>(load<uint32_t>(kSession) + kSessionFade, 1);
+        if (startFade) session().fadeFrame = 1;
         return;
     }
-    store<uint8_t>(session + kSessionFade, static_cast<uint8_t>(load<uint8_t>(session + kSessionFade) + 1));
-    if (load<int8_t>(load<uint32_t>(kSession) + kSessionFade) <= 21) return;
+    record.fadeFrame = static_cast<int8_t>(static_cast<uint8_t>(record.fadeFrame) + 1);
+    if (session().fadeFrame <= 21) return;
     call::snd_cue_cmd_12(127u);
     const int16_t mode = load<int16_t>(load<uint32_t>(context.address + kCtxRecord) + kStepMode);
     call::asset_group_release_all((mode == 1 || mode == 12) ? 58u : mode == 3 ? 57u : 56u);

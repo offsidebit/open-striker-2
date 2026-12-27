@@ -3,6 +3,7 @@
 #include <utility>
 
 #include "abi.h"
+#include "competition/records.h"
 #include "engine/functions.h"
 #include "guest.h"
 
@@ -11,7 +12,6 @@ namespace {
 
 constexpr uint32_t kContextMatchState = 52;        // context word: record holding the seed
 constexpr uint32_t kMatchStateSeed = 44;           // its word: the seed value
-constexpr uint32_t kSourceChosen = 6065;           // signed byte of the source: the entry chosen beforehand
 
 constexpr uint32_t kEntryCount = 32;
 constexpr uint32_t kOutChosen = 1, kOutFirstPick = 2, kOutPickCount = 4, kOutLastCode = 6;
@@ -23,16 +23,17 @@ int32_t draw_position() { return static_cast<int32_t>(call::rand_next() & (kEntr
 
 }  // namespace
 
-// competition_pick_random_entries @0C085D6C(out, source): fills `out` with the entry chosen in `source` (+1), four other entries (+2..+5)
-// and a code byte (+6) that is 38 when the chosen entry is 37 and 37 otherwise. The numbers 0..31 and a table of
-// flags (all clear, the chosen entry's set) are shuffled with the same random swaps, so the flags stay with their
-// numbers; the first four numbers whose flag is clear are then taken and their flags set.
+// competition_pick_random_entries @0C085D6C(out, source): fills `out` with the entry chosen in `source` (+1; `source`
+// is the session, and the entry is its first entrant's team), four other entries (+2..+5) and a code byte (+6) that
+// is 38 when the chosen entry is 37 and 37 otherwise. The numbers 0..31 and a table of flags (all clear, the chosen
+// entry's set) are shuffled with the same random swaps, so the flags stay with their numbers; the first four numbers
+// whose flag is clear are then taken and their flags set.
 void pick_random_entries(uint32_t out, uint32_t source, ContextPointer context) {
     uint8_t numbers[kEntryCount];
     bool taken[kEntryCount] = {};
     for (uint32_t index = 0; index < kEntryCount; ++index) numbers[index] = static_cast<uint8_t>(index);
-    const uint32_t chosenAddress = source + kSourceChosen;
-    const int8_t chosen = load<int8_t>(chosenAddress);
+    const int8_t& chosenEntry = in_game_memory<Session>(source).entrants[0].team;
+    const int8_t chosen = chosenEntry;
     store<uint8_t>(out + kOutChosen, static_cast<uint8_t>(chosen));
     if (chosen >= 0 && chosen < static_cast<int32_t>(kEntryCount)) taken[chosen] = true;
 
@@ -48,7 +49,7 @@ void pick_random_entries(uint32_t out, uint32_t source, ContextPointer context) 
     for (uint32_t index = 0; index < kEntryCount && picked < kOutPickCount; ++index) {
         if (!taken[index]) store<uint8_t>(out + kOutFirstPick + picked++, numbers[index]);
     }
-    const bool chosenIs37 = load<int8_t>(chosenAddress) == kChosen37;
+    const bool chosenIs37 = chosenEntry == kChosen37;
     store<uint8_t>(out + kOutLastCode, chosenIs37 ? kCodeIfChosen37 : kCodeOtherwise);
 }
 

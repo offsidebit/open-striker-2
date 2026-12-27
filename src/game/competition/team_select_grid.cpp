@@ -3,10 +3,12 @@
 // of the team under the cursor (its flag, loaded as an asset when it changes, and its two region sprites), the
 // chooser counter and, in game states 2 and 3, the numbers of entrants still to choose.
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 
 #include "abi.h"
 #include "competition/functions.h"
+#include "competition/records.h"
 #include "engine/functions.h"
 #include "gfx/functions.h"
 #include "guest.h"
@@ -16,22 +18,12 @@
 namespace vs2::game::competition {
 namespace {
 
-constexpr uint32_t kModeRecordPointer = 0x0C2DA628;    // word: mode record; s8 +2
-
 // Match context.
 constexpr uint32_t kContextMatch = 12;                 // word: match record; its s8 +10 is the side
 constexpr uint32_t kMatchSide = 10;
 constexpr uint32_t kContextClock = 52;                 // word: clock record
 constexpr uint32_t kClockState = 8;                    // s16: the game state
 constexpr uint32_t kClockFrames = 44;                  // word: frame counter
-
-// Fields of the screen record.
-constexpr uint32_t kState = 0, kEntrants = 1, kFirstRandom = 2, kChooser = 3;  // s8
-constexpr uint32_t kCursorGroup = 4, kCursorItem = 5;  // s8
-constexpr uint32_t kShownTeam = 8;                     // s8: team whose flag is loaded, -2 for none
-constexpr uint32_t kGroupCount = 15;                   // s8
-constexpr uint32_t kCells = 6064;                      // {s8 mark, s8 team} per entrant
-constexpr uint32_t kTaken = 6238;                      // byte per team: 1 when taken
 
 // Tables of the screen.
 constexpr uint32_t kGroupLists = 0x0C25ABDC;           // per group, 11 bytes: s8 team count, then s8 team per item
@@ -72,22 +64,27 @@ constexpr float kSecondLayerScale = 0x1.555554p-1f;    // 0.666666627 (0x3F2AAAA
 constexpr float kOverviewAlpha = 0.5f;
 constexpr float kMarkX = 120.0f, kCpuMarkX = 108.0f;
 
-int32_t byte_at(uint32_t record, uint32_t offset) { return load<int8_t>(record + offset); }
+// The screen record is the session (competition/records.h). Here its byte4 is the cursor's group and byte5 the cursor's
+// item. The entrant cells and the taken flags of a team are picked by unbounded numbers, so they stay addressed.
+Session& as_session(uint32_t record) { return in_game_memory<Session>(record); }
+int32_t cursor_group(uint32_t record) { return static_cast<int8_t>(as_session(record).byte4); }
 uint32_t word_index(int32_t index, uint32_t size) { return size * static_cast<uint32_t>(index); }
-int32_t team_of(uint32_t record, int32_t entrant) { return load<int8_t>(record + kCells + word_index(entrant, 2) + 1); }
+int32_t team_of(uint32_t record, int32_t entrant) {
+    return load<int8_t>(record + offsetof(Session, entrants) + word_index(entrant, 2) + offsetof(TeamCell, team));
+}
 int16_t game_state(uint32_t context) { return load<int16_t>(load<uint32_t>(context + kContextClock) + kClockState); }
 int32_t clock_frames(uint32_t context) { return load<int32_t>(load<uint32_t>(context + kContextClock) + kClockFrames); }
 uint32_t sprite_at(uint32_t table, uint32_t offset) {
     return static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(table + offset)));
 }
 bool in_dialog(uint32_t record) {
-    const int32_t state = byte_at(record, kState);
+    const int32_t state = as_session(record).screenStep;
     return state == kLeaving || state == kConfirmYes || state == kConfirmNo;
 }
-bool hidden_team_taken(uint32_t record) { return load<uint8_t>(record + kTaken + kTeam39) != 0; }
+bool hidden_team_taken(uint32_t record) { return as_session(record).taken[kTeam39] != 0; }
 
 uint32_t group_list(uint32_t record) {
-    return kGroupLists + word_index(byte_at(record, kCursorGroup), kGroupListBytes);
+    return kGroupLists + word_index(cursor_group(record), kGroupListBytes);
 }
 int32_t group_size(uint32_t record) { return load<int8_t>(group_list(record)); }
 // The team of item `item` of the cursor's group; team 38 shows as 39 once the hidden team is taken.
@@ -133,34 +130,34 @@ float blink_alpha(uint32_t context, int32_t entrant) {
 // The marks of the entrants that have the team of row `item`.
 void draw_entrant_marks(uint32_t record, uint32_t context, int32_t item, int32_t team) {
     const float y = row_y(item);
-    const bool atCursor = byte_at(record, kCursorItem) == item;
-    for (int32_t entrant = 0; entrant < byte_at(record, kEntrants); ++entrant) {
-        const uint32_t marks = atCursor && !(byte_at(record, kState) > kChoosing) ? kCursorMarks : kMarks;
+    const bool atCursor = as_session(record).byte5 == item;
+    for (int32_t entrant = 0; entrant < as_session(record).teamCount; ++entrant) {
+        const uint32_t marks = atCursor && !(as_session(record).screenStep > kChoosing) ? kCursorMarks : kMarks;
         const uint32_t entry = word_index(entrant, 2);
-        if (game_state(context) == kGameState5 && byte_at(record, kState) > kChoosing &&
+        if (game_state(context) == kGameState5 && as_session(record).screenStep > kChoosing &&
             team == team_of(record, entrant) && team_of(record, 0) == team_of(record, 1)) {
             const float alpha = blink_alpha(context, entrant);
             call::hud_draw_sprite_scaled(sprite_at(kMarks, entry), kMarkX, y, kDepth, alpha);
             continue;
         }
         const bool sameTeam = team == team_of(record, entrant);
-        const bool state5Cursor = game_state(context) == kGameState5 && byte_at(record, kCursorItem) == item &&
+        const bool state5Cursor = game_state(context) == kGameState5 && as_session(record).byte5 == item &&
                                   team != kTeam38 && team != kTeam39;
         if (sameTeam && !state5Cursor) {
-            if (entrant >= byte_at(record, kFirstRandom) || game_state(context) == kGameState8 ||
+            if (entrant >= as_session(record).humanCount || game_state(context) == kGameState8 ||
                 (game_state(context) == kGameState7 && entrant == 1)) {
                 draw_unit(sprite_at(marks, kMarkCpuOffset), kCpuMarkX, y);
                 continue;
             }
             const bool second =
-                (game_state(context) == kGameState7 || load<int8_t>(load<uint32_t>(kModeRecordPointer) + 2) == 1) &&
+                (game_state(context) == kGameState7 || session().humanCount == 1) &&
                 load<int8_t>(load<uint32_t>(context + kContextMatch) + kMatchSide) == 1;
             draw_unit(sprite_at(marks, entry + (second ? 2 : 0)), kMarkX, y);
             continue;
         }
         // In game state 5 the second entrant's team also shows his mark while the two teams differ.
-        if (game_state(context) == kGameState5 && team == team_of(record, 1) && byte_at(record, kState) > kChoosing &&
-            team_of(record, 0) != team_of(record, 1)) {
+        if (game_state(context) == kGameState5 && team == team_of(record, 1) &&
+            as_session(record).screenStep > kChoosing && team_of(record, 0) != team_of(record, 1)) {
             draw_unit(sprite_at(kMarks, 2), kMarkX, y);
         }
     }
@@ -170,27 +167,27 @@ void draw_entrant_marks(uint32_t record, uint32_t context, int32_t item, int32_t
 void draw_item_row(uint32_t record, uint32_t context, int32_t item) {
     const int32_t team = item_team(record, item);
     const uint32_t entry = word_index(team, 2);
-    const bool atCursor = byte_at(record, kCursorItem) == item;
+    const bool atCursor = as_session(record).byte5 == item;
     uint32_t table;
-    if (load<uint8_t>(record + kTaken + static_cast<uint32_t>(team)) != 0) {
+    if (load<uint8_t>(record + offsetof(Session, taken) + static_cast<uint32_t>(team)) != 0) {
         if (!atCursor) {
             table = kTakenRow;
-        } else if (game_state(context) == kGameState5 && byte_at(record, kChooser) == 1 && team != kTeam38 &&
+        } else if (game_state(context) == kGameState5 && as_session(record).choosingEntrant == 1 && team != kTeam38 &&
                    team != kTeam39) {
             table = kFreeAtCursor;   // the first entrant's team stays choosable for the second in game state 5
         } else {
-            table = byte_at(record, kState) > kChoosing ? kTakenRow : kTakenAtCursor;
+            table = as_session(record).screenStep > kChoosing ? kTakenRow : kTakenAtCursor;
         }
     } else {
         table = atCursor ? kFreeAtCursor : kFreeRow;
     }
     layer_sprite(3, 3, word_index(item, 3) + 14, sprite_at(table, entry));
 
-    if (byte_at(record, kCursorItem) == item) {
+    if (as_session(record).byte5 == item) {
         if (team == kTeam39) draw_unit(21694, 448.0f, 96.0f);
         if (team == kTeam38) draw_unit(21696, 448.0f, 96.0f);
         if (team == kTeam37) draw_unit(21695, 296.0f, 176.0f);
-        if (byte_at(record, kCursorItem) == item && !in_dialog(record)) {
+        if (as_session(record).byte5 == item && !in_dialog(record)) {
             const float alpha = pulse(context, kCursorLead);
             const float y = 24.0f * static_cast<float>(item) + 104.0f;
             draw(21605, 16.0f, y, 1.0f, 1.0f, kCursorDepth, alpha);
@@ -201,32 +198,32 @@ void draw_item_row(uint32_t record, uint32_t context, int32_t item) {
 
 // The arrows to the neighbouring groups, where the group has them.
 void draw_group_arrows(uint32_t record, uint32_t context) {
-    const uint32_t arrows = kGroupArrows + word_index(byte_at(record, kCursorGroup), 4);
+    const uint32_t arrows = kGroupArrows + word_index(cursor_group(record), 4);
     if (load<uint16_t>(arrows) != 0) {
         const float alpha = pulse(context, kArrowLead);
-        const uint32_t place = kGroupArrowPlaces + word_index(byte_at(record, kCursorGroup), 16);
+        const uint32_t place = kGroupArrowPlaces + word_index(cursor_group(record), 16);
         draw(sprite_at(arrows, 0), load<float>(place), load<float>(place + 4), 1.0f, 1.0f, kDepth, alpha);
     }
-    if (load<int16_t>(kGroupArrows + word_index(byte_at(record, kCursorGroup), 4) + 2) != 0) {
+    if (load<int16_t>(kGroupArrows + word_index(cursor_group(record), 4) + 2) != 0) {
         const float alpha = pulse(context, kArrowLead);
-        const uint32_t place = kGroupArrowPlaces + word_index(byte_at(record, kCursorGroup), 16);
-        const uint32_t sprite = sprite_at(kGroupArrows + word_index(byte_at(record, kCursorGroup), 4), 2);
+        const uint32_t place = kGroupArrowPlaces + word_index(cursor_group(record), 16);
+        const uint32_t sprite = sprite_at(kGroupArrows + word_index(cursor_group(record), 4), 2);
         draw(sprite, load<float>(place + 8), load<float>(place + 12), 1.0f, 1.0f, kDepth, alpha);
     }
 }
 
 // Loads the flag of the team under the cursor when it changed (releasing the previous one).
 void update_flag(uint32_t record, int32_t shownTeam) {
-    if (byte_at(record, kShownTeam) == shownTeam) return;
-    if (byte_at(record, kShownTeam) != kNoTeam) {
+    if (as_session(record).shownTeam == shownTeam) return;
+    if (as_session(record).shownTeam != kNoTeam) {
         const uint32_t previous = static_cast<uint32_t>(
-            static_cast<int32_t>(load<int8_t>(kTeamFlags + static_cast<uint32_t>(byte_at(record, kShownTeam)))));
+            static_cast<int32_t>(load<int8_t>(kTeamFlags + static_cast<uint32_t>(as_session(record).shownTeam))));
         call::asset_group_release_entry(kFlagGroup, previous);
     }
-    store<int8_t>(record + kShownTeam, static_cast<int8_t>(shownTeam));
+    as_session(record).shownTeam = static_cast<int8_t>(shownTeam);
     const uint32_t flagTeam = shownTeam == kTeam38 && hidden_team_taken(record)
                                   ? static_cast<uint32_t>(kTeam39)
-                                  : static_cast<uint32_t>(byte_at(record, kShownTeam));
+                                  : static_cast<uint32_t>(as_session(record).shownTeam);
     call::asset_group_load_entry(kFlagGroup,
                     static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(kTeamFlags + flagTeam))));
     call::pal_flush();
@@ -248,7 +245,7 @@ void draw_team_panel(uint32_t record, uint32_t context, int32_t shownTeam) {
         draw(21621, 548.0f, 184.0f, 1.0f, 1.0f, kDepth, 1.0f);
         const auto special = [&] {
             if (shownTeam == kTeam37) return 21650u;
-            return load<uint8_t>(record + kTaken + kTeam39) != 0 ? 21649u : 21651u;
+            return as_session(record).taken[kTeam39] != 0 ? 21649u : 21651u;
         };
         scale_layer_sprite(layer_sprite(3, 65, 26, special()), kFirstLayerScale);
         draw(21635, 524.0f, kSecondY, 1.0f, 1.0f, kDepth, 1.0f);
@@ -271,23 +268,23 @@ void draw_team_panel(uint32_t record, uint32_t context, int32_t shownTeam) {
     scale_layer_sprite(layer_sprite(3, 66, 36, sprite_at(kRegionLayers, word_index(second, 2))), kSecondLayerScale);
 }
 
-uint32_t group_x_table(uint32_t record) { return byte_at(record, kGroupCount) == 6 ? kGroupX6 : kGroupX5; }
+uint32_t group_x_table(uint32_t record) { return as_session(record).groupCount == 6 ? kGroupX6 : kGroupX5; }
 
 // "Entrant n" (n counted from 1, one more for the second side's controller), or a fixed caption once the players
 // have chosen.
 void draw_chooser_counter(uint32_t record, uint32_t context) {
     const int16_t state = game_state(context);
-    bool caption = state == kGameState8 || (state == kGameState7 && byte_at(record, kChooser) > 0);
-    if (!caption && byte_at(record, kChooser) >= byte_at(record, kFirstRandom) &&
-        !(byte_at(record, kFirstRandom) >= byte_at(record, kEntrants))) {
+    bool caption = state == kGameState8 || (state == kGameState7 && as_session(record).choosingEntrant > 0);
+    if (!caption && as_session(record).choosingEntrant >= as_session(record).humanCount &&
+        !(as_session(record).humanCount >= as_session(record).teamCount)) {
         caption = state == kGameState3 || state == kGameState2;
     }
     if (caption) {
         layer_sprite(1, 54, 6, 21581);
         return;
     }
-    int32_t number = in_dialog(record) ? byte_at(record, kChooser) : byte_at(record, kChooser) + 1;
-    if ((game_state(context) == kGameState7 || load<int8_t>(load<uint32_t>(kModeRecordPointer) + 2) == 1) &&
+    int32_t number = in_dialog(record) ? as_session(record).choosingEntrant : as_session(record).choosingEntrant + 1;
+    if ((game_state(context) == kGameState7 || session().humanCount == 1) &&
         load<int8_t>(load<uint32_t>(context + kContextMatch) + kMatchSide) == 1) {
         ++number;
     }
@@ -311,36 +308,37 @@ void draw_overview(uint32_t record) {
 // Draws everything up to the remaining-entrants numbers; true when the second of them is still due (the original
 // draws it with a tail jump after popping its frame).
 bool draw_grid(uint32_t record, uint32_t context) {
-    const int32_t screen = byte_at(record, kState);
+    const int32_t screen = as_session(record).screenStep;
     if (screen == kChoosing || screen == kLeaving || screen == kConfirmYes || screen == kConfirmNo) {
-        int32_t shownTeam = load<int8_t>(group_list(record) + 1 + static_cast<uint32_t>(byte_at(record, kCursorItem)));
-        if (in_dialog(record)) shownTeam = byte_at(record, kShownTeam);
+        int32_t shownTeam = load<int8_t>(group_list(record) + 1 + static_cast<uint32_t>(as_session(record).byte5));
+        if (in_dialog(record)) shownTeam = as_session(record).shownTeam;
         for (int32_t item = 0; item < group_size(record); ++item) draw_item_row(record, context, item);
         if (!in_dialog(record)) draw_group_arrows(record, context);
         update_flag(record, shownTeam);
         draw_team_panel(record, context, shownTeam);
-        const uint32_t groupOffset = word_index(byte_at(record, kCursorGroup), 4);
+        const uint32_t groupOffset = word_index(cursor_group(record), 4);
         const float titleX = load<float>(group_x_table(record) + groupOffset);
-        draw(sprite_at(kGroupTitles, word_index(byte_at(record, kCursorGroup), 2)), titleX, 368.0f, 1.0f, 1.0f, kDepth,
+        draw(sprite_at(kGroupTitles, word_index(cursor_group(record), 2)), titleX, 368.0f, 1.0f, 1.0f, kDepth,
              1.0f);
         draw_chooser_counter(record, context);
     } else {
         draw_overview(record);
     }
-    for (int32_t group = 0; group < byte_at(record, kGroupCount); ++group) {
+    for (int32_t group = 0; group < as_session(record).groupCount; ++group) {
         const float x = load<float>(group_x_table(record) + word_index(group, 4));
         draw(sprite_at(kGroupTabs, word_index(group, 2)), x, 368.0f, 1.0f, 1.0f, kTabDepth, 1.0f);
     }
 
-    const int32_t state = byte_at(record, kState);
+    const int32_t state = as_session(record).screenStep;
     if (!(state >= kChoosing) || state >= kDone) return false;
     if (game_state(context) != kGameState3 && game_state(context) != kGameState2) return false;
-    if (byte_at(record, kFirstRandom) >= byte_at(record, kEntrants)) return false;
-    if (!(byte_at(record, kChooser) >= byte_at(record, kFirstRandom))) return false;
+    if (as_session(record).humanCount >= as_session(record).teamCount) return false;
+    if (!(as_session(record).choosingEntrant >= as_session(record).humanCount)) return false;
     draw_unit(21663, 244.0f, 328.0f);
     draw_unit(21665, 340.0f, 328.0f);
+    const Session& screenRecord = as_session(record);
     const int32_t left =
-        byte_at(record, kState) >= kConfirmYes ? 0 : byte_at(record, kEntrants) - byte_at(record, kChooser);
+        screenRecord.screenStep >= kConfirmYes ? 0 : screenRecord.teamCount - screenRecord.choosingEntrant;
     call::competition_draw_two_digit_number(static_cast<uint32_t>(left), 316.0f, 328.0f);
     return true;
 }
@@ -352,7 +350,7 @@ bool draw_grid(uint32_t record, uint32_t context) {
 // entrants without a player are drawn as numbers, the second with a tail jump.
 void team_select_grid_step(uint32_t record, ContextPointer context) {
     if (!draw_grid(record, context.address)) return;
-    const int32_t withoutPlayer = byte_at(record, kEntrants) - byte_at(record, kFirstRandom);
+    const int32_t withoutPlayer = as_session(record).teamCount - as_session(record).humanCount;
     call::competition_draw_two_digit_number.tail(static_cast<uint32_t>(withoutPlayer), 380.0f, 328.0f);
 }
 

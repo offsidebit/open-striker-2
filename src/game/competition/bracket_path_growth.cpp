@@ -4,6 +4,7 @@
 // byte +16 clear) from the left in the left half and from the right in the right half, vertical ones downwards for
 // an even cell and upwards for an odd one.
 #include "abi.h"
+#include "competition/records.h"
 #include "guest.h"
 #include "hud/functions.h"
 #include "libc/runtime.h"
@@ -19,7 +20,6 @@ constexpr int32_t kMirrorEdge = 641;
 // Vertical offsets (s16) per pair of cells in the first two rounds (see bracket_paths.cpp).
 constexpr uint32_t kFirstRoundOffsets = 0x0C12E2D0;
 constexpr uint32_t kSecondRoundOffsets = 0x0C12E2D8, kSecondRoundOffsetsEight = 0x0C12E2DC;
-constexpr uint32_t kSessionRecordPointer = 0x0C2DA628, kSessionTeams = 1;
 constexpr int8_t kFourTeams = 4, kEightTeams = 8;
 constexpr int32_t kFirstRoundHalf = 8, kSecondRoundHalf = 4, kThirdRoundHalf = 2, kLaterRoundHalf = 1;
 
@@ -56,13 +56,13 @@ void draw_winner_path(int32_t round, int32_t cell, int32_t frame, uint32_t layou
         pieceCount = 3;
         halfStart = kFirstRoundHalf;
     } else if (round == 1) {
-        const bool eightTeams = load<int8_t>(load<uint32_t>(kSessionRecordPointer) + kSessionTeams) == kEightTeams;
+        const bool eightTeams = session().teamCount == kEightTeams;
         const uint32_t table = eightTeams ? kSecondRoundOffsetsEight : kSecondRoundOffsets;
         offset = load<int16_t>(table + 2 * static_cast<uint32_t>(cell % 4 / 2));
         pieceCount = eightTeams ? 3 : 2;
         halfStart = kSecondRoundHalf;
     } else if (round == 2) {
-        const bool fourTeams = load<int8_t>(load<uint32_t>(kSessionRecordPointer) + kSessionTeams) == kFourTeams;
+        const bool fourTeams = session().teamCount == kFourTeams;
         pieceCount = fourTeams ? 2 : 1;
         halfStart = kThirdRoundHalf;
     } else {

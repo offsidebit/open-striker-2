@@ -1,18 +1,24 @@
-// The head-to-head table of a competition record: 3-byte cells at record + 17, 117 bytes (39 cells) per row, one
-// row and one column per team. Cell (row, column) holds the row team's goals (+0), the column team's goals (+1)
-// and a result code (+2). The pair of teams playing is the byte pair at record + 4580 + 2 * (s16 at +10); the byte
-// at +12 set means the sides are the other way round.
+// The head-to-head table of the session (competition/records.h): headToHead has one row and one column per team. Cell
+// (row, column) holds the row team's goals, the column team's goals and a result code. The pair of teams playing is the
+// session's pairing at its pairing index; sidesSwapped set means the sides are the other way round. The team numbers
+// and the index are not bounded, so the cells and pairs are reached by address.
+#include <cstddef>
 #include <cstdint>
 
 #include "abi.h"
+#include "competition/functions.h"
+#include "competition/records.h"
 #include "guest.h"
 
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kPairs = 4580, kPairIndex = 10, kSidesSwapped = 12;
-constexpr uint32_t kCells = 17, kRowBytes = 117, kCellBytes = 3;
-constexpr uint32_t kGoalsFor = 0, kGoalsAgainst = 1, kResult = 2;
+using competition::MatchResult;
+using competition::Pairing;
+using competition::Session;
+constexpr uint32_t kRowBytes = sizeof(Session::headToHead[0]), kCellBytes = sizeof(MatchResult);
+constexpr uint32_t kGoalsFor = offsetof(MatchResult, goalsFor), kGoalsAgainst = offsetof(MatchResult, goalsAgainst);
+constexpr uint32_t kResult = offsetof(MatchResult, outcome);
 
 // Result codes.
 constexpr uint8_t kWin = 1, kLoss = 2, kDraw = 3, kShootoutWin = 6, kShootoutLoss = 7;
@@ -20,7 +26,8 @@ constexpr uint8_t kPkWin = 4, kPkLoss = 5;
 constexpr uint8_t kDecidedOnPenalties = 2;   // context +12 -> byte +9
 
 uint32_t pair_address(uint32_t record) {
-    return record + kPairs + 2 * static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(record + kPairIndex)));
+    const int16_t index = in_game_memory<Session>(record).pairingIndex;
+    return record + offsetof(Session, pairings) + sizeof(Pairing) * static_cast<uint32_t>(static_cast<int32_t>(index));
 }
 
 }  // namespace
@@ -32,15 +39,15 @@ void record_head_to_head_score(uint32_t record, uint32_t goalsA, uint32_t goalsB
     const uint32_t pair = pair_address(record);
     const uint32_t b = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(pair + 1)));
     const uint32_t a = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(pair)));
-    if (load<int8_t>(record + kSidesSwapped) != 0) {
+    if (in_game_memory<Session>(record).sidesSwapped != 0) {
         const uint32_t first = goalsA;
         goalsA = goalsB;
         goalsB = static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(first)));
     }
     const uint32_t rowA = multiply_32(a, kRowBytes);
     const uint32_t rowB = multiply_32(b, kRowBytes);
-    const uint32_t cellAB = record + kCells + rowA + kCellBytes * b;   // row A, column B
-    const uint32_t cellBA = record + kCells + rowB + kCellBytes * a;
+    const uint32_t cellAB = record + offsetof(Session, headToHead) + rowA + kCellBytes * b;   // row A, column B
+    const uint32_t cellBA = record + offsetof(Session, headToHead) + rowB + kCellBytes * a;
     store<uint8_t>(cellBA + kGoalsAgainst, static_cast<uint8_t>(goalsA));
     store<uint8_t>(cellAB + kGoalsFor, static_cast<uint8_t>(goalsA));
     store<uint8_t>(cellBA + kGoalsFor, static_cast<uint8_t>(goalsB));
@@ -70,7 +77,7 @@ void record_head_to_head_outcome(uint32_t record, uint32_t outcome) {
     const uint32_t pair = pair_address(record);
     uint32_t b = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(pair + 1)));
     uint32_t a = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(pair)));
-    if (load<int8_t>(record + kSidesSwapped) != 0) {
+    if (in_game_memory<Session>(record).sidesSwapped != 0) {
         const uint32_t first = a;
         a = b;
         b = first;
@@ -78,8 +85,8 @@ void record_head_to_head_outcome(uint32_t record, uint32_t outcome) {
     const uint32_t code = outcome & 0xFF;
     const uint32_t rowA = multiply_32(a, kRowBytes);
     const uint32_t rowB = multiply_32(b, kRowBytes);
-    const uint32_t cellAB = record + kCells + rowA + kCellBytes * b;
-    const uint32_t cellBA = record + kCells + rowB + kCellBytes * a;
+    const uint32_t cellAB = record + offsetof(Session, headToHead) + rowA + kCellBytes * b;
+    const uint32_t cellBA = record + offsetof(Session, headToHead) + rowB + kCellBytes * a;
     if (code == 0) {
         g_cpu.t = 1;
         store<uint8_t>(cellBA + kResult, kDraw);

@@ -1,11 +1,13 @@
 // Short match steps around the start and the end of a match: the menu-table pick, the slot set-up before the sides
 // are chosen, the kick-off pad snapshot, the time-up / half-time entry, the level session statistics and an empty
 // hook.
+#include <cstddef>
 #include <cstdint>
 
 #include "camera/functions.h"
 #include "abi.h"
 #include "competition/functions.h"
+#include "competition/records.h"
 #include "engine/functions.h"
 #include "guest.h"
 #include "hud/functions.h"
@@ -56,19 +58,23 @@ uint32_t init_menu_table(uint32_t entry, uint32_t value, uint32_t flag, ContextP
 // the listed players' flags, writes 112 to the block's bytes +6064 and +6066, then tail-jumps to match_set_up_sides
 // (block + 6064, block + 6066, block + 12, the options record's s8 +10).
 void init_slot_and_clear_flags(uint32_t block, ContextPointer context) {
-    constexpr uint32_t kFirstCell = 6064, kSecondCell = 6066, kSwapFlag = 12;
+    constexpr uint32_t kFirstCell = offsetof(competition::Session, entrants);
+    constexpr uint32_t kSecondCell = kFirstCell + sizeof(competition::TeamCell);
+    constexpr uint32_t kSwapFlag = offsetof(competition::Session, sidesSwapped);
     constexpr uint32_t kOptionsCleared = 11, kOptionsMode = 10;
-    constexpr uint8_t kCellValue = 112;
+    constexpr int8_t kCellValue = 112;
     {
         call::match_init_slot_record(0);
         call::match_init_slot_record(1);
         store<uint8_t>(options_record(context) + kOptionsCleared, 0);
         call::player_clear_listed_flags();
-        store<uint8_t>(block + kFirstCell, kCellValue);
-        store<uint8_t>(block + kSecondCell, kCellValue);
+        competition::Session& session = in_game_memory<competition::Session>(block);
+        session.entrants[0].mark = kCellValue;
+        session.entrants[1].mark = kCellValue;
     }
     const int32_t mode = load<int8_t>(options_record(context) + kOptionsMode);
-    call::match_set_up_sides.tail(guest_ref<competition::TeamCell>(block + kFirstCell), guest_ref<competition::TeamCell>(block + kSecondCell),
+    call::match_set_up_sides.tail(guest_ref<competition::TeamCell>(block + kFirstCell),
+                                   guest_ref<competition::TeamCell>(block + kSecondCell),
                                    guest_ref<int8_t>(block + kSwapFlag), mode);
 }
 

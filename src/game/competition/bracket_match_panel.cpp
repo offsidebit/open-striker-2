@@ -22,9 +22,7 @@ constexpr int32_t kThirdPlaceRound = 3;
 constexpr uint32_t kControlRecord = 12, kControlSide = 10;
 constexpr uint32_t kPadPressed = 0x44, kPadHeld = 0x3C;
 constexpr uint32_t kButton4 = 0x4, kBlockingButtons = 1795;  // 0x703
-constexpr uint32_t kSessionRecordPointer = 0x0C2DA628;
-constexpr uint32_t kSessionMode = 2, kSessionTeams = 1;  // signed bytes
-constexpr int32_t kSharedMode = 1, kSharedSide = 2;  // above that mode the screen reads side 2
+constexpr int32_t kSharedMode = 1, kSharedSide = 2;  // above that many humans the screen reads side 2
 constexpr int32_t kFourTeams = 4, kEightTeams = 8;
 
 // Per round: the sound (a word) and the title sprite (a halfword).
@@ -57,7 +55,7 @@ int32_t frame_counter(uint32_t record) { return bracket_at(record).frame; }
 // The first round of a smaller competition (the semi-finals of four teams, the quarter-finals of eight) uses the
 // sound and title of the first round of sixteen.
 bool opening_round(uint32_t record) {
-    const int32_t teams = s8(load<uint32_t>(kSessionRecordPointer) + kSessionTeams);
+    const int32_t teams = session().teamCount;
     const int8_t round = bracket_at(record).roundPlayed;
     return (teams == kFourTeams && round == 2) || (teams == kEightTeams && round == 1);
 }
@@ -137,7 +135,7 @@ int32_t bracket_match_panel_step(uint32_t record, ContextPointer context) {
     TeamCell first, second;
     int32_t side = s8(load<uint32_t>(context.address + kControlRecord) + kControlSide);
     call::competition_read_slot_pairs(record, first, second);
-    if (s8(load<uint32_t>(kSessionRecordPointer) + kSessionMode) > kSharedMode) side = kSharedSide;
+    if (session().humanCount > kSharedMode) side = kSharedSide;
     const uint32_t pad = static_cast<uint32_t>(side);
     call::side_controller_class(pad);
     call::competition_assign_match_sides(first, second);
