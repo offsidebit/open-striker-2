@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 
 // conditions.cpp
 namespace vs2::game::player {
@@ -31,7 +32,7 @@ inline constexpr GameFunction<0x0C107100, game::player::player_compare_slot_angl
 
 // contact_class.cpp
 namespace vs2::game::player {
-void player_choose_stance(uint32_t player, ContextPointer context);
+void player_choose_stance(camera::CameraRecord& cam,ContextPointer context);
 int32_t player_classify_contact(uint32_t player, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
@@ -113,7 +114,7 @@ inline constexpr GameFunction<0x0C1071F4, game::player::pair_zone_check> ai_pair
 
 // phase_queries.cpp
 namespace vs2::game::player {
-int32_t player_queue_angle(uint32_t player, ContextPointer context);
+int32_t player_queue_angle(camera::CameraRecord& cam,ContextPointer context);
 float player_slot_mean_extent(uint32_t player, ContextPointer context);
 float player_count_offset(uint32_t player);
 int32_t player_ball_in_reach_or_wide(uint32_t player, ContextPointer context);

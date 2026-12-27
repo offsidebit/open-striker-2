@@ -179,7 +179,7 @@ bool overlay_frame(uint32_t caption, ContextPointer context, uint32_t& player) {
             if ((load<uint32_t>(pressed) & kPressedLeft) != 0 && load<uint32_t>(kView) > 0) {
                 play();
                 store<uint32_t>(kView, load<uint32_t>(kView) - 1);
-                call::player_init_goal_replay_slot(load<uint32_t>(context.address + kCtxPlayer));
+                call::player_init_goal_replay_slot(camera::match_camera(context));
             }
             if ((load<uint32_t>(pressed) & kPressedRight) != 0 && load<uint32_t>(kView) < kLastView) {
                 play();
@@ -198,7 +198,7 @@ bool overlay_frame(uint32_t caption, ContextPointer context, uint32_t& player) {
 void goal_replay_overlay(uint32_t caption, ContextPointer context) {
     uint32_t player = 0;
     const bool stepped = overlay_frame(caption, context, player);
-    if (stepped) call::player_init_goal_replay_slot.tail(player);
+    if (stepped) call::player_init_goal_replay_slot.tail(camera::camera_record(player));
 }
 
 }  // namespace vs2::game::save

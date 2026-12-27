@@ -88,7 +88,7 @@ int32_t is_valid_ball_target(uint32_t ball, uint32_t player, ContextPointer cont
 // The player record the frame check works with: normally the active player (or the one a context record names when
 // the match state's flag is set or mode 9 applies); when the ball's byte +204 is 31 and that player's target is a
 // record whose id is 629 and whose float +1184 exceeds 150, that target instead.
-uint32_t frame_check_target(uint32_t ball, ContextPointer context) {
+uint32_t frame_check_target(camera::CameraRecord& cam, ContextPointer context) {
     constexpr uint32_t kFlagWord = 0x0C2E677C;
     constexpr uint32_t kCtxModeRecord = 52, kModeValue = 16, kCtxLookup = 24;
     constexpr uint32_t kLookupSide = 8, kLookupSlot = 9, kTeamSlot = 792, kStateActive = 176;
@@ -120,7 +120,7 @@ uint32_t frame_check_target(uint32_t ball, ContextPointer context) {
     } else {
         player = by_lookup_slot();
     }
-    if (camera::camera_record(ball).action == kPhaseSelected) {
+    if (cam.action == kPhaseSelected) {
         const uint32_t owner = load<uint32_t>(player + kPlayerOwner);
         const uint32_t target = ctx.player(static_cast<int32_t>(load<uint32_t>(owner + kOwnerTarget)));
         if (static_cast<uint16_t>(load<int16_t>(target + kPlayerId)) == kTargetId) {

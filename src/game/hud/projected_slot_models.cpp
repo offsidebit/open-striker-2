@@ -28,7 +28,7 @@ namespace vs2::game::hud {
 namespace {
 
 // Context words.
-constexpr uint32_t kCtxOptions = 0x0C, kCtxExcluded = 0x18, kCtxCamera = 0x1C, kCtxClock = 0x34;
+constexpr uint32_t kCtxOptions = 0x0C, kCtxExcluded = 0x18, kCtxClock = 0x34;
 constexpr uint32_t kCtxTeams = 0x4C, kCtxSideRecords = 0x54, kCtxPlayers = 0xC4;
 constexpr uint32_t kExcludedSlot = 8;                 // u8 of the record at context +0x18
 constexpr uint32_t kSideRecordReady = 28;             // s32 of the side record at context +0x54
@@ -223,7 +223,7 @@ void place_pinned(Placement& p, uint32_t ctx, uint32_t slot, uint32_t player, ui
     p.markerY = kEdgeInset * inward.cos + y;
 
     float cameraX = 0.0f, cameraY = 0.0f, cameraZ = 0.0f;
-    call::player_get_pos_out(load<uint32_t>(ctx + kCtxCamera), cameraX, cameraY, cameraZ);
+    call::player_get_pos_out(camera::match_camera(ctx), cameraX, cameraY, cameraZ);
     g_cpu.fr.f[4] = load<float>(player + kPlayerX) - cameraX;
     g_cpu.fr.f[5] = kLeaderHeight - cameraY;
     g_cpu.fr.f[6] = load<float>(player + kPlayerZ) - cameraZ;

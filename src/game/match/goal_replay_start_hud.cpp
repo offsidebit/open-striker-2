@@ -21,7 +21,7 @@ namespace vs2::game::match {
 void goal_replay_start_hud(ContextPointer context) {
     constexpr uint32_t kStepHandlers = 0x0C13A0F8;       // handler per step (+20)
     constexpr uint32_t kPanelValue = 0x0C2E4974, kReplayKind = 0x0C29E16A, kGoalOfTheDayBest = 0x0C2E486C;
-    constexpr uint32_t kCtxWorld = 4, kCtxCamera = 28, kCtxState = 52, kCtxObjects = 196;
+    constexpr uint32_t kCtxWorld = 4, kCtxState = 52, kCtxObjects = 196;
     constexpr uint32_t kPlayerFlags = 24, kPlayerHeading = 44, kPlayerX = 1136, kPlayerY = 1140, kPlayerZ = 1144;
     constexpr uint32_t kClearedFlags = ~0xA5u;   // -166
     constexpr uint32_t kSetFlags = 336;
@@ -47,7 +47,7 @@ void goal_replay_start_hud(ContextPointer context) {
     } else if (load<int16_t>(kGoalOfTheDayBest) != 0 && mode() != 1) {
         call::replay_start_goal_playback(1, 6, 0);
     }
-    call::player_init_goal_replay_slot(load<uint32_t>(context.address + kCtxCamera));
+    call::player_init_goal_replay_slot(camera::match_camera(context));
     call::match_set_all_players_state();
     int32_t steps = 3;
     if (mode() == 1) {

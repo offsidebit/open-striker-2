@@ -18,8 +18,7 @@ namespace vs2::game::player {
 // from the target on the object's side: point = (n * point + that point) / (n + 1), n being the clock record's
 // smoothing word (+32; the original reads it again for each axis, the divisor only once). The direction comes from
 // the reciprocal square root (fsrra) of the squared distance, 0 below the tiny square.
-void state_13_track_ball(uint32_t object, ContextPointer context) {
-    camera::CameraRecord& cam = camera::camera_record(object);
+void state_13_track_ball(camera::CameraRecord& cam, ContextPointer context) {
     constexpr uint32_t kWorldBall = 14488;         // world: pointer to the ball's current sample (x, y, z at +8)
     constexpr uint32_t kSampleX = 8, kSampleY = 12, kSampleZ = 16;
     constexpr uint32_t kClockSmoothing = 32;       // clock record: s32

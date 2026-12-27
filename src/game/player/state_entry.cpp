@@ -26,14 +26,13 @@ uint32_t heading_word(ContextPointer context) {
 }  // namespace
 
 // Sets the player's state byte (+0xB0) and then flushes the dirty graphics state.
-void set_state(uint32_t player, uint32_t state) {
-    camera::camera_record(player).state = static_cast<uint8_t>(state);
+void set_state(camera::CameraRecord& cam, uint32_t state) {
+    cam.state = static_cast<uint8_t>(state);
     call::gfx_flush_dirty_state.tail();
 }
 
 // Clears the player's flag bytes (+0x5C..+0x66) and timers (+0x68..+0x9C), then the turn accumulators.
-void clear_flags(uint32_t player) {
-    camera::CameraRecord& cam = camera::camera_record(player);
+void clear_flags(camera::CameraRecord& cam) {
     cam.limitsEasing = 0;
     cam.targetHeld = 0;
     cam.holding = 0;
@@ -44,47 +43,47 @@ void clear_flags(uint32_t player) {
     cam.offset.y = 0.0f;
     cam.offset.z = 0.0f;
     cam.offset.x = 0.0f;
-    call::player_reset_turn_state.tail(player);
+    call::player_reset_turn_state.tail(cam);
 }
 
 // State 5 entry: clear flags, store the heading word at +0x60, set the state.
-void enter_state_5(uint32_t player, ContextPointer context) {
-    call::player_clear_flags(player);
-    camera::camera_record(player).aimHeading = heading_word(context);
-    call::player_set_state.tail(player, 5u);
+void enter_state_5(camera::CameraRecord& cam, ContextPointer context) {
+    call::player_clear_flags(cam);
+    cam.aimHeading = heading_word(context);
+    call::player_set_state.tail(cam, 5u);
 }
 
 // State 7 entry: as state 5.
-void enter_state_7(uint32_t player, ContextPointer context) {
-    call::player_clear_flags(player);
-    camera::camera_record(player).aimHeading = heading_word(context);
-    call::player_set_state.tail(player, 7u);
+void enter_state_7(camera::CameraRecord& cam, ContextPointer context) {
+    call::player_clear_flags(cam);
+    cam.aimHeading = heading_word(context);
+    call::player_set_state.tail(cam, 7u);
 }
 
 // State 6 entry: clear flags and set the state.
-void enter_state_6(uint32_t player) {
-    call::player_clear_flags(player);
-    call::player_set_state.tail(player, 6u);
+void enter_state_6(camera::CameraRecord& cam) {
+    call::player_clear_flags(cam);
+    call::player_set_state.tail(cam, 6u);
 }
 
 // State 8 entry: clear flags and set the state.
-void enter_state_8(uint32_t player) {
-    call::player_clear_flags(player);
-    call::player_set_state.tail(player, 8u);
+void enter_state_8(camera::CameraRecord& cam) {
+    call::player_clear_flags(cam);
+    call::player_set_state.tail(cam, 8u);
 }
 
 // State 3 or 4 entry: clear flags; state 3 when the record's word +0x78 is set and its float at +0x20 is not above 0
 // (the heading word at +0x60 is then left alone), else state 4 with the heading word stored.
-void enter_state_3_or_4(uint32_t player, ContextPointer context) {
-    call::player_clear_flags(player);
+void enter_state_3_or_4(camera::CameraRecord& cam, ContextPointer context) {
+    call::player_clear_flags(cam);
     const uint32_t record = load<uint32_t>(context.address + 24);
     uint32_t state = 4;
     if (load<uint32_t>(load<uint32_t>(record) + 120) != 0 && !(load<float>(record + 32) > 0.0f)) {
         state = 3;
     } else {
-        camera::camera_record(player).aimHeading = heading_word(context);
+        cam.aimHeading = heading_word(context);
     }
-    call::player_set_state.tail(player, state);
+    call::player_set_state.tail(cam, state);
 }
 
 // For the first 22 players of the context's table (+0xC4): clears bytes +0x2F4 and +0x29D of the record each points

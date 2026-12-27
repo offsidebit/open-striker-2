@@ -19,6 +19,8 @@ struct Point3 {
 };
 
 struct __attribute__((may_alias)) CameraRecord {
+    static constexpr bool kInGameMemory = true;   // abi.h: passed by reference, never copied
+
     Point3 eye;                 // +0    where the camera stands
     Point3 previousEye;         // +12   where it stood the step before
     Point3 lookAt;              // +24   the point it aims at
@@ -82,9 +84,7 @@ static_assert(offsetof(CameraRecord, heading) == 196 && offsetof(CameraRecord, s
 static_assert(offsetof(CameraRecord, swingTimer) == 236);
 
 // The record at `address` in game memory.
-inline CameraRecord& camera_record(uint32_t address) {
-    return *reinterpret_cast<CameraRecord*>(g_ram + (address & 0xFFFFFF));
-}
+inline CameraRecord& camera_record(uint32_t address) { return in_game_memory<CameraRecord>(address); }
 
 // The match's camera: the word at +28 of the match context says where its record is.
 inline constexpr uint32_t kContextCamera = 28;

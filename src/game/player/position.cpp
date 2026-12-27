@@ -30,8 +30,7 @@ constexpr float kXLimitHigh = 55.5f;
 // from the stored start position (plus its offset) to the target, the step counter wrapping to zero (and the blend
 // switching off) once it passes the blend's length. Finally the x coordinate is clamped to +-55.5, unless the clamp
 // flag is set and the rules or ball state say otherwise.
-void set_position(uint32_t player, float x, float y, float z, ContextPointer context) {
-    camera::CameraRecord& cam = camera::camera_record(player);
+void set_position(camera::CameraRecord& cam, float x, float y, float z, ContextPointer context) {
     const int8_t mode = static_cast<int8_t>(cam.blendMode);
     if (mode == 0) {
         cam.blendStart.x = x;

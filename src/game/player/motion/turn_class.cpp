@@ -27,8 +27,7 @@ constexpr uint32_t kStateWordSpecial = 137, kStateWordNormal = 110;
 // player_turn_class_from_heading_delta @0C0791DC: the difference d between the owner's heading and a half turn
 // gives the class (|d| below kSmallTurn: 0, from kLargeTurn: 2, else 1, plus 3 when d is negative) and the turn
 // limit handed on (kSmallTurn for class 1, else 0, negated with d). Returns player_turn_limit_near_corner's result.
-uint32_t turn_class_from_heading_delta(uint32_t player, ContextPointer context) {
-    camera::CameraRecord& cam = camera::camera_record(player);
+uint32_t turn_class_from_heading_delta(camera::CameraRecord& cam, ContextPointer context) {
     const uint32_t slot = load<uint32_t>(load<uint32_t>(context.address + kContextTimer) + kTimerOwnerSlot);
     const uint32_t owner = load<uint32_t>(context.address + kContextPlayers + 4 * slot);
     const uint32_t headingRecord = load<uint32_t>(owner + kPlayerHeadingRecord);
@@ -53,7 +52,7 @@ uint32_t turn_class_from_heading_delta(uint32_t player, ContextPointer context) 
     const uint8_t state = static_cast<uint8_t>(turnState);
     const bool special = state == kStateSixA || state == kStateSixB;
     cam.turnTimer = special ? kStateWordSpecial : kStateWordNormal;
-    return static_cast<uint32_t>(call::player_turn_limit_near_corner(player, limit, cam.lookAtTarget.x,
+    return static_cast<uint32_t>(call::player_turn_limit_near_corner(cam, limit, cam.lookAtTarget.x,
                                cam.lookAtTarget.z));
 }
 

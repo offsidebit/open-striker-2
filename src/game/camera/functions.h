@@ -4,13 +4,14 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera_record.h"
 
 // camera.cpp
 namespace vs2::game::camera {
 void basis_update();
 int32_t outside_zone(float x, float y);
-void pick_parameter(uint32_t recordAddress);
-int32_t state_limit(uint32_t recordAddress);
+void pick_parameter(CameraRecord& cam);
+int32_t state_limit(CameraRecord& cam);
 int32_t aim_at_point(ContextPointer context, int32_t index, float x, float z);
 void set_fov(int32_t fov);
 float focal_length();
@@ -43,9 +44,9 @@ inline constexpr GameFunction<0x0C09070A, game::camera::draw_flare_chain> camera
 
 // follow.cpp
 namespace vs2::game::camera {
-void smooth_follow(ContextPointer context, uint32_t subjectAddress, float dead_zone);
-void update_target_pose(ContextPointer context, uint32_t subjectAddress);
-void follow_ball(ContextPointer context, uint32_t record);
+void smooth_follow(ContextPointer context,CameraRecord& cam,float dead_zone);
+void update_target_pose(ContextPointer context,CameraRecord& cam);
+void follow_ball(ContextPointer context,CameraRecord& cam);
 }  // namespace vs2::game::camera
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C079968, game::camera::smooth_follow> camera_smooth_follow{};
@@ -55,7 +56,7 @@ inline constexpr GameFunction<0x0C0D2000, game::camera::follow_ball> ball_follow
 
 // follow_player_target.cpp
 namespace vs2::game::camera {
-void replay_adjust_toward_player(uint32_t offset, ContextPointer context);
+void replay_adjust_toward_player(CameraRecord& cam,ContextPointer context);
 }  // namespace vs2::game::camera
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0D76B8, game::camera::replay_adjust_toward_player> camera_replay_adjust_toward_player{};
@@ -71,8 +72,8 @@ inline constexpr GameFunction<0x0C0E0660, game::camera::update_framing> camera_u
 
 // goal_view.cpp
 namespace vs2::game::camera {
-float update_pitch(uint32_t targetAddress);
-int32_t goal_mouth_off_screen(ContextPointer context, uint32_t targetAddress);
+float update_pitch(CameraRecord& cam);
+int32_t goal_mouth_off_screen(ContextPointer context,CameraRecord& cam);
 }  // namespace vs2::game::camera
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C078BD4, game::camera::update_pitch> camera_update_pitch{};
@@ -116,8 +117,8 @@ inline constexpr GameFunction<0x0C1147FC, game::camera::update_projection> camer
 
 // replay_director.cpp
 namespace vs2::game::camera {
-float place_camera_toward(uint32_t camera, float x, float y, float z, float distance);
-void replay_shot_step(uint32_t camera, ContextPointer context);
+float place_camera_toward(CameraRecord& cam,float x,float y,float z,float distance);
+void replay_shot_step(CameraRecord& cam,ContextPointer context);
 }  // namespace vs2::game::camera
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0D33E0, game::camera::place_camera_toward> camera_replay_place_toward{};
@@ -126,7 +127,7 @@ inline constexpr GameFunction<0x0C0D3480, game::camera::replay_shot_step> camera
 
 // target_classify.cpp
 namespace vs2::game::camera {
-void classify_target(uint32_t subject, ContextPointer context);
+void classify_target(CameraRecord& cam,ContextPointer context);
 }  // namespace vs2::game::camera
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0794AE, game::camera::classify_target> camera_classify_target{};

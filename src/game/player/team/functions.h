@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 
 // action_code.cpp
 namespace vs2::game::player {
@@ -249,7 +250,7 @@ inline constexpr GameFunction<0x0C0FF846, game::player::team_refresh_changes> te
 namespace vs2::game::player {
 void request_action_bit_step(uint32_t /*unused*/, uint32_t player, float x, float z, ContextPointer context);
 void request_table_action_step(uint32_t side, ContextPointer context);
-void reset_state_step(uint32_t record, ContextPointer context);
+void reset_state_step(camera::CameraRecord& cam,ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0B5AA8, game::player::request_action_bit_step> player_request_action_bit_step{};

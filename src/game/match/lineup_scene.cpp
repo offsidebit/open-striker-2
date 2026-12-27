@@ -111,7 +111,7 @@ void scene_player_step_frame(ContextPointer context) {
         const int32_t subStep = load<int16_t>(state_of(context) + kStateSubStep);
         call_game(load<uint32_t>(kSubStepHandlers + 4 * static_cast<uint32_t>(subStep)));
         if (load<uint32_t>(kSceneRow) == 0) return;
-        call::player_step_frame(load<uint32_t>(context.address + 28));
+        call::player_step_frame(camera::match_camera(context));
     }
     call::hud_draw_main.tail();
 }
@@ -161,7 +161,7 @@ void scene_begin_events(ContextPointer context) {
         if (load<int8_t>(load<uint32_t>(context.address + 12) + 44) == kEmptySide) call::match_set_slot_value(0u, 0u);
         if (load<int8_t>(load<uint32_t>(context.address + 12) + 80) == kEmptySide) call::match_set_slot_value(1u, 0u);
         call::hud_show_player_banner_pair();
-        call::player_reset_motion_turn_small(load<uint32_t>(context.address + 28));
+        call::player_reset_motion_turn_small(camera::match_camera(context));
         store<uint32_t>(kEventWord, 256);
         const float z = call::rand_float_abs() * 4.0f + -2.0f;
         const float x = call::rand_float_abs() * 4.0f + -2.0f;

@@ -113,8 +113,7 @@ void slot_random_offset(uint32_t slot, ContextPointer context) {
 // times 65536 / 2pi is the angle. The tick advances while util_ge_u32(+172, tick) is 0; when the bytes +164 and +165
 // differ the turn is requested (ai_set_turn_request(record, `request`, angle)) and +165 takes +164. Returns the
 // angle.
-int32_t turn_request_smoothstep(uint32_t record, uint32_t request) {
-    camera::CameraRecord& cam = camera::camera_record(record);
+int32_t turn_request_smoothstep(camera::CameraRecord& cam, uint32_t request) {
     constexpr uint32_t kCurve = 0x0C2E4970;           // word: the curve record
     const float kUnitsPerRadian = 0x1.45f306p+13f;   // 10430.378 (0x4622F983)
     const uint32_t tick = cam.turnTick;
@@ -123,7 +122,7 @@ int32_t turn_request_smoothstep(uint32_t record, uint32_t request) {
     if (static_cast<uint8_t>(static_cast<uint32_t>(call::util_ge_u32(cam.lastTurnTick, tick))) == 0)
         cam.turnTick = tick + 1;
     if (cam.appliedTurnMode != cam.turnMode)
-        call::ai_set_turn_request(record, request, angle);
+        call::ai_set_turn_request(cam, request, angle);
     cam.appliedTurnMode = cam.turnMode;
     return angle;
 }

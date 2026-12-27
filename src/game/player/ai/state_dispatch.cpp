@@ -49,7 +49,7 @@ constexpr uint32_t kStateCount = sizeof kStateHandlers / sizeof kStateHandlers[0
 // player_dispatch_state(player): no handler runs while the match clock is in mode 18, nor in mode 21 outside its
 // sub-states 5 and 7; otherwise the handler of the object's state byte runs as a tail call. Out-of-range states and
 // state 20 do nothing.
-void dispatch_player_state(uint32_t player, ContextPointer context) {
+void dispatch_player_state(camera::CameraRecord& cam, ContextPointer context) {
     // The clock pointer and the sub-state are re-read for each test, as the original does.
     if (load<int16_t>(context_word(context, kCtxClock) + kClockMode) == kModeSkipAll) return;
     const uint32_t clock = context_word(context, kCtxClock);
@@ -59,11 +59,11 @@ void dispatch_player_state(uint32_t player, ContextPointer context) {
             return;
         }
     }
-    const uint32_t state = camera::camera_record(player).state;
+    const uint32_t state = cam.state;
     if (state >= kStateCount) return;
     const uint32_t handler = kStateHandlers[state];
     if (handler == kNoHandler) return;
-    tail_call_game<void>(handler, player);
+    tail_call_game<void>(handler, address_of(cam));
 }
 
 }  // namespace vs2::game::player

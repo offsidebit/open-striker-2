@@ -18,16 +18,14 @@ constexpr int8_t kNoStep = -2;  // cursor value meaning "no current step"
 }  // namespace
 
 // Stores a byte at +0x5C and a half-word at +0x64 of the player.
-void set_flags_pair(uint32_t player, uint32_t byteValue, uint32_t halfValue) {
-    camera::CameraRecord& cam = camera::camera_record(player);
+void set_flags_pair(camera::CameraRecord& cam, uint32_t byteValue, uint32_t halfValue) {
     cam.holding = static_cast<uint8_t>(byteValue);
     cam.holdTime = static_cast<int16_t>(halfValue);
 }
 
 // Zeroes the player's turn accumulators (+0xA8, +0xAC) and four fields of the record the global pointer designates.
 // The pointer is read again before every store, as the original does.
-void reset_turn_state(uint32_t player) {
-    camera::CameraRecord& cam = camera::camera_record(player);
+void reset_turn_state(camera::CameraRecord& cam) {
     cam.lastTurnTick = 0;
     cam.turnTick = 0;
     store<uint32_t>(load<uint32_t>(kTurnStatePointer) + 8, 0);
@@ -38,8 +36,7 @@ void reset_turn_state(uint32_t player) {
 
 // Copies the player's position (+0x18, +0x1C, +0x20) to three output addresses, one component at a time (the outputs
 // may alias the player).
-void get_pos_out(uint32_t player, float& outX, float& outY, float& outZ) {
-    camera::CameraRecord& cam = camera::camera_record(player);
+void get_pos_out(camera::CameraRecord& cam, float& outX, float& outY, float& outZ) {
     outX = cam.lookAt.x;
     outY = cam.lookAt.y;
     outZ = cam.lookAt.z;

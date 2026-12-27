@@ -93,7 +93,6 @@ void countdown_step(ContextPointer context) {
 // releases the hud's and the stadium's assets and goes on to slot 5 with fresh player state.
 void close_game_step(ContextPointer context) {
     constexpr uint32_t kCompetitionRecord = 0x0C2E4B74;  // word
-    constexpr uint32_t kContextActionRecord = 28;        // word
     constexpr uint32_t kNextSlot = 5;
     call::match_switch_sides();
     store<uint32_t>(match_state(context) + kStateSwitched, 0);
@@ -104,7 +103,7 @@ void close_game_step(ContextPointer context) {
     call::hud_reset_banners();
     call::match_select_slot(kNextSlot);
     store<uint32_t>(match_state(context) + kStateEndTimer, kSlotFrames);
-    call::player_init_state_from_slot_record.tail(load<uint32_t>(context.address + kContextActionRecord));
+    call::player_init_state_from_slot_record.tail(camera::match_camera(context));
 }
 
 // match_switch_sides_gauge_reset @0C0C7660: switches the sides when they are to be switched, resets the slot state

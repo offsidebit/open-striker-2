@@ -27,8 +27,7 @@ float ease(float value, float target, float step) { return call::math_clamp_offs
 // other modes ease the reach offset back to 0. Near the -z end the forward target is at least 0.8, beyond z 29 the
 // lift target is 1, and beyond |x| 47.5 the side target is first pulled towards the inward unit direction.
 // Returns the last eased value (lift), which the original leaves in fr0.
-float ease_motion_offsets(uint32_t player, ContextPointer context) {
-    camera::CameraRecord& cam = camera::camera_record(player);
+float ease_motion_offsets(camera::CameraRecord& cam, ContextPointer context) {
     constexpr int32_t kModeReach = 2, kModeLow = 3;
     constexpr float kReachStep = 0x1.bed61ap-6f;  // game value 0.0272727255 (0x3CDF6B0D)
     constexpr float kOffsetStep = 0x1.bed61ap-5f;  // game value 0.054545451 (0x3D5F6B0D)

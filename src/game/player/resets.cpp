@@ -79,8 +79,7 @@ void reset_state_600(uint32_t player) {
 // Puts the player's motion fields back to rest: floats +0x04..+0x58 and others to 0.0, the pair at +0x78/+0x7C to
 // 11.3, the slot byte at +0xCF to 0xFF (no slot), the bytes at +0xA4/+0xA5 to 14. The stores appear in the order of the
 // original, which is not address order.
-void reset_motion(uint32_t player) {
-    camera::CameraRecord& cam = camera::camera_record(player);
+void reset_motion(camera::CameraRecord& cam) {
     constexpr float kRestScale = 11.299999237060547f;
     constexpr uint8_t kNoSlot = 0xFF;
     cam.pitch = 0.0f;

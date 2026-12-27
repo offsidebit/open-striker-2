@@ -15,17 +15,10 @@
 #include "guest.h"
 #include "math/functions.h"
 #include "sh4ctx.h"
+#include "camera_record.h"
 
 namespace vs2::game::camera {
 namespace {
-
-class StateRecord : public GuestRecord {
-public:
-    using GuestRecord::GuestRecord;
-    uint8_t state() const { return load<uint8_t>(at(0xCC)); }       // main state code
-    uint8_t substate() const { return load<uint8_t>(at(0xCD)); }    // secondary state code
-    uint32_t parameter_address() const { return at(0x58); }         // float written by pick_parameter
-};
 
 // The game's own constants. -4.3 is stored one unit in the last place nearer
 // zero than the nearest float (0xC0899999, not 0xC089999A), so it is written in
@@ -55,10 +48,9 @@ int32_t outside_zone(float x, float y) {
 // camera_pick_state_param: sets the record's float parameter from its state, then
 // overrides it for substates 5 (zero) and 7 (one of two values chosen by a
 // global flag).
-void pick_parameter(uint32_t recordAddress) {
-    const StateRecord record(recordAddress);
+void pick_parameter(CameraRecord& cam) {
     float value;
-    switch (record.state()) {
+    switch (cam.action) {
         case 24:
         case 25:
         case 7:
@@ -68,25 +60,24 @@ void pick_parameter(uint32_t recordAddress) {
         case 29: value = kParamState29; break;
         default: value = kParamDefault; break;
     }
-    store<float>(record.parameter_address(), value);
+    cam.pitchGoal = value;
 
     constexpr uint8_t kSubstateNoParameter = 5, kSubstateFlagged = 7;
-    if (record.substate() == kSubstateNoParameter) {
-        store<float>(record.parameter_address(), 0.0f);
-    } else if (record.substate() == kSubstateFlagged) {
+    if (cam.stance == kSubstateNoParameter) {
+        cam.pitchGoal = 0.0f;
+    } else if (cam.stance == kSubstateFlagged) {
         const bool flagged = load<uint32_t>(kSub7Flag) != 0;
-        store<float>(record.parameter_address(), flagged ? kParamSub7Flagged : kParamSub7);
+        cam.pitchGoal = flagged ? kParamSub7Flagged : kParamSub7;
     }
 }
 
 // camera_state_limit: a limit chosen from the record's states: 700 in state 4, 200
 // while the substate is 0, 400 in states 24, 25, 7, 26, 28 and 250 otherwise.
-int32_t state_limit(uint32_t recordAddress) {
+int32_t state_limit(CameraRecord& cam) {
     constexpr int32_t kLimitState4 = 700, kLimitIdle = 200, kLimitGroup = 400, kLimitDefault = 250;
-    const StateRecord record(recordAddress);
-    if (record.state() == 4) return kLimitState4;
-    if (record.substate() == 0) return kLimitIdle;
-    switch (record.state()) {
+    if (cam.action == 4) return kLimitState4;
+    if (cam.stance == 0) return kLimitIdle;
+    switch (cam.action) {
         case 24:
         case 25:
         case 7:

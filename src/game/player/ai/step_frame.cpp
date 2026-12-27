@@ -10,12 +10,11 @@ namespace vs2::game::player {
 // player_step_frame(camera): advances the state counters, remembers the eye as the previous one, runs the state handler
 // and finally sets the view from the camera (gfx_camera_look_at_obj_save, a tail call: identity, look from the eye
 // toward lookAt, saved as the view pair).
-void step_frame(uint32_t player) {
-    call::ai_advance_state_counters(player);
-    camera::CameraRecord& cam = camera::camera_record(player);
+void step_frame(camera::CameraRecord& cam) {
+    call::ai_advance_state_counters(cam);
     cam.previousEye = cam.eye;
-    call::player_dispatch_state(player);
-    call::gfx_camera_look_at_obj_save.tail(player);
+    call::player_dispatch_state(cam);
+    call::gfx_camera_look_at_obj_save.tail(address_of(cam));
 }
 
 }  // namespace vs2::game::player

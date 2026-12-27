@@ -111,14 +111,14 @@ void report_result(ContextPointer context) {
         call::hud_show_result_banner();
         call::snd_play_se_command_3(kWinJingle);
     }
-    call::motion_record_update_state(load<uint32_t>(context.address + controller_fields::kMotionRecord));
+    call::motion_record_update_state(camera::match_camera(context));
 }
 
 // Phase 15 with a 65-tick timer and state 13 for the controller's +0x1C record.
 void enter_win_phase(ContextPointer context) {
     call::match_set_play_phase(kPhaseWin);
     set_step_timer(context, 65);
-    call::player_set_state(load<uint32_t>(context.address + controller_fields::kMotionRecord), 13);
+    call::player_set_state(camera::match_camera(context), 13);
 }
 
 void close_session_and_continue(ContextPointer context) {

@@ -44,14 +44,14 @@ public:
 // or +52.5 and returns 1 when the farther projected x is beyond 318 (off the
 // 640-pixel screen); otherwise it clears the record's byte +94. 0 in all other
 // cases.
-int32_t goal_mouth_off_screen(ContextPointer context, uint32_t targetAddress) {
+int32_t goal_mouth_off_screen(ContextPointer context, CameraRecord& cam) {
     constexpr uint32_t kTeam = 24, kSideByte = 8, kSideRecords = 84, kSideRecordWord = 28;
     constexpr uint8_t kGoalState = 7;
     constexpr float kGoalLine = 52.5f;
     constexpr float kPostHalfHeight = 0x1.3851EAp+0f;    // 1.22 (0x3F9C28F5, one unit below the nearest float)
     constexpr float kPostZ = 0x1.D47AEp+1f;              // 3.66 (0x406A3D70)
     constexpr float kScreenHalfWidth = 318.0f;
-    const Target target(targetAddress);
+    const Target target(address_of(cam));
 
     const int8_t side = load<int8_t>(load<uint32_t>(context.address + kTeam) + kSideByte);
     const uint8_t otherSide = static_cast<uint8_t>(1 - side);
@@ -67,7 +67,7 @@ int32_t goal_mouth_off_screen(ContextPointer context, uint32_t targetAddress) {
     call::camera_project_point(view, other, screenY, goalX, kPostHalfHeight, kPostZ, 0.0f, scale);
     if (std::fabs(other) > std::fabs(farthest)) farthest = other;
     if (std::fabs(farthest) > kScreenHalfWidth) return 1;
-    camera_record(targetAddress).targetHeld = 0;
+    cam.targetHeld = 0;
     return 0;
 }
 
@@ -81,8 +81,7 @@ int32_t goal_mouth_off_screen(ContextPointer context, uint32_t targetAddress) {
 // states 4..7, 8 and 12 use fixed values (4..8 and 8 also set the pitch
 // itself), state 9 uses 6 and states 10 and 16 take the goal from
 // camera_pick_state_param. Other states keep the current goal.
-float update_pitch(uint32_t targetAddress) {
-    CameraRecord& cam = camera_record(targetAddress);
+float update_pitch(CameraRecord& cam) {
     constexpr float kPitchBias = 6.0f;
     constexpr float kDefaultStep = 0x1.999998p-5f;      // 0.05 (0x3D4CCCCC)
     constexpr float kTouchLine = 34.0f;
@@ -92,7 +91,7 @@ float update_pitch(uint32_t targetAddress) {
     constexpr float kStep3 = 0x1.1EB85p-4f;             // 0.07 (0x3D8F5C28)
     constexpr float kStepParam = 0.25f;
     constexpr float kDegreesToAngle = 0x1.6C16Cp+7f;    // 65536 / 360 (0x43360B60)
-    const Target target(targetAddress);
+    const Target target(address_of(cam));
 
     float step = kDefaultStep;
     const float depth = target.z() + kTouchLine;
@@ -156,7 +155,7 @@ float update_pitch(uint32_t targetAddress) {
             break;
         case 10:
         case 16:
-            call::camera_pick_state_param(targetAddress);
+            call::camera_pick_state_param(cam);
             step = kStepParam;
             break;
         default: break;

@@ -124,7 +124,7 @@ void kickoff_start_play(ContextPointer context) {
             store<uint32_t>(kKickoffCuePlayed, 1);
         }
         call::match_set_play_phase(2u);
-        call::player_set_flags_pair(load<uint32_t>(context.address + 0x1C), 1, 0);
+        call::player_set_flags_pair(camera::match_camera(context), 1, 0);
         for (uint32_t i = 0; i < kTeamCount; ++i) call::team_choose_formation(team(i));
         if (load<uint32_t>(team(0) + kTeamHudWord) == 0 || load<uint32_t>(team(1) + kTeamHudWord) == 0) {
             call::hud_panel_start(load<uint32_t>(kHudWord));

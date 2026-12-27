@@ -19,8 +19,7 @@ constexpr float kNormalLimit = 0x1.47ae14p-2f;  // game value 0.319999993
 // to the target (and the displacement cleared); the displacement (target - previous) is clamped to a limit that is
 // tiny for states 5, 9, 10 and 16 and about 0.32 otherwise, and the clamped vector is added to the previous
 // position.
-void clamp_velocity(uint32_t player) {
-    camera::CameraRecord& cam = camera::camera_record(player);
+void clamp_velocity(camera::CameraRecord& cam) {
     const int32_t state = static_cast<int8_t>(cam.state);
     if (cam.targetKnownFrames < 2) {
         const float zero = 0.0f;
@@ -37,8 +36,9 @@ void clamp_velocity(uint32_t player) {
     const uint32_t code = static_cast<uint8_t>(state);
     const bool tiny = code == 10 || code == 16 || code == 5 || code == 9;
     const float limit = tiny ? kTinyLimit : kNormalLimit;
-    call::vec_clamp_length3(player, kClampTable, player + kClamped, player + kClamped + 4, limit, dx, dy, dz,
-                            player + kClamped + 8);
+    call::vec_clamp_length3(cam, kClampTable, address_of(cam) + kClamped, address_of(cam) + kClamped + 4,
+                            limit, dx, dy, dz,
+                            address_of(cam) + kClamped + 8);
     cam.eye.x = cam.eye.x + cam.eyeStep.x;
     cam.eye.y = cam.eye.y + cam.eyeStep.y;
     cam.eye.z = cam.eye.z + cam.eyeStep.z;

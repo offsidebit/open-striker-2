@@ -48,8 +48,7 @@ constexpr uint8_t kPoseActions[19] = {33, 34, 35, 36, 37, 38, 39, 48, 40, 42, 43
 // Then it stores mode 11 and 256, and if either team flag of the goal record (valid when its tag field is 37) has
 // changed since last time it rebuilds the parts of all 22 players and, when a flag bit says so, tail-calls the
 // follow-up routine with a player.
-void player_init_goal_replay_slot(uint32_t player, ContextPointer context) {
-    camera::CameraRecord& cam = camera::camera_record(player);
+void player_init_goal_replay_slot(camera::CameraRecord& cam, ContextPointer context) {
     uint32_t follow_up_player = 0;
     {
         uint32_t keptFlag = 0;
@@ -65,7 +64,7 @@ void player_init_goal_replay_slot(uint32_t player, ContextPointer context) {
             return multiply_u16(load<uint8_t>(kCurrentGoalIndex), kGoalRecordSize) + kGoalRecords;
         };
 
-        call::player_clear_flags(player);
+        call::player_clear_flags(cam);
         cam.holding = 1;
         if (phase_main() == 15) {
             const uint32_t record = goal_record();

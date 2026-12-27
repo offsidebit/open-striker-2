@@ -31,7 +31,7 @@ void time_up_step(ContextPointer context) {
     constexpr int16_t kQuietMode = 6, kCopyTimerSubPhase = 9;
     constexpr uint32_t kRecordMode = 9, kRecordRow = 11, kSlotInUse = 24;
     constexpr uint8_t kRecordModeTwo = 2;
-    constexpr uint32_t kContextPairRecord = 0x08, kContextMotionRecord = 0x1C;
+    constexpr uint32_t kContextPairRecord = 0x08;
     constexpr uint32_t kSound = 308;
     constexpr int32_t kModeTimer = 380, kLevelTimer = 290, kShortTimer = 190;
     constexpr uint32_t kReplayRateNormal = 256;
@@ -66,11 +66,11 @@ void time_up_step(ContextPointer context) {
             set_timer(kModeTimer, kShortTimer);
         }
         if (mode() != kQuietMode) call::hud_show_time_up();
-        call::player_enter_state_12(load<uint32_t>(context.address + kContextMotionRecord));
+        call::player_enter_state_12(camera::match_camera(context));
     } else {
         set_timer(kModeTimer, kShortTimer);
         if (load<uint8_t>(MatchRecord(context).address() + kRecordMode) == kRecordModeTwo) {
-            call::player_reset_state_step(load<uint32_t>(context.address + kContextMotionRecord));
+            call::player_reset_state_step(camera::match_camera(context));
             call::hud_draw_match_info();
             call::hud_draw_side_count();
             call::hud_draw_team_scores();

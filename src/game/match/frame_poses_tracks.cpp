@@ -21,7 +21,7 @@
 namespace vs2::game::match {
 namespace {
 
-constexpr uint32_t kCtxWorld = 4, kCtxPlayers = 8, kCtxOptions = 12, kCtxCamera = 28, kCtxStateBytes = 32;
+constexpr uint32_t kCtxWorld = 4, kCtxPlayers = 8, kCtxOptions = 12, kCtxStateBytes = 32;
 constexpr uint32_t kCtxState = 52, kCtxTeams = 76, kCtxObjects = 196;
 
 constexpr uint32_t kLatchKinds = 0x0C17ADC0;         // u8 latch kind per team code (3-byte rows)
@@ -237,7 +237,7 @@ void frame_poses_tracks_and_slots(ContextPointer context) {
     }
     const uint32_t state = ctx(context, kCtxState);
     store<int32_t>(state + 32, load<uint8_t>(ctx(context, kCtxOptions) + 11) == 4 ? 1920 : 480);
-    call::player_init_state_two_param_sets(ctx(context, kCtxCamera));
+    call::player_init_state_two_param_sets(camera::match_camera(context));
     const uint32_t step = ctx(context, kCtxState) + 20;
     store<int16_t>(step, static_cast<int16_t>(load<int16_t>(step) + 1));
 }

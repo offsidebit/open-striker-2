@@ -176,7 +176,7 @@ void rank_and_refresh_frame(ContextPointer context) {
         if (++rank >= 2 * static_cast<int32_t>(kTeamSize)) break;
     }
 
-    call::player_reset_motion_fade_tail(load<uint32_t>(context.address + kCtxMotion));
+    call::player_reset_motion_fade_tail(camera::match_camera(context));
     store<uint32_t>(match_state(context) + kStateTimer, 1000);
     next_step(context);
 }
@@ -205,7 +205,7 @@ void input_buttons_free_check(ContextPointer context) {
 // match_init_state_two_param_sets_then_phase @0C0C4CD2: initialises the motion record's two parameter sets, then
 // sets play phase 23 (a tail call).
 void init_two_param_sets_then_phase(ContextPointer context) {
-    call::player_init_state_two_param_sets(load<uint32_t>(context.address + kCtxMotion));
+    call::player_init_state_two_param_sets(camera::match_camera(context));
     call::match_set_play_phase.tail(23u);
 }
 
@@ -308,7 +308,7 @@ void release_slots_and_panels(ContextPointer context) {
     call::snd_channel_load_sound(486u, 11u, 4u);
     call::snd_play_track(34u);
     call::hud_bind_asset_block_28695(otherSigned, kBlock);
-    call::player_reset_motion_turn_limits(load<uint32_t>(context.address + kCtxMotion));
+    call::player_reset_motion_turn_limits(camera::match_camera(context));
     store<uint32_t>(match_state(context) + kStateTimer, 6900);
     next_step(context);
 }
@@ -529,7 +529,7 @@ void release_slot_table_and_randomize(ContextPointer context) {
         call::asset_group_release_all(load<uint32_t>(kSlotsByKind + 4 * load<uint32_t>(kSlotKind)));
         call::slot_table_release();
         call::hud_reset_banners();
-        call::player_init_state_from_slot_record(load<uint32_t>(context.address + kCtxMotion));
+        call::player_init_state_from_slot_record(camera::match_camera(context));
         store<uint32_t>(kReturnFlag, 1);
         call::asset_release_scene_handles();
         call::match_randomize_timer();
@@ -550,9 +550,8 @@ namespace vs2::game::player {
 // player_reset_motion_fade_tail @0C0775E8(camera): resets the camera's motion, puts the eye at (16, 10, 0) and the aim,
 // its target and the blend start at (0, 0.5, -30), sets state 19, resets the screen fade and starts fade 3 over 80
 // frames (a tail call).
-void reset_motion_fade_tail(uint32_t record) {
-    camera::CameraRecord& cam = camera::camera_record(record);
-    call::player_reset_motion(record);
+void reset_motion_fade_tail(camera::CameraRecord& cam) {
+    call::player_reset_motion(cam);
     cam.eye.x = 16.0f;
     cam.eye.y = 10.0f;
     cam.eye.z = 0.0f;
@@ -564,10 +563,9 @@ void reset_motion_fade_tail(uint32_t record) {
 
 // player_reset_motion_turn_limits @0C077870(camera): resets the camera's motion and turn state, then puts the eye at
 // (5, 20, 25) and the aim, its target and the blend start at (0, 1.5, -40), and sets state 22.
-void reset_motion_turn_limits(uint32_t record) {
-    camera::CameraRecord& cam = camera::camera_record(record);
-    call::player_reset_motion(record);
-    call::player_reset_turn_state(record);
+void reset_motion_turn_limits(camera::CameraRecord& cam) {
+    call::player_reset_motion(cam);
+    call::player_reset_turn_state(cam);
     cam.blendStart = cam.lookAt = cam.lookAtTarget = {0.0f, 1.5f, -40.0f};
     cam.eye.x = 5.0f;
     cam.eye.y = 20.0f;

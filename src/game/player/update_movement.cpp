@@ -74,12 +74,11 @@ bool inside_outer(float value, const LimitedAxis& axis) {
 // the turn rate is applied; a running hold also leaves the limits alone. States 11 and 15 run their own routines
 // instead of the step toward the desired position; kind 6 adds its own step, and a desired height
 // below zero is raised to zero.
-void update_movement(uint32_t record) {
-    camera::CameraRecord& cam = camera::camera_record(record);
+void update_movement(camera::CameraRecord& cam) {
     const uint8_t state = cam.state;
-    const float pitch = call::camera_update_pitch(record);
+    const float pitch = call::camera_update_pitch(cam);
     const bool targeted = cam.limitsEasing == 1 || cam.holding == 1;
-    const uint32_t heading = targeted ? call::motion_target_heading(record) : call::player_apply_turn_rate(record);
+    const uint32_t heading = targeted ? call::motion_target_heading(cam) : call::player_apply_turn_rate(cam);
 
     if (cam.holding == 0) update_limits(cam, state, cam.lookAt.z, cam.lookAtZMin, cam.lookAtZMax, kLookAtAxis);
 
@@ -89,13 +88,13 @@ void update_movement(uint32_t record) {
     cam.eyeTarget.y = pitch * cam.distance;
 
     if (state == kStateEleven) {
-        call::camera_replay_shot_step(record);
+        call::camera_replay_shot_step(cam);
     } else if (state == kStateFifteen) {
-        call::camera_replay_adjust_toward_player(record);
+        call::camera_replay_adjust_toward_player(cam);
     } else {
-        call::player_step_toward_target_clamped(record);
+        call::player_step_toward_target_clamped(cam);
     }
-    if (cam.stance == kKindSix) call::player_clamp_pos_58_24(record);
+    if (cam.stance == kKindSix) call::player_clamp_pos_58_24(cam);
     if (0.0f > cam.eyeTarget.y) cam.eyeTarget.y = 0.0f;
 
     if (cam.holding == 0) update_limits(cam, state, cam.eye.z, cam.eyeZMin, cam.eyeZMax, kEyeAxis);

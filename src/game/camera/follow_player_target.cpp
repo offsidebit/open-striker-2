@@ -15,8 +15,6 @@ constexpr uint32_t kCtxTeamRecord = 12, kCtxStadium = 36, kCtxState = 52, kCtxSi
 constexpr uint32_t kStateViewMode = 20;   // s16
 constexpr int16_t kPlayerView = 2;
 constexpr uint32_t kPlayerX = 1136, kPlayerZ = 1144;   // player record: position floats
-constexpr uint32_t kCamTargetX = 24, kCamTargetY = 28, kCamTargetZ = 32;
-constexpr uint32_t kCamActive = 92;   // u8
 
 bool player_view(ContextPointer context) {
     return load<int16_t>(load<uint32_t>(context.address + kCtxState) + kStateViewMode) == kPlayerView;
@@ -28,8 +26,8 @@ uint32_t player(ContextPointer context, uint32_t number) {
 }
 
 // Copies the player's x and z (as bits) to the camera's target.
-void target_player_ground(uint32_t camera, uint32_t record) {
-    store<uint32_t>(camera + kCamTargetX, load<uint32_t>(record + kPlayerX));
+void target_player_ground(CameraRecord& cam, uint32_t record) {
+    cam.lookAt.x = load<float>(record + kPlayerX);
 }
 
 }  // namespace
@@ -40,7 +38,7 @@ void target_player_ground(uint32_t camera, uint32_t record) {
 // the target height 1.0 when the stadium's byte at +2 is set, else 1.5, then classifies the target and follows it
 // at 0.5; else player number (the word at 0C2E4820 + 4 * the word at 0C2E4830) at height 1.0. Then updates the
 // player movement for the camera (a tail call).
-void update_follow_target(uint32_t camera, ContextPointer context) {
+void update_follow_target(CameraRecord& cam, ContextPointer context) {
     constexpr uint32_t kFollowLimit = 0x0C2E482C;    // s32
     constexpr uint32_t kFollowSlot = 0x0C2E4830;     // u32 index into the list below
     constexpr uint32_t kFollowPlayers = 0x0C2E4820;  // u32 player numbers
@@ -50,34 +48,33 @@ void update_follow_target(uint32_t camera, ContextPointer context) {
         if (load<int16_t>(state + kStateViewMode) != kPlayerView &&
             load<int32_t>(state + 32) > load<int32_t>(kFollowLimit))
             return;
-        store<uint8_t>(camera + kCamActive, 1);
+        cam.holding = 1;
         if (player_view(context)) {
             const int32_t side = load<int8_t>(load<uint32_t>(context.address + kCtxTeamRecord) + 10);
             const uint32_t sideRecord =
                 load<uint32_t>(context.address + kCtxSides + (static_cast<uint32_t>(1 - side) << 2));
             const uint32_t record = player(context, load<uint32_t>(sideRecord + 4));
             const bool raised = load<int8_t>(load<uint32_t>(context.address + kCtxStadium) + 2) != 0;
-            store<float>(camera + kCamTargetY, raised ? kRaisedHeight : kLowHeight);
-            target_player_ground(camera, record);
-            store<uint32_t>(camera + kCamTargetZ, load<uint32_t>(record + kPlayerZ));
-            call::camera_classify_target(camera);
-            call::camera_smooth_follow(camera, kFollowRate);
+            cam.lookAt.y = raised ? kRaisedHeight : kLowHeight;
+            target_player_ground(cam, record);
+            cam.lookAt.z = load<float>(record + kPlayerZ);
+            call::camera_classify_target(cam);
+            call::camera_smooth_follow(cam, kFollowRate);
         } else {
             const uint32_t number = load<uint32_t>(kFollowPlayers + 4 * load<uint32_t>(kFollowSlot));
             const uint32_t record = player(context, number);
-            target_player_ground(camera, record);
-            store<float>(camera + kCamTargetY, kRaisedHeight);
-            store<uint32_t>(camera + kCamTargetZ, load<uint32_t>(record + kPlayerZ));
+            target_player_ground(cam, record);
+            cam.lookAt.y = kRaisedHeight;
+            cam.lookAt.z = load<float>(record + kPlayerZ);
         }
     }
-    call::player_update_movement.tail(camera);
+    call::player_update_movement.tail(cam);
 }
 
 // camera_replay_adjust_toward_player(offset): in the player view sets the replay camera's offset - (0, 3.17, 26) when
 // the stadium's byte at +2 is set, else (-5.2, 1.48, 26.5); otherwise places it with camera_replay_place_toward
 // (offset, 0, 5, 40, 5) as a tail call.
-void replay_adjust_toward_player(uint32_t offset, ContextPointer context) {
-    CameraRecord& cam = camera_record(offset);
+void replay_adjust_toward_player(CameraRecord& cam, ContextPointer context) {
     if (player_view(context)) {
         if (load<int8_t>(load<uint32_t>(context.address + kCtxStadium) + 2) != 0) {
             cam.eye.x = 0.0f;
@@ -90,7 +87,7 @@ void replay_adjust_toward_player(uint32_t offset, ContextPointer context) {
         }
         return;
     }
-    call::camera_replay_place_toward.tail(offset, 0.0f, 5.0f, 40.0f, 5.0f);
+    call::camera_replay_place_toward.tail(cam, 0.0f, 5.0f, 40.0f, 5.0f);
 }
 
 }  // namespace vs2::game::camera

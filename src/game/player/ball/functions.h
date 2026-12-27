@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 
 // action_generic.cpp
 namespace vs2::game::player {
@@ -313,7 +314,7 @@ void polar_point_around_world_ref(uint32_t ball, uint32_t angle, float radius, C
 int32_t ball_owner_is_known(uint32_t ball);
 void reset_ball_after_take(uint32_t ball, uint32_t player, ContextPointer context);
 int32_t is_valid_ball_target(uint32_t ball, uint32_t player, ContextPointer context);
-uint32_t frame_check_target(uint32_t ball, ContextPointer context);
+uint32_t frame_check_target(camera::CameraRecord& cam,ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0B0C74, game::player::ball_store_predicted_pos> ball_store_predicted_pos{};

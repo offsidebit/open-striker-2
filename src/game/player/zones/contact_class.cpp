@@ -73,8 +73,7 @@ int32_t player_classify_contact(uint32_t player, ContextPointer context) {
 // anything else rolls 50 percent for 0 and otherwise gives 3 for the actions 24, 25, 7, 26 and 28 (or kind 1) and 4
 // for the rest. In the match phase 9 it then forces 8 when a slot of the controlled pair is the next in the queue
 // and free, else 7.
-void player_choose_stance(uint32_t player, ContextPointer context) {
-    camera::CameraRecord& cam = camera::camera_record(player);
+void player_choose_stance(camera::CameraRecord& cam, ContextPointer context) {
     constexpr uint32_t kCtxState = 8, kStateSlot = 176, kCtxClock = 52, kClockPhase = 16, kCtxQueue = 24;
     constexpr uint32_t kCtxSlots = 12, kSlotsFirst = 36, kSlotSize = 36, kSlotBusy = 24;
     constexpr uint32_t kQueueFirst = 8, kQueueSecond = 9, kQueueNext = 125;

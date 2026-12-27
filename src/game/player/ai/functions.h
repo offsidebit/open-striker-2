@@ -6,6 +6,7 @@
 #include "abi.h"
 #include "math/vector.h"
 #include "player/action_word.h"
+#include "camera/camera_record.h"
 
 // action_allowed.cpp
 namespace vs2::game::player {
@@ -404,7 +405,7 @@ inline constexpr GameFunction<0x0C09EA04, game::player::ai_continue_check> ai_co
 
 // corner_turn_limit.cpp
 namespace vs2::game::player {
-int32_t turn_limit_near_corner(uint32_t record, int32_t limit, float x, float z);
+int32_t turn_limit_near_corner(camera::CameraRecord& cam,int32_t limit,float x,float z);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C079298, game::player::turn_limit_near_corner> player_turn_limit_near_corner{};
@@ -445,7 +446,7 @@ inline constexpr GameFunction<0x0C09E0C8, game::player::ai_defend_step> ai_defen
 // dispatch.cpp
 namespace vs2::game::player {
 void refresh_from_entry(uint32_t player, uint32_t other);
-void advance_state_counters(uint32_t player, ContextPointer context);
+void advance_state_counters(camera::CameraRecord& cam,ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C06A990, game::player::refresh_from_entry> ai_refresh_from_entry{};
@@ -1462,7 +1463,7 @@ inline constexpr GameFunction<0x0C06D2E4, game::player::state_code_check> ai_sta
 
 // state_dispatch.cpp
 namespace vs2::game::player {
-void dispatch_player_state(uint32_t player, ContextPointer context);
+void dispatch_player_state(camera::CameraRecord& cam,ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C077154, game::player::dispatch_player_state> player_dispatch_state{};
@@ -1510,7 +1511,7 @@ inline constexpr GameFunction<0x0C07F65C, game::player::script_entry_value> ai_s
 
 // step_frame.cpp
 namespace vs2::game::player {
-void step_frame(uint32_t player);
+void step_frame(camera::CameraRecord& cam);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C077230, game::player::step_frame> player_step_frame{};
@@ -1536,7 +1537,7 @@ inline constexpr GameFunction<0x0C0E1D94, game::player::choose_target_point> ai_
 
 // target_stores.cpp
 namespace vs2::game::player {
-int32_t turn_request_smoothstep(uint32_t record, uint32_t request);
+int32_t turn_request_smoothstep(camera::CameraRecord& cam,uint32_t request);
 void slot_random_offset(uint32_t slot, ContextPointer context);
 void defend_store_target(uint32_t step, float x, float z, ContextPointer context);
 }  // namespace vs2::game::player
@@ -1628,7 +1629,7 @@ inline constexpr GameFunction<0x0C07C254, game::player::turn_gate_kind> ai_turn_
 
 // turn_request.cpp
 namespace vs2::game::player {
-void set_turn_request(uint32_t record, int32_t second, int32_t first);
+void set_turn_request(camera::CameraRecord& cam,int32_t second,int32_t first);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0793E0, game::player::set_turn_request> ai_set_turn_request{};

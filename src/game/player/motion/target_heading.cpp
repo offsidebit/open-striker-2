@@ -48,8 +48,7 @@ uint32_t absolute_u16(int16_t value) {
 }  // namespace
 
 // motion_target_heading @0C078EB4.
-int32_t motion_target_heading(uint32_t record, ContextPointer context) {
-    camera::CameraRecord& cam = camera::camera_record(record);
+int32_t motion_target_heading(camera::CameraRecord& cam, ContextPointer context) {
     const uint32_t ctx = context.address;
     const uint8_t state = cam.state;
 
@@ -57,14 +56,14 @@ int32_t motion_target_heading(uint32_t record, ContextPointer context) {
     if (state == 5 || state == 7 || state == 6 || state == 8 || state == 4) {
         limit = 0;
     } else if (state == 10 || state == 16) {
-        limit = call::camera_state_limit(record);
+        limit = call::camera_state_limit(cam);
     }
     if (limit < 0) {
         if (state != 1) return 0;
         return load<uint8_t>(load<uint32_t>(ctx + kContextAim) + kAimMode) == 1 ? kState1Left : kState1Right;
     }
     if (!(cam.holdTime >= limit)) {
-        call::player_action_step(record, limit);
+        call::player_action_step(cam, limit);
         return static_cast<int32_t>(cam.aimHeading);
     }
 
@@ -74,7 +73,7 @@ int32_t motion_target_heading(uint32_t record, ContextPointer context) {
     // Off screen: hold. States 5..7: hold for the listed ids, else follow and clear the flag. Other states follow
     // and leave the flag as it is.
     uint32_t heading = aim;
-    const bool offScreen = call::camera_goal_mouth_off_screen(record) != 0;
+    const bool offScreen = call::camera_goal_mouth_off_screen(cam) != 0;
     if (!offScreen && !(state == 5 || state == 7 || state == 6)) {
         cam.aimHeading = aim;
     } else if (offScreen || followed_id_holds(load<uint16_t>(followed_player(ctx) + kPlayerObjectId))) {
@@ -108,8 +107,7 @@ int32_t motion_target_heading(uint32_t record, ContextPointer context) {
 //   * 5 / 6: a fixed heading, 47104 for team 0 or 18432;
 //   * 7 / 8: the heading player_queue_angle gives;
 //   * otherwise the heading approaches the target by a step of (target - start) / limit.
-void player_action_step(uint32_t record, int32_t limit, ContextPointer context) {
-    camera::CameraRecord& cam = camera::camera_record(record);
+void player_action_step(camera::CameraRecord& cam, int32_t limit, ContextPointer context) {
     constexpr uint8_t kStateTimed = 10;
     constexpr uint8_t kActionSweep = 4;
     constexpr uint32_t kCtxState = 8, kStateActive = 176;
@@ -172,7 +170,7 @@ void player_action_step(uint32_t record, int32_t limit, ContextPointer context) 
     }
     const uint8_t subState = cam.stance;
     if (subState == 3 || subState == 4) {
-        const uint32_t stateLimit = static_cast<uint32_t>(call::camera_state_limit(record));
+        const uint32_t stateLimit = static_cast<uint32_t>(call::camera_state_limit(cam));
         const uint32_t timer = static_cast<uint32_t>(static_cast<int32_t>(cam.holdTime));
         const uint32_t span = subState == 3 ? stateLimit - timer : timer - stateLimit;
         cam.aimHeading = static_cast<uint32_t>(game_div(static_cast<int32_t>(span << kTimerScaleShift), limit));
@@ -183,7 +181,7 @@ void player_action_step(uint32_t record, int32_t limit, ContextPointer context) 
         return;
     }
     if (subState == 7 || subState == 8) {
-        cam.aimHeading = static_cast<uint32_t>(call::player_queue_angle(record)) & 0xFFFF;
+        cam.aimHeading = static_cast<uint32_t>(call::player_queue_angle(cam)) & 0xFFFF;
         return;
     }
     const int32_t step = game_div(static_cast<int16_t>(target - start), limit);

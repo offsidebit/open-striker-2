@@ -25,7 +25,7 @@ void pre_kickoff_show_panels(ContextPointer context) {
     constexpr uint32_t kRowLayout = 0x0C1A3D94;          // layout entry, +4 width
     constexpr uint32_t kWindowSteps = 0x0C13A0E8;        // code address per step
     constexpr uint32_t kDisplayShown = 173, kDisplayMode = 172, kDisplayClock = 168;
-    constexpr uint32_t kContextDisplay = 36, kContextMotionRecord = 28, kContextTurn = 4, kContextSetup = 12;
+    constexpr uint32_t kContextDisplay = 36, kContextTurn = 4, kContextSetup = 12;
     constexpr uint32_t kTurnSide = 14752, kSetupEntries = 36, kSetupEntryBytes = 36, kEntryKicks = 24;
     constexpr uint32_t kStatePhase = 4, kStateWindowStep = 20, kStateWindowTimer = 32;
     constexpr int16_t kMatchPhase = 3;
@@ -45,7 +45,7 @@ void pre_kickoff_show_panels(ContextPointer context) {
         call::match_set_state_bytes(1u, 1u, 1u, 1u);
         if (load<int16_t>(state() + kStatePhase) == kMatchPhase) call::hud_update_panel(load<uint32_t>(kScorePanel));
         call::match_update_side_balances();
-        call::motion_record_update_state(load<uint32_t>(context.address + kContextMotionRecord));
+        call::motion_record_update_state(camera::match_camera(context));
         if (load<int16_t>(state() + kStatePhase) == kMatchPhase) {
             const int32_t free = kRowWidth - static_cast<int32_t>(load<uint8_t>(kRowLayout + 4));
             call::hud_draw_side_rows(free / 2, kFirstRowY, kSecondRowY);

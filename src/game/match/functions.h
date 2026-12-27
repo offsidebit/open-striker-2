@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "camera/camera_record.h"
 
 // attract_interrupt_reset.cpp
 namespace vs2::game::match {
@@ -436,8 +437,8 @@ inline constexpr GameFunction<0x0C113164, game::match::phase_code> match_phase_s
 
 // match_end_paths.cpp
 namespace vs2::game::player {
-void reset_motion_fade_tail(uint32_t record);
-void reset_motion_turn_limits(uint32_t record);
+void reset_motion_fade_tail(camera::CameraRecord& cam);
+void reset_motion_turn_limits(camera::CameraRecord& cam);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0775E8, game::player::reset_motion_fade_tail> player_reset_motion_fade_tail{};

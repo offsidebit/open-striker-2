@@ -18,6 +18,7 @@
 #pragma once
 #include <cstddef>
 #include <cstring>
+#include <functional>
 #include <initializer_list>
 #include <tuple>
 #include <type_traits>
@@ -52,6 +53,23 @@ struct PrintfWords {
 struct PointXZ {
     float x = 0.0f, z = 0.0f;
 };
+
+// A structure that lies over the game's own memory (camera/camera_record.h) says so with a `kInGameMemory` member: a
+// parameter `T&` of such a type refers to the memory itself, not to a copy of it.
+template <typename T, typename = void>
+constexpr bool kIsInGameMemory = false;
+template <typename T>
+constexpr bool kIsInGameMemory<T, std::void_t<decltype(T::kInGameMemory)>> = true;
+
+template <typename T, typename = std::enable_if_t<kIsInGameMemory<T>>>
+T& in_game_memory(uint32_t address) {
+    return *reinterpret_cast<T*>(g_ram + (address & 0xFFFFFF));
+}
+// The address the original knows such a structure by.
+template <typename T, typename = std::enable_if_t<kIsInGameMemory<T>>>
+uint32_t address_of(const T& value) {
+    return 0x0C000000u + static_cast<uint32_t>(reinterpret_cast<const uint8_t*>(&value) - g_ram);
+}
 
 namespace abi {
 // load / store of a value whose address the original passes: a number, or a structure (of whole words, half-words or bytes).
@@ -164,8 +182,11 @@ auto argument(const Sh4Ctx* c) {
         return ContextPointer{c->r[14]};
     } else if constexpr (std::is_reference_v<T>) {
         constexpr uint32_t offset = 4 * static_cast<uint32_t>(stack_slot<I, A...>());
-        return guest_ref<std::remove_reference_t<T>>(on_stack<I, A...>() ? load<uint32_t>(c->r[15] + offset)
-                                                                         : c->r[4 + slot]);
+        const uint32_t address = on_stack<I, A...>() ? load<uint32_t>(c->r[15] + offset) : c->r[4 + slot];
+        if constexpr (kIsInGameMemory<std::remove_reference_t<T>>)
+            return std::ref(in_game_memory<std::remove_reference_t<T>>(address));
+        else
+            return guest_ref<std::remove_reference_t<T>>(address);
     } else if constexpr (on_stack<I, A...>()) {
         constexpr uint32_t offset = 4 * static_cast<uint32_t>(stack_slot<I, A...>());
         if constexpr (std::is_class_v<T>) {
@@ -630,6 +651,8 @@ private:
         using T = ParameterFor<G>;
         if constexpr (!std::is_reference_v<T>)
             return A(argument);
+        else if constexpr (kIsInGameMemory<std::remove_reference_t<T>>)
+            return address_of(argument);
         else if constexpr (std::is_same_v<A, std::remove_reference_t<T>>)
             return abi::OnStack<A>(argument);
         else

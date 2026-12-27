@@ -43,29 +43,26 @@ uint32_t team_player(ContextPointer context, uint32_t team) {
     return load<uint32_t>(context.address + kCtxPlayers + 4 * load<uint32_t>(team + kTeamPlayer));
 }
 
-float planar_distance_squared(uint32_t subject, uint32_t player) {
-    CameraRecord& cam = camera_record(subject);
+float planar_distance_squared(CameraRecord& cam, uint32_t player) {
     const float dz = load<float>(player + kPlayerPosition + 8) - cam.lookAt.z;
     const float dx = load<float>(player + kPlayerPosition) - cam.lookAt.x;
     return gfx::vector_unit::planar_length_squared(dx, dz);
 }
 
-bool outside_zone(uint32_t subject) {
-    CameraRecord& cam = camera_record(subject);
+bool outside_zone(CameraRecord& cam) {
     return (static_cast<uint32_t>(call::camera_outside_zone(cam.lookAt.x, cam.lookAt.z)) &
             0xFF) != 0;
 }
 
 // The player the camera classifies: in state 3 the farther (planar distance) of the two teams' players - the second
 // one only when strictly farther - else the player of the team the state record picks.
-uint32_t followed_player(ContextPointer context, uint32_t subject) {
-    CameraRecord& cam = camera_record(subject);
+uint32_t followed_player(ContextPointer context, CameraRecord& cam) {
     if (cam.state != 2 && cam.state == 3) {
         const uint32_t teams = context.address + kCtxTeams;
         const uint32_t first = team_player(context, load<uint32_t>(teams));
         const uint32_t second = team_player(context, load<uint32_t>(teams + 4));
-        const float firstDistance = planar_distance_squared(subject, first);
-        const float secondDistance = planar_distance_squared(subject, second);
+        const float firstDistance = planar_distance_squared(cam, first);
+        const float secondDistance = planar_distance_squared(cam, second);
         return secondDistance > firstDistance ? second : first;
     }
     const uint32_t state = load<uint32_t>(context.address + kCtxState);
@@ -102,8 +99,7 @@ struct FollowChoice {
 };
 
 // The follow values of the subject states 2 and 3 (others: 21 and 15), from the subject's x/z and +0x2C.
-FollowChoice follow_choice(uint32_t subject, float base) {
-    CameraRecord& cam = camera_record(subject);
+FollowChoice follow_choice(CameraRecord& cam, float base) {
     constexpr float kOutsideDefault = 21.0f, kInsideDefault = 15.0f;
     const float z = cam.lookAt.z;
     const uint8_t state = cam.state;
@@ -113,7 +109,7 @@ FollowChoice follow_choice(uint32_t subject, float base) {
             b = base + 2.0f;
             a = base + -2.5f;
         } else if (!(z > -17.0f)) {
-            const bool outside = outside_zone(subject);
+            const bool outside = outside_zone(cam);
             b = outside ? 13.0f : 5.5f;
             a = outside ? 10.0f : 4.0f;
         } else if (std::fabs(cam.lookAt.x) > 0x1.D11EB8p+4f) {    // 29.07 (0x41E88F5C)
@@ -146,11 +142,10 @@ FollowChoice follow_choice(uint32_t subject, float base) {
 // followed player projects), adjusted for state 2 after 60 frames and for mode byte 1, and the follow value is
 // chosen by class, then limited near the far end (z + value <= 45.3), raised while the ball is above 1 (17 plus
 // 3 or 2.5 times its height), scaled by 0.4 in clock phase 11 (unless the code byte is 16) and kept at least 1.
-void classify_target(uint32_t subject, ContextPointer context) {
-    CameraRecord& cam = camera_record(subject);
+void classify_target(CameraRecord& cam, ContextPointer context) {
     const uint8_t state = cam.state;
     if (state == 10 || state == 16) {
-        call::camera_pick_follow_target(subject);
+        call::camera_pick_follow_target(cam);
         return;
     }
     if (state == 9) {
@@ -172,24 +167,24 @@ void classify_target(uint32_t subject, ContextPointer context) {
     }
 
     float base;    // 2.0 when outside the zone, else 0.0
-    if (outside_zone(subject)) {
+    if (outside_zone(cam)) {
         cam.subjectClass = kClassOutside;
         base = 2.0f;
     } else {
-        const uint32_t player = followed_player(context, subject);
+        const uint32_t player = followed_player(context, cam);
         cam.subjectClass = project_player(player);
         base = 0.0f;
     }
 
     if (cam.state == 2 && cam.stateFrames > 60 &&
-        !outside_zone(subject)) {
+        !outside_zone(cam)) {
         cam.subjectClass = kClassInside;
     }
     if (cam.limitsEasing == 1) {
         cam.subjectClass = cam.lookAtTarget.z > 0.0f ? kClassInside : kClassOutside;
     }
 
-    const FollowChoice choice = follow_choice(subject, base);
+    const FollowChoice choice = follow_choice(cam, base);
     const uint8_t cls = cam.subjectClass;
     if (cls == kClassOutside)
         cam.distanceGoal = choice.outside;

@@ -26,8 +26,7 @@ constexpr uint32_t kCornerValue = 240, kBlockedValue = 60, kDefaultValue = 90, k
 
 }  // namespace
 
-int32_t turn_limit_near_corner(uint32_t record, int32_t limit, float x, float z) {
-    camera::CameraRecord& cam = camera::camera_record(record);
+int32_t turn_limit_near_corner(camera::CameraRecord& cam, int32_t limit, float x, float z) {
     if (!(std::fabs(x) > kSideLimitX)) return limit;
     const float cornerX = x > 0.0f ? kCornerX : -kCornerX;
 

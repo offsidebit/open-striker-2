@@ -20,8 +20,7 @@ namespace vs2::game::player {
 // direction from the owner to the player its AI names at +0x1F4; for stances 7 and 8, player_queue_angle's angle; otherwise
 // the reverse of the direction from the record's position (+0x00, +0x08) to its point ahead (+0x18, +0x20). The point
 // ahead is then set to the position plus (sin, cos) of the heading.
-void motion_record_update_facing(uint32_t record, ContextPointer context) {
-    camera::CameraRecord& cam = camera::camera_record(record);
+void motion_record_update_facing(camera::CameraRecord& cam, ContextPointer context) {
     constexpr uint32_t kStateOwner = 0xB0;         // word of the match state: a player number
     constexpr uint32_t kWorldTracked = 0x3898;     // pointer in the world record
     constexpr uint32_t kTrackedX = 0x08, kTrackedZ = 0x10;
@@ -49,7 +48,7 @@ void motion_record_update_facing(uint32_t record, ContextPointer context) {
         const float dx = load<float>(named + kPlayerX) - load<float>(owner + kPlayerX);
         heading = static_cast<uint16_t>(direction(dx, dz));
     } else if (stance == 8 || stance == 7) {
-        heading = static_cast<uint32_t>(call::player_queue_angle(record)) & 0xFFFF;
+        heading = static_cast<uint32_t>(call::player_queue_angle(cam)) & 0xFFFF;
     } else {
         const float dz = cam.lookAt.z - cam.eye.z;
         const float dx = cam.lookAt.x - cam.eye.x;
@@ -66,24 +65,24 @@ void motion_record_update_facing(uint32_t record, ContextPointer context) {
 // The per-frame state update of a motion record: clears its flags, then - unless the options record (context +0x0C)
 // has 2 at its u8 +0x09 and the action byte is 24..27, which hands the record to the routine at 0C0B9DEA - picks its
 // stance and facing and sets state 10. Both endings are tail jumps.
-void motion_record_update_state(uint32_t record, ContextPointer context) {
+void motion_record_update_state(camera::CameraRecord& cam, ContextPointer context) {
     constexpr uint32_t kCtxOptions = 0x0C, kOptionsMode = 0x09;
     constexpr int32_t kState = 10;
 
     bool special = false;
-    call::player_clear_flags(record);
+    call::player_clear_flags(cam);
     if (load<uint8_t>(load<uint32_t>(context.address + kCtxOptions) + kOptionsMode) == 2) {
-        const int32_t action = camera::camera_record(record).action;
+        const int32_t action = cam.action;
         special = !(action > 27) && action >= 24;
     }
     if (!special) {
-        call::player_choose_stance(record);
-        call::motion_record_update_facing(record);
+        call::player_choose_stance(cam);
+        call::motion_record_update_facing(cam);
     }
     if (special) {
-        call::player_reset_state_step.tail(record);
+        call::player_reset_state_step.tail(cam);
     } else {
-        call::player_set_state.tail(record, kState);
+        call::player_set_state.tail(cam, kState);
     }
 }
 

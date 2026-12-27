@@ -235,10 +235,15 @@ its old offset is the offset of the new field. Game memory, hashed at every rend
 frames), is the same as before the change.
 
 A second pass followed the record through the code itself, from where it is read from the context into every parameter
-that receives it, which covers what the sessions never run: 101 functions take it, and none of their accesses through it
-is by offset any more. The loops and tables that walked it by offset are written over the fields, and the dozen names
-different files had for context +28 are `match_camera(context)` or `camera_address(context)`. Calls made through tables
-in game memory are not visible to that analysis.
+that receives it, which covers what the sessions never run. The loops and tables that walked it by offset are written
+over the fields, and the dozen names different files had for context +28 are `match_camera(context)` or
+`camera_address(context)`.
 
-Still to do before the record can leave game memory: the functions take its address, not a `CameraRecord&`, and many are
-still named `player_*`.
+Then the functions were changed to take a `camera::CameraRecord&` in place of its address. This showed that the second
+pass had missed some: functions reached only through tables in game memory, and two small wrapper classes, still read
+the record by offset. They use the fields now. A structure that lies over game memory marks itself with a
+`kInGameMemory` member, and code that calls through a table or by number turns the address it is given into a reference
+to that memory, not a copy. Game memory at every render of the same six sessions is again unchanged.
+
+Still to do before the record can leave game memory: tables and calls by number still carry its address, and many
+functions that only work on the camera are still named `player_*`.

@@ -215,9 +215,9 @@ float fsca_scaled_cosine(uint32_t angle, float scale) { return scale * math::fsc
 // camera_replay_place_toward @0C0D33E0: puts the camera `distance` units from its look-at point toward (x, y, z) -
 // onto the point itself when it is closer. The fraction of the way (1 when closer) is left at +228, which first
 // holds the point's distance from the look-at point; that distance is the result.
-float place_camera_toward(uint32_t camera, float x, float y, float z, float distance) {
+float place_camera_toward(CameraRecord& record, float x, float y, float z, float distance) {
     using gfx::vector_unit::Vec4;
-    const ReplayCamera cam(camera);
+    const ReplayCamera cam(address_of(record));
     const float dx = x - cam.look_x(), dy = y - cam.look_y(), dz = z - cam.look_z();
     const Vec4 offset{dx, dy, dz, 0.0f};
     const float pointDistance = std::sqrt(gfx::vector_unit::dot(offset, offset));
@@ -588,7 +588,7 @@ Flow place_high_behind_goal(Shot& s) {
         case 1: {
             cam.set_scratch(static_cast<uint16_t>(s.goal.scoring_side()) == 0 ? 64.5f : -64.5f);
             const float distance = static_cast<float>(cam.counter()) * 0x1.999998p-4f;   // a tenth of the counter
-            place_camera_toward(cam.address(), cam.scratch(), 50.0f, 0.0f, distance);
+            place_camera_toward(camera_record(cam.address()), cam.scratch(), 50.0f, 0.0f, distance);
             if (cam.counter() <= 150) return Flow::kPresent;
             cam.set_counter(cam.signed_counter() - 1);
             return Flow::kPresent;
@@ -770,14 +770,14 @@ Flow place_touchline_level(Shot& s) {
 // Shots 3, 34: high (15) behind the scoring end, 20 from the look-at point.
 Flow place_goal_end_high(Shot& s) {
     const float x = static_cast<uint16_t>(s.goal.scoring_side()) == 0 ? kGoalEndX : -kGoalEndX;
-    place_camera_toward(s.camera.address(), x, 15.0f, 0.0f, 20.0f);
+    place_camera_toward(camera_record(s.camera.address()), x, 15.0f, 0.0f, 20.0f);
     return Flow::kPresent;
 }
 
 // Shot 38: high (15) over the main stand (z 49), 20 from the look-at point; the step counts the frames to 61.
 Flow place_main_stand(Shot& s) {
     if (s.camera.step() <= 60) s.camera.advance_step();
-    place_camera_toward(s.camera.address(), 0.0f, 15.0f, 49.0f, 20.0f);
+    place_camera_toward(camera_record(s.camera.address()), 0.0f, 15.0f, 49.0f, 20.0f);
     return Flow::kPresent;
 }
 
@@ -785,7 +785,7 @@ Flow place_main_stand(Shot& s) {
 Flow place_main_stand_with_sound(Shot& s) {
     if (s.camera.step() == 60) call::snd_play_se_command_3(121);
     if (s.camera.step() <= 60) s.camera.advance_step();
-    place_camera_toward(s.camera.address(), 0.0f, 15.0f, 49.0f, 20.0f);
+    place_camera_toward(camera_record(s.camera.address()), 0.0f, 15.0f, 49.0f, 20.0f);
     return Flow::kPresent;
 }
 
@@ -800,7 +800,7 @@ Flow place_stand_descent(Shot& s) {
             cam.advance_step();
             [[fallthrough]];
         case 1:
-            place_camera_toward(cam.address(), 0.0f, cam.saved_y(), cam.saved_z(), 20.0f);
+            place_camera_toward(camera_record(cam.address()), 0.0f, cam.saved_y(), cam.saved_z(), 20.0f);
             cam.set_saved_z(cam.saved_z() - 0x1.dddddcp-5f);   // 0.0583
             cam.set_saved_y(cam.saved_y() + 0x1.86186p-7f);    // 0.0119
             if (!(0.5f > cam.y())) return Flow::kPresent;
@@ -823,7 +823,8 @@ Flow place_corner_high(Shot& s) {
         case 1: {
             float x = 52.5f;
             if (static_cast<uint16_t>(s.goal.scoring_side()) == 0) x = -x;
-            place_camera_toward(cam.address(), x, 20.0f, 34.0f, static_cast<float>(cam.counter()) * 0x1.47ae14p-7f);
+            place_camera_toward(camera_record(cam.address()), x, 20.0f, 34.0f,
+                                static_cast<float>(cam.counter()) * 0x1.47ae14p-7f);
             if (-17.0f > cam.z()) cam.set_z(-17.0f);
             if (cam.z() > 17.0f) cam.set_z(17.0f);
             if (cam.counter() <= 1000) return Flow::kPresent;
@@ -1044,7 +1045,7 @@ Flow place_ball_drift(Shot& s) {
 Flow place_follow_target(Shot& s) {
     if (load<int32_t>(kSlowMotion) != 0) return Flow::kPresent;
     if (s.camera.hold() != 0) return Flow::kPresent;
-    call::player_step_toward_target_clamped(s.camera.address());
+    call::player_step_toward_target_clamped(camera_record(s.camera.address()));
     s.camera.set_y(3.0f);
     return Flow::kPresent;
 }
@@ -1145,14 +1146,14 @@ Flow place_ease_wide(Shot& s) {
 // Shots 28, 42: from far behind the scoring end (82.5, 10, -20), 15 from the look-at point, x kept within 58.5.
 Flow place_far_end(Shot& s) {
     const float x = static_cast<uint16_t>(s.goal.scoring_side()) == 0 ? 82.5f : -82.5f;
-    place_camera_toward(s.camera.address(), x, 10.0f, -20.0f, 15.0f);
+    place_camera_toward(camera_record(s.camera.address()), x, 10.0f, -20.0f, 15.0f);
     s.camera.set_x(clamp_ordered(s.camera.x(), -kGoalEndX, kGoalEndX));
     return Flow::kPresent;
 }
 
 // Shots 29, 51: from the main stand side at (0, 10, 20), 15 from the look-at point.
 Flow place_stand_centre(Shot& s) {
-    place_camera_toward(s.camera.address(), 0.0f, 10.0f, 20.0f, 15.0f);
+    place_camera_toward(camera_record(s.camera.address()), 0.0f, 10.0f, 20.0f, 15.0f);
     return Flow::kPresent;
 }
 
@@ -1630,7 +1631,7 @@ void present_and_time(Shot& s) {
 
 // camera_replay_shot_step @0C0D3480: one frame of the replay camera, for the camera record `camera` (context
 // +28) in state 11.
-void replay_shot_step(uint32_t camera, ContextPointer context) {
+void replay_shot_step(CameraRecord& cam, ContextPointer context) {
     GuestFrame frame(172);   // r8, fr12, pr, macl and 156 bytes of locals
     const GoalRecord goal(kGoalRecords + multiply_u16(load<uint8_t>(kRecordIndex), kGoalRecordSize));
     const int32_t defendingSide = (static_cast<int32_t>(goal.scoring_side()) + 1) & 1;
@@ -1638,7 +1639,7 @@ void replay_shot_step(uint32_t camera, ContextPointer context) {
     // Past the last event the cursor equals the count; the last event stays current.
     const int32_t cursor = load<uint8_t>(kEventCursor);
     const GoalEvent event = goal.event(cursor == goal.event_count() ? cursor - 1 : cursor);
-    Shot s{ReplayCamera(camera),
+    Shot s{ReplayCamera(address_of(cam)),
            goal,
            event,
            player_record(context.address, signed_index(event.player_slot())),

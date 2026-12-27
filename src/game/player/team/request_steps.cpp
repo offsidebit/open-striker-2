@@ -39,11 +39,10 @@ uint32_t ai_of(uint32_t player) { return load<uint32_t>(player + Player::kTeamPo
 // player_reset_state_step @0C0B9DEA: clears the record's flags, marks +93, and by the focus player's options entry
 // flag sets +205 to 5 or 6 and the heading (+96, +200) to face the pitch for the focus player's side, moves the
 // position x (+24 from +0) by the heading's sine and z (+32 from +8) by its cosine, then sets state 16.
-void reset_state_step(uint32_t record, ContextPointer context) {
-    camera::CameraRecord& cam = camera::camera_record(record);
+void reset_state_step(camera::CameraRecord& cam, ContextPointer context) {
     const MatchContext ctx(context);
     const uint32_t focus = ctx.player(load<int32_t>(ctx.state() + kStateFocus));
-    call::player_clear_flags(record);
+    call::player_clear_flags(cam);
     cam.limitsEasing = 1;
     const uint32_t entry = context_word(context, kCtxOptions) + kOptionsEntries +
                            kOptionsEntrySize * signed_index(load<int8_t>(focus + kPlayerSide));
@@ -65,7 +64,7 @@ void reset_state_step(uint32_t record, ContextPointer context) {
     const math::SineCosine second = math::fsca_sin_cos(keptAngle);
     const float cosKept = second.cos;
     cam.lookAt.z = cam.eye.z + cosKept;
-    call::player_set_state(record, 16);
+    call::player_set_state(cam, 16);
 }
 
 // player_request_action_bit_step @0C0B5AA8: gives the player's AI the facing request (26, 13) - the table 0C139010

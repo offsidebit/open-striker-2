@@ -16,8 +16,7 @@ constexpr uint32_t kClampTable = 0x0C12C1E0;     // parameter table handed to th
 
 // When the "known" byte is below 2 the displacement is cleared and the position set to the target. The
 // displacement (target - position) is clamped to `limit` by vec_clamp_length3 and added to the position.
-void step_toward_target_limited(uint32_t player, float limit) {
-    camera::CameraRecord& cam = camera::camera_record(player);
+void step_toward_target_limited(camera::CameraRecord& cam, float limit) {
     if (cam.targetKnownFrames < 2) {
         const float zero = 0.0f;
         cam.lookAtStep.z = zero;
@@ -30,8 +29,9 @@ void step_toward_target_limited(uint32_t player, float limit) {
     const float dx = cam.lookAtTarget.x - cam.lookAt.x;
     const float dy = cam.lookAtTarget.y - cam.lookAt.y;
     const float dz = cam.lookAtTarget.z - cam.lookAt.z;
-    call::vec_clamp_length3(player, kClampTable, player + kClamped, player + kClamped + 4, limit, dx, dy, dz,
-                            player + kClamped + 8);
+    call::vec_clamp_length3(cam, kClampTable, address_of(cam) + kClamped, address_of(cam) + kClamped + 4,
+                            limit, dx, dy, dz,
+                            address_of(cam) + kClamped + 8);
     cam.lookAt.x = cam.lookAt.x + cam.lookAtStep.x;
     cam.lookAt.y = cam.lookAt.y + cam.lookAtStep.y;
     cam.lookAt.z = cam.lookAt.z + cam.lookAtStep.z;

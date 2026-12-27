@@ -10,8 +10,7 @@ namespace vs2::game::player {
 // Records the turn request: copies the word at +160 to +172, clears +168, mirrors it into the shared record the global
 // pointer 0x0C2E4970 holds (word +8 = 0, word +12 = the copied value) and stores the two signed 16-bit values
 // `first` and `second`, scaled by 2*pi/65536 (9.587e-5), as floats at +16 and +20 of that shared record.
-void set_turn_request(uint32_t record, int32_t second, int32_t first) {
-    camera::CameraRecord& cam = camera::camera_record(record);
+void set_turn_request(camera::CameraRecord& cam, int32_t second, int32_t first) {
     constexpr uint32_t kSharedPointer = 0x0C2E4970;
     const float radians_per_unit = game_float(0x38C90FDA);
     const auto signed_half = [](int32_t value) {

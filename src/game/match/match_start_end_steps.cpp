@@ -90,7 +90,7 @@ void kickoff_pad_check(ContextPointer context) {
 // shows "time up" when 0C25B77C is set and the state's +84 is 1 (else "half time"), puts the player record at
 // controller +28 into state 21, clears 0C2E4720..0C2E4728 and counts up the state's s16 +20.
 void init_stats_and_time_up(ContextPointer context) {
-    constexpr uint32_t kOptionsTeam = 11, kCtxPlayer = 28;
+    constexpr uint32_t kOptionsTeam = 11;
     constexpr uint32_t kStateTimer = 32, kStateHalf = 84, kStateStep = 20;
     constexpr uint32_t kClearedHalf = 0x0C2E46BC, kClearedWord = 0x0C29DD20, kTimeUpFlag = 0x0C25B77C;
     constexpr uint32_t kClearedWords = 0x0C2E4720;
@@ -106,7 +106,7 @@ void init_stats_and_time_up(ContextPointer context) {
         call::hud_show_time_up();
     else
         call::hud_show_half_time();
-    call::player_enter_state_21(load<uint32_t>(context.address + kCtxPlayer));
+    call::player_enter_state_21(camera::match_camera(context));
     store<uint32_t>(kClearedWords, 0);
     store<uint32_t>(kClearedWords + 4, 0);
     store<uint32_t>(kClearedWords + 8, 0);

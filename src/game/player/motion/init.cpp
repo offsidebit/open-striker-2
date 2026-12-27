@@ -18,10 +18,9 @@ constexpr uint32_t kCounterStart = 100;
 }  // namespace
 
 // Resets the motion fields (only when flagged) and the turn state, then stores the default parameters.
-void init_motion_state(uint32_t player) {
-    camera::CameraRecord& cam = camera::camera_record(player);
-    if (cam.motionDirty != 0) call::player_reset_motion(player);
-    call::player_reset_turn_state(player);
+void init_motion_state(camera::CameraRecord& cam) {
+    if (cam.motionDirty != 0) call::player_reset_motion(cam);
+    call::player_reset_turn_state(cam);
     constexpr float kZero = 0.0f;
     cam.blendStart.x = kZero;
     cam.lookAtTarget.x = kZero;
@@ -39,13 +38,12 @@ void init_motion_state(uint32_t player) {
 
 // Initialisation for the first state variant: clears motion and turn state, then loads one of two parameter sets
 // depending on the halfword at +8 of the context's +0x34 record (1 selects the second set).
-void init_state_a(uint32_t player, ContextPointer context) {
-    camera::CameraRecord& cam = camera::camera_record(player);
+void init_state_a(camera::CameraRecord& cam, ContextPointer context) {
     constexpr uint32_t kContextModeRecord = 52;       // in the context: record whose halfword at +8 selects the set
     constexpr uint32_t kModeOffset = 8;
     {
-        call::player_reset_motion(player);
-        call::player_reset_turn_state(player);
+        call::player_reset_motion(cam);
+        call::player_reset_turn_state(cam);
     }
     if (load<int16_t>(load<uint32_t>(context.address + kContextModeRecord) + kModeOffset) == 1) {
         constexpr float kStartX = 5.0f, kStartY = 1.0f, kStartZ = 42.0f;
@@ -77,8 +75,7 @@ void init_state_a(uint32_t player, ContextPointer context) {
 // Initialisation for the second state variant: clears motion and turn state, zeroes three flag bytes, then derives
 // the parameters from the record the context's current slot selects (two float scalings and a signed 16-bit angle
 // whose sign comes from a byte of that record) and sets fixed values for the rest.
-void init_state_b(uint32_t player, ContextPointer context) {
-    camera::CameraRecord& cam = camera::camera_record(player);
+void init_state_b(camera::CameraRecord& cam, ContextPointer context) {
     constexpr uint32_t kContextCurrent = 24;          // in the context: record whose byte at +8 selects the slot
     constexpr uint32_t kCurrentSlotByte = 8;
     constexpr uint32_t kContextSlotRecords = 76;      // in the context: words indexed by slot
@@ -92,8 +89,8 @@ void init_state_b(uint32_t player, ContextPointer context) {
     const uint32_t current = load<uint32_t>(context.address + kContextCurrent);
     const uint32_t slot = load<uint8_t>(current + kCurrentSlotByte);
     const uint32_t record = load<uint32_t>(context.address + kContextSlotRecords + 4 * slot);
-    call::player_reset_motion(player);
-    call::player_reset_turn_state(player);
+    call::player_reset_motion(cam);
+    call::player_reset_turn_state(cam);
     cam.motionDirty = 0;
     cam.state = 0;
     cam.targetKnownFrames = 0;

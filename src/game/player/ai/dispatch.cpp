@@ -31,8 +31,7 @@ void refresh_from_entry(uint32_t player, uint32_t other) {
 // float at its +0x94, else 3. The word at +0x88 then counts frames with +0xB0 equal to 2 (reset to 0 otherwise), and
 // the word at +0x8C counts down while the 16-bit word at +0x10 of the context's +0x34 record is 2. The original also
 // tests byte +0x66 against a copy of itself (it can never differ), so that block is not reproduced.
-void advance_state_counters(uint32_t player, ContextPointer context) {
-    camera::CameraRecord& cam = camera::camera_record(player);
+void advance_state_counters(camera::CameraRecord& cam, ContextPointer context) {
     const uint8_t value = cam.state;
     cam.motionDirty = static_cast<int8_t>(value);
     if (value != 2 && value != 3) return;  // the original stops here: the counters below are not touched

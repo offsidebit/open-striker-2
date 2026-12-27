@@ -8,16 +8,15 @@
 
 namespace vs2::game::player {
 // Enters state 21 without any preparation.
-void player_enter_state_21(uint32_t player) {
+void player_enter_state_21(camera::CameraRecord& cam) {
     constexpr uint32_t kState = 21;
-    call::player_set_state.tail(player, kState);
+    call::player_set_state.tail(cam, kState);
 }
 
 // Enters state 12. When the pair of slot records at the front of the match's slot table is in its mode 2 with the two
 // slots' kinds (+14) different, and the slot of the player linked to the current state owner is not busy, the player is
 // first cleared of its flags and its two speed limits are reset (+84/+88 to 4, +120/+124 to 6).
-void player_enter_state_12(uint32_t player, ContextPointer context) {
-    camera::CameraRecord& cam = camera::camera_record(player);
+void player_enter_state_12(camera::CameraRecord& cam, ContextPointer context) {
     constexpr uint32_t kState = 12;
     constexpr uint32_t kCtxState = 8, kCtxSlots = 12, kStateOwner = 176, kCtxPlayers = 196;
     constexpr uint32_t kSlotsMode = 9, kSlotsFirst = 36, kSlotSize = 36, kSlotBusy = 24, kSlotKind = 14;
@@ -34,7 +33,7 @@ void player_enter_state_12(uint32_t player, ContextPointer context) {
             const int32_t kind = load<int8_t>(linked + kSlotKind);
             const uint32_t slot = load<uint32_t>(context.address + kCtxSlots) + kSlotsFirst + kSlotSize * kind;
             if (load<int8_t>(slot + kSlotBusy) == 0) {
-                call::player_clear_flags(player);
+                call::player_clear_flags(cam);
                 cam.distance = kFast;
                 cam.distanceGoal = kFast;
                 cam.pitchGoal = kSlow;
@@ -42,7 +41,7 @@ void player_enter_state_12(uint32_t player, ContextPointer context) {
             }
         }
     }
-    call::player_set_state.tail(player, kState);
+    call::player_set_state.tail(cam, kState);
 }
 
 }  // namespace vs2::game::player

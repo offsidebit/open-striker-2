@@ -35,7 +35,7 @@ constexpr uint32_t kResetAnimations = 0x0C139FF4;     // u32 animations: three s
 constexpr uint32_t kStatePhaseData = 48, kStateSettingWord = 52, kStateSettingValue = 56;
 constexpr uint32_t kStateMode = 8;
 constexpr uint32_t kContextTeams = 76, kContextTeamB = 80, kContextPlayers = 196;
-constexpr uint32_t kContextWorld = 4, kContextGoalRecord = 28, kContextDisplay = 36;
+constexpr uint32_t kContextWorld = 4, kContextDisplay = 36;
 constexpr uint32_t kContextPads = 60, kContextHeld = 68;
 constexpr uint32_t kTeamUserControlled = 120;         // word of a team record
 
@@ -348,7 +348,7 @@ void switch_sides_reset_frame(ContextPointer context) {
             if (++index >= 22) break;
         }
 
-        call::player_init_goal_replay_slot(load<uint32_t>(ctx + kContextGoalRecord));
+        call::player_init_goal_replay_slot(camera::match_camera(ctx));
         camera::match_camera(ctx).shot = 13;
         camera::match_camera(ctx).shotStep = 0;
         call::snd_cue_cmd_8();

@@ -24,7 +24,6 @@ namespace {
 
 // Context fields.
 constexpr uint32_t kCtxOptions = 12;     // options block: +10 active side (s8), +11 match kind, 36-byte side records at +36
-constexpr uint32_t kCtxSlotBlock = 28;   // block with the display mode byte +208
 constexpr uint32_t kCtxModeRecord = 32;  // mode record (+0 code byte, +10 slot byte)
 constexpr uint32_t kCtxDisplay = 36;     // display record (hud_display_*)
 constexpr uint32_t kCtxState = 52;       // match state: +8 s16 flag, +20 s16 step, +28 word, +32 timer
@@ -327,7 +326,7 @@ void wait_fade_reset(ContextPointer context) {
                     const uint32_t first = bitfield_extract_u32(record + kGoalBits, kFieldA);
                     call::hud_draw_side_panel(side, first, second);
                     call::goal_net_reset();
-                    call::player_init_goal_replay_slot(load<uint32_t>(context.address + kCtxSlotBlock));
+                    call::player_init_goal_replay_slot(camera::match_camera(context));
                     if (static_cast<int32_t>(goals) > 4)
                         call::replay_start_goal_playback(1u, static_cast<uint32_t>(load<uint8_t>(kGoalIndex)), 5u);
                     else
@@ -660,7 +659,7 @@ void event_track_and_panels(ContextPointer context) {
             if (i >= 22) break;
         }
 
-        call::player_init_goal_replay_slot(load<uint32_t>(context.address + kCtxSlotBlock));
+        call::player_init_goal_replay_slot(camera::match_camera(context));
         camera::match_camera(context).shot = 13;
         camera::match_camera(context).shotStep = 0;
         set_timer(context, load<int16_t>(state(context) + kStateFlag) != 0 ? 1200 : 180);

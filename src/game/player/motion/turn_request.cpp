@@ -45,8 +45,7 @@ float distance_to_ball(uint32_t player, uint32_t ball) {
 // ball the player's turn mode becomes 10 with timer 120 and the result is 0, or 2730 with mode 11 when the angle to
 // the ball turned by half a turn exceeds 2730 either way; a ball at negative x negates the result and adds 2 to the
 // mode. Otherwise the mode becomes 14 with timer 240 and the result is player_turn_limit_near_corner(player, 0, +36, +44).
-int32_t turn_request_from_ball(uint32_t player, ContextPointer context) {
-    camera::CameraRecord& cam = camera::camera_record(player);
+int32_t turn_request_from_ball(camera::CameraRecord& cam, ContextPointer context) {
     constexpr uint32_t kStateCodeAlternate = 10;
     constexpr float kFarFromBall = 15.0f;
     constexpr uint32_t kHalfTurn = 0xFFFF8000;  // added to the angle, then taken as a signed 16-bit value
@@ -76,7 +75,7 @@ int32_t turn_request_from_ball(uint32_t player, ContextPointer context) {
     if (!(first_distance > kFarFromBall) || !(second_distance > kFarFromBall)) {
         cam.turnMode = kModeOwn;
         cam.turnTimer = kOwnTime;
-        return call::player_turn_limit_near_corner(player, 0u, cam.lookAtTarget.x, cam.lookAtTarget.z);
+        return call::player_turn_limit_near_corner(cam, 0u, cam.lookAtTarget.x, cam.lookAtTarget.z);
     }
 
     const uint32_t world = load<uint32_t>(context.address + kContextWorld);

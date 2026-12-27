@@ -255,7 +255,7 @@ void scene_setup_teams_players(ContextPointer context) {
         const int16_t currentMode = mode();
         if (currentMode != 1 && currentMode != 5 && currentMode != 6 && currentMode != 8) {
             call::player_init_action_state(field(kActionState));
-            call::player_init_state_from_slot_record(field(kMotionRecord));
+            call::player_init_state_from_slot_record(camera::camera_record(field(kMotionRecord)));
             store<int8_t>(record() + kRecordByte12, -2);
         }
     }

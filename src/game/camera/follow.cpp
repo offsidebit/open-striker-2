@@ -19,27 +19,6 @@
 namespace vs2::game::camera {
 namespace {
 
-class FollowSubject : public GuestRecord {
-public:
-    using GuestRecord::GuestRecord;
-    float x() const { return load<float>(at(0x18)); }                    // position on the pitch
-    float z() const { return load<float>(at(0x20)); }
-    uint8_t zone_flag() const { return load<uint8_t>(at(0x5D)); }        // 1: ignore the zone test
-    int8_t hold_count() const { return load<int8_t>(at(0x5F)); }         // below 2: stop dead
-    float target_angle() const { return load<float>(at(0x78)); }
-    float angle() const { return load<float>(at(0x7C)); }
-    uint8_t mode_84() const { return load<uint8_t>(at(0x84)); }          // 2: medium easing
-    uint32_t tracking() const { return load<uint32_t>(at(0x8C)); }       // nonzero: slow easing
-    uint8_t locked() const { return load<uint8_t>(at(0xB0)); }           // 1: no easing at all
-    uint8_t state() const { return load<uint8_t>(at(0xCC)); }
-    uint8_t substate() const { return load<uint8_t>(at(0xCD)); }
-
-    static constexpr uint32_t kTargetAngle = 0x78;
-    static constexpr uint32_t kMode84 = 0x84;
-    static constexpr uint32_t kAngle = 0x7C;
-    static constexpr uint32_t kStep = 0x80;
-};
-
 // Match phases (s16 at +0x10 of the match state) with their own rates.
 constexpr int16_t kPhase9 = 9, kPhase10 = 10;
 
@@ -70,30 +49,28 @@ uint32_t current_ball(ContextPointer context) {
 // kMinStep in size); within the dead zone the camera stops, or - if it was
 // held for two frames or more and is not already close - creeps by
 // dead_zone / 20. The step is then added to the angle.
-void smooth_follow(ContextPointer context, uint32_t subjectAddress, float dead_zone) {
-    CameraRecord& cam = camera_record(subjectAddress);
-    const FollowSubject subject(subjectAddress);
-    const float delta = subject.target_angle() - subject.angle();
-    if (subject.locked() == 1) return;
+void smooth_follow(ContextPointer context, CameraRecord& cam, float dead_zone) {
+    const float delta = cam.distanceGoal - cam.distance;
+    if (cam.state == 1) return;
 
     if (std::fabs(delta) > dead_zone) {
         const int16_t phase = load<int16_t>(match::MatchContext(context).match_state() + 0x10);
         const float excess = std::fabs(delta) - dead_zone;
         float rate;
-        if (subject.tracking() != 0) {
+        if (cam.tracking != 0) {
             rate = toward(delta, kMinStep);
         } else {
             bool outside = false;
-            if (!(subject.z() > kFarSide)) {
-                const uint32_t zone = static_cast<uint32_t>(call::camera_outside_zone(subject.x(), subject.z()));
-                outside = static_cast<uint8_t>(zone) != 0 && subject.zone_flag() != 1;
+            if (!(cam.lookAt.z > kFarSide)) {
+                const uint32_t zone = static_cast<uint32_t>(call::camera_outside_zone(cam.lookAt.x, cam.lookAt.z));
+                outside = static_cast<uint8_t>(zone) != 0 && cam.limitsEasing != 1;
             }
             if (outside) {
                 rate = toward(delta, kOutsideZoneRate);
-            } else if (subject.mode_84() == 2) {
+            } else if (cam.subjectClass == 2) {
                 rate = toward(delta, kMode84Rate);
             } else if (phase == kPhase10 || phase == kPhase9) {
-                switch (subject.substate()) {
+                switch (cam.stance) {
                     case 7:
                     case 5: rate = toward(delta, kSubstate7Or5Rate); break;
                     case 3:
@@ -113,13 +90,12 @@ void smooth_follow(ContextPointer context, uint32_t subjectAddress, float dead_z
         }
     } else {
         float step = 0.0f;
-        if (subject.hold_count() >= 2 && !(kMinStep > std::fabs(delta))) {
+        if (cam.targetKnownFrames >= 2 && !(kMinStep > std::fabs(delta))) {
             step = delta > 0.0f ? dead_zone / kSettleDivisor : -dead_zone / kSettleDivisor;
         }
         cam.distanceStep = step;
     }
-    const uint32_t angle = subjectAddress + FollowSubject::kAngle;
-    store<float>(angle, load<float>(angle) + cam.distanceStep);
+    cam.distance = cam.distance + cam.distanceStep;
 }
 
 // camera_pick_follow_target: picks the value the subject eases toward (+0x78) by its state codes
@@ -128,7 +104,7 @@ void smooth_follow(ContextPointer context, uint32_t subjectAddress, float dead_z
 // scales the target by 0.9 while the controlled player's slot is in state 37
 // (except in subject states 31, 1 and 4) or by 0.8 when the player is in
 // action 625 with its +0x4A0 float above 30.
-void update_target_pose(ContextPointer context, uint32_t subjectAddress) {
+void update_target_pose(ContextPointer context, CameraRecord& cam) {
     constexpr float kInitialTarget = 10.0f;
     constexpr float kTargetNear = 4.0f, kTargetMiddle = 5.0f, kTargetDefault = 6.0f, kTargetWide = 7.0f;
     constexpr float kTargetWider = 8.0f;
@@ -141,41 +117,39 @@ void update_target_pose(ContextPointer context, uint32_t subjectAddress) {
     constexpr int8_t kSlotState37 = 37;
     constexpr uint32_t kPlayerAction = 0x44, kPlayerSlot = 0x0E, kPlayerValue4A0 = 0x4A0;
 
-    const FollowSubject subject(subjectAddress);
-    const uint32_t target = subjectAddress + FollowSubject::kTargetAngle;
     const uint32_t controlled = load<uint32_t>(load<uint32_t>(context.address + 8) + 0xB0);
     const uint32_t player = load<uint32_t>(context.address + 0xC4 + 4 * controlled);
-    store<float>(target, kInitialTarget);
-    camera_record(subjectAddress).subjectClass = 1;
+    cam.distanceGoal = kInitialTarget;
+    cam.subjectClass = 1;
 
     float value;
-    switch (subject.substate()) {
+    switch (cam.stance) {
         case 1:
         case 2: value = load<int16_t>(player + kPlayerAction) == kAction576 ? kTargetAction576 : kTargetDefault; break;
         case 3:
-        case 4: value = subject.state() == 29 ? kTargetWider : kTargetDefault; break;
+        case 4: value = cam.action == 29 ? kTargetWider : kTargetDefault; break;
         case 5:
         case 6: value = kTargetMiddle; break;
         case 7: value = kTargetNear; break;
         default: {
-            const uint8_t state = subject.state();
+            const uint8_t state = cam.action;
             value = kTargetWide;
             if (state == 24 || state == 25 || state == 26 || state == 28) {
-                value = call::camera_state_limit(subjectAddress) >= kLimitWide ? kTargetWide : kTargetNear;
+                value = call::camera_state_limit(cam) >= kLimitWide ? kTargetWide : kTargetNear;
             }
             break;
         }
     }
-    store<float>(target, value);
+    cam.distanceGoal = value;
 
     const int32_t slotIndex = load<int8_t>(player + kPlayerSlot);
     const uint32_t slot = load<uint32_t>(context.address + 0x0C) + 0x24 + 0x24 * static_cast<uint32_t>(slotIndex);
     if (load<int8_t>(slot + 0x08) == kSlotState37) {
-        const uint8_t state = subject.state();
-        if (!(state == 31 || state == 1 || state == 4)) store<float>(target, load<float>(target) * kSlot37Scale);
+        const uint8_t state = cam.action;
+        if (!(state == 31 || state == 1 || state == 4)) cam.distanceGoal = cam.distanceGoal * kSlot37Scale;
     } else if (load<int16_t>(player + kPlayerAction) == kAction625 &&
                load<float>(player + kPlayerValue4A0) > kAction625Threshold) {
-        store<float>(target, load<float>(target) * kAction625Scale);
+        cam.distanceGoal = cam.distanceGoal * kAction625Scale;
     }
 }
 
@@ -183,13 +157,12 @@ void update_target_pose(ContextPointer context, uint32_t subjectAddress) {
 // the ball plus its offset (+0x90/+0x94/+0x98) and half a unit up. While the
 // ball is more than one unit high its height is followed at 0.2 of it (0.12
 // beyond z = -31); otherwise at height 0.
-void follow_ball(ContextPointer context, uint32_t record) {
-    CameraRecord& cam = camera_record(record);
+void follow_ball(ContextPointer context, CameraRecord& cam) {
     constexpr float kHeightFollow = 0x1.999998p-3f;     // 0.2 as the game stores it (0x3E4CCCCC)
     constexpr float kFarZ = -31.0f;
     constexpr float kFarHeightFollow = 0x1.333332p-1f;  // 0.6 as the game stores it (0x3F199999)
     constexpr float kLift = 0.5f;
-    call::player_ease_motion_offsets(record);
+    call::player_ease_motion_offsets(cam);
     float height = 0.0f;
     if (load<float>(current_ball(context) + 12) + -1.0f > 0.0f) {
         const uint32_t ball = current_ball(context);
@@ -201,7 +174,7 @@ void follow_ball(ContextPointer context, uint32_t record) {
     const float z = load<float>(ball + 16) + cam.offset.z;
     height = height + cam.offset.y;
     height = height + kLift;
-    call::player_set_position.tail(record, x, height, z);
+    call::player_set_position.tail(cam, x, height, z);
 }
 
 }  // namespace vs2::game::camera

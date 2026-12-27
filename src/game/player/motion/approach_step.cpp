@@ -18,8 +18,7 @@ namespace vs2::game::player {
 // object is placed at its point, stepped (player_step_toward_target_limited, 0.01), and given the velocity
 // (+48 = +24 - sin * speed, +52 = tan(pitch + 6 degrees in 1/65536 turn) * speed, +56 = 1.0 * cos * speed + +32)
 // before player_step_toward_target_clamped.
-void approach_angle_and_step(uint32_t object, ContextPointer context) {
-    camera::CameraRecord& cam = camera::camera_record(object);
+void approach_angle_and_step(camera::CameraRecord& cam, ContextPointer context) {
     constexpr uint32_t kCtxControl = 24, kCtxClock = 52, kClockFrames = 32, kControlSide = 8;
     constexpr int32_t kSettleFrames = 90, kTurnFrames = 175;
     constexpr int32_t kTurnTarget = 64, kTurnStep = 46;
@@ -54,8 +53,8 @@ void approach_angle_and_step(uint32_t object, ContextPointer context) {
     clamp(cam.distance, kRestSpeed, kSpeedStep);
     const uint32_t pitchAngle = op_ftrc((cam.pitchGoal + kPitchLimit) * kDegreeUnits);
     const float slope = call::math_tan_u16(static_cast<int32_t>(static_cast<int16_t>(pitchAngle)));
-    call::player_set_position(object, cam.lookAtTarget.x, cam.lookAtTarget.y, cam.lookAtTarget.z);
-    call::player_step_toward_target_limited(object, kStepLimit);
+    call::player_set_position(cam, cam.lookAtTarget.x, cam.lookAtTarget.y, cam.lookAtTarget.z);
+    call::player_step_toward_target_limited(cam, kStepLimit);
 
     const math::SineCosine heading = math::fsca_sin_cos(cam.heading);
     const float sinKept = heading.sin;
@@ -63,7 +62,7 @@ void approach_angle_and_step(uint32_t object, ContextPointer context) {
     cam.eyeTarget.x = cam.lookAt.x - cam.distance * sinKept;
     cam.eyeTarget.z = 1.0f * (cam.distance * cosKept) + cam.lookAt.z;
     cam.eyeTarget.y = slope * cam.distance;
-    call::player_step_toward_target_clamped(object);
+    call::player_step_toward_target_clamped(cam);
 }
 
 }  // namespace vs2::game::player

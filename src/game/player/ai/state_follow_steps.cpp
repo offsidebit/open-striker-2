@@ -45,22 +45,21 @@ float clamped_ball_x(ContextPointer context) {
 // State 10: the player checked for the frame (player_frame_check_target) gives the position - its x and z, at the
 // height player_anim_rate_factor(target, player) - after the player's byte +92 is set; then the kick frames are
 // counted and the player follows the target.
-void state_10_frame_check_target(uint32_t player) {
+void state_10_frame_check_target(camera::CameraRecord& cam) {
     {
-        const uint32_t target = call::player_frame_check_target(player);
-        camera::camera_record(player).holding = 1;
-        const float height = call::player_anim_rate_factor(target, player);
-        call::player_set_position(player, load<float>(target + kPlayerX), height, load<float>(target + kPlayerZ));
-        call::player_count_kick_frames(player);
+        const uint32_t target = call::player_frame_check_target(cam);
+        cam.holding = 1;
+        const float height = call::player_anim_rate_factor(target, cam);
+        call::player_set_position(cam, load<float>(target + kPlayerX), height, load<float>(target + kPlayerZ));
+        call::player_count_kick_frames(cam);
     }
-    call::player_follow_target_step.tail(player, kStepLimit);
+    call::player_follow_target_step.tail(cam, kStepLimit);
 }
 
 // State 16: sets the player's byte +92; with his byte +205 at 5 or the clock phase (s16 +16) at 10 or 17 the player
 // is placed on the focus player at height 1.2, else on the ball's x (beyond 55.24 either way it becomes +55.24, a
 // quirk of the original) and height (+16) at y 0.5. Then the player follows the target.
-void state_16_follow_step(uint32_t player, ContextPointer context) {
-    camera::CameraRecord& cam = camera::camera_record(player);
+void state_16_follow_step(camera::CameraRecord& cam, ContextPointer context) {
     constexpr uint32_t kClockPhase = 16;
     const float kFocusHeight = 0x1.333332p+0f;   // 1.2 (0x3F999999)
     {
@@ -82,9 +81,9 @@ void state_16_follow_step(uint32_t player, ContextPointer context) {
             z = load<float>(ball(context) + kBallHeight);
             y = kHalf;
         }
-        call::player_set_position(player, x, y, z);
+        call::player_set_position(cam, x, y, z);
     }
-    call::player_follow_target_step.tail(player, kStepLimit);
+    call::player_follow_target_step.tail(cam, kStepLimit);
 }
 
 // State 12: clears the player's byte +92 and, in options mode 2 with the options bytes +50 and +86 different, sets
@@ -93,8 +92,7 @@ void state_16_follow_step(uint32_t player, ContextPointer context) {
 // up by 0.03, +8 down by 0.02 while positive). The player is then placed at the clamped ball x, height 0.5 and the
 // ball's +16; in those phases, with that side not ahead, the player steps toward the target (limit 1), else he
 // follows it.
-void state_12_step_toward_limited(uint32_t player, ContextPointer context) {
-    camera::CameraRecord& cam = camera::camera_record(player);
+void state_12_step_toward_limited(camera::CameraRecord& cam, ContextPointer context) {
     constexpr uint32_t kOptionsMode = 9, kOptionsSide = 10, kOptionsLevelA = 50, kOptionsLevelB = 86;
     constexpr uint32_t kClockPhase = 8;
     constexpr float kDriftX = 0.06f, kDriftUp = 0.03f, kDriftDown = 0.02f;
@@ -130,7 +128,7 @@ void state_12_step_toward_limited(uint32_t player, ContextPointer context) {
                 cam.eye.z = down;
             }
         }
-        call::player_set_position(player, x, kHalf, load<float>(ball(context) + kBallHeight));
+        call::player_set_position(cam, x, kHalf, load<float>(ball(context) + kBallHeight));
         step = false;
         if (phaseCounts()) {
             if (side() == 0)
@@ -140,17 +138,16 @@ void state_12_step_toward_limited(uint32_t player, ContextPointer context) {
         }
     }
     if (step)
-        call::player_step_toward_target_limited.tail(player, 1.0f);
+        call::player_step_toward_target_limited.tail(cam, 1.0f);
     else
-        call::player_follow_target_step.tail(player, kStepLimit);
+        call::player_follow_target_step.tail(cam, kStepLimit);
 }
 
 // State 21: clears the player's byte +92. Until the clock's frame count (+32) reaches 300 the player's floats +0
 // (toward +-70 on the ball's side), +4 (up to 15), +8 (down to -2) and +40 (the height, up to 15) move by 0.01; the
 // player is placed at the clamped ball x, that height and the ball's +16, follows the target, and the floats +0, +4,
 // +8 are stored afterwards. From frame 300 on he is placed at height 0 and follows the target.
-void state_21_follow_pose(uint32_t player, ContextPointer context) {
-    camera::CameraRecord& cam = camera::camera_record(player);
+void state_21_follow_pose(camera::CameraRecord& cam, ContextPointer context) {
     constexpr uint32_t kClockFrames = 32;
     constexpr int32_t kSettleFrames = 300;
     constexpr float kDrift = 0.01f, kSideLimit = 70.0f, kLowLimit = -2.0f, kHighLimit = 15.0f;
@@ -161,8 +158,8 @@ void state_21_follow_pose(uint32_t player, ContextPointer context) {
     cam.holding = 0;
     const float x = clamped_ball_x(context);
     if (load<int32_t>(load<uint32_t>(context.address + kCtxClock) + kClockFrames) >= kSettleFrames) {
-        call::player_set_position(player, x, 0.0f, load<float>(ball(context) + kBallHeight));
-        call::player_follow_target_step.tail(player, kStepLimit);
+        call::player_set_position(cam, x, 0.0f, load<float>(ball(context) + kBallHeight));
+        call::player_follow_target_step.tail(cam, kStepLimit);
         return;
     }
     if (!(0.0f > x)) {
@@ -173,8 +170,8 @@ void state_21_follow_pose(uint32_t player, ContextPointer context) {
     if (sink > kLowLimit) sink -= kDrift;
     if (kHighLimit > rise) rise += kDrift;
     if (kHighLimit > height) height += kDrift;
-    call::player_set_position(player, x, height, load<float>(ball(context) + kBallHeight));
-    call::player_follow_target_step(player, kStepLimit);
+    call::player_set_position(cam, x, height, load<float>(ball(context) + kBallHeight));
+    call::player_follow_target_step(cam, kStepLimit);
     cam.eye.x = side;
     cam.eye.y = rise;
     cam.eye.z = sink;

@@ -5,6 +5,7 @@
 
 #include "abi.h"
 #include "player/action_word.h"
+#include "camera/camera_record.h"
 
 // action_codes.cpp
 namespace vs2::game::player {
@@ -205,7 +206,7 @@ inline constexpr GameFunction<0x0C0E6EB4, game::player::step_pose_state> player_
 
 // motion_turn_reset.cpp
 namespace vs2::game::player {
-void reset_motion_turn_small(uint32_t player);
+void reset_motion_turn_small(camera::CameraRecord& cam);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C078378, game::player::reset_motion_turn_small> player_reset_motion_turn_small{};
@@ -273,7 +274,7 @@ inline constexpr GameFunction<0x0C0DA3DC, game::player::pose_record_init> player
 
 // position.cpp
 namespace vs2::game::player {
-void set_position(uint32_t player, float x, float y, float z, ContextPointer context);
+void set_position(camera::CameraRecord& cam,float x,float y,float z,ContextPointer context);
 void player_store_pos_xy(uint32_t record, float x, float z, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
@@ -321,9 +322,9 @@ inline constexpr GameFunction<0x0C084ACC, game::player::reset_option_record> ai_
 
 // records.cpp
 namespace vs2::game::player {
-void set_flags_pair(uint32_t player, uint32_t byteValue, uint32_t halfValue);
-void reset_turn_state(uint32_t player);
-void get_pos_out(uint32_t player, float& outX, float& outY, float& outZ);
+void set_flags_pair(camera::CameraRecord& cam,uint32_t byteValue,uint32_t halfValue);
+void reset_turn_state(camera::CameraRecord& cam);
+void get_pos_out(camera::CameraRecord& cam,float& outX,float& outY,float& outZ);
 void init_record(uint32_t record);
 void init_handle(uint32_t record, uint32_t id);
 void advance_step_cursor(uint32_t record);
@@ -359,7 +360,7 @@ inline constexpr GameFunction<0x0C0E688E, game::player::player_refresh_slot_fram
 
 // replay_slot_init.cpp
 namespace vs2::game::player {
-void player_init_goal_replay_slot(uint32_t player, ContextPointer context);
+void player_init_goal_replay_slot(camera::CameraRecord& cam,ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0D2AB8, game::player::player_init_goal_replay_slot> player_init_goal_replay_slot{};
@@ -367,7 +368,7 @@ inline constexpr GameFunction<0x0C0D2AB8, game::player::player_init_goal_replay_
 
 // resets.cpp
 namespace vs2::game::player {
-void reset_motion(uint32_t player);
+void reset_motion(camera::CameraRecord& cam);
 bool state_is_special(uint32_t record);
 bool flags_bit10_without_bit11(uint32_t record);
 void clear_pass_state(uint32_t player);
@@ -476,13 +477,13 @@ namespace vs2::game::player {
 void cell_difference(uint32_t a, uint32_t b, ActionChoice& out);
 float entry_time(uint32_t first, uint32_t second);
 void clear_player_flags(ContextPointer context);
-void set_state(uint32_t player, uint32_t state);
-void clear_flags(uint32_t player);
-void enter_state_3_or_4(uint32_t player, ContextPointer context);
-void enter_state_5(uint32_t player, ContextPointer context);
-void enter_state_6(uint32_t player);
-void enter_state_7(uint32_t player, ContextPointer context);
-void enter_state_8(uint32_t player);
+void set_state(camera::CameraRecord& cam,uint32_t state);
+void clear_flags(camera::CameraRecord& cam);
+void enter_state_3_or_4(camera::CameraRecord& cam,ContextPointer context);
+void enter_state_5(camera::CameraRecord& cam,ContextPointer context);
+void enter_state_6(camera::CameraRecord& cam);
+void enter_state_7(camera::CameraRecord& cam,ContextPointer context);
+void enter_state_8(camera::CameraRecord& cam);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C062478, game::player::cell_difference> ai_cell_value_for_difference{};
@@ -507,9 +508,9 @@ inline constexpr GameFunction<0x0C070378, game::player::reset_on_state_entry> ai
 
 // state_follow.cpp
 namespace vs2::game::player {
-void follow_target_step(uint32_t self, float limit);
-void follow_state_step(uint32_t self, float value, uint32_t holdTime, uint32_t byte95, uint32_t byte102,
-                       ContextPointer context);
+void follow_target_step(camera::CameraRecord& cam,float limit);
+void follow_state_step(camera::CameraRecord& cam,float value,uint32_t holdTime,uint32_t byte95,uint32_t byte102,
+    ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0789A0, game::player::follow_target_step> player_follow_target_step{};
@@ -536,7 +537,7 @@ inline constexpr GameFunction<0x0C09CB68, game::player::init_player_state> playe
 
 // state_latches.cpp
 namespace vs2::game::player {
-float player_anim_rate_factor(uint32_t player, uint32_t record, ContextPointer context);
+float player_anim_rate_factor(uint32_t player,camera::CameraRecord& cam,ContextPointer context);
 void player_latch_prev_state(uint32_t player, ContextPointer context);
 void player_anim_pick_state(uint32_t player, uint32_t match);
 }  // namespace vs2::game::player
@@ -614,7 +615,7 @@ inline constexpr GameFunction<0x0C0EF0CE, game::player::player_anim_advance_keys
 
 // update_movement.cpp
 namespace vs2::game::player {
-void update_movement(uint32_t record);
+void update_movement(camera::CameraRecord& cam);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C079F2C, game::player::update_movement> player_update_movement{};
@@ -638,7 +639,7 @@ inline constexpr GameFunction<0x0C064FE6, game::player::pick_action_code> ai_pic
 
 // target_heading.cpp
 namespace vs2::game::player {
-int32_t motion_target_heading(uint32_t record, ContextPointer context);
+int32_t motion_target_heading(camera::CameraRecord& cam,ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C078EB4, game::player::motion_target_heading> motion_target_heading{};
@@ -646,7 +647,7 @@ inline constexpr GameFunction<0x0C078EB4, game::player::motion_target_heading> m
 
 // turn_rate.cpp
 namespace vs2::game::player {
-int32_t apply_turn_rate(uint32_t player, ContextPointer context);
+int32_t apply_turn_rate(camera::CameraRecord& cam,ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C078E6C, game::player::apply_turn_rate> player_apply_turn_rate{};

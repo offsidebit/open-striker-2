@@ -29,7 +29,6 @@ namespace {
 constexpr uint32_t kContextWorld = 0x04;             // context: u32 the world record (out_of_play.cpp)
 constexpr uint32_t kContextPair = 0x08;              // context: u32 record of a pair of players (indices +124, +128)
 constexpr uint32_t kContextMatchRecord = 0x0C;       // context: u32 the match record (match_record.h)
-constexpr uint32_t kContextFocusRecord = 0x1C;       // context: u32 record of the replay/restart focus
 constexpr uint32_t kContextDisplay = 0x24;           // context: u32 display record of hud_display_state_step
 constexpr uint32_t kStateMode = 0x04;                // match state: s16 mode
 constexpr uint32_t kStateStage = 0x12;               // match state: s16 stage
@@ -389,7 +388,7 @@ void goal_step(ContextPointer context) {
             call::replay_build_plain_goal_record();
         }
         call::replay_start_goal_playback(1u, 0u, 1u);
-        call::player_init_goal_replay_slot(load<uint32_t>(context.address + kContextFocusRecord));
+        call::player_init_goal_replay_slot(camera::match_camera(context));
 
         // The goal music, chosen with the engine word set to -2.
         keptRecord = call::asset_wait_mode_get();
@@ -489,7 +488,7 @@ uint32_t goal_records_step(ContextPointer context) {
 
         const int16_t kind = load<int16_t>(MatchContext(context).match_state() + kStateMode);
         if (kind == kKindA || kind == kKindB) store<uint32_t>(kRequestWord, 1);
-        call::player_init_goal_replay_slot(load<uint32_t>(context.address + kContextFocusRecord));
+        call::player_init_goal_replay_slot(camera::match_camera(context));
         const uint8_t next = static_cast<uint8_t>(load<int8_t>(kRecordIndex) + 1);
         store<uint8_t>(kRecordIndex, next);
         if (next == kRecordCount) {
@@ -546,7 +545,7 @@ void timed_restart_step(ContextPointer context) {
 // runs as a tail call.
 void timed_restart_wait_step(ContextPointer context) {
     constexpr uint32_t kFlaggedState = 0x18, kFlaggedTeam = 8;
-    constexpr uint32_t kActionState = 0x10, kFlagsRecord = 0x1C, kKindTable = 0x38, kObjects = 196;
+    constexpr uint32_t kActionState = 0x10, kKindTable = 0x38, kObjects = 196;
     constexpr uint32_t kPlayerIndex = 792, kMarkerHidden = 120;  // words of the +0x18 record's own record
     constexpr uint32_t kObjectKind = 68, kObjectSlotRecord = 3328;
     constexpr uint32_t kKindByte = 16;
@@ -570,7 +569,7 @@ void timed_restart_wait_step(ContextPointer context) {
         }
         if (load<uint8_t>(kindRecord + kKindByte) == kKindLeavesPlay) {
             call::match_set_play_phase(kPhase);
-            call::player_set_flags_pair(load<uint32_t>(context.address + kFlagsRecord), kFlag, kFlagValue);
+            call::player_set_flags_pair(camera::match_camera(context), kFlag, kFlagValue);
             call::hud_clear_player_card();
             call::hud_clear_stat_boxes();
         }

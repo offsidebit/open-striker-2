@@ -117,30 +117,30 @@ void setup_restart(ContextPointer context) {
         call::player_init_action_state(record(kContextRecord10));
 
         switch (substate()) {
-            case 1: call::player_init_motion_state(record(kContextRecord1C)); break;
+            case 1: call::player_init_motion_state(camera::camera_record(record(kContextRecord1C))); break;
             case 3:
                 call::snd_play_se_command_3(101);
-                call::player_enter_state_3_or_4(record(kContextRecord1C));
+                call::player_enter_state_3_or_4(camera::camera_record(record(kContextRecord1C)));
                 break;
             case 4:
                 call::snd_play_se_command_3(99);
-                call::player_enter_state_5(record(kContextRecord1C));
+                call::player_enter_state_5(camera::camera_record(record(kContextRecord1C)));
                 break;
             case 5:
                 call::snd_play_se_command_3(97);
-                call::player_enter_state_6(record(kContextRecord1C));
+                call::player_enter_state_6(camera::camera_record(record(kContextRecord1C)));
                 break;
             case 7:
                 call::snd_play_se_command_3(98);
-                call::player_enter_state_7(record(kContextRecord1C));
+                call::player_enter_state_7(camera::camera_record(record(kContextRecord1C)));
                 break;
             case 8:
                 call::snd_play_se_command_3(100);
-                call::player_enter_state_8(record(kContextRecord1C));
+                call::player_enter_state_8(camera::camera_record(record(kContextRecord1C)));
                 break;
             case 9:
                 call::snd_play_se_command_3(1);
-                call::player_enter_state_8(record(kContextRecord1C));
+                call::player_enter_state_8(camera::camera_record(record(kContextRecord1C)));
                 break;
             default: break;
         }

@@ -305,7 +305,7 @@ void frame_slots_and_clock(ContextPointer context) {
             if (load<int32_t>(kReplayFrames) <= 60) call::replay_record_frame();
         }
         call::match_state_step(load<uint32_t>(kStateCode));
-        call::player_step_frame(ctx(context, kCtxCamera));
+        call::player_step_frame(camera::match_camera(context));
         call::backdrop_follow_camera();
     }
     call::hud_draw_main();

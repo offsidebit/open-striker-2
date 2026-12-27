@@ -30,7 +30,6 @@ constexpr uint32_t kStateWord84 = 84;                // match state: s32, 1 asks
 
 // Controller fields.
 constexpr uint32_t kContextMatchRecord = 0x0C;
-constexpr uint32_t kContextMotionRecord = 0x1C;
 constexpr uint32_t kContextDisplay = 0x24;           // the HUD display record
 constexpr uint32_t kContextObjects = 196;            // 26 pointers to the match objects, the 22 players first
 
@@ -180,7 +179,7 @@ void result_table_step(ContextPointer context) {
             call::player_start_state_clip(load<uint32_t>(context.address + kContextObjects + offset));
         }
         call::replay_prepare_goal_replays();
-        call::player_init_goal_replay_slot(load<uint32_t>(context.address + kContextMotionRecord));
+        call::player_init_goal_replay_slot(camera::match_camera(context));
         store<int32_t>(match_state(context) + kStateTimer, kTimer);
         count_step_on(context);
         const int32_t index = load<int16_t>(match_state(context) + kStateStep);
@@ -242,7 +241,7 @@ void result_replay_step(ContextPointer context) {
         case Exit::kSoundCue: call::snd_cue_cmd_12.tail(kCueValue); return;
         case Exit::kPhaseChange: call::match_set_play_phase.tail(kRoundPhase); return;
         case Exit::kInitState:
-            call::player_init_state_from_slot_record.tail(load<uint32_t>(context.address + kContextMotionRecord));
+            call::player_init_state_from_slot_record.tail(camera::match_camera(context));
             return;
         case Exit::kNone: return;
     }

@@ -76,8 +76,7 @@ void player_anim_pick_state(uint32_t player, uint32_t match) {
 
 // Float rate factor for an animation: 1.2 by default, 1.8 or 0.5 in a few action cases of the record (+0xCC/+0xCD),
 // or the player's own float at +0xBB4 when none applies.
-float player_anim_rate_factor(uint32_t player, uint32_t record, ContextPointer context) {
-    camera::CameraRecord& cam = camera::camera_record(record);
+float player_anim_rate_factor(uint32_t player, camera::CameraRecord& cam, ContextPointer context) {
     constexpr uint32_t kObjectTable = 0x0C;      // context: base of 0x24-byte entries, indexed by the team byte
     constexpr uint32_t kEntryOffset = 0x24, kEntryStride = 0x24, kEntryCode = 8;
     constexpr uint32_t kRecordTeamByte = 0x0E;

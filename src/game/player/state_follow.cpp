@@ -52,9 +52,8 @@ constexpr float kStepLimit = 1e-6f;                         // 0x358637BD
 // target is (followed +1148, followed +1156); in state 7 with the hold running and under 90 ticks, x and z are the
 // world object's. Unless +94 is set the position is set to it; then the camera follows at 0.5, the step toward the
 // target runs and player_update_movement finishes the step.
-void follow_state_step(uint32_t self, float value, uint32_t holdTime, uint32_t byte95, uint32_t byte102,
+void follow_state_step(camera::CameraRecord& cam, float value, uint32_t holdTime, uint32_t byte95, uint32_t byte102,
                        ContextPointer context) {
-    camera::CameraRecord& cam = camera::camera_record(self);
     // Three saved registers, fr13..fr15, pr and 12 bytes of locals.
     {
         const uint8_t state = static_cast<uint8_t>(static_cast<int8_t>(cam.state));
@@ -116,23 +115,23 @@ void follow_state_step(uint32_t self, float value, uint32_t holdTime, uint32_t b
             }
         }
 
-        if (cam.targetHeld == 0) call::player_set_position(self, targetX, targetY, targetZ);
-        call::camera_smooth_follow(self, kFollowRate);
-        call::player_step_toward_target_limited(self, kStepLimit);
+        if (cam.targetHeld == 0) call::player_set_position(cam, targetX, targetY, targetZ);
+        call::camera_smooth_follow(cam, kFollowRate);
+        call::player_step_toward_target_limited(cam, kStepLimit);
     }
-    call::player_update_movement.tail(self);
+    call::player_update_movement.tail(cam);
 }
 
 // player_follow_target_step @0C0789A0: the camera classifies the player's target, follows it at half rate, the player
 // steps toward its target by at most `limit` and the usual movement update finishes. The limit is kept in a stack slot
 // of the original's frame (two saved words and one local).
-void follow_target_step(uint32_t self, float limit) {
+void follow_target_step(camera::CameraRecord& cam, float limit) {
     {
-        call::camera_classify_target(self);
-        call::camera_smooth_follow(self, kFollowRate);
-        call::player_step_toward_target_limited(self, limit);
+        call::camera_classify_target(cam);
+        call::camera_smooth_follow(cam, kFollowRate);
+        call::player_step_toward_target_limited(cam, limit);
     }
-    call::player_update_movement.tail(self);
+    call::player_update_movement.tail(cam);
 }
 
 }  // namespace vs2::game::player

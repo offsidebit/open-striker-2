@@ -94,7 +94,7 @@ uint32_t replay_playback_step(ContextPointer context) {
         }
         if (load<int16_t>(match.match_state() + 16) != kStageLast ||
             static_cast<int32_t>(load<uint8_t>(kRecordIndex)) != load<int8_t>(kRecordCount)) {
-            call::player_init_goal_replay_slot(load<uint32_t>(context.address + 28));
+            call::player_init_goal_replay_slot(camera::match_camera(context));
         }
     }
 
