@@ -21,6 +21,7 @@
 #include "input/functions.h"
 #include "libc/runtime.h"
 #include "match/functions.h"
+#include "menu/menu_state.h"
 #include "pad.h"
 #include "player/zones/functions.h"
 #include "sound/functions.h"
@@ -30,13 +31,10 @@ namespace {
 
 constexpr uint32_t kRowLocks = 0x0C1A0660;          // per row: pointer to 7 s8 fixed values by mode index, or 0
 constexpr int8_t kUnlocked = -1;
-constexpr uint32_t kCursor = 0x0C2DB4A0;            // s8: the selected row of the page
-constexpr uint32_t kMode1Toggle = 0x0C2DB4A1;       // u8, row 0 in mode 1
 constexpr uint32_t kMode3Toggle = 0x0C2DA62C;       // u8, row 0 in mode 3
 constexpr uint32_t kMode5Choice = 0x0C1A08F0;       // u8, row 0 in mode 5
 constexpr uint32_t kChoiceA = 0x0C1A08A8;           // s8, row 1
 constexpr uint32_t kChoiceB = 0x0C1A08A9;           // s8, row 2
-constexpr uint32_t kRepeatCounter = 0x0C2DB4B0;     // u32: frames a direction has been held
 constexpr uint32_t kModeRows = 0x0C2DB4C9;          // statistics block +0x15: 4 bytes per mode modulo 6
 constexpr uint32_t kFlagsColumn = 0, kRow3Column = 1, kRow4Column = 2;
 
@@ -81,16 +79,16 @@ int32_t option_row_change(uint32_t pad, uint32_t row, ContextPointer context) {
     // A fresh press, or a held direction on the auto-repeat beat.
     const auto stepping = [&](uint32_t mask) {
         if (pressed(mask)) return true;
-        return held(mask) && load<uint32_t>(kRepeatCounter) == kRepeatStep;
+        return held(mask) && menu::state().heldFrames == kRepeatStep;
     };
     // Counts held frames, restarts on a release and, past 16, wraps into 13..16 so that a held direction repeats
     // every fourth frame.
     const auto update_repeat_counter = [&] {
         constexpr uint32_t kWrapMask = 0x0F, kWrapBase = 12;
-        if (held(either)) store<uint32_t>(kRepeatCounter, load<uint32_t>(kRepeatCounter) + 1);
-        if (released(either)) store<uint32_t>(kRepeatCounter, 0);
-        if (load<uint32_t>(kRepeatCounter) > kRepeatStep) {
-            store<uint32_t>(kRepeatCounter, (load<uint32_t>(kRepeatCounter) & kWrapMask) + kWrapBase);
+        if (held(either)) menu::state().heldFrames = menu::state().heldFrames + 1;
+        if (released(either)) menu::state().heldFrames = 0;
+        if (menu::state().heldFrames > kRepeatStep) {
+            menu::state().heldFrames = (menu::state().heldFrames & kWrapMask) + kWrapBase;
         }
     };
     const auto is_byte = [](uint32_t value, int8_t expected) { return static_cast<int8_t>(value) == expected; };
@@ -121,7 +119,7 @@ int32_t option_row_change(uint32_t pad, uint32_t row, ContextPointer context) {
                 play_change_sound();
             } else if (currentMode == 1) {
                 if (!pressed(either)) break;
-                toggle(kMode1Toggle, 1);
+                menu::state().cursor[1] ^= 1;
                 play_change_sound();
             }
             break;
@@ -149,7 +147,7 @@ int32_t option_row_change(uint32_t pad, uint32_t row, ContextPointer context) {
             if (initial > kRepeatFrom)
                 update_repeat_counter();
             else
-                store<uint32_t>(kRepeatCounter, 0);
+                menu::state().heldFrames = 0;
             if (stepping(right) && initial < kMaximum) {
                 ++value;
                 play_change_sound();
@@ -169,7 +167,7 @@ int32_t option_row_change(uint32_t pad, uint32_t row, ContextPointer context) {
             bool editedHere = false;
             uint32_t value = static_cast<uint32_t>(call::match_mode_setting_column2());
             const int16_t currentMode = mode();
-            if (currentMode == 2 || (currentMode == 1 && load<int8_t>(kCursor) == 4)) {
+            if (currentMode == 2 || (currentMode == 1 && menu::state().cursor[0] == 4)) {
                 fixedValue = kUnlocked;
                 editedHere = true;
                 const uint32_t row7 = kModeRows + kRow4Column + 4 * static_cast<uint32_t>(game_mod(mode(), 7));
@@ -180,7 +178,7 @@ int32_t option_row_change(uint32_t pad, uint32_t row, ContextPointer context) {
             if (initial > kRepeatFrom)
                 update_repeat_counter();
             else
-                store<uint32_t>(kRepeatCounter, 0);
+                menu::state().heldFrames = 0;
             if (editedHere) {
                 if (stepping(right) && initial < kMaximum) {
                     ++value;

@@ -12,6 +12,7 @@
 #include "libc/runtime.h"
 #include "match/functions.h"
 #include "match_record.h"
+#include "menu/menu_state.h"
 #include "sound/functions.h"
 
 namespace vs2::game::match {
@@ -72,12 +73,11 @@ void menu_fade_out_step(ContextPointer context) {
 // display flag 0C345FA4, the fade counter and the match variables; saves the current sub-state to 0C25B764 and
 // advances it, then runs the first fade step at once (it follows in the original's code).
 void menu_fade_out_begin(ContextPointer context) {
-    constexpr uint32_t kCursor = 0x0C2DB4A0;            // two bytes
     constexpr uint32_t kDisplayFlag = 0x0C345FA4;       // byte
     {
         call::screen_fade_reset();
-        store<uint8_t>(kCursor, 0);
-        store<uint8_t>(kCursor + 1, 0);
+        menu::state().cursor[0] = 0;
+        menu::state().cursor[1] = 0;
         store<uint8_t>(kDisplayFlag, 0);
         store<int32_t>(kFadeFrame, 0);
         call::match_reset_vars(0);
@@ -100,7 +100,6 @@ void menu_fade_out_begin(ContextPointer context) {
 void menu_draw_main(ContextPointer context) {
     // hud_draw_bordered_panel(centre, edge, border, x, y, width, height, alpha, z)
     constexpr uint32_t kFadingOut = 0x0C25B75C;           // s8
-    constexpr uint32_t kCursor = 0x0C2DB4A0;              // s8
     constexpr uint32_t kFrames = 0x0C192FA0, kSelectedFrames = 0x0C192FAC;   // s16 per entry
     constexpr uint32_t kLayout = kSpriteLayouts, kLayoutEntrySize = 6, kLayoutWidth = 4;
     constexpr uint32_t kPanelEntry = kLayout + 28014, kToggleEntry = kLayout + 28386;
@@ -153,7 +152,7 @@ void menu_draw_main(ContextPointer context) {
     for (int32_t entry = 0; entry < kEntryCount; ++entry) {
         float alpha = entryAlpha;
         int32_t frameNumber;
-        if (load<int8_t>(kCursor) == entry) {
+        if (menu::state().cursor[0] == entry) {
             const bool out = fading_out();
             frameNumber = load<int16_t>(kSelectedFrames + 2 * static_cast<uint32_t>(entry));
             if (!out) {
@@ -175,7 +174,7 @@ void menu_draw_main(ContextPointer context) {
             x = static_cast<float>(kHalfRow - centred(pairWidth)) * kUnit;
             call::hud_draw_sprite_scaled(frameNumber, x, y, kEntryDepth, alpha);
             const float labelEnd = static_cast<float>(width_of(layout) + 1);
-            const bool selected = load<int8_t>(kCursor) == entry;
+            const bool selected = menu::state().cursor[0] == entry;
             x = kUnit * labelEnd + x;
             frameNumber = selected ? kToggleOn : kToggleOff;
         } else if (entry == kShiftedRow) {

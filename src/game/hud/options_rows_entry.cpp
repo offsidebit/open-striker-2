@@ -22,6 +22,7 @@
 #include "gfx/sprite_layout.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "menu/menu_state.h"
 
 namespace vs2::game::hud {
 namespace {
@@ -39,8 +40,6 @@ constexpr uint32_t kPageRowSpacing = 0x0C1A030C;  // float: y step between rows
 constexpr uint32_t kKindEntries = 0x0C1A0660;     // word per row kind: address of an s8 per page, or 0
 
 // Game state read by the rows.
-constexpr uint32_t kCursorRow = 0x0C2DB4A0;       // s8: the selected row
-constexpr uint32_t kTitleSettingA = 0x0C2DB4A1;   // s8: the title row's value (mode 1)
 constexpr uint32_t kTitleSettingB = 0x0C2DA62C;   // s8: the title row's value (mode 3)
 constexpr uint32_t kLabelSet = 0x0C2DB4B4;        // s8: 0 picks the first label tables
 constexpr uint32_t kModeSettings = 0x0C2DB4CB;    // s8 at +4 * (mode mod 7)
@@ -369,7 +368,7 @@ void draw_label(RowsLoop& loop, const Row& row) {
     float x = 40.0f;
     if ((menu_mode(loop.context) == 3 || menu_mode(loop.context) == 1) && loop.row == 0) {
         const int32_t value =
-            menu_mode(loop.context) == 3 ? load<int8_t>(kTitleSettingB) : load<int8_t>(kTitleSettingA);
+            menu_mode(loop.context) == 3 ? load<int8_t>(kTitleSettingB) : menu::state().cursor[1];
         int32_t second, first;
         float secondAlpha, firstAlpha;
         if (value == 0) {
@@ -407,8 +406,8 @@ void draw_label(RowsLoop& loop, const Row& row) {
         call::hud_draw_sprite_alpha(21091, x, loop.y + 16.0f, width, kOpaque, kDepth, barAlpha);
     };
     const auto draw_marker = [&](int32_t on, int32_t off) {
-        const int32_t cursor = load<int8_t>(kCursorRow);
-        const bool near = cursor == loop.row || load<int8_t>(kCursorRow) == loop.row + 1;
+        const int32_t cursor = menu::state().cursor[0];
+        const bool near = cursor == loop.row || menu::state().cursor[0] == loop.row + 1;
         call::hud_draw_unit_sprite(near ? on : off, x, loop.y, kDepth);
     };
     if (menu_mode(loop.context) == 1 && loop.row >= 2 && !(loop.row > 5)) {
@@ -437,7 +436,7 @@ void draw_row(RowsLoop& loop) {
     const uint32_t entries = load<uint32_t>(kKindEntries + (static_cast<uint32_t>(row.kind) << 2));
     row.entry = entries != 0 ? load<int8_t>(page + entries) : -1;
     if (loop.row != 0) loop.y = loop.y + load<float>(kPageRowSpacing + (page << 2));
-    row.selected = loop.row == load<int8_t>(kCursorRow);
+    row.selected = loop.row == menu::state().cursor[0];
 
     switch (row.kind) {
         case 1: draw_pad_row(loop, row, 0, kPadSeen0); break;

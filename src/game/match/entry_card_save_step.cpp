@@ -5,6 +5,7 @@
 #include "gfx/functions.h"
 #include "guest.h"
 #include "hud/functions.h"
+#include "menu/menu_state.h"
 #include "save/functions.h"
 
 namespace vs2::game::match {
@@ -16,7 +17,6 @@ namespace vs2::game::match {
 // the clock record's step counter (+6). Returns what the original leaves in r0 (the sync result, or the new counter).
 int32_t entry_card_save_step(ContextPointer context) {
     constexpr uint32_t kSyncPending = 0x0C345FA6;   // u8
-    constexpr uint32_t kSaveFlags = 0x0C2DB4A0;     // two bytes
     constexpr uint32_t kOptionBits = 0x0C1A08DC;    // u8
     constexpr uint32_t kCardFlag = 0x0C2DA62C;      // u8
     constexpr uint32_t kCtxClock = 52, kClockMode = 8, kClockStep = 6;
@@ -39,10 +39,10 @@ int32_t entry_card_save_step(ContextPointer context) {
     const float kDepth = 0x1.057D14p-9f;                           // 0.0019949996 (0x3B02BE8A)
     const float kAlpha = 0x1.666666p-1f;                           // 0.7 (0x3F333333)
     call::hud_draw_sprite_alpha(kPanelAsset, kMinusOne, kMinusOne, kWidth, kHeight, kDepth, kAlpha);
-    store<uint8_t>(kSaveFlags, 0);
+    menu::state().cursor[0] = 0;
     const uint32_t clock = load<uint32_t>(context.address + kCtxClock);
     const bool second = load<int16_t>(clock + kClockMode) == 1 && (load<uint8_t>(kOptionBits) & 2) != 0;
-    store<uint8_t>(kSaveFlags + 1, second ? 1 : 0);
+    menu::state().cursor[1] = second ? 1 : 0;
     store<uint8_t>(kCardFlag, (load<uint8_t>(kOptionBits) & 1) != 0 ? 1 : 0);
     call::save_update_record(0u);
     call::save_update_record(1u);

@@ -5,12 +5,12 @@
 #include "gfx/sprite_layout.h"
 #include "guest.h"
 #include "hud/functions.h"
+#include "menu/menu_state.h"
 
 namespace vs2::game::gfx {
 namespace {
 
 constexpr uint32_t kTitleWidthByte = 22084;          // byte of the table giving the title width
-constexpr uint32_t kScreenMode = 0x0C2DB4A0;         // signed byte; 7 adds two corner sprites
 constexpr uint32_t kRowAssetsSelected = 0x0C1A0780;  // s16 label sprite ids of the rows, selected row
 constexpr uint32_t kRowAssetsNormal = 0x0C1A0770;    // ... and the other rows
 
@@ -50,7 +50,7 @@ void hud_draw_option_rows() {
     for (int i = 0; i < 2; ++i) {
         call::hud_draw_unit_sprite(kCornerSprites[i], kCornerX[i], kCornerY, kDepth);
     }
-    if (load<int8_t>(kScreenMode) == kSpecialMode) {
+    if (menu::state().cursor[0] == kSpecialMode) {
         for (int i = 0; i < 2; ++i) {
             call::hud_draw_unit_sprite(kModeCornerSprites[i], kModeCornerX[i], kCornerY, kDepth);
         }
@@ -58,14 +58,14 @@ void hud_draw_option_rows() {
 
     float y = kFirstRowY;
     for (int32_t row = 0; row < kRows; ++row) {
-        const bool selected = load<int8_t>(kScreenMode) == row;
+        const bool selected = menu::state().cursor[0] == row;
         const uint32_t label = sprite_id(selected ? kRowAssetsSelected : kRowAssetsNormal, static_cast<uint32_t>(row));
         call::hud_draw_sprite_scaled(label, kRowX, y, kDepth, kOpaque);
         if (row != kLastRow) {
             call::hud_draw_sprite_alpha(kBarSprite, kRowX, y + kBarOffset, kBarWidth, kOpaque, kDepth, kOpaque);
         } else {
             // The last row shows a value: a sprite and the one before it, the second lowered by its count.
-            const uint32_t value = load<int8_t>(kScreenMode) == row ? kValueBase : kValueBaseOther;
+            const uint32_t value = menu::state().cursor[0] == row ? kValueBase : kValueBaseOther;
             const uint32_t previous = value - 1;
             call::hud_draw_sprite_scaled(value, kRowX, y, kDepth, kOpaque);
             const uint32_t record = kSpriteLayouts + (value & 0xFFFF & kValueIdMask) * kTitleRecordBytes;

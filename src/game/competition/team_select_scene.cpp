@@ -16,6 +16,7 @@
 #include "guest.h"
 #include "hud/functions.h"
 #include "match/functions.h"
+#include "menu/menu_state.h"
 #include "player/functions.h"
 #include "save/functions.h"
 #include "sound/functions.h"
@@ -34,7 +35,6 @@ constexpr uint32_t kPendingRequest = 0x0C345FA6;         // u8: a memory-card re
 // Cleared before the match entry phase.
 constexpr uint32_t kFadeFrame = 0x0C29DD20;              // s32: frames of the fade drawn so far
 constexpr uint32_t kMenuChoice = 0x0C29DD24;             // u8
-constexpr uint32_t kMenuCursor = 0x0C2DB4A0;             // two s8
 constexpr uint32_t kPaused = 0x0C2D82B0;                 // s16: non-zero while the game is paused
 
 constexpr uint32_t kSpriteLayer = 3, kTitleX = 4, kSubtitleX = 10, kTitleY = 6;
@@ -147,8 +147,8 @@ void team_select_run_screen(ContextPointer context) {
         call::match_set_phase(kMatchEntryPhase);
         store<int32_t>(kFadeFrame, 0);
         store<uint8_t>(kMenuChoice, 0);
-        store<uint8_t>(kMenuCursor, 0);
-        store<uint8_t>(kMenuCursor + 1, 0);
+        menu::state().cursor[0] = 0;
+        menu::state().cursor[1] = 0;
         store<int16_t>(kPaused, 0);
         call::snd_channel_load_sound(512u, kChannelC, 32u);
         call::snd_channel_load_sound(480u, kChannelB, 4u);

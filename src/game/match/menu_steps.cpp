@@ -11,6 +11,7 @@
 #include "input/functions.h"
 #include "libc/runtime.h"
 #include "match/functions.h"
+#include "menu/menu_state.h"
 #include "sound/functions.h"
 
 namespace vs2::game::match {
@@ -24,7 +25,6 @@ constexpr uint32_t kBeginSideTurn = 0x0C0ABD80;     // match_begin_side_turn(fla
 
 constexpr uint32_t kFadeMode = 0x0C29DD24;     // s8: 0 = live, 1 = fading out, 3 = sub-screen closing
 constexpr uint32_t kFadeCount = 0x0C29DD20;    // the fade counter
-constexpr uint32_t kCursor = 0x0C2DB4A0, kSecondCursor = 0x0C2DB4A1, kPanelRepeat = 0x0C2DB4B0;
 constexpr uint32_t kOptionsRepeat = 0x0C345FA4;
 constexpr uint32_t kSubScreen = 0x0C25B75C;    // s8: 0 main, 1 three entries, 2 two entries
 constexpr uint32_t kVoiceDelay = 0x0C25B75D;   // u8 frames since the cursor moved
@@ -82,8 +82,8 @@ void menu_options_step(ContextPointer context) {
                 call::sprite_layer_clear_flag0_all(4);
                 store<int16_t>(match_state(context) + kStateStep, 1);
                 store<int32_t>(match_state(context) + kStateTimer, 2);
-                store<uint8_t>(kCursor, 0);
-                store<uint32_t>(kPanelRepeat, 0);
+                menu::state().cursor[0] = 0;
+                menu::state().heldFrames = 0;
                 store<uint8_t>(kFadeMode, 0);
                 store<uint32_t>(kFadeCount, 2);
                 return;
@@ -91,7 +91,7 @@ void menu_options_step(ContextPointer context) {
             store<uint8_t>(kFadeMode, 0);
         }
     }
-    call::hud_draw_panel_cells.tail(static_cast<int32_t>(load<int8_t>(kCursor)));
+    call::hud_draw_panel_cells.tail(static_cast<int32_t>(menu::state().cursor[0]));
 }
 
 // match_menu_draw_step: the panel a menu sub-screen draws over the menu. Fades in with the match state's timer
@@ -170,15 +170,15 @@ void menu_panel_step(ContextPointer context) {
         store<int8_t>(kVoiceDelay, static_cast<int8_t>(load<int8_t>(kVoiceDelay) + 1));
     if (load<uint8_t>(kVoiceDelay) == kVoiceAt) {
         const uint32_t table = kVoiceTables + 4 * signed_index(load<int8_t>(kSubScreen));
-        const int8_t entry = load<int8_t>(kSubScreen) == 0 ? load<int8_t>(kCursor) : load<int8_t>(kSecondCursor);
+        const int8_t entry = load<int8_t>(kSubScreen) == 0 ? menu::state().cursor[0] : menu::state().cursor[1];
         call::snd_play_se_command_3(load<uint32_t>(load<uint32_t>(table) + 4 * signed_index(entry)));
     }
     int32_t cursor;
     if (load<int8_t>(kSubScreen) == 0) {
         rows = 6;
-        cursor = load<int8_t>(kCursor);
+        cursor = menu::state().cursor[0];
     } else {
-        cursor = load<int8_t>(kSecondCursor);
+        cursor = menu::state().cursor[1];
         if (load<int8_t>(kSubScreen) == 1) {
             rows = 3;
             call::menu_draw_three_entry_panel();
@@ -187,12 +187,12 @@ void menu_panel_step(ContextPointer context) {
             call::menu_draw_two_entry_panel();
         }
     }
-    if ((ctx_word(context, kCtxHeld) & kRepeatMask) != 0) store<uint32_t>(kPanelRepeat, load<uint32_t>(kPanelRepeat) + 1);
-    if ((kRepeatMask & ctx_word(context, kCtxRepeat)) != 0) store<uint32_t>(kPanelRepeat, 0);
-    if (load<uint32_t>(kPanelRepeat) > 16) store<uint32_t>(kPanelRepeat, (load<uint32_t>(kPanelRepeat) & 15) + 8);
+    if ((ctx_word(context, kCtxHeld) & kRepeatMask) != 0) menu::state().heldFrames = menu::state().heldFrames + 1;
+    if ((kRepeatMask & ctx_word(context, kCtxRepeat)) != 0) menu::state().heldFrames = 0;
+    if (menu::state().heldFrames > 16) menu::state().heldFrames = (menu::state().heldFrames & 15) + 8;
     const auto pressed = [&](uint32_t mask) { return (ctx_word(context, kCtxPressed) & mask) != 0; };
     const auto repeating = [&](uint32_t mask) {
-        return (mask & ctx_word(context, kCtxHeld)) != 0 && load<uint32_t>(kPanelRepeat) == 15;
+        return (mask & ctx_word(context, kCtxHeld)) != 0 && menu::state().heldFrames == 15;
     };
     const auto moved = [&]() {
         store<uint8_t>(kVoiceDelay, 0);
@@ -215,9 +215,9 @@ void menu_panel_step(ContextPointer context) {
         moved();
     }
     if (load<int8_t>(kSubScreen) == 0)
-        store<uint8_t>(kCursor, static_cast<uint8_t>(cursor));
+        menu::state().cursor[0] = static_cast<int8_t>(cursor);
     else
-        store<uint8_t>(kSecondCursor, static_cast<uint8_t>(cursor));
+        menu::state().cursor[1] = static_cast<int8_t>(cursor);
 
     const auto choose = [&](int16_t choice) { store<int16_t>(match_state(context) + kStateChoice, choice); };
     if (static_cast<uint32_t>(call::input_button_4_free(2)) != 0) {
@@ -284,7 +284,7 @@ void menu_panel_step(ContextPointer context) {
             store<uint32_t>(kFadeCount, 0);
         }
     } else if (load<int8_t>(kSubScreen) != 0 && static_cast<uint32_t>(call::input_button_2_free(2)) != 0) {
-        store<uint8_t>(kSecondCursor, 0);
+        menu::state().cursor[1] = 0;
         store<uint8_t>(kSubScreen, 0);
         call::snd_play_se_command_2(290);
         store<uint32_t>(kFadeCount, 0);
@@ -333,7 +333,8 @@ void menu_cursor_step(ContextPointer context) {
     // The original keeps its values in r8..r13 and fr12..fr15 across its calls; the callees save those registers on
     // the stack, where the values stay after they return. They are mirrored here at each call.
     Sh4Ctx& cpu = g_cpu;
-    const LentRegister keep8(8, kCursor), keep9(9, cpu.r[9]), keep10(10, 2), keep11(11, cpu.r[11]), keep12(12, 0),
+    const LentRegister keep8(8, menu::kStateAddress), keep9(9, cpu.r[9]), keep10(10, 2), keep11(11, cpu.r[11]),
+        keep12(12, 0),
         keep13(13, cpu.r[13]);
     const auto choice = [&]() { return load<int16_t>(match_state(context) + kStateChoice); };
     const auto shared_page = [&]() { return choice() == 5 || choice() == 6; };
@@ -369,7 +370,7 @@ void menu_cursor_step(ContextPointer context) {
     call::menu_cursor_vertical_step(port, rows);
     store<uint32_t>(kPageCount, load<uint32_t>(kPageCount) + 1);
     const uint32_t list = load<uint32_t>(kRowLists + 4 * static_cast<uint32_t>(static_cast<int32_t>(keptPage)));
-    const int32_t row = load<int8_t>(static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(kCursor))) + list);
+    const int32_t row = load<int8_t>(static_cast<uint32_t>(static_cast<int32_t>(menu::state().cursor[0])) + list);
     int32_t result = call::menu_option_row_change(port, row);
     cpu.r[9] = static_cast<uint32_t>(result);
     if (static_cast<uint32_t>(call::input_button_2_free(port)) != 0) result = -1;
@@ -411,9 +412,9 @@ void menu_cursor_step(ContextPointer context) {
         call::sprite_layer_clear_flag0_all(4);
         call::match_set_phase(3);
         call::asset_group_release_all(25);
-        store<uint8_t>(kCursor, 0);
-        store<uint32_t>(kPanelRepeat, 0);
-        if (choice() == 1) store<int8_t>(load<uint32_t>(kTeamRecord) + 14, load<int8_t>(kSecondCursor));
+        menu::state().cursor[0] = 0;
+        menu::state().heldFrames = 0;
+        if (choice() == 1) store<int8_t>(load<uint32_t>(kTeamRecord) + 14, menu::state().cursor[1]);
         return;
     }
     if (result == -1) {
@@ -422,7 +423,7 @@ void menu_cursor_step(ContextPointer context) {
         store<int32_t>(match_state(context) + kStateTimer, 2);
         call::sprite_layer_clear_flag0_all(4);
         call::snd_play_se_command_2(290);
-        store<uint32_t>(kPanelRepeat, 0);
+        menu::state().heldFrames = 0;
         return;
     }
 

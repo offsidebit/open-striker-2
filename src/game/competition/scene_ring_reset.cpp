@@ -6,6 +6,7 @@
 #include "gfx/functions.h"
 #include "hud/functions.h"
 #include "match/functions.h"
+#include "menu/menu_state.h"
 #include "player/functions.h"
 #include "player/team/functions.h"
 #include "save/functions.h"
@@ -23,7 +24,7 @@ constexpr uint32_t kStepMode = 8;                // s16 in the step record
 
 constexpr uint32_t kStage = 0x0C349F2A;             // u8: the current stage
 constexpr uint32_t kStageGroups = 0x0C1A191C;       // u8 per stage: its asset group
-constexpr uint32_t kMenuWord = 0x0C29DD20, kMenuFlag = 0x0C29DD24, kCursorRow = 0x0C2DB4A0;
+constexpr uint32_t kMenuWord = 0x0C29DD20, kMenuFlag = 0x0C29DD24;
 constexpr uint32_t kMenuHalf = 0x0C2D82B0;
 
 void release_stage_group() {
@@ -77,8 +78,8 @@ static void back_out_to_menu() {
     call::match_set_phase(10u);
     store<uint32_t>(kMenuWord, 0);
     store<uint8_t>(kMenuFlag, 0);
-    store<uint8_t>(kCursorRow, 0);
-    store<uint8_t>(kCursorRow + 1, 0);
+    menu::state().cursor[0] = 0;
+    menu::state().cursor[1] = 0;
     store<uint16_t>(kMenuHalf, 0);
     call::snd_channel_load_sound(480u, 11u, 4u);
     call::snd_play_track.tail(28u);

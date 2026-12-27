@@ -6,13 +6,13 @@
 #include "guest.h"
 #include "input/functions.h"
 #include "match/functions.h"
+#include "menu/menu_state.h"
 #include "save/functions.h"
 
 namespace vs2::game::engine {
 namespace {
 
 constexpr uint32_t kSaveBase = 0x0C2DB4B4;
-constexpr uint32_t kSaveSettings = 0x0C2DB4A0;     // three words cleared
 constexpr uint32_t kSelectedLanguage = 0x0C349F2A; // byte: index into the pack table
 constexpr uint32_t kPackTable = 0x0C1A08F4;        // words indexed by the language byte
 constexpr uint32_t kFlagA = 0x0C1A08A8;            // bytes cleared before the language pack load
@@ -117,7 +117,9 @@ void init_devices() {
     }
     config.set_byte_20(kLayoutFourth);
     for (const uint32_t offset : {45u, 46u, 47u}) config.set_stick_default(offset, kStickDefault);
-    for (const uint32_t offset : {4u, 8u, 12u}) store<uint32_t>(kSaveSettings + offset, 0);
+    menu::state().musicEntry = 0;
+    menu::state().effectEntry = 0;
+    menu::state().voiceEntry = 0;
 
     int32_t language = 0;
     call::option_read_language(language);

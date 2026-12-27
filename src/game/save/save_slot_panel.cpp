@@ -9,6 +9,7 @@
 #include "hud/functions.h"
 #include "input/functions.h"
 #include "libc/runtime.h"
+#include "menu/menu_state.h"
 
 namespace vs2::game::save {
 namespace {
@@ -18,7 +19,6 @@ namespace {
 // Game data.
 constexpr uint32_t kSlotHidden = 0x0C1A076E;        // byte per slot: nonzero skips the panel body
 constexpr uint32_t kSlotState = 0x0C1A076C;         // byte per slot: 1 while the slot's options are being edited
-constexpr uint32_t kSlotBusy = 0x0C2DB4A2;          // byte per slot: nonzero while the slot is busy
 constexpr uint32_t kRowValueIndex = 0x0C1A06C0;     // s8 per row: the option index each row shows
 constexpr uint32_t kRowValueIndexWide = 0x0C1A06C6; // the same for a port whose state word is 2047
 constexpr uint32_t kSlotOptions = 0x0C361F18;       // 8 bytes per slot: s8 value of each option
@@ -149,7 +149,7 @@ void draw_slot_panel(uint32_t slot, uint32_t selectedRow, ContextPointer context
             choiceY = choiceY + 32.0f;
             float alpha = 1.0f;
             uint32_t sprite;
-            if (row == selected && load<int8_t>(state) == 0 && load<int8_t>(kSlotBusy + slot) == 0) {
+            if (row == selected && load<int8_t>(state) == 0 && menu::state().portState[slot] == 0) {
                 sprite = sprite_at(kChoiceSpritesPulse, static_cast<uint32_t>(row));
                 alpha = pulse(context, 0);
             } else {
@@ -182,8 +182,8 @@ void draw_slot_panel(uint32_t slot, uint32_t selectedRow, ContextPointer context
         call::hud_draw_sprite_alpha(static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(list))), 64.0f, infoY,
                   1.0f, 12.0f, kRowZ, 1.0f);
     }
-    if (load<int8_t>(kSlotBusy + slot) == 0 && load<int8_t>(kSlotState + slot) != 1) return;
-    if (load<int8_t>(kSlotBusy + slot) != 0) {
+    if (menu::state().portState[slot] == 0 && load<int8_t>(kSlotState + slot) != 1) return;
+    if (menu::state().portState[slot] != 0) {
         call::hud_draw_sprite_alpha.tail(kFrameSprite, 24.0f, top + 64.0f, 74.0f, 23.0f, kBusyZ, kFrameAlpha);
         return;
     }

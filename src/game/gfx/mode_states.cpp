@@ -10,6 +10,7 @@
 #include "hud/functions.h"
 #include "libc/runtime.h"
 #include "match/functions.h"
+#include "menu/menu_state.h"
 #include "player/functions.h"
 #include "player/team/functions.h"
 #include "save/functions.h"
@@ -149,7 +150,7 @@ void mode_substate_digit_row(ContextPointer context) {
 // state, starts the team's event, clears the sprites and sound channels and sets up phase 10 with track 28.
 void mode_substate_player_list(ContextPointer context) {
     constexpr uint32_t kListRecordPointer = 0x0C2E48E0;
-    constexpr uint32_t kGlobalWord = 0x0C29DD20, kGlobalByte = 0x0C29DD24, kStatsBytes = 0x0C2DB4A0;
+    constexpr uint32_t kGlobalWord = 0x0C29DD20, kGlobalByte = 0x0C29DD24;
     constexpr uint32_t kGlobalHalf = 0x0C2D82B0;
     constexpr uint32_t kSetupShown = 10;
     constexpr uint32_t kPendingBit = 2, kEnabledBits = 0x705, kTeamShift = 4;  // 16 bits a team
@@ -185,8 +186,8 @@ void mode_substate_player_list(ContextPointer context) {
         call::match_set_phase(kPhase);
         store<uint32_t>(kGlobalWord, 0);
         store<uint8_t>(kGlobalByte, 0);
-        store<uint8_t>(kStatsBytes, 0);
-        store<uint8_t>(kStatsBytes + 1, 0);
+        menu::state().cursor[0] = 0;
+        menu::state().cursor[1] = 0;
         store<uint16_t>(kGlobalHalf, 0);
         call::snd_channel_load_sound(kAssignB[0], kAssignB[1], kAssignB[2]);
     }

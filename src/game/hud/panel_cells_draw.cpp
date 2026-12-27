@@ -10,6 +10,7 @@
 #include "gfx/sprite_layout.h"
 #include "guest.h"
 #include "hud/functions.h"
+#include "menu/menu_state.h"
 
 namespace vs2::game::hud {
 namespace {
@@ -18,7 +19,6 @@ constexpr uint32_t kDrawSpriteScaled = 0x0C0ED124;     // hud_draw_sprite_scaled
 
 constexpr uint32_t kTitleWidth = kSpriteLayouts + 22090;        // width byte of layout entry 3681 (+4)
 constexpr uint32_t kValueGapLayout = kSpriteLayouts + 22140;    // layout entry 3690; its width byte (+4) is read
-constexpr uint32_t kScreenMode = 0x0C2DB4A0;                    // signed byte
 constexpr uint32_t kSettings = 0x0C2DB4B4;                      // saved configuration bytes
 constexpr uint32_t kRowLabels = 0x0C1A0234, kRowLabelsSelected = 0x0C1A023E;            // s16[5] each
 constexpr uint32_t kRow0Choices = 0x0C1A0248, kRow0ChoicesSelected = 0x0C1A0250;        // s16[4] each
@@ -95,7 +95,7 @@ void draw_panel_cells(uint32_t selectedRow) {
             call::hud_draw_sprite_alpha(20081u, kSeparatorX, separatorY, kSeparatorWidth, kOne, kDepth,
                       keptOne);
         } else {
-            const uint32_t sprite = static_cast<int8_t>(load<uint8_t>(kScreenMode)) == row ? 17888u : 17875u;
+            const uint32_t sprite = menu::state().cursor[0] == row ? 17888u : 17875u;
             draw_scaled(sprite, kLabelX, y);
             const uint32_t height = load<uint8_t>(sprite_layout((sprite & 0xFFFF) & kFrameMask) + 5);
             const float drop = kUnit * static_cast<float>(static_cast<int32_t>(height));

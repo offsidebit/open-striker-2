@@ -29,6 +29,7 @@
 #include "libc/runtime.h"
 #include "match/functions.h"
 #include "match_record.h"
+#include "menu/menu_state.h"
 #include "pad.h"
 #include "save/functions.h"
 #include "sh4ctx.h"
@@ -37,7 +38,6 @@
 namespace vs2::game::match {
 namespace {
 
-constexpr uint32_t kCursor = 0x0C2DB4A0;            // s8: the selected entry
 constexpr uint32_t kSelectedSprites = 0x0C19302C;   // two s16 sprites per entry
 constexpr uint32_t kPlainSprites = 0x0C193018;      // two s16 sprites per entry
 constexpr uint32_t kLayoutEntrySize = 6;
@@ -87,7 +87,7 @@ void draw_main_menu(ContextPointer context) {
     for (int32_t entry = 0; entry < kEntries; ++entry, y += kEntrySpacing) {
         float opacity = kOpacity;
         uint32_t pair;
-        if (load<int8_t>(kCursor) == entry) {
+        if (menu::state().cursor[0] == entry) {
             pair = kSelectedSprites + 4 * static_cast<uint32_t>(entry);
             const int32_t frames = load<int32_t>(MatchContext(context).match_state() + kStateFrames);
             const float phase = static_cast<float>(game_mod(frames, kPulsePeriod) - kPulseMiddle);
@@ -122,8 +122,6 @@ void draw_main_menu(ContextPointer context) {
 namespace {
 
 // The selection step's state.
-constexpr uint32_t kSecondCursor = 0x0C2DB4A1;      // s8: the menu's second cursor byte
-constexpr uint32_t kHoldTimer = 0x0C2DB4B0;       // u32: frames up/down has been held
 constexpr uint32_t kChoice = 0x0C29DD24;            // u8: one of the MenuChoice values
 constexpr uint32_t kFadeFrame = 0x0C29DD20;         // s32: frames of the fade drawn so far
 constexpr uint32_t kHighlightFrames = 0x0C25B75D;   // u8: frames on the current entry, up to 64
@@ -153,7 +151,7 @@ constexpr uint32_t kCueValue = 127;
 enum class SelectExit { kReturn, kUpdateAssets, kBackCue, kDrawMenu };
 
 void move_cursor(int32_t entry) {
-    store<int8_t>(kCursor, static_cast<int8_t>(entry));
+    menu::state().cursor[0] = static_cast<int8_t>(entry);
     store<uint8_t>(kHighlightFrames, 0);
     call::snd_play_se_command_2(kMoveSound);
 }
@@ -171,32 +169,32 @@ void browse(ContextPointer context) {
     // A fresh press moves at once; holding moves each time the timer comes round to 15.
     const auto stepping = [&](uint32_t mask) {
         if (pressed(mask)) return true;
-        return held(mask) && load<uint32_t>(kHoldTimer) == kRepeatStep;
+        return held(mask) && menu::state().heldFrames == kRepeatStep;
     };
 
     if (!(load<uint8_t>(kHighlightFrames) >= kHighlightCap)) {
         store<uint8_t>(kHighlightFrames, static_cast<uint8_t>(load<uint8_t>(kHighlightFrames) + 1));
     }
     if (load<uint8_t>(kHighlightFrames) == kSpeakAfter) {
-        const int32_t entry = load<int8_t>(kCursor);
+        const int32_t entry = menu::state().cursor[0];
         call::snd_play_se_command_3(load<uint32_t>(kEntryVoices + 4 * static_cast<uint32_t>(entry)));
     }
 
     // Auto-repeat: counts while up or down is held, then cycles 9..16.
-    if (held(kUpOrDown)) store<uint32_t>(kHoldTimer, load<uint32_t>(kHoldTimer) + 1);
-    if ((load<uint32_t>(context.address + kRepeatReset) & kUpOrDown) != 0) store<uint32_t>(kHoldTimer, 0);
-    if (load<uint32_t>(kHoldTimer) > kRepeatLimit) {
-        store<uint32_t>(kHoldTimer, (load<uint32_t>(kHoldTimer) & 0xF) + kRepeatRestart);
+    if (held(kUpOrDown)) menu::state().heldFrames = menu::state().heldFrames + 1;
+    if ((load<uint32_t>(context.address + kRepeatReset) & kUpOrDown) != 0) menu::state().heldFrames = 0;
+    if (menu::state().heldFrames > kRepeatLimit) {
+        menu::state().heldFrames = (menu::state().heldFrames & 0xF) + kRepeatRestart;
     }
 
     // Up, then down (seeing the cursor after up); a fresh press at either end wraps.
-    if (load<int8_t>(kCursor) > 0 && stepping(kUp)) {
-        move_cursor(load<int8_t>(kCursor) - 1);
+    if (menu::state().cursor[0] > 0 && stepping(kUp)) {
+        move_cursor(menu::state().cursor[0] - 1);
     } else if (pressed(kUp)) {
         move_cursor(kLastEntry);
     }
-    if (!(load<int8_t>(kCursor) >= kLastEntry) && stepping(kDown)) {
-        move_cursor(load<int8_t>(kCursor) + 1);
+    if (!(menu::state().cursor[0] >= kLastEntry) && stepping(kDown)) {
+        move_cursor(menu::state().cursor[0] + 1);
     } else if (pressed(kDown)) {
         move_cursor(0);
     }
@@ -222,7 +220,7 @@ void draw_fade() {
     constexpr int8_t kCueingEntry = 3;               // entry 3's fade sends the sound cue every frame
     const float opacity = static_cast<float>(load<int32_t>(kFadeFrame)) / kFadeFrames;
     call::hud_draw_sprite_alpha(kQuadSprite, kQuadOrigin, kQuadOrigin, kQuadWidth, kQuadHeight, kQuadDepth, opacity);
-    if (load<int8_t>(kCursor) == kCueingEntry) call::snd_cue_cmd_12(kCueValue);
+    if (menu::state().cursor[0] == kCueingEntry) call::snd_cue_cmd_12(kCueValue);
     store<int32_t>(kFadeFrame, load<int32_t>(kFadeFrame) + 1);
 }
 
@@ -234,19 +232,19 @@ void run_entry(ContextPointer context) {
     constexpr uint32_t kEntry2Cue = 240;
     constexpr uint32_t kEntry3Mode = 12, kEntry3Group = 12;
     const auto state = [&context] { return MatchContext(context).match_state(); };
-    switch (load<int8_t>(kCursor)) {
+    switch (menu::state().cursor[0]) {
         case 0:
             store<int16_t>(state() + kSubstate, kEntry0Substate);
-            store<int8_t>(kCursor, 0);
-            store<uint32_t>(kHoldTimer, 0);
+            menu::state().cursor[0] = 0;
+            menu::state().heldFrames = 0;
             call::asset_load(kEntry0Asset, load<uint32_t>(kLoadBuffer));
             call::sprite_layer_clear_flag0_all(kEntry0Layer);
             break;
         case 1:
             store<int16_t>(state() + kSubstate, kEntry1Substate);
-            store<uint32_t>(kHoldTimer, 0);
-            store<int8_t>(kCursor, kEntry1Cursor);
-            store<int8_t>(kSecondCursor, kEntry1Cursor);
+            menu::state().heldFrames = 0;
+            menu::state().cursor[0] = kEntry1Cursor;
+            menu::state().cursor[1] = kEntry1Cursor;
             store<uint8_t>(kPortFlags, 0);
             store<uint8_t>(kPortFlags + 1, 0);
             call::match_store_stat_bytes(0u);
@@ -254,15 +252,15 @@ void run_entry(ContextPointer context) {
             break;
         case 2:
             store<int16_t>(state() + kSubstate, kEntry2Substate);
-            store<int8_t>(kCursor, 0);
-            store<uint32_t>(kHoldTimer, 0);
+            menu::state().cursor[0] = 0;
+            menu::state().heldFrames = 0;
             call::snd_cue_cmd_12(kEntry2Cue);
             break;
         case 3:
             call::match_set_phase(kEntry3Mode);
             call::asset_group_release_all(kEntry3Group);
-            store<int8_t>(kCursor, 0);
-            store<uint32_t>(kHoldTimer, 0);
+            menu::state().cursor[0] = 0;
+            menu::state().heldFrames = 0;
             break;
         default:    // entry 4 (and any other value): raise the memory-card request
             store<uint8_t>(kPendingRequest, 1);
@@ -360,7 +358,7 @@ void draw_three_entry_panel(ContextPointer context) {
               kPanelOpacity, kMenuDepth);
     float y = kFirstEntryY;
     for (int32_t entry = 0; entry < kEntries; ++entry, y += kEntrySpacing) {
-        const bool selected = load<int8_t>(kSecondCursor) == entry;
+        const bool selected = menu::state().cursor[1] == entry;
         const float opacity = selected ? entry_opacity(context) : kEntryOpacity;
         const uint32_t sprites = selected ? kSelectedSprites : kPlainSprites;
         const int32_t sprite = load<int16_t>(sprites + 2 * static_cast<uint32_t>(entry));
@@ -388,7 +386,7 @@ void draw_two_entry_panel(ContextPointer context) {
     const float x = panelX + kEntryIndent;
     float y = kFirstEntryY;
     for (int32_t entry = 0; entry < kEntries; ++entry, y += kEntrySpacing) {
-        const bool selected = load<int8_t>(kSecondCursor) == entry;
+        const bool selected = menu::state().cursor[1] == entry;
         const int32_t tail = selected ? kSelectedTail : kPlainTail;
         const uint32_t sprites = selected ? kSelectedSprites : kPlainSprites;
         const int32_t sprite = load<int16_t>(sprites + 2 * static_cast<uint32_t>(entry));

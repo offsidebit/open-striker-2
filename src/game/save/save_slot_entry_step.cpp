@@ -12,6 +12,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "menu/menu_state.h"
 #include "save/functions.h"
 #include "sound/functions.h"
 
@@ -22,7 +23,6 @@ namespace {
 
 // Screen state (see save_select_screen.cpp).
 constexpr uint32_t kEditing = 0x0C1A076C;          // bytes per port: nonzero while the assignment editor is open
-constexpr uint32_t kPortState = 0x0C2DB4A0 + 2;    // bytes per port: 0 choosing, 1 ready, 2 waiting for its pad
 constexpr uint32_t kAssignments = 0x0C361F18;      // 8 bytes per port: the assignment table being edited
 constexpr uint32_t kSavedAssignments = 0x0C2DB4B4 + 2;  // its copy
 constexpr uint32_t kAssignmentBytes = 8;
@@ -41,7 +41,7 @@ constexpr int8_t kEntryReady = 2;
 
 // save_slot_entry_step(port, cursor, other port's cursor) -> cursor. The context (r14) holds the pad words.
 uint32_t slot_entry_step(uint32_t port, uint32_t cursor, uint32_t otherCursor, ContextPointer context) {
-    const uint32_t ownState = kPortState + port;
+    int8_t& ownState = menu::state().portState[port];
     const uint32_t otherPort = port ^ 1;
     const int8_t editing = load<int8_t>(kEditing + port);
     const uint32_t shift = port << 4;
@@ -52,15 +52,15 @@ uint32_t slot_entry_step(uint32_t port, uint32_t cursor, uint32_t otherCursor, C
         return load<int8_t>(kEditing + otherPort) == 0 && static_cast<int8_t>(otherCursor) == kEntryReady;
     };
 
-    if (load<int8_t>(ownState) != 0) {
+    if (ownState != 0) {
         // Ready (or waiting): B takes the port back to choosing, or keeps it ready with the other one.
         if ((load<uint32_t>(pressed) & logical_shift(kButtonB, shift)) == 0) return cursor;
         if ((load<uint32_t>(held) & logical_shift(kBlockersB, shift)) != 0) return cursor;
         if (other_follows()) {
-            store<uint8_t>(kPortState + otherPort, 1);
-            store<uint8_t>(ownState, 1);
+            menu::state().portState[otherPort] = 1;
+            ownState = 1;
         } else {
-            store<uint8_t>(ownState, 0);
+            ownState = 0;
         }
         call::snd_play_se_command_2(kEffectBack);
         return 2;
@@ -81,8 +81,8 @@ uint32_t slot_entry_step(uint32_t port, uint32_t cursor, uint32_t otherCursor, C
                 return 0;
             }
             // Entry 2 (and any other): ready.
-            if (other_follows()) store<uint8_t>(kPortState + otherPort, 1);
-            store<uint8_t>(ownState, 1);
+            if (other_follows()) menu::state().portState[otherPort] = 1;
+            ownState = 1;
             call::snd_play_se_command_2(kEffectReady);
             call::snd_play_se_command_2(kEffectReadyNext);
             return cursor;
@@ -107,8 +107,8 @@ uint32_t slot_entry_step(uint32_t port, uint32_t cursor, uint32_t otherCursor, C
         call::match_store_stat_bytes(port);
         return 1;
     }
-    if (other_follows()) store<uint8_t>(kPortState + otherPort, 1);
-    store<uint8_t>(ownState, 1);
+    if (other_follows()) menu::state().portState[otherPort] = 1;
+    ownState = 1;
     call::snd_play_se_command_2(kEffectBack);
     return 2;
 }

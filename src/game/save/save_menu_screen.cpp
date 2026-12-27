@@ -12,6 +12,7 @@
 #include "hud/functions.h"
 #include "libc/runtime.h"
 #include "match/functions.h"
+#include "menu/menu_state.h"
 #include "save/functions.h"
 #include "sound/functions.h"
 
@@ -21,8 +22,6 @@ namespace {
 // Game functions.
 
 // Screen state.
-constexpr uint32_t kCursor = 0x0C2DB4A0;            // s8: the selected row
-constexpr uint32_t kHeldFrames = kCursor + 16;      // u32: frames up or down has been held
 constexpr uint32_t kIdleTimer = 0x0C25B75D;         // u8: frames since the last move, up to 64
 constexpr uint32_t kPhase = 0x0C29DD24;             // s8: 0 open, 1 closing fade, 2 opening fade
 constexpr uint32_t kFadeTimer = 0x0C29DD20;         // s32: frames of the fade
@@ -52,11 +51,11 @@ bool pressed(ContextPointer context, uint32_t buttons) {
 }
 // A held direction repeats on the 15th held frame.
 bool repeating(ContextPointer context, uint32_t buttons) {
-    return (load<uint32_t>(context.address + kCtxHeld) & buttons) != 0 && load<uint32_t>(kHeldFrames) == kRepeatAt;
+    return (load<uint32_t>(context.address + kCtxHeld) & buttons) != 0 && menu::state().heldFrames == kRepeatAt;
 }
 
 void play_move(int32_t row) {
-    store<uint8_t>(kCursor, static_cast<uint8_t>(row));
+    menu::state().cursor[0] = static_cast<int8_t>(row);
     store<uint8_t>(kIdleTimer, 0);
     call::snd_play_se_command_2(kMoveEffect);
 }
@@ -76,7 +75,7 @@ int32_t fade_step(int32_t phase) {
     }
     store<uint8_t>(kPhase, 0);
     store<int32_t>(kFadeTimer, 0);
-    store<uint8_t>(kCursor, kClosedRow);
+    menu::state().cursor[0] = kClosedRow;
     for (const uint32_t layer : {1u, 2u, 3u}) call::sprite_layer_clear_flag0_all(layer);
     return 1;
 }
@@ -92,30 +91,30 @@ int32_t save_menu_screen_step(ContextPointer context) {
         if (static_cast<int32_t>(load<uint8_t>(kIdleTimer)) < kIdleMax)
             store<uint8_t>(kIdleTimer, static_cast<uint8_t>(load<int8_t>(kIdleTimer) + 1));
         if (load<uint8_t>(kIdleTimer) == kVoiceAt && load<int8_t>(kCardPhase) == 0) {
-            const int32_t row = game_mod(load<int8_t>(kCursor), kRows);
+            const int32_t row = game_mod(menu::state().cursor[0], kRows);
             call::snd_play_se_command_3(load<uint32_t>(kRowVoices + 4 * static_cast<uint32_t>(row)));
         }
 
         if ((load<uint32_t>(context.address + kCtxHeld) & kUpOrDown) != 0)
-            store<uint32_t>(kHeldFrames, load<uint32_t>(kHeldFrames) + 1);
-        if ((load<uint32_t>(context.address + kCtxReleased) & kUpOrDown) != 0) store<uint32_t>(kHeldFrames, 0);
-        if (load<uint32_t>(kHeldFrames) > kHeldWrapAbove)
-            store<uint32_t>(kHeldFrames, (load<uint32_t>(kHeldFrames) & 15) + kHeldWrapBase);
+            menu::state().heldFrames = menu::state().heldFrames + 1;
+        if ((load<uint32_t>(context.address + kCtxReleased) & kUpOrDown) != 0) menu::state().heldFrames = 0;
+        if (menu::state().heldFrames > kHeldWrapAbove)
+            menu::state().heldFrames = (menu::state().heldFrames & 15) + kHeldWrapBase;
 
         // Up: one row up, or from the top row (on a fresh press only) to the last.
-        if (load<int8_t>(kCursor) > 0 && (pressed(context, kUp) || repeating(context, kUp)))
-            play_move(load<int8_t>(kCursor) - 1);
+        if (menu::state().cursor[0] > 0 && (pressed(context, kUp) || repeating(context, kUp)))
+            play_move(menu::state().cursor[0] - 1);
         else if (pressed(context, kUp))
             play_move(kLastRow);
 
         // Down: one row down, or from the last row (on a fresh press only) to the top.
-        if (load<int8_t>(kCursor) < kLastRow && (pressed(context, kDown) || repeating(context, kDown)))
-            play_move(load<int8_t>(kCursor) + 1);
+        if (menu::state().cursor[0] < kLastRow && (pressed(context, kDown) || repeating(context, kDown)))
+            play_move(menu::state().cursor[0] + 1);
         else if (pressed(context, kDown))
             play_move(0);
     }
 
-    if (call::vmu_file_screen_step(static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(kCursor)))) !=
+    if (call::vmu_file_screen_step(static_cast<uint32_t>(static_cast<int32_t>(menu::state().cursor[0]))) !=
         0) {
         store<uint8_t>(kPhase, 1);
         store<int32_t>(kFadeTimer, 0);

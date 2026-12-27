@@ -9,13 +9,13 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "menu/menu_state.h"
 #include "pad.h"
 #include "sound/functions.h"
 
 namespace vs2::game::match {
 namespace {
 
-constexpr uint32_t kCursor = 0x0C2DB4A0;        // s8
 constexpr uint32_t kRepeatTimer = 0x0C345FA4;   // s8
 constexpr uint32_t kIdleFrames = 0x0C1A08EC;    // u32, counted up by the menu
 constexpr int32_t kMoveSound = 292;
@@ -37,12 +37,12 @@ void step_menu_cursor(ContextPointer context, uint32_t pad_select, int32_t count
         if (pressed(mask) && load<int8_t>(kRepeatTimer) == kRepeatFresh) return true;
         return held(mask) && load<int8_t>(kRepeatTimer) == kRepeatReady;
     };
-    const auto move_to = [](int32_t entry) { store<int8_t>(kCursor, static_cast<int8_t>(entry)); };
+    const auto move_to = [](int32_t entry) { menu::state().cursor[0] = static_cast<int8_t>(entry); };
 
     {
         bool moved = true;
-        if (load<int8_t>(kCursor) > 0 && stepping(up)) {
-            move_to(load<int8_t>(kCursor) - 1);
+        if (menu::state().cursor[0] > 0 && stepping(up)) {
+            move_to(menu::state().cursor[0] - 1);
         } else if (pressed(up)) {
             move_to(last);
         } else {
@@ -52,8 +52,8 @@ void step_menu_cursor(ContextPointer context, uint32_t pad_select, int32_t count
             store<uint32_t>(kIdleFrames, 0);
             call::snd_play_se_command_2(kMoveSound);
         }
-        if (!(load<int8_t>(kCursor) >= last) && stepping(down)) {
-            move_to(load<int8_t>(kCursor) + 1);
+        if (!(menu::state().cursor[0] >= last) && stepping(down)) {
+            move_to(menu::state().cursor[0] + 1);
         } else if (pressed(down)) {
             move_to(0);
         } else {

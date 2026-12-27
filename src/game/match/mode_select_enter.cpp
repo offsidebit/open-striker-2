@@ -8,6 +8,7 @@
 #include "guest.h"
 #include "hud/functions.h"
 #include "match_record.h"
+#include "menu/menu_state.h"
 #include "sound/functions.h"
 
 namespace vs2::game::match {
@@ -30,7 +31,6 @@ struct CursorStart {
 // track 28, with the asset wait mode at -2 meanwhile. Past timer 16 sets the cursor for the return mode (an
 // unknown mode is reset to 0), clears the timer, saves the step to 0C25B764 and advances.
 void mode_select_enter(ContextPointer context) {
-    constexpr uint32_t kCursor = 0x0C2DB4A0;            // u8 entry, then u8 sub-entry
     constexpr uint32_t kMenuPage = 0x0C25B75C;          // u8
     constexpr uint32_t kSavedStep = 0x0C25B764;         // u8
     constexpr int32_t kQuadSprite = 17856;
@@ -81,14 +81,14 @@ void mode_select_enter(ContextPointer context) {
             break;
     }
     if (known) {
-        store<uint8_t>(kCursor, start.entry);
-        store<uint8_t>(kCursor + 1, start.subEntry);
+        menu::state().cursor[0] = start.entry;
+        menu::state().cursor[1] = start.subEntry;
         store<uint8_t>(kMenuPage, start.page);
     } else {
         // An unknown mode becomes mode 0; the menu page byte is left alone.
         store<int16_t>(state() + kReturnMode, 0);
-        store<uint8_t>(kCursor, 0);
-        store<uint8_t>(kCursor + 1, 0);
+        menu::state().cursor[0] = 0;
+        menu::state().cursor[1] = 0;
     }
     store<int32_t>(state() + kStepTimer, 0);
     store<uint8_t>(kSavedStep, static_cast<uint8_t>(load<int16_t>(state() + kPhaseStep)));

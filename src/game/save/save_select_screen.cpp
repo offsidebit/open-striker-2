@@ -13,6 +13,7 @@
 #include "hud/functions.h"
 #include "input/functions.h"
 #include "libc/runtime.h"
+#include "menu/menu_state.h"
 #include "save/functions.h"
 #include "sound/functions.h"
 
@@ -22,8 +23,6 @@ namespace {
 // Game functions.
 
 // Screen state.
-constexpr uint32_t kPortBytes = 0x0C2DB4A0;           // bytes: cursors (+0, +1), port states (+2, +3)
-constexpr uint32_t kPortState = kPortBytes + 2;
 constexpr uint32_t kPanelPhase = 0x0C29DD24;          // byte: 0 choosing, 1/other fading, 3 closed and confirmed
 constexpr uint32_t kFadeTimer = 0x0C29DD20;           // word: frames of the fade
 constexpr uint32_t kSelectedShown = 0x0C1A076E;       // bytes per port: 1 while the "selected" sprites are shown
@@ -79,7 +78,7 @@ void draw_select_sprites(uint32_t port) {
         drawn = true;
     }
     if (drawn) {
-        if (load<int8_t>(kPortState + port) != 1) store<uint8_t>(kPortState + port, 0);
+        if (menu::state().portState[port] != 1) menu::state().portState[port] = 0;
         return;
     }
     if (load<uint32_t>(pad) == kPadAbsent) {
@@ -88,7 +87,7 @@ void draw_select_sprites(uint32_t port) {
         call::hud_draw_unit_sprite(20095u, 296.0f, y + 72.0f, z);
         store<uint8_t>(kSelectedShown + port, 1);
     }
-    store<uint8_t>(kPortState + port, 2);
+    menu::state().portState[port] = 2;
 }
 
 // save_handle_select_input: moves the cursor `cursor` of `port` with the buttons pressed this frame (the context
@@ -97,7 +96,7 @@ void draw_select_sprites(uint32_t port) {
 // 292) and right/left cycle the assignment the cursor points at through 0..4 (+1 / +4 mod 5, sound 293).
 uint32_t handle_select_input(uint32_t port, uint32_t cursor, ContextPointer context) {
     const uint32_t pad = call::pad_port_get(port);
-    if (load<int8_t>(kPortState + port) != 0) return cursor;
+    if (menu::state().portState[port] != 0) return cursor;
     const uint32_t shift = port << 4;
     const uint32_t buttons = context.address + kContextButtons;
 
@@ -143,21 +142,21 @@ void draw_option_panel(ContextPointer context) {
 
     const int8_t phase = load<int8_t>(kPanelPhase);
     if (phase == 0) {
-        store<uint8_t>(kPortBytes,
-                       static_cast<uint8_t>(call::save_handle_select_input(0u, signed_index(load<int8_t>(kPortBytes)))));
-        store<uint8_t>(kPortBytes + 1,
-                       static_cast<uint8_t>(call::save_handle_select_input(1u, signed_index(load<int8_t>(kPortBytes + 1)))));
+        menu::state().cursor[0] =
+            static_cast<int8_t>(call::save_handle_select_input(0u, signed_index(menu::state().cursor[0])));
+        menu::state().cursor[1] =
+            static_cast<int8_t>(call::save_handle_select_input(1u, signed_index(menu::state().cursor[1])));
         {
-            const uint32_t other = signed_index(load<int8_t>(kPortBytes + 1));
-            const uint32_t own = signed_index(load<int8_t>(kPortBytes));
-            store<uint8_t>(kPortBytes, static_cast<uint8_t>(call::save_slot_entry_step(0u, own, other)));
+            const uint32_t other = signed_index(menu::state().cursor[1]);
+            const uint32_t own = signed_index(menu::state().cursor[0]);
+            menu::state().cursor[0] = static_cast<int8_t>(call::save_slot_entry_step(0u, own, other));
         }
         {
-            const uint32_t own = signed_index(load<int8_t>(kPortBytes + 1));
-            const uint32_t other = signed_index(load<int8_t>(kPortBytes));
-            store<uint8_t>(kPortBytes + 1, static_cast<uint8_t>(call::save_slot_entry_step(1u, own, other)));
+            const uint32_t own = signed_index(menu::state().cursor[1]);
+            const uint32_t other = signed_index(menu::state().cursor[0]);
+            menu::state().cursor[1] = static_cast<int8_t>(call::save_slot_entry_step(1u, own, other));
         }
-        if (load<int8_t>(kPortState) == 1 && load<int8_t>(kPortState + 1) == 1) {
+        if (menu::state().portState[0] == 1 && menu::state().portState[1] == 1) {
             store<uint8_t>(kPanelPhase, 1);
             store<uint32_t>(kFadeTimer, 0);
         }
@@ -172,12 +171,12 @@ void draw_option_panel(ContextPointer context) {
 
     call::save_draw_select_sprites(0u);
     call::save_draw_select_sprites(1u);
-    if (load<int8_t>(kPortState + 1) + load<int8_t>(kPortState) == 3) {
-        store<uint8_t>(kPortState, 1);
-        store<uint8_t>(kPortState + 1, 1);
+    if (menu::state().portState[1] + menu::state().portState[0] == 3) {
+        menu::state().portState[0] = 1;
+        menu::state().portState[1] = 1;
     }
-    call::save_draw_slot_panel(0u, signed_index(load<int8_t>(kPortBytes)));
-    call::save_draw_slot_panel(1u, signed_index(load<int8_t>(kPortBytes + 1)));
+    call::save_draw_slot_panel(0u, signed_index(menu::state().cursor[0]));
+    call::save_draw_slot_panel(1u, signed_index(menu::state().cursor[1]));
     call::hud_place_panel_cells(4u);
     call::hud_draw_sprite_alpha(17867u, kOrigin, kOrigin, 81.0f, 61.0f, kFrameZ, kFrameAlpha);
 
@@ -189,10 +188,10 @@ void draw_option_panel(ContextPointer context) {
         call::save_update_record(0u);
         call::save_update_record(1u);
         store<uint16_t>(load<uint32_t>(context.address + kContextScene) + 6, 1);
-        store<uint8_t>(kPortBytes, 1);
-        store<uint8_t>(kPortBytes + 1, 0);
-        store<uint8_t>(kPortBytes + 2, 0);
-        store<uint8_t>(kPortBytes + 3, 0);
+        menu::state().cursor[0] = 1;
+        menu::state().cursor[1] = 0;
+        menu::state().portState[0] = 0;
+        menu::state().portState[1] = 0;
         store<uint8_t>(kPanelPhase, 0);
         store<uint32_t>(kFadeTimer, 2);
     }

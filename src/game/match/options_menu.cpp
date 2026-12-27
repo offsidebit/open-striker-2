@@ -19,13 +19,13 @@
 #include "guest.h"
 #include "input/functions.h"
 #include "libc/runtime.h"
+#include "menu/menu_state.h"
 #include "pad.h"
 #include "sound/functions.h"
 
 namespace vs2::game::match {
 namespace {
 
-constexpr uint32_t kCursor = 0x0C2DB4A0;        // s8: the selected row
 constexpr uint32_t kRepeatTimer = 0x0C345FA4;   // s8
 constexpr uint32_t kConfig = 0x0C2DB4B4;        // the saved configuration block
 constexpr uint32_t kRow0Setting = kConfig + 19;
@@ -74,7 +74,7 @@ int32_t options_menu_step(ContextPointer context, uint32_t pad) {
     };
 
     int32_t result = 0;
-    switch (load<int8_t>(kCursor)) {
+    switch (menu::state().cursor[0]) {
         case 0:
             // Four values: a remainder by masking, with the sign of the dividend as C's %.
             store<uint8_t>(kRow0Setting, adjust(load<uint8_t>(kRow0Setting), 1, 3, [](int32_t v) { return v % 4; }));

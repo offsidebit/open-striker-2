@@ -24,6 +24,7 @@
 #include "input/functions.h"
 #include "libc/runtime.h"
 #include "match/functions.h"
+#include "menu/menu_state.h"
 #include "save/functions.h"
 #include "sdk/functions.h"
 #include "sound/functions.h"
@@ -32,11 +33,6 @@ namespace vs2::game::save {
 namespace {
 
 // Screen state.
-constexpr uint32_t kCursor = 0x0C2DB4A0;           // s8: the selected row
-constexpr uint32_t kTrackEntry = kCursor + 4;      // s32
-constexpr uint32_t kEffectEntry = kCursor + 8;     // s32
-constexpr uint32_t kVoiceEntry = kCursor + 12;     // s32
-constexpr uint32_t kHeldFrames = kCursor + 16;     // u32: frames left or right has been held
 constexpr uint32_t kMusicVolume = 0x0C2DB4E1;      // s8
 constexpr uint32_t kEffectVolume = 0x0C2DB4E2;     // s8
 constexpr uint32_t kVoiceVolume = 0x0C2DB4E3;      // s8
@@ -92,7 +88,7 @@ constexpr float kRowY[] = {152.0f, 184.0f, 216.0f, 248.0f, 280.0f, 312.0f};   //
 
 void play(uint32_t effect) { call::snd_play_se_command_2(effect); }
 
-int8_t cursor() { return load<int8_t>(kCursor); }
+int8_t cursor() { return menu::state().cursor[0]; }
 
 float fabs_bits(float value) { return __builtin_bit_cast(float, __builtin_bit_cast(uint32_t, value) & 0x7FFFFFFFu); }
 
@@ -108,7 +104,7 @@ float row_alpha(ContextPointer context, int8_t row) { return cursor() == row ? b
 bool steps(ContextPointer context, uint32_t mask) {
     if ((load<uint32_t>(context.address + kCtxPressed) & mask) != 0) return true;
     if ((load<uint32_t>(context.address + kCtxHeld) & mask) == 0) return false;
-    return load<uint32_t>(kHeldFrames) > kHeldStepAfter;
+    return menu::state().heldFrames > kHeldStepAfter;
 }
 
 // Rows 2 and 3: a volume kept in the frame until the end of the step.
@@ -124,16 +120,16 @@ void step_volume(ContextPointer context, int32_t& volume) {
 }
 
 // Rows 4..6: an entry to try, played (when A is pressed) after the step.
-void step_entry(ContextPointer context, uint32_t entry, int32_t max, uint32_t kind) {
-    if (load<int32_t>(entry) < max && steps(context, kRight)) {
-        store<int32_t>(entry, load<int32_t>(entry) + 1);
+void step_entry(ContextPointer context, int32_t& entry, int32_t max, uint32_t kind) {
+    if (entry < max && steps(context, kRight)) {
+        entry = entry + 1;
         play(kEffectStep);
     }
-    if (load<int32_t>(entry) > 0 && steps(context, kLeft)) {
-        store<int32_t>(entry, load<int32_t>(entry) - 1);
+    if (entry > 0 && steps(context, kLeft)) {
+        entry = entry - 1;
         play(kEffectStep);
     }
-    call::save_sound_options_play_entry(load<uint32_t>(entry), kind, kEitherPad);
+    call::save_sound_options_play_entry(static_cast<uint32_t>(entry), kind, kEitherPad);
 }
 
 // The open screen's input: the auto-repeat timer, the held-frame count, the cursor, then the selected row.
@@ -147,8 +143,8 @@ void handle_input(ContextPointer context, int32_t& music, int32_t& effects, int3
     if (repeat > 8) store<uint8_t>(kRepeatTimer, static_cast<uint8_t>((repeat - 8) % 8 + 8));
 
     if ((load<uint32_t>(context.address + kCtxHeld) & kLeftOrRight) != 0)
-        store<uint32_t>(kHeldFrames, load<uint32_t>(kHeldFrames) + 1);
-    if ((load<uint32_t>(context.address + kCtxReleased) & kLeftOrRight) != 0) store<uint32_t>(kHeldFrames, 0);
+        menu::state().heldFrames = menu::state().heldFrames + 1;
+    if ((load<uint32_t>(context.address + kCtxReleased) & kLeftOrRight) != 0) menu::state().heldFrames = 0;
 
     call::menu_cursor_vertical_step(kEitherPad, kRows);
 
@@ -176,9 +172,9 @@ void handle_input(ContextPointer context, int32_t& music, int32_t& effects, int3
             break;
         case kRowEffects: step_volume(context, effects); break;
         case kRowVoices: step_volume(context, voices); break;
-        case kRowTrack: step_entry(context, kTrackEntry, kTrackMax, kKindTrack); break;
-        case kRowEffect: step_entry(context, kEffectEntry, kEffectMax, kKindEffect); break;
-        case kRowVoice: step_entry(context, kVoiceEntry, kVoiceMax, kKindVoice); break;
+        case kRowTrack: step_entry(context, menu::state().musicEntry, kTrackMax, kKindTrack); break;
+        case kRowEffect: step_entry(context, menu::state().effectEntry, kEffectMax, kKindEffect); break;
+        case kRowVoice: step_entry(context, menu::state().voiceEntry, kVoiceMax, kKindVoice); break;
         default: break;
     }
 }
@@ -227,28 +223,28 @@ void draw_rows(ContextPointer context, int32_t music, int32_t effects, int32_t v
     draw_arrows(voices, kVolumeMax, kRowY[2], row_alpha(context, kRowVoices));
     {
         const float alpha = row_alpha(context, kRowTrack);
-        draw_arrows(load<int32_t>(kTrackEntry), kTrackMax, kRowY[3], alpha);
+        draw_arrows(menu::state().musicEntry, kTrackMax, kRowY[3], alpha);
     }
     {
         const float alpha = row_alpha(context, kRowEffect);
-        draw_arrows(load<int32_t>(kEffectEntry), kEffectMax, kRowY[4], alpha);
+        draw_arrows(menu::state().effectEntry, kEffectMax, kRowY[4], alpha);
     }
     {
         const float alpha = row_alpha(context, kRowVoice);
-        draw_arrows(load<int32_t>(kVoiceEntry), kVoiceMax, kRowY[5], alpha);
+        draw_arrows(menu::state().voiceEntry, kVoiceMax, kRowY[5], alpha);
     }
 
     draw_number(music, kRowY[0]);
     draw_number(effects, kRowY[1]);
     draw_number(voices, kRowY[2]);
-    draw_number(load<int32_t>(kTrackEntry), kRowY[3]);
-    draw_number(load<int32_t>(kEffectEntry), kRowY[4]);
-    draw_number(load<int32_t>(kVoiceEntry), kRowY[5]);
+    draw_number(menu::state().musicEntry, kRowY[3]);
+    draw_number(menu::state().effectEntry, kRowY[4]);
+    draw_number(menu::state().voiceEntry, kRowY[5]);
 }
 
 // The closing fade has run out: back to the scene, releasing the sound channels. Returns the original's r0.
 uint32_t close_screen(ContextPointer context) {
-    store<uint8_t>(kCursor, 2);
+    menu::state().cursor[0] = 2;
     store<uint16_t>(load<uint32_t>(context.address + kCtxScene) + kSceneAdvance, 1);
     for (const uint32_t channel : kReleasedChannels) call::snd_channel_release(channel);
     store<uint8_t>(kPhase, 0);

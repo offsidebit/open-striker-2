@@ -249,3 +249,13 @@ The functions that only work on the camera then moved from `player/` and `match/
 `camera_*` names: 68 of them, plus one that was already there. Their addresses are unchanged.
 
 Still to do before the record can leave game memory: tables and calls by number still carry its address.
+
+## The menu screens' state (2026-12-27)
+
+The second record: the 20 bytes at 0C2DB4A0 that the menu screens share (`game/menu/menu_state.h`): two cursors, a
+state byte for each port on the save selection, the three entries of the sound options and the count of frames a
+direction has been held. It ends where the saved settings begin. Unlike the camera record it is not reached through a
+pointer, so each file named its address for itself; they now use `menu::state()`.
+
+Random input does not open several of these screens, so `tools/compare_memory.py` also plays three scripted sessions
+that do. Game memory is the same as before the change at every render of all nine sessions.
