@@ -1,8 +1,9 @@
 // Resets of three per-match records: fixed byte layouts filled with 0 or -2 ("no entry"), in the original's store
 // order. What the records hold is not established; fields are named by offset.
-#include <initializer_list>
+#include <cstddef>
 
 #include "abi.h"
+#include "competition/records.h"
 #include "guest.h"
 #include "hud/functions.h"
 #include "save/settings_record.h"
@@ -36,10 +37,19 @@ void fill_no_entry_pairs(uint32_t address, uint32_t pairs) {
 // ai_reset_mark_record: bytes +0..+7 and halfword +8 cleared, 34 "no entry" pairs from +12, then a 16 x 10 byte grid from
 // +80 cleared.
 void reset_mark_record(uint32_t record) {
-    constexpr uint32_t kPairs = 0x0C, kPairCount = 34;
-    constexpr uint32_t kGrid = 80, kGridSize = 160, kGridRow = 10;
-    for (uint32_t offset = 0; offset < 8; ++offset) store<uint8_t>(record + offset, 0);
-    store<uint16_t>(record + 8, 0);
+    using competition::Knockout;
+    constexpr uint32_t kPairs = offsetof(Knockout, firstRound), kPairCount = 34;  // every round's cells
+    constexpr uint32_t kGrid = offsetof(Knockout, playerBytes), kGridSize = 160, kGridRow = 10;
+    Knockout& bracket = in_game_memory<Knockout>(record);
+    bracket.matchPlayed = 0;
+    bracket.matchShown = 0;
+    bracket.unknown2 = 0;
+    bracket.roundPlayed = 0;
+    bracket.roundShown = 0;
+    bracket.sidesSwapped = 0;
+    bracket.byte6 = 0;
+    bracket.screenStep = 0;
+    bracket.frame = 0;
     fill_no_entry_pairs_high_first(record + kPairs, kPairCount);
     // The row loop runs while the row start is below the grid's end (unsigned compare).
     for (uint32_t row = record + kGrid; row < record + kGrid + kGridSize; row += kGridRow) clear_bytes(row, kGridRow);
@@ -49,16 +59,26 @@ void reset_mark_record(uint32_t record) {
 // +256) and a 10-byte block (at +512), 16 more "no entry" pairs (+79), 8 rows of 18 cleared bytes (+111), and the
 // 40 x 13 byte table at 0C25AC20 cleared.
 void reset_pair_table(uint32_t record) {
-    constexpr uint32_t kPairs = 15, kPairsEnd = 79;
-    constexpr uint32_t kBlocks8 = 256, kBlocks10 = 512;
-    constexpr uint32_t kExtraPairs = 79, kExtraPairsEnd = 111;
-    constexpr uint32_t kRows = 111, kRowCount = 8, kRowSize = 18, kCellSize = 3;
+    using competition::Group;
+    constexpr uint32_t kPairs = offsetof(Group, cells), kPairsEnd = offsetof(Group, qualified);
+    constexpr uint32_t kBlocks8 = offsetof(Group, standings), kBlocks10 = offsetof(Group, playerBytes);
+    constexpr uint32_t kExtraPairs = offsetof(Group, qualified), kExtraPairsEnd = offsetof(Group, results);
+    constexpr uint32_t kRows = offsetof(Group, results), kRowCount = 8, kRowSize = 18, kCellSize = 3;
     constexpr uint32_t kTable = 0x0C25AC20, kTableSize = 520, kTableRow = 13;
 
-    for (uint32_t offset : {0u, 1u, 2u, 3u, 8u, 4u, 5u, 6u, 7u}) store<uint8_t>(record + offset, 0);
-    store<uint16_t>(record + 10, 0);
-    store<uint8_t>(record + 12, 0);
-    store<uint8_t>(record + 13, 0);
+    Group& stage = in_game_memory<Group>(record);
+    stage.group = 0;
+    stage.matchday = 0;
+    stage.matchCursor = 0;
+    stage.groupShown = 0;
+    stage.byte8 = 0;
+    stage.sidesSwapped = 0;
+    stage.byte5 = 0;
+    stage.pageSlide = 0;
+    stage.panelSlide = 0;
+    stage.frame = 0;
+    stage.byte12 = 0;
+    stage.closeRequest = 0;
 
     uint32_t block8 = record + kBlocks8;
     uint32_t block10 = record + kBlocks10;

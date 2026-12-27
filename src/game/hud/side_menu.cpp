@@ -1,15 +1,17 @@
 // The group stage menu: its tables and the screen that shows them, drawn on the 8-unit HUD grid.
 //
-// The menu record holds a cursor (bytes +0, +1, +2: group, matchday row and match column), 32 two-byte team cells
-// from +15 (four per group: an icon kind and the team id), the group results from +111 (18 bytes per group,
-// three per match: the two scores and a result byte), the qualified teams' cells at +79, an 8-byte standing per
-// team from +256 and a ten-byte name per team from +512. The rows table at 0C192BD8 gives, per row, the four cell
-// offsets it shows.
+// The menu record is the group record (competition::Group in records.h): a cursor (group, matchday and matchCursor:
+// group, matchday row and match column), 32 team cells (four per group: an icon kind and the team id), the group
+// results (per group, per match the two scores and a result byte), the qualified teams' cells, a standing per team
+// and ten player bytes (a name) per team. The rows table at 0C192BD8 gives, per row, the four cell offsets it shows.
+// The pages shown are not bounded by this code, so their cells and results are reached by address.
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 
 #include "abi.h"
 #include "competition/functions.h"
+#include "competition/records.h"
 #include "gfx/functions.h"
 #include "guest.h"
 #include "hud/functions.h"
@@ -24,6 +26,11 @@
 
 namespace vs2::game::hud {
 namespace {
+
+using competition::Group;
+using competition::GroupStanding;
+using competition::MatchResult;
+using competition::TeamCell;
 
 constexpr float kCellSize = 8.0f;
 constexpr float kOne = 1.0f;
@@ -60,8 +67,7 @@ void draw_team_cell_row(ContextPointer context, uint32_t record, int32_t cellBas
                         uint32_t topRow) {
     constexpr uint32_t kRowCells = 0x0C192BD8;  // s8 cell offsets, four per row
     constexpr uint32_t kRowLabels = 0x0C12E5E8;  // s16 sprite ids: labels, then the selected labels
-    constexpr uint32_t kCells = 15, kEntries = 111;
-    constexpr uint32_t kCursorPage = 0, kCursorRow = 1, kCursorColumn = 2;
+    constexpr uint32_t kCells = offsetof(Group, cells), kEntries = offsetof(Group, results);
     constexpr uint32_t kRowCellCount = 4, kItems = 2, kIconsPerItem = 2;
     constexpr int32_t kEmptyKind = 112;
     constexpr uint32_t kBarOffset = 23, kBarWidth = 51;
@@ -70,7 +76,7 @@ void draw_team_cell_row(ContextPointer context, uint32_t record, int32_t cellBas
     constexpr int32_t kFrameTop = 18827, kFrameMiddle = 18826, kFrameRight = 18828, kFrameBottom = 18777;
     constexpr float kFrameMiddleWidth = 14.0f, kFrameRightOffset = 120.0f;
 
-    const auto cursor = [record](uint32_t field) { return static_cast<int32_t>(load<int8_t>(record + field)); };
+    const Group& cursor = in_game_memory<Group>(record);
 
     // The row's four cells: icon kind (first byte) and second kind byte.
     int32_t kinds[kRowCellCount];
@@ -92,8 +98,8 @@ void draw_team_cell_row(ContextPointer context, uint32_t record, int32_t cellBas
         const uint32_t itemRow = 6 * item + rowTop + topRow + 14;
         const bool bothEmpty = kinds[2 * item] == kEmptyKind && kinds[2 * item + 1] == kEmptyKind;
 
-        const bool selected = cursor(kCursorPage) == page && cursor(kCursorRow) == static_cast<int32_t>(row) &&
-                              cursor(kCursorColumn) == static_cast<int32_t>(item) && !bothEmpty;
+        const bool selected = cursor.group == page && cursor.matchday == static_cast<int32_t>(row) &&
+                              cursor.matchCursor == static_cast<int32_t>(item) && !bothEmpty;
         int32_t barFrame = kBarPlain;
         float barAlpha = kOne;
         if (selected) {
@@ -112,7 +118,7 @@ void draw_team_cell_row(ContextPointer context, uint32_t record, int32_t cellBas
 
         const float markY = static_cast<float>(static_cast<int32_t>(itemRow + 2)) * kCellSize;
         const bool plainMark =
-            entryFlag == 0 || (cursor(kCursorRow) == static_cast<int32_t>(row) && cursor(kCursorPage) == page &&
+            entryFlag == 0 || (cursor.matchday == static_cast<int32_t>(row) && cursor.group == page &&
                                kinds[2 * item] == kEmptyKind && kinds[2 * item + 1] == kEmptyKind);
         if (plainMark) {
             const float markX = static_cast<float>(static_cast<int32_t>(barColumn + 23)) * kCellSize;
@@ -138,7 +144,7 @@ void draw_team_cell_row(ContextPointer context, uint32_t record, int32_t cellBas
               kOne);
 
     const uint32_t label = kRowLabels + 2 * row;
-    if (cursor(kCursorRow) == static_cast<int32_t>(row) && cursor(kCursorPage) == page) {
+    if (cursor.matchday == static_cast<int32_t>(row) && cursor.group == page) {
         const float pulse = selection_pulse(context);
         call::hud_draw_sprite_alpha(static_cast<int32_t>(load<int16_t>(label + 6)), frameX + kCellSize,
                   frameY + kCellSize, kOne, kOne, kIconDepth, pulse);
@@ -148,28 +154,26 @@ void draw_team_cell_row(ContextPointer context, uint32_t record, int32_t cellBas
     }
 }
 
-// hud_draw_side_menu_rows: one frame of the side menu screen of `record` (the menu record above, with more bytes:
-// +3 the page shown, +5 a flag set on leaving, +6 the page slide (counts from -20 or 20 towards 0), +7 the
-// panel slide (0..15), +10 the closing frame count (s16), +12 the phase and +13 a close request). Returns 1 on
-// the frame the closing fade ends, else 0.
+// hud_draw_side_menu_rows: one frame of the side menu screen of `record` (the group record: groupShown is the page
+// shown, byte5 a flag set on leaving, pageSlide counts from -20 or 20 towards 0, panelSlide runs 0..15, frame is the
+// closing frame count, byte12 the phase and closeRequest a pending close). Returns 1 on the frame the closing fade
+// ends, else 0.
 //
-// Phase 0 is the opening (screen_opening_phase_tick). In phases 1 and 2 two panels slide in or out by 32 units
-// per step of +7: the upper one (phase 1 slides it in: +7 counts down) holds the page's rows (ai_set_three_rows)
-// and title, the lower one (phase 2: +7 counts up to 15) the same rows drawn by group_table_draw. While the page
-// slides (+6 not 0), the old and the new page are both drawn, shifted by 48 / 20 units per step, clipped to the
-// panel. When nothing moves the page arrows and the panel switch hint pulse. Then the pad of the side
-// (side_controller_class) is read: right and left turn the page (up to page 7 and down to page 0), down in
-// phase 1 with the panel in goes to phase 2, up in phase 2 with it out back to phase 1 (each with sound 293);
-// button 4 (input_button_4_free) closes the menu (sounds 286 and 285), starting the closing fade when the
-// cursor's page is the one shown in phase 1 or the cursor's row is past 2 - +5 then says whether button 4
+// Phase 0 is the opening (screen_opening_phase_tick). In phases 1 and 2 two panels slide in or out by 32 units per
+// step of panelSlide: the upper one (phase 1 slides it in: panelSlide counts down) holds the page's rows
+// (ai_set_three_rows) and title, the lower one (phase 2: panelSlide counts up to 15) the same rows drawn by
+// group_table_draw. While the page slides (pageSlide not 0), the old and the new page are both drawn, shifted by 48
+// / 20 units per step, clipped to the panel. When nothing moves the page arrows and the panel switch hint pulse.
+// Then the pad of the side (side_controller_class) is read: right and left turn the page (up to page 7 and down to
+// page 0), down in phase 1 with the panel in goes to phase 2, up in phase 2 with it out back to phase 1 (each with
+// sound 293); button 4 (input_button_4_free) closes the menu (sounds 286 and 285), starting the closing fade when
+// the cursor's page is the one shown in phase 1 or the cursor's row is past 2 - byte5 then says whether button 4
 // came alone (bit 2, the pad's A button, pressed and none of 0x703 held) - and otherwise only raising the close
-// request, which a later frame resolves (back to the cursor's page, or to phase 1). The fade (sprite 17856 over
-// the screen, opacity frames / 18) runs for 30 frames.
+// request, which a later frame resolves (back to the cursor's page, or to phase 1). The fade (sprite 17856 over the
+// screen, opacity frames / 18) runs for 30 frames.
 int32_t draw_side_menu_rows(ContextPointer context, uint32_t record) {
     constexpr uint32_t kSessionRecord = 0x0C2DA628;  // u32: a record whose byte +2 is a mode
     constexpr uint32_t kPageTitles = 0x0C12E5F4;  // s16 sprite ids per page
-    constexpr uint32_t kCursorPage = 0, kCursorRow = 1, kShownPage = 3, kLeaveFlag = 5, kPageSlide = 6;
-    constexpr uint32_t kPanelSlide = 7, kFadeFrames = 10, kPhase = 12, kCloseRequest = 13;
     constexpr uint32_t kPressed = 0x44, kHeld = 0x3C;
     constexpr int8_t kPhaseOpening = 0, kPhaseUpper = 1, kPhaseLower = 2, kPanelSteps = 15;
     constexpr int8_t kSlideStart = 20, kLastPage = 7;
@@ -180,11 +184,11 @@ int32_t draw_side_menu_rows(ContextPointer context, uint32_t record) {
     constexpr float kPanelDepth = 0x1.04d55p-9f;  // 0.00199 (0x3B026AA8)
     constexpr float kFadeDepth = 0x1.003ee8p-9f;  // 0.001955 (0x3B001F74)
 
-    const auto byte = [record](uint32_t field) { return load<int8_t>(record + field); };
-    const auto set_byte = [record](uint32_t field, int32_t value) {
-        store<int8_t>(record + field, static_cast<int8_t>(value));
-    };
-    const auto fade_frames = [record] { return load<int16_t>(record + kFadeFrames); };
+    Group& menu = in_game_memory<Group>(record);
+    int8_t& pageSlide = menu.pageSlide;
+    int8_t& panelSlide = menu.panelSlide;
+    int8_t& closeRequest = menu.closeRequest;
+    const auto set_byte = [](int8_t& field, int32_t value) { field = static_cast<int8_t>(value); };
     const auto sx = [](int32_t value) { return static_cast<uint32_t>(value); };
     const auto as_float = [](int32_t value) { return static_cast<float>(value); };
     const auto title = [](uint32_t table, int32_t page) {
@@ -195,14 +199,14 @@ int32_t draw_side_menu_rows(ContextPointer context, uint32_t record) {
 
     call::sprite_layer_clear_flags_all();
     call::hud_place_panel_cells(4u);
-    const int8_t phase = byte(kPhase);
+    const int8_t phase = menu.byte12;
     if (phase == kPhaseOpening) {
         call::screen_opening_phase_tick(record);
         return 0;
     }
     if (phase != kPhaseUpper && phase != kPhaseLower) return 0;
 
-    const int32_t cells = 4 * byte(kShownPage);
+    const int32_t cells = 4 * menu.groupShown;
     int32_t side = load<int8_t>(load<uint32_t>(context.address + 12) + 10);
     if (load<int8_t>(load<uint32_t>(kSessionRecord) + 2) > 1) side = 2;
     call::side_controller_class(sx(side));
@@ -210,12 +214,12 @@ int32_t draw_side_menu_rows(ContextPointer context, uint32_t record) {
     const int32_t nextCells = cells + 4, previousCells = cells - 4;
 
     // The upper panel.
-    if (byte(kPhase) == kPhaseUpper || byte(kPanelSlide) != kPanelSteps) {
-        if (byte(kPhase) == kPhaseUpper && byte(kPanelSlide) > 0) set_byte(kPanelSlide, byte(kPanelSlide) - 1);
-        call::sprite_layer_alloc(2u, 28u, sx(6 - 4 * byte(kPanelSlide)), 18873u);
-        call::sprite_layer_alloc(2u, 8u, sx(11 - 4 * byte(kPanelSlide)), 18855u);
-        const auto upper_y = [&] { return -(as_float(byte(kPanelSlide)) * kSlideStep) + 416.0f; };
-        if (byte(kCursorPage) == byte(kShownPage) && byte(kPhase) == kPhaseUpper && byte(kCursorRow) < 3) {
+    if (menu.byte12 == kPhaseUpper || panelSlide != kPanelSteps) {
+        if (menu.byte12 == kPhaseUpper && panelSlide > 0) set_byte(panelSlide, panelSlide - 1);
+        call::sprite_layer_alloc(2u, 28u, sx(6 - 4 * panelSlide), 18873u);
+        call::sprite_layer_alloc(2u, 8u, sx(11 - 4 * panelSlide), 18855u);
+        const auto upper_y = [&] { return -(as_float(panelSlide) * kSlideStep) + 416.0f; };
+        if (menu.group == menu.groupShown && menu.byte12 == kPhaseUpper && menu.matchday < 3) {
             call::hud_draw_unit_sprite(18856, 512.0f, upper_y(), kBarDepth);
             call::hud_draw_unit_sprite(18982, 536.0f, upper_y(), kBarDepth);
         } else {
@@ -223,66 +227,66 @@ int32_t draw_side_menu_rows(ContextPointer context, uint32_t record) {
             call::hud_draw_unit_sprite(18981, 584.0f, upper_y(), kBarDepth);
         }
         call::gfx_set_draw_rect(128.0f, 56.0f, 176.0f, 112.0f);
-        if (byte(kPageSlide) == 0) {
-            call::ai_set_three_rows(record, sx(cells), 0u, sx(-(4 * byte(kPanelSlide))));
-            call::sprite_layer_alloc(2u, 16u, sx(7 - 4 * byte(kPanelSlide)), sx(title(kPageTitles, page)));
+        if (pageSlide == 0) {
+            call::ai_set_three_rows(record, sx(cells), 0u, sx(-(4 * panelSlide)));
+            call::sprite_layer_alloc(2u, 16u, sx(7 - 4 * panelSlide), sx(title(kPageTitles, page)));
         } else {
-            call::ai_set_three_rows(record, sx(cells), sx(4 * byte(kPageSlide)), 0u);
-            call::gfx_draw_asset_clipped(title(kPageTitles, page), page_offset(byte(kPageSlide)) + 128.0f, 56.0f,
+            call::ai_set_three_rows(record, sx(cells), sx(4 * pageSlide), 0u);
+            call::gfx_draw_asset_clipped(title(kPageTitles, page), page_offset(pageSlide) + 128.0f, 56.0f,
                                          kBarDepth,
                       kOne);
-            if (byte(kPageSlide) < 0) {
-                call::ai_set_three_rows(record, sx(nextCells), sx(4 * (byte(kPageSlide) + kSlideStart)), 0u);
+            if (pageSlide < 0) {
+                call::ai_set_three_rows(record, sx(nextCells), sx(4 * (pageSlide + kSlideStart)), 0u);
                 call::gfx_draw_asset_clipped(title(kPageTitles + 2, page),
-                          page_offset(byte(kPageSlide) + kSlideStart) + 128.0f, 56.0f, kBarDepth, kOne);
-                set_byte(kPageSlide, byte(kPageSlide) + 1);
+                          page_offset(pageSlide + kSlideStart) + 128.0f, 56.0f, kBarDepth, kOne);
+                set_byte(pageSlide, pageSlide + 1);
             } else {
-                call::ai_set_three_rows(record, sx(previousCells), sx(4 * (byte(kPageSlide) - kSlideStart)), 0u);
+                call::ai_set_three_rows(record, sx(previousCells), sx(4 * (pageSlide - kSlideStart)), 0u);
                 call::gfx_draw_asset_clipped(title(kPageTitles, page - 1),
-                          page_offset(byte(kPageSlide) - kSlideStart) + 128.0f, 56.0f, kBarDepth, kOne);
-                set_byte(kPageSlide, byte(kPageSlide) - 1);
+                          page_offset(pageSlide - kSlideStart) + 128.0f, 56.0f, kBarDepth, kOne);
+                set_byte(pageSlide, pageSlide - 1);
             }
         }
     }
 
     // The lower panel.
-    if (byte(kPhase) == kPhaseLower || byte(kPanelSlide) != 0) {
-        if (byte(kPhase) == kPhaseLower && byte(kPanelSlide) < kPanelSteps) {
-            set_byte(kPanelSlide, byte(kPanelSlide) + 1);
+    if (menu.byte12 == kPhaseLower || panelSlide != 0) {
+        if (menu.byte12 == kPhaseLower && panelSlide < kPanelSteps) {
+            set_byte(panelSlide, panelSlide + 1);
         }
-        const auto lower_y = [&](float base) { return kSlideStep * as_float(kPanelSteps - byte(kPanelSlide)) + base; };
+        const auto lower_y = [&](float base) { return kSlideStep * as_float(kPanelSteps - panelSlide) + base; };
         call::hud_draw_sprite_alpha(18876, 272.0f, lower_y(80.0f), kOne, kOne, kPanelDepth, kOne);
         call::hud_draw_sprite_alpha(18855, 56.0f, lower_y(128.0f), kOne, kOne, kPanelDepth, kOne);
         call::hud_draw_unit_sprite(18856, 560.0f, lower_y(416.0f), kBarDepth);
         call::hud_draw_unit_sprite(18981, 584.0f, lower_y(416.0f), kBarDepth);
         constexpr float kLowerLeft = 120.0f;
         call::gfx_set_draw_rect(kLowerLeft, 96.0f, 168.0f, 152.0f);
-        if (byte(kPageSlide) == 0) {
-            call::group_table_draw(record, sx(cells), 0u, sx(4 * (kPanelSteps - byte(kPanelSlide))));
+        if (pageSlide == 0) {
+            call::group_table_draw(record, sx(cells), 0u, sx(4 * (kPanelSteps - panelSlide)));
             call::hud_draw_sprite_alpha(title(kPageTitles, page), kLowerLeft, lower_y(96.0f), kOne, kOne, kPanelDepth,
                       kOne);
         } else {
-            call::group_table_draw(record, sx(cells), sx(4 * byte(kPageSlide)), 0u);
-            call::gfx_draw_asset_clipped(title(kPageTitles, page), page_offset(byte(kPageSlide)) + kLowerLeft, 96.0f,
+            call::group_table_draw(record, sx(cells), sx(4 * pageSlide), 0u);
+            call::gfx_draw_asset_clipped(title(kPageTitles, page), page_offset(pageSlide) + kLowerLeft, 96.0f,
                       kPanelDepth, kOne);
-            if (byte(kPageSlide) < 0) {
-                call::group_table_draw(record, sx(nextCells), sx(4 * (byte(kPageSlide) + kSlideStart)), 0u);
+            if (pageSlide < 0) {
+                call::group_table_draw(record, sx(nextCells), sx(4 * (pageSlide + kSlideStart)), 0u);
                 call::gfx_draw_asset_clipped(title(kPageTitles + 2, page),
-                          page_offset(byte(kPageSlide) + kSlideStart) + kLowerLeft, 96.0f, kPanelDepth, kOne);
-                set_byte(kPageSlide, byte(kPageSlide) + 1);
+                          page_offset(pageSlide + kSlideStart) + kLowerLeft, 96.0f, kPanelDepth, kOne);
+                set_byte(pageSlide, pageSlide + 1);
             } else {
-                call::group_table_draw(record, sx(previousCells), sx(4 * (byte(kPageSlide) - kSlideStart)), 0u);
+                call::group_table_draw(record, sx(previousCells), sx(4 * (pageSlide - kSlideStart)), 0u);
                 call::gfx_draw_asset_clipped(title(kPageTitles, page - 1),
-                          page_offset(byte(kPageSlide) - kSlideStart) + kLowerLeft, 96.0f, kPanelDepth, kOne);
-                set_byte(kPageSlide, byte(kPageSlide) - 1);
+                          page_offset(pageSlide - kSlideStart) + kLowerLeft, 96.0f, kPanelDepth, kOne);
+                set_byte(pageSlide, pageSlide - 1);
             }
         }
     }
 
     // The pulsing page arrows and panel hint, while nothing moves.
-    if (byte(kPageSlide) == 0 && game_mod(byte(kPanelSlide), kPanelSteps) == 0 && byte(kCloseRequest) == 0) {
+    if (pageSlide == 0 && game_mod(panelSlide, kPanelSteps) == 0 && closeRequest == 0) {
         constexpr int32_t kPulsePhase = 30;
-        const bool upperPhase = byte(kPhase) == kPhaseUpper;
+        const bool upperPhase = menu.byte12 == kPhaseUpper;
         if (cells > 0) {
             call::hud_draw_sprite_alpha(18821, 24.0f, 248.0f, kOne, kOne, kPanelDepth,
                       selection_pulse(context, kPulsePhase));
@@ -302,58 +306,58 @@ int32_t draw_side_menu_rows(ContextPointer context, uint32_t record) {
 
     // A close request: back to the cursor's page, or to phase 1.
     bool readPad = true;
-    if (byte(kCloseRequest) != 0) {
-        if (byte(kPhase) == kPhaseUpper && byte(kShownPage) == byte(kCursorPage)) {
-            set_byte(kCloseRequest, 0);
-        } else if (byte(kPhase) == kPhaseLower) {
-            set_byte(kPhase, kPhaseUpper);
-        } else if (byte(kPanelSlide) != 0) {
+    if (closeRequest != 0) {
+        if (menu.byte12 == kPhaseUpper && menu.groupShown == menu.group) {
+            set_byte(closeRequest, 0);
+        } else if (menu.byte12 == kPhaseLower) {
+            set_byte(menu.byte12, kPhaseUpper);
+        } else if (panelSlide != 0) {
             // Wait for the panel to settle.
-        } else if (byte(kPageSlide) != 0) {
+        } else if (pageSlide != 0) {
             readPad = false;
-        } else if (byte(kCursorPage) >= byte(kShownPage)) {
-            set_byte(kPageSlide, kSlideStart);
-            set_byte(kShownPage, byte(kShownPage) + 1);
+        } else if (menu.group >= menu.groupShown) {
+            set_byte(pageSlide, kSlideStart);
+            set_byte(menu.groupShown, menu.groupShown + 1);
         } else {
-            set_byte(kPageSlide, -kSlideStart);
-            set_byte(kShownPage, byte(kShownPage) - 1);
+            set_byte(pageSlide, -kSlideStart);
+            set_byte(menu.groupShown, menu.groupShown - 1);
         }
     }
 
     // The pad, once everything has settled.
-    if (readPad && byte(kPageSlide) == 0 && game_mod(byte(kPanelSlide), kPanelSteps) == 0 && fade_frames() == 0 &&
-        byte(kCloseRequest) != 1) {
+    if (readPad && pageSlide == 0 && game_mod(panelSlide, kPanelSteps) == 0 && menu.frame == 0 &&
+        closeRequest != 1) {
         // Dreamcast pad bits (Ra, La, Da, Ua) of the side's pad in the pressed mask; the second pad's are 16 higher.
         constexpr uint32_t kRight = 7, kLeft = 6, kDown = 5, kUp = 4;
         const uint32_t pads = sx(side + 1);
         const auto pressed = [&](uint32_t bit) {
             return (load<uint32_t>(context.address + kPressed) & match::pad_buttons(pads, bit)) != 0;
         };
-        if (pressed(kRight) && byte(kShownPage) < kLastPage) {
-            set_byte(kPageSlide, kSlideStart);
-            set_byte(kShownPage, byte(kShownPage) + 1);
+        if (pressed(kRight) && menu.groupShown < kLastPage) {
+            set_byte(pageSlide, kSlideStart);
+            set_byte(menu.groupShown, menu.groupShown + 1);
             call::snd_play_se_command_2(kTurnSound);
-        } else if (pressed(kLeft) && byte(kShownPage) > 0) {
-            set_byte(kPageSlide, -kSlideStart);
-            set_byte(kShownPage, byte(kShownPage) - 1);
+        } else if (pressed(kLeft) && menu.groupShown > 0) {
+            set_byte(pageSlide, -kSlideStart);
+            set_byte(menu.groupShown, menu.groupShown - 1);
             call::snd_play_se_command_2(kTurnSound);
-        } else if (pressed(kDown) && byte(kPhase) == kPhaseUpper && byte(kPanelSlide) == 0) {
-            set_byte(kPhase, kPhaseLower);
+        } else if (pressed(kDown) && menu.byte12 == kPhaseUpper && panelSlide == 0) {
+            set_byte(menu.byte12, kPhaseLower);
             call::snd_play_se_command_2(kTurnSound);
-        } else if (pressed(kUp) && byte(kPhase) == kPhaseLower && byte(kPanelSlide) == kPanelSteps) {
-            set_byte(kPhase, kPhaseUpper);
+        } else if (pressed(kUp) && menu.byte12 == kPhaseLower && panelSlide == kPanelSteps) {
+            set_byte(menu.byte12, kPhaseUpper);
             call::snd_play_se_command_2(kTurnSound);
         } else if (call::input_button_4_free(sx(side)) != 0) {
-            if ((byte(kShownPage) == byte(kCursorPage) && byte(kPhase) == kPhaseUpper) || byte(kCursorRow) > 2) {
+            if ((menu.groupShown == menu.group && menu.byte12 == kPhaseUpper) || menu.matchday > 2) {
                 constexpr uint32_t kButton4 = 0x4, kOtherHeld = 1795;
                 const bool alone = (load<uint32_t>(context.address + kPressed) & kButton4) != 0 &&
                                    (load<uint32_t>(context.address + kHeld) & kOtherHeld) == 0;
-                set_byte(kLeaveFlag, alone ? 0 : 1);
+                set_byte(menu.byte5, alone ? 0 : 1);
                 call::snd_play_se_command_2(kCloseSoundA);
                 call::snd_play_se_command_2(kCloseSoundB);
-                store<int16_t>(record + kFadeFrames, 1);
+                menu.frame = 1;
             } else {
-                set_byte(kCloseRequest, 1);
+                set_byte(closeRequest, 1);
                 call::snd_play_se_command_2(kCloseSoundA);
                 call::snd_play_se_command_2(kCloseSoundB);
             }
@@ -361,60 +365,55 @@ int32_t draw_side_menu_rows(ContextPointer context, uint32_t record) {
     }
 
     // The closing fade.
-    if (fade_frames() == 0) return 0;
+    if (menu.frame == 0) return 0;
     constexpr float kFadeCorner = -8.0f, kFadeSteps = 18.0f;
     call::hud_draw_sprite_alpha(17856, kFadeCorner, kFadeCorner, 82.0f, 62.0f, kFadeDepth,
-              as_float(fade_frames()) / kFadeSteps);
-    store<int16_t>(record + kFadeFrames, static_cast<int16_t>(fade_frames() + 1));
-    return fade_frames() >= kFadeLength ? 1 : 0;
+              as_float(menu.frame) / kFadeSteps);
+    menu.frame = static_cast<int16_t>(menu.frame + 1);
+    return menu.frame >= kFadeLength ? 1 : 0;
 }
 
-// hud_rank_three_stat_columns: the group tables. For each of the 8 groups of four teams (their cells at +15, two
-// bytes per team, the team id in the second byte) it rebuilds the standings from the group's six results (+111,
-// 18 bytes per group: per match the two scores and a result byte - 1 the first team won, 2 the second, other a
-// draw; 0 not played) up to the matchday and group the screen shows (bytes +1 and +0, or all when +1 is 3 or
-// more). The teams of each match come from 0C192D14. Each team's 8-byte standing (+256) counts wins, losses and
-// draws (bytes 0..2) and its goals for and against (s16 +4, +6). Points (3 per win, 1 per draw, starting from the
-// table at 0C12E744), goals (0C12E754) and goal difference (0C12E764) are ranked (rank_words_descending) and
-// combined into the final order: points first, then goal difference, then goals. The first two teams are copied
-// to the qualified list (cells at +79 and at 0C2DB3DD, the ten-byte names from +512 to 0C2DB3FD), two bitfields
-// of the halfword 0C2DB49E are refreshed from 0C2DB4CE/0C2DB4CF, and each team's 13-byte schedule entry
-// (0C25AC20, by team id) gets its opponents, scores and results per round and its position in the group.
+// hud_rank_three_stat_columns: the group tables. For each of the 8 groups of four teams (their cells, the team id
+// in the second byte) it rebuilds the standings from the group's six results (per match the two scores and a result
+// byte - 1 the first team won, 2 the second, other a draw; 0 not played) up to the matchday and group the screen
+// shows (matchday and group, or all when matchday is 3 or more). The teams of each match come from 0C192D14; they
+// are not bounded here, so their standings are reached by address. Each team's standing counts wins, losses and
+// draws and its goals for and against. Points (3 per win, 1 per draw, starting from the table at 0C12E744), goals
+// (0C12E754) and goal difference (0C12E764) are ranked (rank_words_descending) and combined into the final order:
+// points first, then goal difference, then goals. The first two teams are copied to the qualified list (the group
+// record's qualified cells and the Qualified record's cells, the ten player bytes to the Qualified record's), two
+// bitfields of the Qualified record's settingsBits are refreshed from 0C2DB4CE/0C2DB4CF, and each team's 13-byte
+// schedule entry (0C25AC20, by team id) gets its opponents, scores and results per round and its group position.
 void rank_three_stat_columns(uint32_t record) {
     constexpr uint32_t kPointsStart = 0x0C12E744, kGoalsStart = 0x0C12E754, kDifferenceStart = 0x0C12E764;
     constexpr uint32_t kMatchTeams = 0x0C192D14;  // s8 pairs: the two teams (0..3) of each match
-    constexpr uint32_t kQualifiedCells = 0x0C2DB3DD;  // two bytes per qualified team
-    constexpr uint32_t kQualifiedNames = 0x0C2DB3FD;  // ten bytes per qualified team
-    constexpr uint32_t kFlagsHalfword = 0x0C2DB49E;
+    constexpr uint32_t kFlagsHalfword = competition::kQualifiedAddress + offsetof(competition::Qualified, settingsBits);
     constexpr uint32_t kSchedules = 0x0C25AC20;  // 13 bytes per team id
-    constexpr uint32_t kCells = 15, kQualifiedRecordCells = 79, kResults = 111, kStandings = 256, kNames = 512;
-    constexpr uint32_t kStandingBytes = 8, kNameBytes = 10, kScheduleBytes = 13, kGroupResultBytes = 18;
+    constexpr uint32_t kStandingBytes = sizeof(GroupStanding), kNameBytes = 10, kScheduleBytes = 13;
     constexpr int32_t kGroups = 8, kTeams = 4, kMatches = 6, kQualifiers = 2;
     constexpr int32_t kAllMatchdays = 3;
     constexpr int32_t kWin = 3, kDraw = 1;
 
+    Group& groups = in_game_memory<Group>(record);
     const auto s8 = [](uint32_t address) { return static_cast<int32_t>(load<int8_t>(address)); };
-    const auto u8 = [](uint32_t address) { return static_cast<uint32_t>(load<uint8_t>(address)); };
     const auto bump_byte = [](uint32_t address) {
         store<int8_t>(address, static_cast<int8_t>(load<int8_t>(address) + 1));
     };
 
     int32_t shownGroup = 8, shownMatchday = 6;
-    if (s8(record + 1) < kAllMatchdays) {
-        shownMatchday = s8(record + 1);
-        shownGroup = s8(record + 0);
+    if (groups.matchday < kAllMatchdays) {
+        shownMatchday = groups.matchday;
+        shownGroup = groups.group;
     }
     const int32_t shownLimit = 8 * shownMatchday + shownGroup;
 
-    uint32_t standing = record + kStandings;
-    do {
-        store<uint16_t>(standing + 6, 0);
-        store<uint16_t>(standing + 4, 0);
-        store<uint8_t>(standing + 2, 0);
-        store<uint8_t>(standing + 1, 0);
-        store<uint8_t>(standing + 0, 0);
-        standing += kStandingBytes;
-    } while (standing < record + kNames);
+    for (GroupStanding& standing : groups.standings) {
+        standing.conceded = 0;
+        standing.scored = 0;
+        standing.draws = 0;
+        standing.losses = 0;
+        standing.wins = 0;
+    }
 
     for (int32_t group = 0; group < kGroups; ++group) {
         int32_t points[kTeams], goals[kTeams], difference[kTeams];
@@ -424,21 +423,21 @@ void rank_three_stat_columns(uint32_t record) {
             goals[team] = load<int32_t>(kGoalsStart + offset);
             difference[team] = load<int32_t>(kDifferenceStart + offset);
         }
-        const uint32_t results = record + kResults + kGroupResultBytes * static_cast<uint32_t>(group);
+        const MatchResult* const results = groups.results[group];
         const auto standing_of = [&](int32_t team) {
-            return record + kStandings + kStandingBytes * static_cast<uint32_t>(team + 4 * group);
+            return record + offsetof(Group, standings) + kStandingBytes * static_cast<uint32_t>(team + 4 * group);
         };
 
         for (int32_t match = 0; match < kMatches; ++match) {
-            const uint32_t result = results + 3 * static_cast<uint32_t>(match);
-            if (s8(result + 2) == 0) continue;
+            const MatchResult& result = results[match];
+            if (static_cast<int8_t>(result.outcome) == 0) continue;
             if (!(shownLimit > 8 * (match / 2) + group)) continue;
             const uint32_t teams = kMatchTeams + 2 * static_cast<uint32_t>(match);
-            if (s8(result + 2) == 1) {
+            if (static_cast<int8_t>(result.outcome) == 1) {
                 points[s8(teams)] += kWin;
                 bump_byte(standing_of(s8(teams)) + 0);
                 bump_byte(standing_of(s8(teams + 1)) + 1);
-            } else if (s8(result + 2) == 2) {
+            } else if (static_cast<int8_t>(result.outcome) == 2) {
                 points[s8(teams + 1)] += kWin;
                 bump_byte(standing_of(s8(teams)) + 1);
                 bump_byte(standing_of(s8(teams + 1)) + 0);
@@ -448,21 +447,18 @@ void rank_three_stat_columns(uint32_t record) {
                 bump_byte(standing_of(s8(teams)) + 2);
                 bump_byte(standing_of(s8(teams + 1)) + 2);
             }
-            goals[s8(teams)] += static_cast<int32_t>(u8(result + 0));
-            goals[s8(teams + 1)] += static_cast<int32_t>(u8(result + 1));
-            difference[s8(teams)] += static_cast<int32_t>(u8(result + 0) - u8(result + 1));
-            difference[s8(teams + 1)] += static_cast<int32_t>(u8(result + 1) - u8(result + 0));
+            goals[s8(teams)] += static_cast<int32_t>(result.goalsFor);
+            goals[s8(teams + 1)] += static_cast<int32_t>(result.goalsAgainst);
+            difference[s8(teams)] += static_cast<int32_t>(uint32_t{result.goalsFor} - result.goalsAgainst);
+            difference[s8(teams + 1)] += static_cast<int32_t>(uint32_t{result.goalsAgainst} - result.goalsFor);
         }
 
-        const uint32_t groupStandings = record + kStandings + 32 * static_cast<uint32_t>(group);
+        GroupStanding* const groupStandings = &groups.standings[4 * group];
         for (int32_t team = 0; team < kTeams; ++team) {
-            store<uint16_t>(groupStandings + kStandingBytes * team + 4,
-                            static_cast<uint16_t>(goals[team]));
+            groupStandings[team].scored = static_cast<int16_t>(goals[team]);
         }
         for (int32_t team = 0; team < kTeams; ++team) {
-            store<uint16_t>(
-                groupStandings + kStandingBytes * team + 6,
-                static_cast<uint16_t>(goals[team] - difference[team]));
+            groupStandings[team].conceded = static_cast<int16_t>(goals[team] - difference[team]);
         }
 
         int32_t byPoints[kTeams], byDifference[kTeams], byGoals[kTeams], scores[kTeams];
@@ -480,15 +476,15 @@ void rank_three_stat_columns(uint32_t record) {
         for (int32_t place = 0; place < kTeams; ++place) {
             for (int32_t team = 0; team < kTeams; ++team) {
                 if (order(team) != place || qualified >= kQualifiers) continue;
-                const uint32_t slot = static_cast<uint32_t>(2 * group + qualified);
-                const uint32_t cell = record + kCells + 2 * static_cast<uint32_t>(4 * group + team);
-                store<int8_t>(record + kQualifiedRecordCells + 2 * slot, load<int8_t>(cell));
-                store<int8_t>(record + kQualifiedRecordCells + 2 * slot + 1, load<int8_t>(cell + 1));
-                store<int8_t>(kQualifiedCells + 2 * slot, load<int8_t>(cell));
-                store<int8_t>(kQualifiedCells + 2 * slot + 1, load<int8_t>(cell + 1));
-                const uint32_t name = record + kNames + kNameBytes * static_cast<uint32_t>(4 * group + team);
+                const int32_t slot = 2 * group + qualified;
+                const TeamCell& cell = groups.cells[4 * group + team];
+                groups.qualified[slot].mark = cell.mark;
+                groups.qualified[slot].team = cell.team;
+                competition::qualified().cells[slot].mark = cell.mark;
+                competition::qualified().cells[slot].team = cell.team;
+                const int8_t* const name = groups.playerBytes[4 * group + team];
                 for (uint32_t i = 0; i < kNameBytes; ++i) {
-                    store<int8_t>(kQualifiedNames + kNameBytes * slot + i, load<int8_t>(name + i));
+                    competition::qualified().playerBytes[slot][i] = name[i];
                 }
                 ++qualified;
             }
@@ -498,9 +494,9 @@ void rank_three_stat_columns(uint32_t record) {
 
         // The schedule entries: [0..2] the opponents per round, [3..5] the team's goals, [6..8] the opponent's,
         // [9..11] the result as seen by the team, [12] its group position (modulo 4).
-        const uint32_t groupCells = record + kCells + 8 * static_cast<uint32_t>(group);
-        const int8_t id0 = load<int8_t>(groupCells + 1), id1 = load<int8_t>(groupCells + 3);
-        const int8_t id2 = load<int8_t>(groupCells + 5), id3 = load<int8_t>(groupCells + 7);
+        const TeamCell* const groupCells = &groups.cells[4 * group];
+        const int8_t id0 = groupCells[0].team, id1 = groupCells[1].team;
+        const int8_t id2 = groupCells[2].team, id3 = groupCells[3].team;
         const auto entry_of = [](int8_t id) {
             return kSchedules + static_cast<uint32_t>(multiply_s16(kScheduleBytes, static_cast<uint32_t>(id)));
         };
@@ -547,17 +543,17 @@ void rank_three_stat_columns(uint32_t record) {
         store<int8_t>(entry3 + 12, position_of(3));
 
         // Each match into both teams' entries, `round` being its column.
-        uint32_t next = results;
+        const MatchResult* next = results;
         const auto record_match = [&](uint32_t first, uint32_t second, uint32_t round) {
-            const int8_t firstGoals = load<int8_t>(next + 0);
+            const int8_t firstGoals = static_cast<int8_t>(next->goalsFor);
             store<int8_t>(second + 6 + round, firstGoals);
             store<int8_t>(first + 3 + round, firstGoals);
-            const int8_t secondGoals = load<int8_t>(next + 1);
+            const int8_t secondGoals = static_cast<int8_t>(next->goalsAgainst);
             store<int8_t>(second + 3 + round, secondGoals);
             store<int8_t>(first + 6 + round, secondGoals);
-            store<int8_t>(first + 9 + round, load<int8_t>(next + 2));
-            store<int8_t>(second + 9 + round, static_cast<int8_t>(load<int8_t>(next + 2) == 1 ? 2 : 1));
-            next += 3;
+            store<int8_t>(first + 9 + round, static_cast<int8_t>(next->outcome));
+            store<int8_t>(second + 9 + round, static_cast<int8_t>(static_cast<int8_t>(next->outcome) == 1 ? 2 : 1));
+            ++next;
         };
         record_match(entry0, entry1, 0);
         record_match(entry2, entry3, 0);

@@ -2,10 +2,12 @@
 // the end clock (the season's assets and music: the Christmas set from 24 December), the step that draws the
 // knockout bracket's marker panel until it is done, and the plain sub-state bump. Also the kickoff step that
 // begins a side's turn.
+#include <cstddef>
 #include <cstdint>
 
 #include "abi.h"
 #include "competition/functions.h"
+#include "competition/records.h"
 #include "competition/scene_steps.h"
 #include "engine/functions.h"
 #include "gfx/functions.h"
@@ -27,9 +29,6 @@ constexpr uint32_t kEndHandlers = 0x0C134704;           // the state's handler t
 constexpr uint32_t kPendingRequest = 0x0C345FA6;        // u8: a memory-card request is outstanding
 
 constexpr uint32_t kChristmasGroup = 62, kPlainGroup = 55;   // the end screen's asset groups
-constexpr uint32_t kKnockoutChristmas = 7;   // u8 of the knockout record: 1 when the Christmas group is loaded
-constexpr uint32_t kKnockoutWord8 = 8;       // u16 of the knockout record, cleared here
-constexpr uint32_t kKnockoutByte72 = 72;     // s8 of the knockout record
 
 }  // namespace
 
@@ -52,17 +51,17 @@ int32_t match_end_clock_play(ContextPointer context) {
     const bool christmas = static_cast<int32_t>(month) == 12 && static_cast<int32_t>(day) >= 24;
     if (christmas) {
         call::asset_slot_update(kChristmasGroup);
-        store<uint8_t>(knockout_record() + kKnockoutChristmas, 1);
+        knockout().screenStep = 1;
     } else {
         call::asset_slot_update(kPlainGroup);
-        store<uint8_t>(knockout_record() + kKnockoutChristmas, 0);
+        knockout().screenStep = 0;
     }
     call::snd_channel_load_sound(498u, 11u, 4u);
     call::snd_channel_load_sound(510u, 10u, 32u);
     call::snd_play_track(47u);
     call::hud_bind_asset_block_28695(0u, 28695u);
-    store<uint16_t>(knockout_record() + kKnockoutWord8, 0);
-    if (load<int8_t>(knockout_record() + kKnockoutByte72) != 112)
+    knockout().frame = 0;
+    if (knockout().champion.mark != 112)
         save::settings().unlockFlags |= 512u;
     return advance_substate(context, 1);
 }
@@ -79,7 +78,7 @@ int32_t match_end_marker_panel(ContextPointer context) {
     call::hud_draw_unit_sprite(19591u, 0.0f, 56.0f, kSecondDepth);
     if (static_cast<uint32_t>(call::bracket_draw_marker_panel(knockout_record())) == 0) return 0;
     call::sprite_layer_clear_flags_all();
-    call::asset_group_release_all(load<int8_t>(knockout_record() + kKnockoutChristmas) == 1 ? kChristmasGroup : kPlainGroup);
+    call::asset_group_release_all(knockout().screenStep == 1 ? kChristmasGroup : kPlainGroup);
     const int32_t substate = advance_substate(context, 1);
     store<uint8_t>(kPendingRequest, 1);
     return substate;
@@ -92,7 +91,6 @@ int32_t match_end_marker_panel(ContextPointer context) {
 void match_end_release_sides(ContextPointer context) {
     constexpr uint32_t kUndoRequest = 0x0C2DCEBC;     // word
     constexpr uint32_t kSessionRound = 1;             // s8 of the session record
-    constexpr uint32_t kKnockoutByte73 = 73;          // s8 of the knockout record: the open cell's team
     constexpr int8_t kOpenCell = 112, kFinalRound = 16;
     constexpr uint32_t kContextMatchRecord = 12, kRecordCurrentSlot = 10;
     constexpr int16_t kFinalMode = 15;
@@ -104,14 +102,15 @@ void match_end_release_sides(ContextPointer context) {
     call::snd_cue_cmd_12(127u);
     call::snd_channel_release(10u);
     call::slot_table_release();
-    const uint32_t knockout = knockout_record();
-    if (load<int8_t>(knockout + kKnockoutByte72) != kOpenCell &&
+    const Knockout& bracket = knockout();
+    if (bracket.champion.mark != kOpenCell &&
         load<int8_t>(session_record() + kSessionRound) == kFinalRound) {
-        TeamCell opponent{0, static_cast<int8_t>(load<int8_t>(knockout + kKnockoutByte73) == 0 ? 1 : 0)};
+        TeamCell opponent{0, static_cast<int8_t>(bracket.champion.team == 0 ? 1 : 0)};
         int8_t swapFlag;
         store<uint8_t>(load<uint32_t>(context.address + kContextMatchRecord) + kRecordCurrentSlot, 0);
-        store<uint8_t>(knockout_record() + kKnockoutByte72, 0);
-        call::match_set_up_sides(guest_ref<TeamCell>(knockout_record() + kKnockoutByte72), opponent, swapFlag, 0u);
+        knockout().champion.mark = 0;
+        call::match_set_up_sides(guest_ref<TeamCell>(knockout_record() + offsetof(Knockout, champion)), opponent,
+                                 swapFlag, 0u);
         store<uint32_t>(kUndoRequest, 0);
         call::util_store_byte_if_changed(state_record(context), 2u);
         call::player_read_state_bytes(state_record(context));

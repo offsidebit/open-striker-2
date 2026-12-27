@@ -1,15 +1,18 @@
 // Results of a four-team group: the record keeps, per group, a row of six 3-byte entries (score of the first team,
 // score of the second team, outcome) for the six pairings of its teams, in the order (0,1) (2,3) (0,2) (1,3) (0,3)
-// (1,2), two pairings per matchday. Record bytes +0 / +1 are the current group and matchday, +2 the pairing within
-// the matchday and +4 tells whether the two scores are given in the opposite order.
+// (1,2), two pairings per matchday. The record is the group record (Group in records.h): group and matchday are the
+// current group and matchday, matchCursor the pairing within the matchday and sidesSwapped tells whether the two
+// scores are given in the opposite order. None of these is bounded here, so the entries are reached by address.
+#include <cstddef>
+
 #include "abi.h"
+#include "competition/records.h"
 #include "guest.h"
 
 namespace vs2::game::competition {
 namespace {
 
-constexpr uint32_t kRecordGroup = 0, kRecordMatchday = 1, kRecordPairing = 2, kRecordSwapScores = 4;
-constexpr uint32_t kRowsStart = 111;       // first row of the entries
+constexpr uint32_t kRowsStart = offsetof(Group, results);   // first row of the entries
 constexpr uint32_t kGroupRowBytes = 18;    // six entries
 constexpr uint32_t kEntryBytes = 3;
 constexpr uint32_t kPairingsPerMatchday = 2;
@@ -18,18 +21,20 @@ constexpr uint8_t kOutcomeFirstWins = 1, kOutcomeSecondWins = 2, kOutcomeDraw = 
 
 // The address of the current pairing's entry. The record is re-read at every use, as the original does.
 uint32_t current_entry(uint32_t record) {
-    const uint32_t group = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(record + kRecordGroup)));
-    const uint32_t matchday = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(record + kRecordMatchday)));
-    const uint32_t pairing = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(record + kRecordPairing)));
+    const Group& groups = in_game_memory<Group>(record);
+    const uint32_t group = static_cast<uint32_t>(static_cast<int32_t>(groups.group));
+    const uint32_t matchday = static_cast<uint32_t>(static_cast<int32_t>(groups.matchday));
+    const uint32_t pairing = static_cast<uint32_t>(static_cast<int32_t>(groups.matchCursor));
     return record + kRowsStart + kGroupRowBytes * group + kEntryBytes * (kPairingsPerMatchday * matchday + pairing);
 }
 
 }  // namespace
 
-// tournament_store_pairing_result @0C08AF46(record, score, otherScore): stores the two scores (swapped when +4 is set) in the current
-// pairing's entry, with the outcome: 3 when they are equal, 1 when the first is higher, otherwise 2.
+// tournament_store_pairing_result @0C08AF46(record, score, otherScore): stores the two scores (swapped when
+// sidesSwapped is set) in the current pairing's entry, with the outcome: 3 when they are equal, 1 when the first is
+// higher, otherwise 2.
 void store_pairing_result(uint32_t record, uint32_t score, uint32_t otherScore) {
-    if (load<int8_t>(record + kRecordSwapScores) != 0) {
+    if (in_game_memory<Group>(record).sidesSwapped != 0) {
         const uint32_t first = score;
         score = otherScore;
         otherScore = first;
@@ -57,7 +62,8 @@ int32_t pairing_outcome(uint32_t record, uint32_t group, uint32_t first, uint32_
 
     const int32_t firstTeam = static_cast<int8_t>(first);
     const int32_t secondTeam = static_cast<int8_t>(second);
-    const int32_t position = kPosition * load<int8_t>(record + kRecordMatchday) + load<int8_t>(record + kRecordGroup);
+    const Group& groups = in_game_memory<Group>(record);
+    const int32_t position = kPosition * groups.matchday + groups.group;
     for (int32_t pairing = 0; pairing < kPairingCount; ++pairing) {
         const int32_t pairingPosition = static_cast<int32_t>(
             static_cast<uint32_t>(kPosition * (pairing / static_cast<int32_t>(kPairingsPerMatchday))) + group);

@@ -6,6 +6,7 @@
 // passed 100. The record is the slot record of bracket_screen.cpp.
 #include "abi.h"
 #include "competition/functions.h"
+#include "competition/records.h"
 #include "guest.h"
 #include "hud/functions.h"
 #include "input/functions.h"
@@ -15,8 +16,6 @@
 namespace vs2::game::competition {
 namespace {
 
-// The record.
-constexpr uint32_t kRound = 3, kButtonNotAlone = 6, kFrame = 8;
 constexpr int32_t kThirdPlaceRound = 3;
 
 // The match context and the session record.
@@ -52,17 +51,19 @@ constexpr uint32_t kRowsX = 16, kRowsSlideStep = 4, kRowsA = 25, kRowsB = 37, kR
 // title's opacity at +0.
 
 int32_t s8(uint32_t address) { return load<int8_t>(address); }
-int32_t frame_counter(uint32_t record) { return load<int16_t>(record + kFrame); }
+Knockout& bracket_at(uint32_t record) { return in_game_memory<Knockout>(record); }
+int32_t frame_counter(uint32_t record) { return bracket_at(record).frame; }
 
 // The first round of a smaller competition (the semi-finals of four teams, the quarter-finals of eight) uses the
 // sound and title of the first round of sixteen.
 bool opening_round(uint32_t record) {
     const int32_t teams = s8(load<uint32_t>(kSessionRecordPointer) + kSessionTeams);
-    return (teams == kFourTeams && s8(record + kRound) == 2) || (teams == kEightTeams && s8(record + kRound) == 1);
+    const int8_t round = bracket_at(record).roundPlayed;
+    return (teams == kFourTeams && round == 2) || (teams == kEightTeams && round == 1);
 }
 
 uint32_t round_entry(uint32_t record, bool opening, uint32_t entryBytes) {
-    return opening ? 0 : entryBytes * static_cast<uint32_t>(s8(record + kRound));
+    return opening ? 0 : entryBytes * static_cast<uint32_t>(bracket_at(record).roundPlayed);
 }
 
 uint32_t round_title(uint32_t record, bool opening) {
@@ -70,7 +71,7 @@ uint32_t round_title(uint32_t record, bool opening) {
 }
 
 float title_x(uint32_t record, bool opening) {
-    return !opening && s8(record + kRound) == kThirdPlaceRound ? kThirdPlaceTitleX : kTitleX;
+    return !opening && bracket_at(record).roundPlayed == kThirdPlaceRound ? kThirdPlaceTitleX : kTitleX;
 }
 
 void draw_sprite(uint32_t asset, float x, float y, float scaleX, float scaleY, float depth, float alpha) {
@@ -90,8 +91,8 @@ void hold_panel(uint32_t record, uint32_t side, ContextPointer context) {
         call::snd_play_se_command_2(kCloseSoundB);
         const bool alone = (load<uint32_t>(context.address + kPadPressed) & kButton4) != 0 &&
                            (load<uint32_t>(context.address + kPadHeld) & kBlockingButtons) == 0;
-        store<int8_t>(record + kButtonNotAlone, alone ? 0 : 1);
-        store<int16_t>(record + kFrame, kSkippedFrame);
+        bracket_at(record).byte6 = alone ? 0 : 1;
+        bracket_at(record).frame = kSkippedFrame;
     }
     const float titleAlpha = frame_counter(record) > kTitleFadeStart
                                  ? static_cast<float>(frame_counter(record) - kTitleFadeStart) / kFadeFrames
@@ -149,14 +150,14 @@ int32_t bracket_match_panel_step(uint32_t record, ContextPointer context) {
     if (counter >= kHoldStart && counter <= kHoldEnd) {
         hold_panel(record, pad, context);
         if (frame_counter(record) < kHoldEnd) {
-            store<int16_t>(record + kFrame, static_cast<int16_t>(frame_counter(record) + 1));
+            bracket_at(record).frame = static_cast<int16_t>(frame_counter(record) + 1);
         }
     } else {
         if (frame_counter(record) < kHoldStart)
             slide_in(record);
         else
             slide_out(record);
-        store<int16_t>(record + kFrame, static_cast<int16_t>(frame_counter(record) + 1));
+        bracket_at(record).frame = static_cast<int16_t>(frame_counter(record) + 1);
     }
     return frame_counter(record) > kLastFrame ? 1 : 0;
 }

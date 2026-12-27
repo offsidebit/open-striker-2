@@ -1,8 +1,10 @@
 // The opening phase of a screen made of eight menu pages (drawn by hud_draw_menu_page), run by hud_draw_side_menu_rows while
-// the screen record's phase byte +12 is 0. The record's s16 at +10 is the phase timer.
+// the screen record's phase byte is 0. The screen record is the group record (Group in records.h): byte12 is the
+// phase and frame the phase timer.
 #include <cstdint>
 
 #include "abi.h"
+#include "competition/records.h"
 #include "engine/functions.h"
 #include "gfx/functions.h"
 #include "guest.h"
@@ -20,9 +22,6 @@ constexpr uint32_t kModeRecordPointer = 0x0C2DA628;  // u32: a record whose byte
 constexpr uint32_t kModeByte = 2;
 constexpr int8_t kSingleModeLimit = 1;  // above this mode the screen reads side 2
 constexpr uint32_t kBothSides = 2;
-
-constexpr uint32_t kTimer = 10;  // s16
-constexpr uint32_t kPhase = 12;  // s8
 
 constexpr int32_t kPageCount = 8;
 constexpr int32_t kPageDelay = 20;  // the pages fade in one after another, this many ticks apart
@@ -42,8 +41,6 @@ constexpr float kFadeDepth = 0x1.003ee8p-9f;  // 0.001955 (0x3B001F74)
 constexpr uint32_t kReleasedGroup = 43, kUpdatedSlot = 42;
 constexpr uint32_t kChannelSound = 514, kChannel = 11, kChannelFlags = 32;
 
-int16_t timer(uint32_t screen) { return load<int16_t>(screen + kTimer); }
-
 bool confirm_pressed(uint32_t side) {
     if (static_cast<uint32_t>(call::input_button_4_free(side)) == 0) return false;
     call::snd_play_se_command_2(kConfirmSoundA);
@@ -59,44 +56,45 @@ bool confirm_pressed(uint32_t side) {
 // confirmation and jumps to 360 or, at 360, on to 361. From there two prompt sprites stay up and a sprite fades with
 // (timer - 361) / 18; past 382 the screen's assets are released, a sound loaded and the phase advanced.
 void opening_phase_tick(uint32_t screen, ContextPointer context) {
+    Group& record = in_game_memory<Group>(screen);
     uint32_t side = static_cast<uint32_t>(
         static_cast<int32_t>(load<int8_t>(load<uint32_t>(context.address + kContextOptions) + kOptionsSide)));
-    if (timer(screen) == 0) call::snd_play_se_command_3(kOpenSound);
+    if (record.frame == 0) call::snd_play_se_command_3(kOpenSound);
     call::hud_draw_unit_sprite(kTitleSprite, kTitleX, kTitleY, kTitleDepth);
     if (load<int8_t>(load<uint32_t>(kModeRecordPointer) + kModeByte) > kSingleModeLimit) side = kBothSides;
     call::side_controller_class(side);
 
     for (int32_t page = 0; page < kPageCount; ++page) {
-        int32_t fade = timer(screen) - page * kPageDelay;
+        int32_t fade = record.frame - page * kPageDelay;
         if (!(fade >= 0)) fade = 0;
         if (fade > kFadeLimit) fade = kFadeLimit;
         call::hud_draw_menu_page(screen, static_cast<uint32_t>(page), static_cast<uint32_t>(fade));
     }
 
-    if (timer(screen) < kWaitTime) {
-        store<int16_t>(screen + kTimer, static_cast<int16_t>(timer(screen) + 1));
-        if (confirm_pressed(side)) store<int16_t>(screen + kTimer, kWaitTime);
+    if (record.frame < kWaitTime) {
+        record.frame = static_cast<int16_t>(record.frame + 1);
+        if (confirm_pressed(side)) record.frame = kWaitTime;
         return;
     }
 
     call::hud_draw_unit_sprite(kPromptSpriteA, kPromptXA, kPromptY, kPromptDepth);
     call::hud_draw_unit_sprite(kPromptSpriteB, kPromptXB, kPromptY, kPromptDepth);
-    const int16_t now = timer(screen);
+    const int16_t now = record.frame;
     if (now == kWaitTime) {
-        if (confirm_pressed(side)) store<int16_t>(screen + kTimer, kFadeOutStart);
+        if (confirm_pressed(side)) record.frame = kFadeOutStart;
         return;
     }
 
-    store<int16_t>(screen + kTimer, static_cast<int16_t>(now + 1));
-    const float fadeOut = static_cast<float>(timer(screen) - kFadeOutStart) / kFadeOutTicks;
+    record.frame = static_cast<int16_t>(now + 1);
+    const float fadeOut = static_cast<float>(record.frame - kFadeOutStart) / kFadeOutTicks;
     call::hud_draw_sprite_alpha(kFadeSprite, kFadeScale, kFadeScale, kFadeX, kFadeY, kFadeDepth, fadeOut);
-    if (timer(screen) > kPhaseEnd) {
+    if (record.frame > kPhaseEnd) {
         call::asset_group_release_all(kReleasedGroup);
         call::asset_slot_update(kUpdatedSlot);
         call::snd_channel_load_sound(kChannelSound, kChannel, kChannelFlags);
         call::snd_play_se_command_3(kEndSound);
-        store<int16_t>(screen + kTimer, 0);
-        store<int8_t>(screen + kPhase, static_cast<int8_t>(load<int8_t>(screen + kPhase) + 1));
+        record.frame = 0;
+        record.byte12 = static_cast<int8_t>(record.byte12 + 1);
     }
 }
 

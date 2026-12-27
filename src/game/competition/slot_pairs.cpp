@@ -2,10 +2,12 @@
 // slot record keeps for its current mode. The mode (0..4) is a signed byte of the record and picks one of five
 // places: four tables of 4-byte entries indexed by a second signed byte of the record (modes 0, 1, 2 and 4) or a
 // single entry at +74 (mode 3). Each entry holds two pairs of bytes, one after the other.
+#include <cstddef>
 #include <utility>
 
 #include "abi.h"
 #include "competition/functions.h"
+#include "competition/records.h"
 #include "engine/functions.h"
 #include "guest.h"
 #include "hud/functions.h"
@@ -22,11 +24,11 @@ constexpr int32_t kModeSecondTable = 1;
 constexpr int32_t kModeThirdTable = 2;
 constexpr int32_t kModeSingleEntry = 3;
 constexpr int32_t kModeFourthTable = 4;
-constexpr uint32_t kFirstTable = 12;
-constexpr uint32_t kSecondTable = 44;
-constexpr uint32_t kThirdTable = 60;
-constexpr uint32_t kFourthTable = 68;
-constexpr uint32_t kSingleEntry = 74;
+constexpr uint32_t kFirstTable = offsetof(Knockout, firstRound);
+constexpr uint32_t kSecondTable = offsetof(Knockout, quarterFinals);
+constexpr uint32_t kThirdTable = offsetof(Knockout, semiFinals);
+constexpr uint32_t kFourthTable = offsetof(Knockout, final);
+constexpr uint32_t kSingleEntry = offsetof(Knockout, thirdPlaceMatch);
 
 // Finds the pair entry for `mode`; false when the mode has none. The table index byte (at `indexOffset`) is read
 // only for the modes that use a table.
@@ -54,9 +56,9 @@ TeamCell cell_at(uint32_t address) { return {load<int8_t>(address), load<int8_t>
 // and
 // the second through a register it never set, here both are the record's first two bytes.
 void read_slot_pairs(uint32_t record, TeamCell& first, TeamCell& second) {
-    constexpr uint32_t kModeByte = 3, kIndexByte = 0;
+    const Knockout& bracket = in_game_memory<Knockout>(record);
     uint32_t entry = 0;
-    const bool found = find_entry(record, load<int8_t>(record + kModeByte), kIndexByte, entry);
+    const bool found = find_entry(record, bracket.roundPlayed, offsetof(Knockout, matchPlayed), entry);
     const uint32_t firstSource = found ? entry : record;
     const uint32_t secondSource = found ? entry + kSecondPair : record;
     first = cell_at(firstSource);
@@ -66,9 +68,10 @@ void read_slot_pairs(uint32_t record, TeamCell& first, TeamCell& second) {
 // competition_read_slot_pairs_alt @0C086B56: the same with the mode byte at +4 and the table index byte at +1; a mode without an entry
 // reads both pairs from the same place at +72 (the original's second pair does not follow the first).
 void read_slot_pairs_alt(uint32_t record, TeamCell& first, TeamCell& second) {
-    constexpr uint32_t kModeByte = 4, kIndexByte = 1, kDefaultPair = 72;
+    constexpr uint32_t kDefaultPair = offsetof(Knockout, champion);
+    const Knockout& bracket = in_game_memory<Knockout>(record);
     uint32_t entry = 0;
-    const bool found = find_entry(record, load<int8_t>(record + kModeByte), kIndexByte, entry);
+    const bool found = find_entry(record, bracket.roundShown, offsetof(Knockout, matchShown), entry);
     const uint32_t firstSource = found ? entry : record + kDefaultPair;
     const uint32_t secondSource = found ? entry + kSecondPair : record + kDefaultPair;
     first = cell_at(firstSource);
@@ -112,26 +115,25 @@ void start_round_match(uint32_t record, ContextPointer context) {
     constexpr uint32_t kContextMatchRecord = 12, kMatchRecordByte11 = 11;
     constexpr uint32_t kContextPlayers = 108;  // context: player pointers, one word per player
     constexpr uint32_t kPlayerByte14 = 14;
-    constexpr uint32_t kRecordByte3 = 3, kRecordSwap = 5, kRecordMode = 6;
-    constexpr uint32_t kCells = 12, kCellCount = 16, kCellBytes = 2, kCellTeam = 1;
-    constexpr uint32_t kRows = 80, kRowBytes = 10;
+    constexpr uint32_t kCellCount = 16;
+    constexpr uint32_t kRows = offsetof(Knockout, playerBytes), kRowBytes = 10;
     constexpr uint32_t kSecondSidePlayers = 11;  // index of the second side's first player
     constexpr int32_t kNotFound = -1;
 
     TeamCell firstPair, secondPair;
+    const Knockout& bracket = in_game_memory<Knockout>(record);
     call::competition_read_slot_pairs(record, firstPair, secondPair);
     call::match_init_slot_record(0u);
     call::match_init_slot_record(1u);
     const uint32_t matchRecord = load<uint32_t>(context.address + kContextMatchRecord);
-    store<uint8_t>(matchRecord + kMatchRecordByte11, static_cast<uint8_t>(load<int8_t>(record + kRecordByte3)));
+    store<uint8_t>(matchRecord + kMatchRecordByte11, static_cast<uint8_t>(bracket.roundPlayed));
     int32_t firstTeam = kNotFound, secondTeam = kNotFound;
     for (uint32_t cell = 0; cell < kCellCount; ++cell) {
-        const uint32_t team = record + kCells + kCellBytes * cell + kCellTeam;
-        if (firstPair.team == load<int8_t>(team)) firstTeam = static_cast<int32_t>(cell);
-        if (secondPair.team == load<int8_t>(team)) secondTeam = static_cast<int32_t>(cell);
+        if (firstPair.team == bracket.firstRound[cell].team) firstTeam = static_cast<int32_t>(cell);
+        if (secondPair.team == bracket.firstRound[cell].team) secondTeam = static_cast<int32_t>(cell);
     }
-    call::match_set_up_sides(firstPair, secondPair, guest_ref<int8_t>(record + kRecordSwap),
-                    static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(record + kRecordMode))));
+    call::match_set_up_sides(firstPair, secondPair, guest_ref<int8_t>(record + offsetof(Knockout, sidesSwapped)),
+                    static_cast<uint32_t>(static_cast<int32_t>(bracket.byte6)));
     call::player_clear_listed_flags();
     if (firstTeam == kNotFound || secondTeam == kNotFound) return;
 
@@ -141,7 +143,7 @@ void start_round_match(uint32_t record, ContextPointer context) {
         return load<uint32_t>(context.address + kContextPlayers + 4 * index + 4);
     };
     for (uint32_t index = 0; index < kRowBytes; ++index) {
-        const bool swapped = load<int8_t>(record + kRecordSwap) != 0;
+        const bool swapped = bracket.sidesSwapped != 0;
         const uint32_t firstPlayer = player(swapped ? index + kSecondSidePlayers : index);
         const uint32_t secondPlayer = player(swapped ? index : index + kSecondSidePlayers);
         store<uint8_t>(firstPlayer + kPlayerByte14, static_cast<uint8_t>(load<int8_t>(firstRow++)));
@@ -156,23 +158,21 @@ void start_round_match(uint32_t record, ContextPointer context) {
 // 0C086BE2, and 0C086CFA advances the round before the next pair is read. The competition record's byte
 // +161 is cleared first.
 void play_unattended_rounds(uint32_t record, ContextPointer context) {
-    constexpr uint32_t kCompetitionPointer = 0x0C2E4B74;  // word: address of the competition record
-    constexpr uint32_t kCompetitionRules = 161;  // competition record, byte
     constexpr uint32_t kContextMatchRecord = 12, kMatchRecordRound = 11;
-    constexpr uint32_t kRecordRound = 3;
     constexpr int32_t kLastRound = 4, kMaxMatchRound = 3;
     constexpr int8_t kUnattendedMark = 112;
 
     TeamCell firstPair, secondPair;
-    store<uint8_t>(load<uint32_t>(kCompetitionPointer) + kCompetitionRules, 0);
-    if (!(load<int8_t>(record + kRecordRound) > kLastRound)) {
+    const Knockout& bracket = in_game_memory<Knockout>(record);
+    competition_record().setupPending = 0;
+    if (!(bracket.roundPlayed > kLastRound)) {
         call::competition_read_slot_pairs(record, firstPair, secondPair);
     }
-    while (!(load<int8_t>(record + kRecordRound) > kLastRound) && firstPair.mark == kUnattendedMark &&
+    while (!(bracket.roundPlayed > kLastRound) && firstPair.mark == kUnattendedMark &&
            secondPair.mark == kUnattendedMark) {
         const uint32_t matchRecordAddress = context.address + kContextMatchRecord;
         store<uint8_t>(load<uint32_t>(matchRecordAddress) + kMatchRecordRound,
-                       static_cast<uint8_t>(load<int8_t>(record + kRecordRound) + 1));
+                       static_cast<uint8_t>(bracket.roundPlayed + 1));
         const int32_t round = load<uint8_t>(load<uint32_t>(matchRecordAddress) + kMatchRecordRound);
         if (round > kMaxMatchRound) {
             store<uint8_t>(load<uint32_t>(matchRecordAddress) + kMatchRecordRound, kMaxMatchRound);
@@ -183,7 +183,7 @@ void play_unattended_rounds(uint32_t record, ContextPointer context) {
             call::match_resolve_contest(load<uint32_t>(kCompetitionPointer), firstTeam, secondTeam);
         call::competition_store_match_winner(record, static_cast<uint32_t>(winner));
         call::competition_advance_match(record);
-        if (load<int8_t>(record + kRecordRound) > kLastRound) return;
+        if (bracket.roundPlayed > kLastRound) return;
         call::competition_read_slot_pairs(record, firstPair, secondPair);
     }
 }

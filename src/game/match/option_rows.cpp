@@ -17,6 +17,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "competition/records.h"
 #include "guest.h"
 #include "input/functions.h"
 #include "libc/runtime.h"
@@ -32,7 +33,8 @@ namespace {
 
 constexpr uint32_t kRowLocks = 0x0C1A0660;          // per row: pointer to 7 s8 fixed values by mode index, or 0
 constexpr int8_t kUnlocked = -1;
-constexpr uint32_t kMode3Toggle = 0x0C2DA62C;       // u8, row 0 in mode 3
+// u8, row 0 in mode 3
+constexpr uint32_t kMode3Toggle = competition::kPackedSessionAddress + offsetof(competition::PackedSession, byte0);
 constexpr uint32_t kMode5Choice = 0x0C1A08F0;       // u8, row 0 in mode 5
 constexpr uint32_t kChoiceA = 0x0C1A08A8;           // s8, row 1
 constexpr uint32_t kChoiceB = 0x0C1A08A9;           // s8, row 2

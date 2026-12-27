@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "competition/records.h"
 #include "guest.h"
 #include "hud/functions.h"
 #include "match/match_record.h"
@@ -23,7 +24,6 @@ constexpr uint32_t kPadWord = 0x44;
 constexpr uint32_t kRecordCurrentSide = 10;  // match record: s8
 constexpr uint32_t kRecordSelection = 11;  // match record: s8 copied on a press
 constexpr uint32_t kStateTimer28 = 28;  // match state: u32 timer, cleared on a press
-constexpr uint32_t kMeterSelection = 160;  // meter record: u8 selection
 
 }  // namespace
 
@@ -50,7 +50,7 @@ void meter_select_step(uint32_t record, ContextPointer context) {
         if (pressed) {
             store<uint32_t>(match.match_state() + kStateTimer28, 0);
             const int8_t selection = load<int8_t>(load<uint32_t>(context.address + 0x0C) + kRecordSelection);
-            store<int8_t>(keptRecord + kMeterSelection, selection);
+            in_game_memory<competition::Competition>(keptRecord).byte160 = static_cast<uint8_t>(selection);
         }
         call::hud_marker_second_pair();
         frames = load<uint32_t>(match.match_state() + kStateTimer28);

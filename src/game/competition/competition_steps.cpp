@@ -6,10 +6,12 @@
 // (0C2DB094, modes 2 and 12). Each keeps ten bytes per team: the byte +14 of each of the team's ten outfield players
 // (slot records 1..10 and 12..21 of the controller; 0 and 11 are the goalkeepers) after the match. What the byte
 // counts is not established; player_bind_slot_record clears it when a match starts.
+#include <cstddef>
 #include <cstdint>
 
 #include "abi.h"
 #include "competition/functions.h"
+#include "competition/records.h"
 #include "engine/functions.h"
 #include "gfx/functions.h"
 #include "guest.h"
@@ -25,8 +27,6 @@ constexpr uint32_t kStateMode = 0x08;                // match state: s16 match m
 constexpr uint32_t kStateTimer = 0x20;               // match state: s32 step timer
 
 constexpr uint32_t kSessionRecordPointer = 0x0C2DA628;
-constexpr uint32_t kGroupRecordPointer = 0x0C2DB3D8;
-constexpr uint32_t kKnockoutRecordPointer = 0x0C2DB094;
 
 // The two teams' slot records for outfield player `player` (0..9): the first team's players are slots 1..10, the
 // second team's 12..21.
@@ -103,10 +103,7 @@ void store_competition_player_bytes(ContextPointer context) {
     constexpr int16_t kSessionMode = 3, kGroupMode = 1, kKnockoutMode = 2, kKnockoutMode12 = 12;
     constexpr uint32_t kSessionPairs = 4580, kSessionPairIndex = 10, kSessionTable = 6278, kSessionSwap = 12;
     constexpr uint32_t kGroupPairings = 0x0C192D14;  // s8 place pairs, two matches per matchday
-    constexpr uint32_t kGroup = 0, kMatchday = 1, kMatch = 2, kGroupTable = 512, kGroupSwap = 4;
     constexpr int32_t kTeamsPerGroup = 4;
-    constexpr uint32_t kKnockoutCells = 12, kKnockoutTable = 80, kKnockoutSwap = 5;
-    constexpr uint32_t kCellTeam = 1;  // s8 team id in a two-byte cell
     constexpr int32_t kKnockoutCellCount = 16, kNotFound = -1;
     const int16_t mode =
         load<int16_t>(load<uint32_t>(context.address + match::controller_fields::kMatchState) + kStateMode);
@@ -117,26 +114,26 @@ void store_competition_player_bytes(ContextPointer context) {
         copy_player_bytes(context, kSessionRecordPointer, kSessionSwap, kSessionTable, load<int8_t>(pair),
                           load<int8_t>(pair + 1));
     } else if (mode == kGroupMode) {
-        const uint32_t record = load<uint32_t>(kGroupRecordPointer);
-        const int32_t matchday = load<int8_t>(record + kMatchday);
-        const int32_t groupBase = kTeamsPerGroup * load<int8_t>(record + kGroup);
-        const int32_t entry = 2 * matchday + load<int8_t>(record + kMatch);
+        const Group& record = group();
+        const int32_t matchday = record.matchday;
+        const int32_t groupBase = kTeamsPerGroup * record.group;
+        const int32_t entry = 2 * matchday + record.matchCursor;
         const uint32_t pairing = kGroupPairings + 2 * static_cast<uint32_t>(entry);
-        copy_player_bytes(context, kGroupRecordPointer, kGroupSwap, kGroupTable, load<int8_t>(pairing) + groupBase,
-                          load<int8_t>(pairing + 1) + groupBase);
+        copy_player_bytes(context, kGroupPointer, offsetof(Group, sidesSwapped), offsetof(Group, playerBytes),
+                          load<int8_t>(pairing) + groupBase, load<int8_t>(pairing + 1) + groupBase);
     } else if (mode == kKnockoutMode || mode == kKnockoutMode12) {
         TeamCell first, second;
-        call::competition_read_slot_pairs(load<uint32_t>(kKnockoutRecordPointer), first, second);
-        const uint32_t cells = load<uint32_t>(kKnockoutRecordPointer) + kKnockoutCells;
+        call::competition_read_slot_pairs(load<uint32_t>(kKnockoutPointer), first, second);
+        const TeamCell* const cells = knockout().firstRound;
         int32_t firstTeam = kNotFound, secondTeam = kNotFound;
         for (int32_t cell = 0; cell < kKnockoutCellCount; ++cell) {
             // The original addresses the cell as 4 * (cell / 2) + 2 * (cell % 2), which is 2 * cell here.
-            const uint32_t team = cells + 2 * static_cast<uint32_t>(cell) + kCellTeam;
-            if (load<int8_t>(team) == first.team) firstTeam = cell;
-            if (load<int8_t>(team) == second.team) secondTeam = cell;
+            if (cells[cell].team == first.team) firstTeam = cell;
+            if (cells[cell].team == second.team) secondTeam = cell;
         }
         if (firstTeam == kNotFound || secondTeam == kNotFound) return;
-        copy_player_bytes(context, kKnockoutRecordPointer, kKnockoutSwap, kKnockoutTable, firstTeam, secondTeam);
+        copy_player_bytes(context, kKnockoutPointer, offsetof(Knockout, sidesSwapped), offsetof(Knockout, playerBytes),
+                          firstTeam, secondTeam);
     }
 }
 
@@ -164,14 +161,16 @@ void start_competition_match(uint32_t record, ContextPointer context) {
 // at +206, 2 at +210 and 1 at +212. Later rounds store nothing.
 void store_bracket_entry(uint32_t record, ContextPointer context) {
     constexpr uint32_t kRecordRound = 11;  // match record: u8
-    constexpr uint32_t kRoundRows[] = {198, 206, 210, 212};
+    constexpr uint32_t kRoundRows[] = {offsetof(Competition, quarterWinners), offsetof(Competition, semiWinners),
+                                       offsetof(Competition, finalWinners), offsetof(Competition, champion)};
     constexpr uint32_t kRoundCount = 4;
-    constexpr uint32_t kEntry = 0, kValue = 4;
     const uint32_t round =
         load<uint8_t>(load<uint32_t>(context.address + match::controller_fields::kMatchRecord) + kRecordRound);
     if (round >= kRoundCount) return;
-    const uint32_t entry = record + kRoundRows[round] + load<uint32_t>(record + kEntry);
-    store<uint8_t>(entry, static_cast<uint8_t>(load<uint32_t>(record + kValue)));
+    const Competition& bracket = in_game_memory<Competition>(record);
+    // The own pair can be "none" (-2), so the entry is addressed.
+    const uint32_t entry = record + kRoundRows[round] + static_cast<uint32_t>(bracket.ownPair);
+    store<uint8_t>(entry, static_cast<uint8_t>(bracket.ownPlace));
 }
 
 }  // namespace vs2::game::competition

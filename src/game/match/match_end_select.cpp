@@ -1,9 +1,11 @@
 // The end of a match: the match assets are released, the competition records are brought up to date for the match
 // mode (the phase word of the match state) and the screen that follows is chosen with match_select_slot.
+#include <cstddef>
 #include <cstdint>
 
 #include "abi.h"
 #include "competition/functions.h"
+#include "competition/records.h"
 #include "guest.h"
 #include "match/functions.h"
 #include "match_record.h"
@@ -16,9 +18,7 @@ namespace {
 constexpr uint32_t kSelectSlot = 0x0C09A972;              // match_select_slot(screen)
 
 constexpr uint32_t kRecordBlock = 0x0C2E208C;             // word: the block match_reset_record_block resets
-constexpr uint32_t kCompetitionRecord = 0x0C2DB094;       // word: the knockout / league record
 constexpr uint32_t kSessionRecord = 0x0C2DA628;           // word: record with an s16 match count at +10
-constexpr uint32_t kVersusRecord = 0x0C2DB3D8;            // word: record with a match count byte at +2
 constexpr uint32_t kTrainingRecord = 0x0C2E48F4;          // word: record with a round byte at +0 and a count at +8
 constexpr uint32_t kPendingWord = 0x0C2855CC;             // cleared when the match ends
 
@@ -70,22 +70,23 @@ void release_assets_and_switch(ContextPointer context) {
             break;
         case 1:
             call::competition_store_player_bytes();
-            count_up_u8(load<uint32_t>(kVersusRecord) + 2);
+            count_up_u8(load<uint32_t>(competition::kGroupPointer) + offsetof(competition::Group, matchCursor));
             screen = kScreenVersus;
             break;
         case 2:
         case 12: {
             call::competition_store_player_bytes();
-            LentRegister record(12, kCompetitionRecord);
-            call::competition_advance_match(load<uint32_t>(kCompetitionRecord));
-            const uint32_t competition = load<uint32_t>(kCompetitionRecord);
-            const uint32_t cell = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(competition)));
-            const uint32_t round = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(competition + 3)));
-            if (call::competition_slot_record_scan(competition, cell, round) != 0) {
+            LentRegister record(12, competition::kKnockoutPointer);
+            call::competition_advance_match(load<uint32_t>(competition::kKnockoutPointer));
+            const uint32_t bracketRecord = load<uint32_t>(competition::kKnockoutPointer);
+            const competition::Knockout& bracket = in_game_memory<competition::Knockout>(bracketRecord);
+            const uint32_t cell = static_cast<uint32_t>(static_cast<int32_t>(bracket.matchPlayed));
+            const uint32_t round = static_cast<uint32_t>(static_cast<int32_t>(bracket.roundPlayed));
+            if (call::competition_slot_record_scan(bracketRecord, cell, round) != 0) {
                 screen = kScreenCompetition;
                 break;
             }
-            if (call::competition_final_has_team(load<uint32_t>(kCompetitionRecord)) != 0) {
+            if (call::competition_final_has_team(load<uint32_t>(competition::kKnockoutPointer)) != 0) {
                 call::match_select_slot(match_mode(context) == 12 ? kScreenCupWon : kScreenLeagueWon);
             } else {
                 call::match_select_slot(kScreenCompetitionOver);
@@ -130,7 +131,7 @@ void release_store_and_select(ContextPointer context) {
             case 2:
             case 12:
                 call::match_release_assets();
-                call::competition_advance_match(load<uint32_t>(kCompetitionRecord));
+                call::competition_advance_match(load<uint32_t>(competition::kKnockoutPointer));
                 screen = kScreenCompetition;
                 break;
             case 3:
@@ -140,7 +141,7 @@ void release_store_and_select(ContextPointer context) {
                 break;
             case 1:
                 call::match_release_assets();
-                count_up_u8(load<uint32_t>(kVersusRecord) + 2);
+                count_up_u8(load<uint32_t>(competition::kGroupPointer) + offsetof(competition::Group, matchCursor));
                 screen = kScreenVersus;
                 break;
             case 4:

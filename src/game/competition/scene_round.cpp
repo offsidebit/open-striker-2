@@ -14,10 +14,12 @@
 // The knockout record (*0C2DB094) holds, for these screens: +7 1 when the Christmas asset group is loaded, s16 +8
 // cleared, and from +68 {mark, team code} byte pairs: +72/+73 the winner (mark 'p': nobody plays it), +68/+69 the
 // first, +70/+71 the second and +78/+79 the third of a session.
+#include <cstddef>
 #include <cstdint>
 
 #include "abi.h"
 #include "competition/functions.h"
+#include "competition/records.h"
 #include "competition/scene_steps.h"
 #include "engine/functions.h"
 #include "gfx/functions.h"
@@ -54,19 +56,9 @@ constexpr uint32_t kBonusBoardLine = 2, kSessionBonusBoardLine = 10;
 constexpr float kFirstDepth = 0x1.0385c4p-9f;    // 0x3B01C2E2
 constexpr float kSecondDepth = 0x1.04d55p-9f;    // 0x3B026AA8
 
-// The knockout record's fields used here.
-constexpr uint32_t kKnockoutChristmas = 7;    // u8: 1 when the Christmas group is loaded
-constexpr uint32_t kKnockoutWord8 = 8;        // u16, cleared
-constexpr uint32_t kWinnerMark = 72, kWinnerTeam = 73;
-constexpr uint32_t kFirstMark = 68, kFirstTeam = 69, kSecondMark = 70, kSecondTeam = 71;
-constexpr uint32_t kThirdMark = 78, kThirdTeam = 79;
-
 // The session record's fields used here (session_scene.cpp).
 constexpr uint32_t kSessionStep = 0, kSessionTeams = 1, kSessionFrames = 13;
 constexpr uint32_t kSessionMarks = 6064, kSessionRanking = 6182;
-
-// The group record's resume flag (group_stage_scene.cpp).
-constexpr uint32_t kGroupResume = 14;
 
 constexpr uint32_t kContextMatchRecord = 12;   // context: the match record
 constexpr uint32_t kMatchRecordByte10 = 10;    // u8 of the match record, cleared before a bonus match
@@ -87,10 +79,10 @@ void load_end_screen_group() {
     call::engine_get_clock_year_month_day(year, month, day);
     if (month == 12 && static_cast<int32_t>(day) >= 24) {
         call::asset_slot_update(kChristmasGroup);
-        store<uint8_t>(knockout_record() + kKnockoutChristmas, 1);
+        knockout().screenStep = 1;
     } else {
         call::asset_slot_update(kPlainGroup);
-        store<uint8_t>(knockout_record() + kKnockoutChristmas, 0);
+        knockout().screenStep = 0;
     }
 }
 
@@ -105,7 +97,7 @@ void end_marker_panel(ContextPointer context, uint32_t firstSprite) {
     call::hud_draw_unit_sprite(19591u, 0.0f, 56.0f, kSecondDepth);
     if (static_cast<uint32_t>(call::bracket_draw_marker_panel(knockout_record())) == 0) return;
     call::sprite_layer_clear_flags_all();
-    call::asset_group_release_all(load<int8_t>(knockout_record() + kKnockoutChristmas) == 1 ? kChristmasGroup : kPlainGroup);
+    call::asset_group_release_all(knockout().screenStep == 1 ? kChristmasGroup : kPlainGroup);
     advance_substate(context, 1);
     store<uint8_t>(kPendingRequest, 1);
 }
@@ -115,11 +107,12 @@ void end_marker_panel(ContextPointer context, uint32_t firstSprite) {
 // winner's mark, sets the sides up, clears the scene switch, stores the board line, reads the player state bytes,
 // selects slot 2, sets the match mode and a 45-frame wait.
 void set_up_bonus_match(ContextPointer context, uint32_t boardLine, int16_t mode) {
-    TeamCell opponent{0, static_cast<int8_t>(load<int8_t>(knockout_record() + kWinnerTeam) == 0 ? 1 : 0)};
+    TeamCell opponent{0, static_cast<int8_t>(knockout().champion.team == 0 ? 1 : 0)};
     int8_t swapFlag;
     store<uint8_t>(load<uint32_t>(context.address + kContextMatchRecord) + kMatchRecordByte10, 0);
-    store<uint8_t>(knockout_record() + kWinnerMark, 0);
-    call::match_set_up_sides(guest_ref<TeamCell>(knockout_record() + kWinnerMark), opponent, swapFlag, 0u);
+    knockout().champion.mark = 0;
+    call::match_set_up_sides(guest_ref<TeamCell>(knockout_record() + offsetof(Knockout, champion)), opponent, swapFlag,
+                             0u);
     store<uint32_t>(kSceneSwitch, 0);
     call::util_store_byte_if_changed(state_record(context), boardLine);
     call::player_read_state_bytes(state_record(context));
@@ -164,7 +157,7 @@ void end_counter_bump(ContextPointer context) { advance_substate(context, 1); }
 // unless the winner is unattended and moves on.
 void cup_end_clock_play(ContextPointer context) {
     call::screen_fade_reset();
-    if (load<int8_t>(knockout_record() + kWinnerMark) == kUnattended) {
+    if (knockout().champion.mark == kUnattended) {
         call::snd_channel_load_sound(496u, kChannelB, 4u);
         call::snd_channel_load_sound(510u, kChannelA, 32u);
         call::snd_play_track(45u);
@@ -176,8 +169,8 @@ void cup_end_clock_play(ContextPointer context) {
     }
     load_end_screen_group();
     call::hud_bind_asset_block_28695(0u, kAssetBlock);
-    store<uint16_t>(knockout_record() + kKnockoutWord8, 0);
-    if (load<int8_t>(knockout_record() + kWinnerMark) != kUnattended) raise_settings_flags(256);
+    knockout().frame = 0;
+    if (knockout().champion.mark != kUnattended) raise_settings_flags(256);
     advance_substate(context, 1);
 }
 
@@ -195,7 +188,7 @@ void cup_end_next(ContextPointer context) {
     }
     call::snd_channel_release(kChannelA);
     call::slot_table_release();
-    if (load<int8_t>(knockout_record() + kWinnerMark) == kUnattended)
+    if (knockout().champion.mark == kUnattended)
         leave_to_title();
     else
         set_up_bonus_match(context, kBonusBoardLine, kModeCupBonus);
@@ -240,15 +233,16 @@ void session_end_table(ContextPointer context) {
     call::sprite_layer_clear_flags_all();
     load_end_screen_group();
     call::hud_bind_asset_block_28695(0u, kAssetBlock);
-    store<uint16_t>(knockout_record() + kKnockoutWord8, 0);
-    const auto copy = [](uint32_t place, uint32_t mark, uint32_t team) {
-        store<uint8_t>(knockout_record() + team, load<uint8_t>(ranked_team_pair(place) + 1));
-        store<uint8_t>(knockout_record() + mark, load<uint8_t>(ranked_team_pair(place)));
+    knockout().frame = 0;
+    const auto copy = [](uint32_t place, uint32_t cell) {
+        store<uint8_t>(knockout_record() + cell + offsetof(TeamCell, team),
+                       load<uint8_t>(ranked_team_pair(place) + 1));
+        store<uint8_t>(knockout_record() + cell, load<uint8_t>(ranked_team_pair(place)));
     };
-    copy(0, kWinnerMark, kWinnerTeam);
-    copy(0, kFirstMark, kFirstTeam);
-    copy(1, kSecondMark, kSecondTeam);
-    copy(2, kThirdMark, kThirdTeam);
+    copy(0, offsetof(Knockout, champion));
+    copy(0, offsetof(Knockout, final));
+    copy(1, offsetof(Knockout, final) + sizeof(TeamCell));
+    copy(2, offsetof(Knockout, thirdPlace));
     advance_substate(context, 1);
 }
 
@@ -269,7 +263,7 @@ void session_end_next(ContextPointer context) {
     call::slot_table_release();
     call::snd_channel_release(kChannelA);
     call::sprite_layer_clear_flags_all_thunk();
-    if (load<int8_t>(knockout_record() + kWinnerMark) != kUnattended &&
+    if (knockout().champion.mark != kUnattended &&
         load<int8_t>(session_record() + kSessionTeams) >= 8)
         set_up_bonus_match(context, kSessionBonusBoardLine, kModeSessionBonus);
     else
@@ -302,7 +296,7 @@ void group_stage_table_end(ContextPointer context) {
 void group_stage_to_knockout(ContextPointer context) {
     bool resumed;
     {
-        resumed = load<uint8_t>(group_record() + kGroupResume) == 1;
+        resumed = group().byte14 == 1;
         if (resumed) {
             const uint32_t result = call::vmu_screen_frame(0u);
             if (result != 4 && result != 3) return;

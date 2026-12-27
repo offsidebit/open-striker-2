@@ -1,11 +1,13 @@
 // The bordered stat panel screen (hud_draw_bordered_stat_panel, 0C08BB5A): one frame of a short animation driven by
-// the counter at panel +10 (the panel's frame number). The eight stat rows slide in during the first 160 frames,
+// the panel's frame number. The panel is the group record (competition::Group in records.h): frame is the frame
+// number, byte12 the stage and byte14 the row phase. The eight stat rows slide in during the first 160 frames,
 // the panel then waits for the button at 360, the border and the setting rows are shown at 371 when the panel's marks
 // are not all in place, and the closing sprite counts down from 361 to 382, after which the panel advances its stage
-// byte (+12) and the function returns 1.
+// byte and the function returns 1.
 #include <cstdint>
 
 #include "abi.h"
+#include "competition/records.h"
 #include "gfx/functions.h"
 #include "guest.h"
 #include "hud/functions.h"
@@ -21,8 +23,6 @@ constexpr float float_from_bits(uint32_t bits) { return __builtin_bit_cast(float
 
 constexpr uint32_t kStatusPointer = 0x0C2DA628;       // word: address of the current screen's status record
 
-// Panel record fields.
-constexpr uint32_t kFrameNumber = 10, kStage = 12, kRowPhase = 14;
 constexpr uint32_t kControllerMask = 68;              // context +68: held-button bits, four per side
 
 constexpr int32_t kRowCount = 8, kRowStagger = 20, kRowMax = 160;
@@ -34,8 +34,6 @@ constexpr uint32_t kClosingSprite = 17856;
 constexpr float kZIntro = float_from_bits(0x3B026AA8), kZWait = float_from_bits(0x3B01C2E2);
 constexpr float kZPanel = float_from_bits(0x3B011B1C), kZIcons = float_from_bits(0x3B00C739);
 constexpr float kZRows = float_from_bits(0x3B007357), kZClosing = float_from_bits(0x3B016EFE);
-
-int32_t frame_number(uint32_t panel) { return load<int16_t>(panel + kFrameNumber); }
 
 void play(uint32_t effect) { call::snd_play_se_command_2(effect); }
 
@@ -58,6 +56,7 @@ void draw_setting_rows(bool phaseOne) {
 
 // hud_draw_bordered_stat_panel @0C08BB5A(context, panel): returns 1 when the panel's animation has finished, else 0.
 uint32_t draw_bordered_stat_panel(ContextPointer context, uint32_t panel) {
+    competition::Group& screen = in_game_memory<competition::Group>(panel);
     const uint32_t record = load<uint32_t>(context.address + 12);
     uint32_t side = static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(record + 10)));
     call::sprite_layer_clear_flags_all();
@@ -69,28 +68,28 @@ uint32_t draw_bordered_stat_panel(ContextPointer context, uint32_t panel) {
     call::side_controller_class(side);
 
     for (int32_t row = 0; row < kRowCount; ++row) {
-        int32_t offset = frame_number(panel) - kRowStagger * row;
+        int32_t offset = screen.frame - kRowStagger * row;
         if (offset < 0) offset = 0;
         if (offset > kRowMax) offset = kRowMax;
         call::hud_draw_group_standings(panel, static_cast<uint32_t>(row), static_cast<uint32_t>(offset));
     }
 
-    if (frame_number(panel) < kWaitFrame) {
-        store<uint16_t>(panel + kFrameNumber, static_cast<uint16_t>(load<int16_t>(panel + kFrameNumber) + 1));
+    if (screen.frame < kWaitFrame) {
+        screen.frame = static_cast<int16_t>(screen.frame + 1);
         if (static_cast<uint32_t>(call::input_button_4_free(side)) == 0) return 0;
         play_confirm();
-        store<uint16_t>(panel + kFrameNumber, static_cast<uint16_t>(kWaitFrame));
+        screen.frame = static_cast<int16_t>(kWaitFrame);
         return 0;
     }
     constexpr float kBottomY = float_from_bits(0x43D00000);   // 416
     call::hud_draw_unit_sprite(20319u, float_from_bits(0x440C0000), kBottomY, kZWait);
     call::hud_draw_unit_sprite(20320u, float_from_bits(0x44120000), kBottomY, kZWait);
     bool skipIncrement = false;   // the original jumps over the frame increment to 0C08BE0C
-    const int32_t current = frame_number(panel);
+    const int32_t current = screen.frame;
     if (current == kWaitFrame) {
         if (static_cast<uint32_t>(call::input_button_4_free(side)) == 0) return 0;
         play_confirm();
-        store<uint16_t>(panel + kFrameNumber, static_cast<uint16_t>(kClosingStart));
+        screen.frame = static_cast<int16_t>(kClosingStart);
         return 0;
     }
     if (current == kPanelFrame && call::hud_stat_panel_offset_check(panel) != 0) {
@@ -103,35 +102,35 @@ uint32_t draw_bordered_stat_panel(ContextPointer context, uint32_t panel) {
         call::hud_draw_unit_sprite(20318u, float_from_bits(0x43CC0000), kIconY, kZIcons);
         const uint32_t shift = side << 4;
         if ((logical_shift(128, shift) & load<uint32_t>(context.address + kControllerMask)) != 0) {
-            if (load<uint8_t>(panel + kRowPhase) == 1) {
-                store<uint8_t>(panel + kRowPhase, 0);
+            if (screen.byte14 == 1) {
+                screen.byte14 = 0;
                 play(kSoundRow);
             }
         }
         if ((logical_shift(64, shift) & load<uint32_t>(context.address + kControllerMask)) != 0) {
-            if (load<int8_t>(panel + kRowPhase) == 0) {
-                store<uint8_t>(panel + kRowPhase, 1);
+            if (static_cast<int8_t>(screen.byte14) == 0) {
+                screen.byte14 = 1;
                 play(kSoundRow);
             }
         }
-        draw_setting_rows(load<uint8_t>(panel + kRowPhase) == 1);
+        draw_setting_rows(screen.byte14 == 1);
         if (static_cast<uint32_t>(call::input_button_4_free(side)) == 0) {
             skipIncrement = true;
         } else {
             play_confirm();
         }
     }
-    if (!skipIncrement) store<uint16_t>(panel + kFrameNumber, static_cast<uint16_t>(load<int16_t>(panel + kFrameNumber) + 1));
+    if (!skipIncrement) screen.frame = static_cast<int16_t>(screen.frame + 1);
 
     // The closing sprite fades in from frame 361: alpha = (frame - 361) / 18.
     constexpr float kClosingCorner = float_from_bits(0xC1000000);   // -8
-    const float elapsed = static_cast<float>(frame_number(panel) - kClosingStart);
+    const float elapsed = static_cast<float>(screen.frame - kClosingStart);
     const float alpha = elapsed / float_from_bits(0x41900000);
     call::hud_draw_sprite_alpha(kClosingSprite, kClosingCorner, kClosingCorner, float_from_bits(0x42A40000),
               float_from_bits(0x42780000), kZClosing, alpha);
-    if (frame_number(panel) > kLastFrame) {
-        store<uint16_t>(panel + kFrameNumber, 0);
-        store<uint8_t>(panel + kStage, static_cast<uint8_t>(load<int8_t>(panel + kStage) + 1));
+    if (screen.frame > kLastFrame) {
+        screen.frame = 0;
+        screen.byte12 = static_cast<int8_t>(screen.byte12 + 1);
         return 1;
     }
     return 0;

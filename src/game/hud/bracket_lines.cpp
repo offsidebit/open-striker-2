@@ -10,6 +10,7 @@
 
 #include "abi.h"
 #include "camera/functions.h"
+#include "competition/records.h"
 #include "gfx/functions.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
@@ -34,12 +35,6 @@ constexpr uint32_t kRound2Rows = 0x0C17B308;  // by 2 * pair + winner; by pair: 
 constexpr uint32_t kRound3X = 0x0C17B318;  // by half: x of the vertical joins of the third round
 constexpr uint32_t kRound3Rows = 0x0C17B320;  // by pair: rows where second-round pairs join
 
-// Bytes of the bracket record.
-constexpr uint32_t kCompletedRound = 160;  // u8: the round whose reveal was skipped
-constexpr uint32_t kRound1Winners = 198;  // s8[8]
-constexpr uint32_t kRound2Winners = 206;  // s8[4]
-constexpr uint32_t kRound3Winners = 210;  // s8[2]
-
 constexpr uint32_t kMatchRecord = 0x0C;  // match controller: pointer to the match record
 constexpr uint32_t kRevealedRound = 0x0B;  // match record: u8, the round being revealed (1..3)
 
@@ -56,12 +51,14 @@ float table_entry(uint32_t table, int32_t index) { return load<float>(table + 4 
 
 void draw_line(float x0, float y0, float x1, float y1) { call::hud_draw_bracket_line(x0, y0, x1, y1); }
 
-uint8_t completed_round(uint32_t bracket) { return load<uint8_t>(bracket + kCompletedRound); }
+// The bracket record is the competition record; byte160 is the round whose reveal was skipped.
+competition::Competition& record_at(uint32_t bracket) { return in_game_memory<competition::Competition>(bracket); }
+uint8_t completed_round(uint32_t bracket) { return record_at(bracket).byte160; }
 
 // Third round: one vertical line per half, from the winner's row towards the centre row.
 void draw_round3(uint32_t bracket, float reveal) {
     for (int32_t half = 0; half < 2; ++half) {
-        const int32_t winner = load<int8_t>(bracket + kRound3Winners + static_cast<uint32_t>(half));
+        const int32_t winner = record_at(bracket).finalWinners[half];
         const float row = table_entry(kRound3Rows, winner);
         const float direction = table_entry(kTowardPartner, winner);
         const float x = table_entry(kRound3X, half);
@@ -75,7 +72,7 @@ void draw_round3(uint32_t bracket, float reveal) {
 void draw_round2(uint32_t bracket, uint8_t round, float reveal) {
     for (int32_t match = 0; match < 4; ++match) {
         const int32_t half = match / 2, pair = match % 2;
-        const int32_t winner = load<int8_t>(bracket + kRound2Winners + static_cast<uint32_t>(match));
+        const int32_t winner = record_at(bracket).semiWinners[match];
         const float x = table_entry(kRound2X, half);
         const float row = table_entry(kRound2Rows, 2 * pair + winner);
         const float joinRow = table_entry(kRound3Rows, pair);
@@ -99,7 +96,7 @@ void draw_round1(uint32_t bracket, uint8_t round, float reveal) {
     for (int32_t match = 0; match < 8; ++match) {
         const int32_t half = game_div(match, 4);
         const int32_t pair = match % 4;
-        const int32_t winner = load<int8_t>(bracket + kRound1Winners + static_cast<uint32_t>(match));
+        const int32_t winner = record_at(bracket).quarterWinners[match];
         const float startX = table_entry(kRound1StartX, half);
         const float row = table_entry(kRound1Rows, 2 * pair + winner);
         const float towardCentre = table_entry(kTowardCentre, half);

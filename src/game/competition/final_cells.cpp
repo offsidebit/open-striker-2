@@ -2,6 +2,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "competition/records.h"
 #include "guest.h"
 
 namespace vs2::game::competition {
@@ -10,10 +11,10 @@ namespace vs2::game::competition {
 // a placeholder team) holds a team, 0 when both are empty or placeholders.
 int32_t final_has_team(uint32_t record) {
     constexpr int8_t kEmpty = -2, kPlaceholder = 112;
-    constexpr uint32_t kFirstCell = 68, kSecondCell = 70;
     const auto open = [](int8_t mark) { return mark == kEmpty || mark == kPlaceholder; };
-    if (!open(load<int8_t>(record + kFirstCell))) return 1;
-    return open(load<int8_t>(record + kSecondCell)) ? 0 : 1;
+    const Knockout& bracket = in_game_memory<Knockout>(record);
+    if (!open(bracket.final[0].mark)) return 1;
+    return open(bracket.final[1].mark) ? 0 : 1;
 }
 
 }  // namespace vs2::game::competition

@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "competition/records.h"
 #include "engine/functions.h"
 #include "gfx/functions.h"
 #include "guest.h"
@@ -323,7 +324,6 @@ void menu_panel_step(ContextPointer context) {
 void menu_cursor_step(ContextPointer context) {
     constexpr uint32_t kRowCounts = 0x0C1A027C, kRowLists = 0x0C1A02A8, kTitles = 0x0C1A026E;
     constexpr uint32_t kOptionsRepeat2 = 0x0C345FA4, kPageCount = 0x0C1A08EC, kTurnOrder = 0x0C1A08F0;
-    constexpr uint32_t kTeamRecord = 0x0C2DB3D8;
     constexpr uint32_t kGlyphs = 0x0C1A2A98, kGlyphBytes = 6, kGlyphWidth = 4, kGlyphIdMask = 0xFFFFBFFFu;
     constexpr uint32_t kCtxOptions = 12, kStateMode = 4;
     constexpr uint32_t kBlankPad = 0x000F06FE, kBlankPad2 = 2047;
@@ -414,7 +414,7 @@ void menu_cursor_step(ContextPointer context) {
         call::asset_group_release_all(25);
         menu::state().cursor[0] = 0;
         menu::state().heldFrames = 0;
-        if (choice() == 1) store<int8_t>(load<uint32_t>(kTeamRecord) + 14, menu::state().cursor[1]);
+        if (choice() == 1) competition::group().byte14 = static_cast<uint8_t>(menu::state().cursor[1]);
         return;
     }
     if (result == -1) {

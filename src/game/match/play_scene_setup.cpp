@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "competition/records.h"
 #include "engine/functions.h"
 #include "gfx/functions.h"
 #include "guest.h"
@@ -30,8 +31,6 @@ constexpr uint32_t kRecordFirstTeam = 44, kRecordSecondTeam = 80;         // s8:
 // Fields of the class record (context +32).
 constexpr uint32_t kClassCode = 0, kClassBank = 10, kClassTeams = 5;      // bytes; two team bytes at +5 and +6
 
-constexpr uint32_t kCompetitionRecord = 0x0C2DB094;   // word: its s8 +73 is the host team
-constexpr uint32_t kCompetitionHost = 73;
 constexpr uint32_t kSlotSwapFlag = 0x0C2DCF1C;        // word
 constexpr uint32_t kBankIndex = 0x0C2DCEB8;           // word
 constexpr uint32_t kBankGroups = 0x0C165254;          // u32 asset group per bank
@@ -128,7 +127,7 @@ void scene_play_setup(ContextPointer context) {
         const int32_t savedFirst = firstTeam, savedSecond = secondTeam;
         if (state_s16(context, kStateMode) >= 13) {
             // In the cup finals both team bytes of the class record name the side that is not the host.
-            const auto host = [] { return load<int8_t>(load<uint32_t>(kCompetitionRecord) + kCompetitionHost); };
+            const auto host = [] { return competition::knockout().champion.team; };
             const uint32_t side = host() == load<int8_t>(match_record(context) + kRecordFirstTeam) ? kRecordFirstTeam
                                                                                                  : kRecordSecondTeam;
             const uint32_t teams = class_record(context) + kClassTeams;

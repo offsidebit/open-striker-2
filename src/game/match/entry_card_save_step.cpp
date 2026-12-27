@@ -2,6 +2,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "competition/records.h"
 #include "gfx/functions.h"
 #include "guest.h"
 #include "hud/functions.h"
@@ -13,12 +14,12 @@ namespace vs2::game::match {
 // match_entry_card_save_step: while a card sync is pending (0C345FA6) steps it (vmu_card_sync_step(7)) and clears
 // the flag once that reports done. Otherwise sets up the save panel - slot 4 at (0, 0), eight sprites (frames 35..42 on
 // a 64 x {0, 32, 48, 56} grid) and sprite 17862 drawn at 0.7 alpha - copies the option bits of 0C1A08DC to the save
-// flags (0C2DB4A1: bit 1 while the clock record's +8 is 1; 0C2DA62C: bit 0), updates save records 0 and 1 and advances
-// the clock record's step counter (+6). Returns what the original leaves in r0 (the sync result, or the new counter).
+// flags (0C2DB4A1: bit 1 while the clock record's +8 is 1; the packed session's byte +0: bit 0), updates save records
+// 0 and 1 and advances the clock record's step counter (+6). Returns what the original leaves in r0 (the sync result,
+// or the new counter).
 int32_t entry_card_save_step(ContextPointer context) {
     constexpr uint32_t kSyncPending = 0x0C345FA6;   // u8
     constexpr uint32_t kOptionBits = 0x0C1A08DC;    // u8
-    constexpr uint32_t kCardFlag = 0x0C2DA62C;      // u8
     constexpr uint32_t kCtxClock = 52, kClockMode = 8, kClockStep = 6;
     constexpr uint32_t kSyncMode = 7, kPanel = 4, kPanelAsset = 17862;
     struct Cell {
@@ -43,7 +44,7 @@ int32_t entry_card_save_step(ContextPointer context) {
     const uint32_t clock = load<uint32_t>(context.address + kCtxClock);
     const bool second = load<int16_t>(clock + kClockMode) == 1 && (load<uint8_t>(kOptionBits) & 2) != 0;
     menu::state().cursor[1] = second ? 1 : 0;
-    store<uint8_t>(kCardFlag, (load<uint8_t>(kOptionBits) & 1) != 0 ? 1 : 0);
+    competition::packed_session().byte0 = (load<uint8_t>(kOptionBits) & 1) != 0 ? 1 : 0;
     call::save_update_record(0u);
     call::save_update_record(1u);
     const uint32_t record = load<uint32_t>(context.address + kCtxClock);

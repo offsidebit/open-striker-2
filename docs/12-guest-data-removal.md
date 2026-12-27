@@ -275,3 +275,15 @@ Some accesses still compute an address from `save::kSettingsAddress`:
   original would read the neighbouring bytes, and indexing a C++ array out of range would be undefined.
 
 Game memory is the same as before the change at every render of the nine sessions of `tools/compare_memory.py`.
+
+## The competition records (2026-12-27)
+
+The league session, the packed session kept in saves, the knockout bracket, the group stage, the qualified teams and
+the competition record are described in `game/competition/records.h`. All are fixed blocks of game memory, most
+reached through a pointer the game sets up once. This step converts every one but the session record, which follows.
+
+The records keep a header of bytes that several screens use for different things, so some fields are named after
+their offset. Cells and results picked by a cursor or a match index that nothing bounds are still addressed.
+
+Game memory is the same as before the change at every render of the nine sessions of `tools/compare_memory.py`.
+Those sessions run 412 of the 511 changed lines; the other 99 were checked one by one against the previous offsets.

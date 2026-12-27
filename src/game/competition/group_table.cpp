@@ -1,20 +1,21 @@
-// The lower panel of the group menu: one group's cross table. The group's four teams are the record's cells
-// (two bytes each at +15: a mark, 112 = 'p' for the player's teams, and a team code) from `cellBase`; each team's
+// The lower panel of the group menu: one group's cross table. The group's four teams are the group record's cells
+// (Group::cells: a mark, 112 = 'p' for the player's teams, and a team code) from `cellBase`; each team's
 // schedule entry (13 bytes per team code at 0C25AC20) gives its position in the group (+12), which orders the rows
-// and columns. A row shows the team's icon, its goal difference and points (its standing at +256: 8 bytes per cell,
-// wins +0, draws +2, goals for +4 and against +6), and one box per opponent with the pairing's outcome sprite.
-// Everything is placed in units from (8 * column, 8 * row); the shift arguments slide the panel.
+// and columns. A row shows the team's icon, its goal difference and points (its entry in Group::standings), and one
+// box per opponent with the pairing's outcome sprite. `cellBase` is not bounded, so cells and standings are reached
+// by address. Everything is placed in units from (8 * column, 8 * row); the shift arguments slide the panel.
+#include <cstddef>
+
 #include "abi.h"
 #include "competition/functions.h"
+#include "competition/records.h"
 #include "guest.h"
 #include "hud/functions.h"
 
 namespace vs2::game::competition {
 namespace {
 
-constexpr uint32_t kCells = 15, kCellBytes = 2, kTeamCode = 1;
-constexpr uint32_t kStandings = 256, kStandingBytes = 8;
-constexpr uint32_t kWins = 0, kDraws = 2, kGoalsFor = 4, kGoalsAgainst = 6;
+constexpr uint32_t kCellBytes = sizeof(TeamCell), kStandingBytes = sizeof(GroupStanding);
 constexpr int32_t kPointsPerWin = 3;
 constexpr uint32_t kSchedules = 0x0C25AC20, kScheduleBytes = 13, kGroupPosition = 12;
 constexpr int8_t kMark = 112;   // 'p'
@@ -74,7 +75,7 @@ void draw_group_table(uint32_t record, int32_t cellBase, int32_t column, int32_t
     const float top = static_cast<float>(row) * kUnit;
 
     // Order the four teams by their group position.
-    const uint32_t cells = record + kCells + kCellBytes * u(cellBase);
+    const uint32_t cells = record + offsetof(Group, cells) + kCellBytes * u(cellBase);
     const int32_t codes[kTeams] = {load<int8_t>(cells + 1), load<int8_t>(cells + 3), load<int8_t>(cells + 5),
                                    load<int8_t>(cells + 7)};
     uint32_t schedules[kTeams];
@@ -105,11 +106,14 @@ void draw_group_table(uint32_t record, int32_t cellBase, int32_t column, int32_t
     const int32_t numberColumn = to_cell(differenceX) + kNumberColumn;
 
     for (int32_t position = 0; position < kTeams; ++position) {
-        const uint32_t standing = record + kStandings + kStandingBytes * u(team_at(position) + cellBase);
-        const int32_t difference = load<int16_t>(standing + kGoalsFor) - load<int16_t>(standing + kGoalsAgainst);
-        const int32_t points = kPointsPerWin * load<int8_t>(standing + kWins) + load<int8_t>(standing + kDraws);
-        const uint32_t cell = record + kCells + kCellBytes * u(team_at(position) + cellBase);
-        const int32_t teamCode = load<int8_t>(cell + kTeamCode);
+        const uint32_t standing =
+            record + offsetof(Group, standings) + kStandingBytes * u(team_at(position) + cellBase);
+        const int32_t difference = load<int16_t>(standing + offsetof(GroupStanding, scored)) -
+                                   load<int16_t>(standing + offsetof(GroupStanding, conceded));
+        const int32_t points = kPointsPerWin * load<int8_t>(standing + offsetof(GroupStanding, wins)) +
+                               load<int8_t>(standing + offsetof(GroupStanding, draws));
+        const uint32_t cell = record + offsetof(Group, cells) + kCellBytes * u(team_at(position) + cellBase);
+        const int32_t teamCode = load<int8_t>(cell + offsetof(TeamCell, team));
         const float slot = static_cast<float>(position);
 
         // The team's column box in the header and the boxes of its row.
@@ -155,7 +159,7 @@ void draw_group_table(uint32_t record, int32_t cellBase, int32_t column, int32_t
                 dx = kPendingDx;
                 dy = kPendingDy;
             }
-            const uint32_t rowCell = record + kCells + kCellBytes * u(team_at(position) + cellBase);
+            const uint32_t rowCell = record + offsetof(Group, cells) + kCellBytes * u(team_at(position) + cellBase);
             if (load<int8_t>(rowCell) == kMark) {
                 draw_box(kMarkedOpponentBox, kStyleCell, columnLeft + kColumnsX, opponentRowY, kBoxWidth, kOne);
             } else {

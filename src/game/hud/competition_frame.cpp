@@ -2,6 +2,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "competition/records.h"
 #include "gfx/functions.h"
 #include "guest.h"
 #include "hud/functions.h"
@@ -10,7 +11,6 @@
 namespace vs2::game::hud {
 namespace {
 
-constexpr uint32_t kScreenSetupPending = 161;       // u8: 1 until the entry order is set up
 constexpr int32_t kOwnerRows = 16;
 
 constexpr uint32_t kContextMatch = 12;              // context word: the match record; u8 +11 is the round
@@ -25,9 +25,10 @@ constexpr int32_t kTitleLayer = 0, kTitleKind = 54, kTitleCount = 4;
 // sprite. The two competition calls read fr8 as their caller left it; nothing here touches it.
 void competition_screen_frame(uint32_t screen, ContextPointer context) {
     call::competition_play_bracket_round(screen);
-    if (load<uint8_t>(screen + kScreenSetupPending) == 1) {
+    competition::Competition& record = in_game_memory<competition::Competition>(screen);
+    if (record.setupPending == 1) {
         call::competition_setup_entry_order(screen);
-        store<uint8_t>(screen + kScreenSetupPending, 0);
+        record.setupPending = 0;
     }
     call::hud_slot_cursor_sync(screen);
     for (int32_t row = 0; row < kOwnerRows; ++row) call::hud_draw_owner_row(screen, row);

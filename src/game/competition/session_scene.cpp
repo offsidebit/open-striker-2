@@ -11,6 +11,7 @@
 
 #include "abi.h"
 #include "competition/functions.h"
+#include "competition/records.h"
 #include "competition/scene_steps.h"
 #include "engine/functions.h"
 #include "guest.h"
@@ -25,7 +26,7 @@ namespace {
 using namespace scene_steps;
 
 // The slot record of state 7 and the pointer the slot screen reads it through.
-constexpr uint32_t kSlotRecord = 0x0C2DA62C;
+constexpr uint32_t kSlotRecord = kPackedSessionAddress;
 constexpr uint32_t kSlotRecordPointer = 0x0C2DAFA0;
 
 constexpr uint32_t kTeams = 1, kPairIndex = 10, kPairs = 4580;
@@ -63,11 +64,7 @@ bool is_loss(int32_t code) { return code == kLoss || code == kShootoutLoss || co
 
 // hud_advance_pair_index @0C0837B8: clears the bytes +2..+6 of the slot record.
 void clear_slot_bytes(uint32_t record) {
-    for (uint32_t byte = record + 2;;) {
-        store<uint8_t>(byte, 0);
-        ++byte;
-        if (byte >= record + 7) break;
-    }
+    for (uint8_t& byte : in_game_memory<PackedSession>(record).slotBytes) byte = 0;
 }
 
 // team_select_clear_flag_4 @0C07FB0C: clears the byte at +4 of the record.
@@ -185,9 +182,9 @@ int32_t session_slots_reset(ContextPointer context) {
 // cleared and the scene moves on; until then match_select_slot(4) (a tail call). Only the handler table 0C134680
 // reaches it, and its dispatcher ignores r0, so nothing is returned.
 void session_slots_wait(ContextPointer context) {
-    const uint32_t slots = load<uint32_t>(kSlotRecordPointer);
-    if (load<int8_t>(slots) == 1) {
-        store<uint8_t>(slots, 0);
+    PackedSession& slots = in_game_memory<PackedSession>(load<uint32_t>(kSlotRecordPointer));
+    if (slots.byte0 == 1) {
+        slots.byte0 = 0;
         advance_substate(context, 1);
         return;
     }

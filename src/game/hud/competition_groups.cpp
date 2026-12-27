@@ -3,9 +3,11 @@
 // best (by wins, ties settled by another contest) take their seats in the sixteen-entry bracket (seat table
 // 0C19A2F6). The player's own entry (the code of its side's slot) is forced into the top two of its group; when its
 // seat lies in the half of the other side, the bracket's halves are swapped.
+#include <cstddef>
 #include <cstdint>
 
 #include "abi.h"
+#include "competition/records.h"
 #include "engine/functions.h"
 #include "guest.h"
 #include "hud/functions.h"
@@ -16,10 +18,8 @@ namespace {
 
 constexpr uint32_t kSeats = 0x0C19A2F6;             // s8[8][2]: the bracket seats of each group's first and second
 
-// Competition record.
-constexpr uint32_t kOwnPair = 0, kOwnPlace = 4;     // u32: where the own entry sits in the bracket
-constexpr uint32_t kQualified = 8;                  // u32 per entry code: 1 when it reached the bracket
-constexpr uint32_t kBracket = 168;                  // s8[16]: entry codes by seat
+// Competition record: the word per entry code, 1 when it reached the bracket. Addressed, as a code can be "none".
+constexpr uint32_t kReached = offsetof(competition::Competition, teamCodeReached);
 
 // Match controller, match record and match state.
 constexpr uint32_t kMatchRecord = 12, kMatchState = 52;
@@ -67,7 +67,7 @@ void competition_setup_entry_order(uint32_t competition, ContextPointer context)
 
     for (int32_t code = 0; code < count; ++code) {
         put(kFrameOrder, code, code);
-        store<uint32_t>(competition + kQualified + 4 * static_cast<uint32_t>(code), 0);
+        store<uint32_t>(competition + kReached + 4 * static_cast<uint32_t>(code), 0);
     }
     // Shuffle: each position swaps with a random one at or before it (or one past it when the draw is exactly 1).
     for (int32_t position = 1; position < count; ++position) {
@@ -167,15 +167,15 @@ void competition_setup_entry_order(uint32_t competition, ContextPointer context)
             put(kFrameBracket, seat + kHalfSeats, current);
         }
     }
+    competition::Competition& record = in_game_memory<competition::Competition>(competition);
     for (int32_t pair = 0; pair < kHalfSeats; ++pair) {
         for (int32_t place = 0; place < 2; ++place) {
             const int32_t code = get(kFrameBracket, 2 * pair + place);
-            store<int8_t>(competition + kBracket + 2 * static_cast<uint32_t>(pair) + static_cast<uint32_t>(place),
-                          static_cast<int8_t>(code));
-            store<uint32_t>(competition + kQualified + 4 * static_cast<uint32_t>(code), 1);
+            record.entryCodes[2 * pair + place] = static_cast<int8_t>(code);
+            store<uint32_t>(competition + kReached + 4 * static_cast<uint32_t>(code), 1);
             if (code == ownCode) {
-                store<uint32_t>(competition + kOwnPair, static_cast<uint32_t>(pair));
-                store<uint32_t>(competition + kOwnPlace, static_cast<uint32_t>(place));
+                record.ownPair = pair;
+                record.ownPlace = place;
             }
         }
     }

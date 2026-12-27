@@ -9,6 +9,7 @@
 // as a typed function, the two inner pieces - reached only from the generated originals, with the frame open - pick
 // the loop up from that frame (page byte +30, row word +48 or r3, y float +60) and end by releasing it and returning
 // from the parent, as the original does.
+#include "competition/records.h"
 #include "hud/functions.h"
 #include "hud/options_rows.h"
 #include "input/functions.h"
@@ -41,7 +42,6 @@ constexpr uint32_t kPageRowSpacing = 0x0C1A030C;  // float: y step between rows
 constexpr uint32_t kKindEntries = 0x0C1A0660;     // word per row kind: address of an s8 per page, or 0
 
 // Game state read by the rows.
-constexpr uint32_t kTitleSettingB = 0x0C2DA62C;   // s8: the title row's value (mode 3)
 constexpr uint32_t kBlinkTimer = 0x0C1A08EC;      // word: frame counter of the selected row's pulse
 constexpr uint32_t kPadSeen0 = 0x0C1A08A8;        // s8 flags: pad port 0 / 1 has been connected
 constexpr uint32_t kPadSeen1 = 0x0C1A08A9;
@@ -367,7 +367,8 @@ void draw_label(RowsLoop& loop, const Row& row) {
     float x = 40.0f;
     if ((menu_mode(loop.context) == 3 || menu_mode(loop.context) == 1) && loop.row == 0) {
         const int32_t value =
-            menu_mode(loop.context) == 3 ? load<int8_t>(kTitleSettingB) : menu::state().cursor[1];
+            menu_mode(loop.context) == 3 ? static_cast<int8_t>(competition::packed_session().byte0)
+                                         : menu::state().cursor[1];
         int32_t second, first;
         float secondAlpha, firstAlpha;
         if (value == 0) {

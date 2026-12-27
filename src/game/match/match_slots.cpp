@@ -9,6 +9,7 @@
 
 #include "abi.h"
 #include "camera/camera_record.h"
+#include "competition/records.h"
 #include "engine/functions.h"
 #include "gfx/functions.h"
 #include "guest.h"
@@ -127,12 +128,10 @@ int32_t slot_flag_check(ContextPointer context) {
 // match_slot_is_hold: decides whether slot `index` is "held" and stores the answer
 // (0 or 1) in the slot's word at +0x20. Only a slot in state 18 can be held;
 // it is held when it is the current slot, when the other slot is in state 12,
-// when the mode byte is 1, or when a word of the structure behind the pointer
-// at 0C2E4B74 (+164) is not zero.
+// when the mode byte is 1, or when the competition record's hold flag is not
+// zero.
 void slot_is_hold(ContextPointer context, uint32_t index) {
     constexpr int32_t kStateHoldable = 18, kStateOtherHolding = 12;
-    constexpr uint32_t kStructurePointer = 0x0C2E4B74;
-    constexpr uint32_t kStructureWord = 164;
     const MatchRecord record(context);
     const uint32_t slotIndex = index & 0xFF;
     uint32_t hold = 0;
@@ -141,7 +140,7 @@ void slot_is_hold(ContextPointer context, uint32_t index) {
         const bool isCurrent = static_cast<int32_t>(slotIndex) == record.current_slot();
         if (!isCurrent && record.slot(slotIndex ^ 1).state() != kStateOtherHolding &&
             static_cast<uint8_t>(record.mode()) != 1) {
-            hold = load<uint32_t>(load<uint32_t>(kStructurePointer) + kStructureWord) != 0 ? 1 : 0;
+            hold = competition::competition_record().holdFlag != 0 ? 1 : 0;
         }
     }
     store<uint32_t>(record.slot(slotIndex).address() + SlotRecord::kHold, hold);
@@ -625,7 +624,6 @@ int32_t finish_side_game(ContextPointer context, uint32_t side) {
 // mode byte is returned.
 int32_t close_side_session(ContextPointer context, uint32_t side) {
     constexpr uint32_t kPendingSide = 0x0C25B785;           // u8
-    constexpr uint32_t kCompetitionRecord = 0x0C2E4B74;     // u32
     constexpr uint32_t kSideMarks = 0x0C2C0248;             // u32 per side
     constexpr uint32_t kStateHalf08 = 0x08, kStateWord84 = 84;
     constexpr uint32_t kRecordTotalA = 0x00, kRecordTotalB = 0x04, kRecordMode = 0x08, kRecordCurrent = 0x0A;
@@ -685,7 +683,7 @@ int32_t close_side_session(ContextPointer context, uint32_t side) {
         }
         if (load<int16_t>(controller.match_state() + kStateHalf08) == 0 &&
             load<int8_t>(record() + kRecordCurrent) == static_cast<int32_t>(sideIndex)) {
-            call::team_init_competition_record(load<uint32_t>(kCompetitionRecord));
+            call::team_init_competition_record(load<uint32_t>(competition::kCompetitionPointer));
             store<uint8_t>(record() + kRecordCurrent, static_cast<uint8_t>(otherSide));
             store<uint8_t>(record() + kRecordKind, 0);
         }

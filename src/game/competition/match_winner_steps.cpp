@@ -4,14 +4,13 @@
 
 #include "abi.h"
 #include "competition/functions.h"
+#include "competition/records.h"
 #include "guest.h"
 
 namespace vs2::game::competition {
 namespace {
 
-constexpr uint32_t kSidesSwapped = 5;                // s8
-
-bool sides_swapped(uint32_t record) { return load<int8_t>(record + kSidesSwapped) != 0; }
+bool sides_swapped(uint32_t record) { return in_game_memory<Knockout>(record).sidesSwapped != 0; }
 
 }  // namespace
 

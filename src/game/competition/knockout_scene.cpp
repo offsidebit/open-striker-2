@@ -8,6 +8,7 @@
 
 #include "abi.h"
 #include "competition/functions.h"
+#include "competition/records.h"
 #include "competition/scene_steps.h"
 #include "engine/functions.h"
 #include "guest.h"
@@ -19,10 +20,6 @@ namespace {
 
 using namespace scene_steps;
 
-constexpr uint32_t kKnockoutRound = 3;     // s8: 0..4, 4 the final
-constexpr uint32_t kKnockoutTeam = 0;      // s8: index into kTeamBoardLines
-constexpr uint32_t kKnockoutByte7 = 7;     // u8, cleared when the rounds are played
-constexpr uint32_t kKnockoutWord8 = 8;     // u16, cleared with it
 constexpr uint32_t kTeamBoardLines = 0x0C25B738;   // s8 per team: the board line shown for it
 constexpr uint32_t kSessionTeams = 1;      // s8 of the session record, tested for 16 and 8 here
 constexpr int32_t kModeSecondKnockout = 12;
@@ -61,7 +58,7 @@ int32_t play_knockout_rounds(ContextPointer context) {
         int32_t track;
     };
     RoundSounds sounds;
-    switch (load<int8_t>(knockout_record() + kKnockoutRound)) {
+    switch (knockout().roundPlayed) {
         case 0:
         case 1: sounds = {508, 488, 36}; break;
         case 2: sounds = {508, 489, 37}; break;
@@ -71,8 +68,8 @@ int32_t play_knockout_rounds(ContextPointer context) {
     call::snd_channel_load_sound(sounds.soundA, kChannelA, 32u);
     call::snd_channel_load_sound(sounds.soundB, kChannelB, 4u);
     call::snd_play_track(sounds.track);
-    store<uint8_t>(knockout_record() + kKnockoutByte7, 0);
-    store<uint16_t>(knockout_record() + kKnockoutWord8, 0);
+    knockout().screenStep = 0;
+    knockout().frame = 0;
     return advance_substate(context, 1);
 }
 
@@ -96,16 +93,16 @@ void start_knockout_round(ContextPointer context) {
         call::snd_channel_release(kChannelA);
         call::snd_channel_release(kChannelB);
         const uint32_t record = knockout_record();
-        if (load<int8_t>(record + kKnockoutRound) <= kFinalRound) {
+        if (in_game_memory<Knockout>(record).roundPlayed <= kFinalRound) {
             call::competition_start_round_match(record);
-            const uint32_t round_record = knockout_record();
-            const int8_t round = load<int8_t>(round_record + kKnockoutRound);
+            const Knockout& roundRecord = knockout();
+            const int8_t round = roundRecord.roundPlayed;
             if (match_mode(context) == kModeSecondKnockout && load<int8_t>(session_record() + kSessionTeams) == 16) {
                 switch (round) {
                     case 0: show_stadium_board(context, 30.0f > random_percent() ? 2 : 3, 0); break;
                     case 1: show_stadium_board(context, 2, 0); break;
                     case 2:
-                        store_team_board_line(context, signed_index(load<int8_t>(round_record + kKnockoutTeam)));
+                        store_team_board_line(context, signed_index(roundRecord.matchPlayed));
                         break;
                     case 3: store_team_board_line(context, 0); break;
                     case 4: show_stadium_board(context, 0, 1); break;
@@ -114,7 +111,7 @@ void start_knockout_round(ContextPointer context) {
             } else if (load<int8_t>(session_record() + kSessionTeams) == 8) {
                 switch (round) {
                     case 1: show_stadium_board(context, 80.0f > random_percent() ? 3 : 4, 0); break;
-                    case 2: show_stadium_board(context, 2, load<int8_t>(round_record + kKnockoutTeam) + 1); break;
+                    case 2: show_stadium_board(context, 2, roundRecord.matchPlayed + 1); break;
                     case 3: show_stadium_board(context, 2, 3); break;
                     case 4: show_stadium_board(context, 1, 1); break;
                     default: show_stadium_board(context, 3, 0); break;

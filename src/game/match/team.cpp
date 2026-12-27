@@ -1,8 +1,10 @@
 // Team tables: the stat table address, a slot-array reset, and the
 // initialisation of a team/competition record.
+#include <cstddef>
 #include <cstdint>
 
 #include "abi.h"
+#include "competition/records.h"
 #include "guest.h"
 #include "hud/functions.h"
 #include "libc/runtime.h"
@@ -34,27 +36,21 @@ void clear_slot_arrays(uint32_t record) {
 
 namespace {
 
-// The record initialised by init_competition_record. Its second half is a
-// set of byte-pair slots in groups of 8, 4, 2 and 1, each group followed (in a
-// parallel area) by one byte per slot; the 8/4/2/1 counts suggest the rounds
-// of a knock-out bracket, which is not verified.
-class CompetitionRecord : public GuestRecord {
-public:
-    using GuestRecord::GuestRecord;
-    uint32_t marker0() const { return at(0x00); }     // u32, -2 = none
-    uint32_t marker1() const { return at(0x04); }     // u32, -2 = none
-    uint32_t counters() const { return at(0x08); }    // 38 u32 counters (+0x08..+0x9F)
-    static constexpr uint32_t kCounterBytes = 0x98;
-    uint32_t byteA0() const { return at(0xA0); }      // u8, cleared
-    uint32_t flagA1() const { return at(0xA1); }      // u8, set to 1
-    uint32_t wordA4() const { return at(0xA4); }      // u32, cleared
+// The bracket part of the competition record: byte-pair slots in groups of 8, 4, 2 and 1, each group followed (in a
+// parallel area) by one byte per slot; the 8/4/2/1 counts suggest the rounds of a knock-out bracket, which is not
+// verified.
+using competition::Competition;
 
-    struct Group {
-        uint32_t pairs;     // offset of the byte pairs
-        uint32_t singles;   // offset of the parallel single bytes
-        uint32_t count;
-    };
-    static constexpr Group kGroups[] = {{0xA8, 0xC6, 8}, {0xB8, 0xCE, 4}, {0xC0, 0xD2, 2}, {0xC4, 0xD4, 1}};
+struct BracketGroup {
+    uint32_t pairs;     // offset of the byte pairs
+    uint32_t singles;   // offset of the parallel single bytes
+    uint32_t count;
+};
+constexpr BracketGroup kBracketGroups[] = {
+    {offsetof(Competition, entryCodes), offsetof(Competition, quarterWinners), 8},
+    {offsetof(Competition, quarterPairs), offsetof(Competition, semiWinners), 4},
+    {offsetof(Competition, semiPairs), offsetof(Competition, finalWinners), 2},
+    {offsetof(Competition, finalPair), offsetof(Competition, champion), 1},
 };
 
 }  // namespace
@@ -64,16 +60,14 @@ public:
 // then the single byte, slot by slot, as the original).
 void init_competition_record(uint32_t recordAddress) {
     constexpr int32_t kNone = -2;
-    const CompetitionRecord record(recordAddress);
-    store<int32_t>(record.marker1(), kNone);
-    store<int32_t>(record.marker0(), kNone);
-    for (uint32_t offset = 0; offset < CompetitionRecord::kCounterBytes; offset += 4) {
-        store<uint32_t>(record.counters() + offset, 0);
-    }
-    store<uint8_t>(record.byteA0(), 0);
-    store<uint8_t>(record.flagA1(), 1);
-    store<uint32_t>(record.wordA4(), 0);
-    for (const CompetitionRecord::Group& group : CompetitionRecord::kGroups) {
+    Competition& record = in_game_memory<Competition>(recordAddress);
+    record.ownPlace = kNone;
+    record.ownPair = kNone;
+    for (uint32_t& reached : record.teamCodeReached) reached = 0;
+    record.byte160 = 0;
+    record.setupPending = 1;
+    record.holdFlag = 0;
+    for (const BracketGroup& group : kBracketGroups) {
         for (uint32_t i = 0; i < group.count; ++i) {
             const uint32_t pair = recordAddress + group.pairs + 2 * i;
             store<uint8_t>(pair + 1, 0);
@@ -242,20 +236,19 @@ void play_bracket_round(ContextPointer context, uint32_t recordAddress) {
     constexpr uint32_t kRecordRound = 11;              // match record: u8
     constexpr int8_t kUndecided = -2;
     constexpr uint32_t kLastRound = 3;
-    using Group = CompetitionRecord::Group;
-    const CompetitionRecord record(recordAddress);
+    constexpr uint32_t kReached = offsetof(Competition, teamCodeReached);  // the loser's code can be "none" (-2)
 
     const uint8_t round = load<uint8_t>(load<uint32_t>(context.address + 0x0C) + kRecordRound);
     if (round == 0) {
-        for (const Group& group : CompetitionRecord::kGroups) {
+        for (const BracketGroup& group : kBracketGroups) {
             for (uint32_t i = 0; i < group.count; ++i) store<int8_t>(recordAddress + group.singles + i, kUndecided);
         }
         return;
     }
     if (round > kLastRound) return;
 
-    const Group& group = CompetitionRecord::kGroups[round - 1];
-    const Group& next = CompetitionRecord::kGroups[round];
+    const BracketGroup& group = kBracketGroups[round - 1];
+    const BracketGroup& next = kBracketGroups[round];
     for (int32_t i = 0; i < static_cast<int32_t>(group.count); ++i) {
         const uint32_t result = recordAddress + group.singles + static_cast<uint32_t>(i);
         const uint32_t pair = recordAddress + group.pairs + 2 * static_cast<uint32_t>(i);
@@ -266,7 +259,7 @@ void play_bracket_round(ContextPointer context, uint32_t recordAddress) {
             store<uint8_t>(result, static_cast<uint8_t>(winner));
         }
         const int8_t loser = load<int8_t>(result) == 0 ? load<int8_t>(pair + 1) : load<int8_t>(pair);
-        store<uint32_t>(record.counters() + 4 * static_cast<uint32_t>(static_cast<int32_t>(loser)), 0);
+        store<uint32_t>(recordAddress + kReached + 4 * static_cast<uint32_t>(static_cast<int32_t>(loser)), 0);
         const uint32_t place =
             recordAddress + next.pairs + 2 * static_cast<uint32_t>(i / 2) + static_cast<uint32_t>(i % 2);
         store<int8_t>(place, load<int8_t>(pair + static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(result)))));

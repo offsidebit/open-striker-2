@@ -14,6 +14,7 @@
 #include <cstring>
 
 #include "abi.h"
+#include "competition/records.h"
 #include "engine/functions.h"
 #include "gfx/functions.h"
 #include "guest.h"
@@ -58,11 +59,11 @@ constexpr uint32_t kFileComment = 0x0C17FDB8;    // "VIRTUA STRIKER2  2000.1"
 constexpr uint32_t kFileKind = 0;
 constexpr uint32_t kIconOffset = 0;
 constexpr uint32_t kReplaySection = 0x0C2DC45C;  // save block + 0x6C0: present byte, then the replay
-constexpr uint32_t kReplaySource = 0x0C2DA634;
-constexpr uint32_t kReplayBytes = 2412;
+constexpr uint32_t kReplaySource = competition::kPackedSessionAddress + 8;  // from its byte +8
+constexpr uint32_t kReplayBytes = sizeof(competition::PackedSession) - 8;
 constexpr uint32_t kRecordSection = 0x0C2DCDC8;  // save block + 0x102C: present byte, then the record
-constexpr uint32_t kRecordSource = 0x0C2DB3DC;
-constexpr uint32_t kRecordBytes = 196;
+constexpr uint32_t kRecordSource = competition::kQualifiedAddress;
+constexpr uint32_t kRecordBytes = sizeof(competition::Qualified);
 
 // The calling screens, named after what their requests do here.
 enum Screen : uint8_t {

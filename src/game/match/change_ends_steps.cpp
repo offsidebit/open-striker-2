@@ -5,6 +5,7 @@
 #include "camera/functions.h"
 #include "abi.h"
 #include "camera/camera_record.h"
+#include "competition/records.h"
 #include "engine/functions.h"
 #include "gfx/functions.h"
 #include "guest.h"
@@ -240,7 +241,7 @@ void switch_sides_reset_frame(ContextPointer context) {
         int32_t team = load<int8_t>(side_record(load<int8_t>(kCurrentSide)) + 8);
         const int32_t mode = load<int16_t>(match_state(context) + kStateMode);
         const bool lateCupRound = (mode == 2 || mode == 12) &&
-                                  load<int8_t>(load<uint32_t>(0x0C2DB094) + 3) > 4;
+                                  competition::knockout().roundPlayed > 4;
         if (!lateCupRound && mode != 5 && mode != 7) {
             store<uint32_t>(match_state(context) + kStateTimer, 0);
             const uint32_t step = match_state(context) + kStateStep;

@@ -16,6 +16,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "competition/records.h"
 #include "engine/functions.h"
 #include "guest.h"
 #include "hud/functions.h"
@@ -62,11 +63,11 @@ constexpr uint32_t kCountField = 16;  // bit field: the whole halfword
 // The two optional sections of the block, each led by its "present" byte, and the game's copies of them. Both
 // directions copy the whole section, present byte included.
 constexpr uint32_t kReplaySection = 0x0C2DC45C;
-constexpr uint32_t kReplayBuffer = 0x0C2DA634;
-constexpr uint32_t kReplayBytes = 2412;
+constexpr uint32_t kReplayBuffer = competition::kPackedSessionAddress + 8;  // from its byte +8
+constexpr uint32_t kReplayBytes = sizeof(competition::PackedSession) - 8;
 constexpr uint32_t kRecordSection = 0x0C2DCDC8;
-constexpr uint32_t kRecordBuffer = 0x0C2DB3DC;
-constexpr uint32_t kRecordBytes = 196;
+constexpr uint32_t kRecordBuffer = competition::kQualifiedAddress;
+constexpr uint32_t kRecordBytes = sizeof(competition::Qualified);
 constexpr uint8_t kSectionPresent = 1;
 constexpr uint32_t kRequiredBlocks = 12;  // blocks the file needs
 constexpr uint32_t kRecordFreeBlocks = 58;  // u16 of the slot record

@@ -15,6 +15,7 @@
 
 #include "abi.h"
 #include "competition/functions.h"
+#include "competition/records.h"
 #include "guest.h"
 #include "libc/runtime.h"
 #include "match/functions.h"
@@ -31,8 +32,10 @@ constexpr uint32_t kSettingsSlots = save::kSettingsAddress + offsetof(save::Sett
 constexpr uint32_t kTeamCount = 1, kPairCount = 10, kCells = 17, kRowBytes = 117, kCellBytes = 3;
 constexpr uint32_t kMarks = 6064, kPairs = 4580, kPlayerFlags = 6278, kPlayersPerTeam = 10;
 // The packed form.
-constexpr uint32_t kPackedTeamCount = 9, kPackedPairCount = 10, kPackedMarks = 12, kPackedResults = 90;
-constexpr uint32_t kPackedPlayerFlags = 2316, kPackedSettings = 2416;
+constexpr uint32_t kPackedMarks = offsetof(PackedSession, teams);
+constexpr uint32_t kPackedResults = offsetof(PackedSession, pairingResults);  // indexed past by a large pair count
+constexpr uint32_t kPackedPlayerFlags = offsetof(PackedSession, playerFlags);
+constexpr uint32_t kPackedSettings = offsetof(PackedSession, settingsWord);
 constexpr uint32_t kMarkBytes = 78, kPlayerFlagCount = 390, kPlayerFlagBytes = 98;
 
 // The settings word's fields (offset from the top << 8 | width) and the slot byte each comes from.
@@ -43,7 +46,7 @@ constexpr uint32_t kFlagFields[4] = {0x0002, 0x0202, 0x0402, 0x0602};
 constexpr uint32_t kClockObject = 52, kClockHalfword = 8;
 constexpr int32_t kSlots = 6;
 
-uint32_t session() { return load<uint32_t>(kSessionRecordPointer); }
+uint32_t session_address() { return load<uint32_t>(kSessionRecordPointer); }
 int32_t byte_at(uint32_t address) { return load<int8_t>(address); }
 
 uint32_t settings_slot(uint32_t context) {
@@ -57,7 +60,7 @@ uint32_t cell_address(uint32_t record, int32_t team, int32_t opponent) {
 
 // Player flag `index` of the session record: team index / 10, player index % 10.
 uint32_t player_flag_address(int32_t index) {
-    return session() + kPlayerFlags + static_cast<uint32_t>(game_div(index, 10)) * kPlayersPerTeam +
+    return session_address() + kPlayerFlags + static_cast<uint32_t>(game_div(index, 10)) * kPlayersPerTeam +
            static_cast<uint32_t>(game_mod(index, 10));
 }
 
@@ -70,20 +73,21 @@ uint32_t player_flag_address(int32_t index) {
 void session_unpack(uint32_t packed, ContextPointer context) {
     constexpr int32_t kUnattended = 'p';
 
-    store<uint8_t>(session() + kTeamCount, load<uint8_t>(packed + kPackedTeamCount));
-    store<uint16_t>(session() + kPairCount, load<uint16_t>(packed + kPackedPairCount));
+    const PackedSession& saved = in_game_memory<PackedSession>(packed);
+    store<uint8_t>(session_address() + kTeamCount, saved.teamCount);
+    store<uint16_t>(session_address() + kPairCount, saved.pairingCount);
     uint32_t attended = 0;
     for (uint32_t offset = 0; offset < kMarkBytes; offset += 2) {
-        copy_bytes(session() + kMarks + offset, packed + kPackedMarks + offset, 2);
-        if (byte_at(session() + kMarks + offset) != kUnattended) ++attended;
+        copy_bytes(session_address() + kMarks + offset, packed + kPackedMarks + offset, 2);
+        if (byte_at(session_address() + kMarks + offset) != kUnattended) ++attended;
     }
-    store<uint8_t>(session() + 2, static_cast<uint8_t>(attended));
-    call::hud_draw_box_clamped(session());
+    store<uint8_t>(session_address() + 2, static_cast<uint8_t>(attended));
+    call::hud_draw_box_clamped(session_address());
 
-    for (int32_t pair = 0; pair < load<int16_t>(session() + kPairCount); ++pair) {
-        const uint32_t teams = session() + kPairs + 2 * static_cast<uint32_t>(pair);
+    for (int32_t pair = 0; pair < load<int16_t>(session_address() + kPairCount); ++pair) {
+        const uint32_t teams = session_address() + kPairs + 2 * static_cast<uint32_t>(pair);
         const int32_t a = byte_at(teams), b = byte_at(teams + 1);
-        const uint32_t ab = cell_address(session(), a, b), ba = cell_address(session(), b, a);
+        const uint32_t ab = cell_address(session_address(), a, b), ba = cell_address(session_address(), b, a);
         const uint32_t source = packed + kPackedResults + 3 * static_cast<uint32_t>(pair);
         const uint8_t goals_a = load<uint8_t>(source);
         store<uint8_t>(ba + 1, goals_a);
@@ -133,19 +137,19 @@ void session_unpack(uint32_t packed, ContextPointer context) {
 // pairing, the settings word (match_mode_setting_column3, the slot's byte +0, match_phase_stat_code and
 // match_mode_setting_column2) and the player flags (two bits each).
 void session_pack(uint32_t packed, ContextPointer context) {
-
-    store<uint8_t>(packed + kPackedTeamCount, load<uint8_t>(session() + kTeamCount));
-    store<uint16_t>(packed + kPackedPairCount, load<uint16_t>(session() + kPairCount));
+    PackedSession& saved = in_game_memory<PackedSession>(packed);
+    saved.teamCount = load<uint8_t>(session_address() + kTeamCount);
+    saved.pairingCount = load<uint16_t>(session_address() + kPairCount);
     for (uint32_t offset = 0; offset < kMarkBytes; offset += 2) {
-        copy_bytes(packed + kPackedMarks + offset, session() + kMarks + offset, 2);
+        copy_bytes(packed + kPackedMarks + offset, session_address() + kMarks + offset, 2);
     }
 
-    for (int32_t pair = 0; pair < load<int16_t>(session() + kPairCount); ++pair) {
-        const uint32_t teams = session() + kPairs + 2 * static_cast<uint32_t>(pair);
+    for (int32_t pair = 0; pair < load<int16_t>(session_address() + kPairCount); ++pair) {
+        const uint32_t teams = session_address() + kPairs + 2 * static_cast<uint32_t>(pair);
         const int32_t a = byte_at(teams), b = byte_at(teams + 1);
         const uint32_t destination = packed + kPackedResults + 3 * static_cast<uint32_t>(pair);
         for (uint32_t i = 0; i < kCellBytes; ++i) {
-            store<uint8_t>(destination + i, load<uint8_t>(cell_address(session(), a, b) + i));
+            store<uint8_t>(destination + i, load<uint8_t>(cell_address(session_address(), a, b) + i));
         }
     }
 

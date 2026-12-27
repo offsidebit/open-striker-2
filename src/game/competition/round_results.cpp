@@ -3,23 +3,24 @@
 // {mark, team code}, two cells to a match. A finished match's winner takes the cell of its match in the next round's
 // table - the cell of index `match` there, since two matches feed one entry - and a semi-final's loser goes on to the
 // third-place match.
+#include <cstddef>
+
 #include "abi.h"
 #include "competition/functions.h"
+#include "competition/records.h"
 #include "guest.h"
 
 namespace vs2::game::competition {
 namespace {
 
-// The slot record.
-constexpr uint32_t kMatch = 0, kRound = 3;
+// The rounds, and the slot record's tables of cells: a match index out of range takes a cell past a table, so cells
+// are addressed.
 constexpr int32_t kFirstRound = 0, kQuarterFinals = 1, kSemiFinals = 2, kThirdPlace = 3, kFinal = 4;
-constexpr uint32_t kQuarterFinalCells = 44, kSemiFinalCells = 60, kFinalCells = 68;
-constexpr uint32_t kThirdPlaceCells = 74;  // the semi-finals' losers
-constexpr uint32_t kChampion = 72, kThirdPlaceWinner = 78;
-constexpr uint32_t kCellBytes = 2, kEntryBytes = 4, kTeamCode = 1;
+constexpr uint32_t kQuarterFinalCells = offsetof(Knockout, quarterFinals);
+constexpr uint32_t kSemiFinalCells = offsetof(Knockout, semiFinals), kFinalCells = offsetof(Knockout, final);
+constexpr uint32_t kThirdPlaceCells = offsetof(Knockout, thirdPlaceMatch);  // the semi-finals' losers
+constexpr uint32_t kCellBytes = 2, kEntryBytes = 4, kTeamCode = offsetof(TeamCell, team);
 constexpr int32_t kLastRoundBeforeFinal = 3;
-
-int32_t s8(uint32_t address) { return load<int8_t>(address); }
 
 // The cell of team `index` in a table of two-cell entries, computed as the original does: entry index / 2, cell
 // index % 2 (C division, so a negative index addresses the cells before the table).
@@ -47,18 +48,19 @@ void store_match_winner(uint32_t record, uint32_t result) {
     const bool firstWon = static_cast<uint8_t>(result) == 0;
     const TeamCell winner = firstWon ? first : second, loser = firstWon ? second : first;
 
+    const Knockout& bracket = in_game_memory<Knockout>(record);
     uint32_t destination = record;
-    switch (s8(record + kRound)) {
-        case kFirstRound: destination = next_round_cell(record, kQuarterFinalCells, s8(record + kMatch)); break;
-        case kQuarterFinals: destination = next_round_cell(record, kSemiFinalCells, s8(record + kMatch)); break;
+    switch (bracket.roundPlayed) {
+        case kFirstRound: destination = next_round_cell(record, kQuarterFinalCells, bracket.matchPlayed); break;
+        case kQuarterFinals: destination = next_round_cell(record, kSemiFinalCells, bracket.matchPlayed); break;
         case kSemiFinals: {
-            const int32_t match = s8(record + kMatch);
+            const int32_t match = bracket.matchPlayed;
             destination = next_round_cell(record, kFinalCells, match);
             store_cell(record + kThirdPlaceCells + kCellBytes * static_cast<uint32_t>(match), loser);
             break;
         }
-        case kThirdPlace: destination = record + kThirdPlaceWinner; break;
-        case kFinal: destination = record + kChampion; break;
+        case kThirdPlace: destination = record + offsetof(Knockout, thirdPlace); break;
+        case kFinal: destination = record + offsetof(Knockout, champion); break;
         default: break;
     }
     store_cell(destination, winner);
@@ -68,13 +70,14 @@ void store_match_winner(uint32_t record, uint32_t result) {
 // round's last match (8 >> round matches: 1 << (3 - round), at least one) it goes back to 0 and the round (+3)
 // counts up.
 void advance_match(uint32_t record) {
-    store<int8_t>(record + kMatch, static_cast<int8_t>(s8(record + kMatch) + 1));
-    int32_t doublings = static_cast<int8_t>(kLastRoundBeforeFinal - s8(record + kRound));
+    Knockout& bracket = in_game_memory<Knockout>(record);
+    bracket.matchPlayed = static_cast<int8_t>(bracket.matchPlayed + 1);
+    int32_t doublings = static_cast<int8_t>(kLastRoundBeforeFinal - bracket.roundPlayed);
     if (doublings < 0) doublings = 0;
     const int32_t matches = static_cast<int32_t>(1u << (doublings & 31));  // shad: the shift count's low 5 bits
-    if (s8(record + kMatch) >= matches) {
-        store<int8_t>(record + kMatch, 0);
-        store<int8_t>(record + kRound, static_cast<int8_t>(s8(record + kRound) + 1));
+    if (bracket.matchPlayed >= matches) {
+        bracket.matchPlayed = 0;
+        bracket.roundPlayed = static_cast<int8_t>(bracket.roundPlayed + 1);
     }
 }
 

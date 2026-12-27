@@ -3,8 +3,11 @@
 // saying whether the confirming button came alone (+6), the screen step (+7) and a frame counter (+8, a halfword).
 // The screen replays the rounds from the shown position up to the one being played - each match's winner moving on
 // in the bracket over 160 frames - and then waits for button 4; the button also skips the replay.
+#include <cstddef>
+
 #include "abi.h"
 #include "competition/functions.h"
+#include "competition/records.h"
 #include "gfx/functions.h"
 #include "guest.h"
 #include "hud/functions.h"
@@ -18,14 +21,10 @@ namespace {
 
 // assigns the match sides and draws the bracket
 
-// The record.
-constexpr uint32_t kPlayedMatch = 0, kShownMatch = 1, kPlayedRound = 3, kShownRound = 4;
-constexpr uint32_t kButtonNotAlone = 6, kStep = 7, kFrame = 8;
-// Its pair tables (4-byte entries of two 2-byte cells {mark, team code}) per round, and the final at +68 with the
-// champion's cell at +72; +74 and +76 are the marks of the two cells of the single entry read in round 3.
-constexpr uint32_t kRoundTables[] = {12, 44, 60, 68};
-constexpr uint32_t kFinalEntry = 68, kChampion = 72, kLastPairFirstMark = 74, kLastPairSecondMark = 76;
-constexpr uint32_t kEntryBytes = 4, kCellBytes = 2, kTeamCode = 1;
+// The record's pair tables (4-byte entries of two 2-byte cells {mark, team code}) per round.
+constexpr uint32_t kRoundTables[] = {offsetof(Knockout, firstRound), offsetof(Knockout, quarterFinals),
+                                     offsetof(Knockout, semiFinals), offsetof(Knockout, final)};
+constexpr uint32_t kEntryBytes = 4, kCellBytes = 2, kTeamCode = offsetof(TeamCell, team);
 constexpr int8_t kMark = 112;  // 'p'
 constexpr int8_t kFinalRound = 4, kRoundAfterFinal = 4, kMarkedRound = 3;
 constexpr int8_t kStepPlaying = 1, kStepDone = 2;
@@ -55,7 +54,6 @@ constexpr float kFadeFrames = 40.0f;
 constexpr float kFadeDepth = 0x1.003ee8p-9f;  // 0.001955 (0x3B001F74)
 
 int32_t s8(uint32_t address) { return load<int8_t>(address); }
-void set_s8(uint32_t address, int32_t value) { store<int8_t>(address, static_cast<int8_t>(value)); }
 
 // Buttons that answer the screen: button 4 free of the side's pad (input_button_4_free), with the two close sounds.
 bool button_4_confirmed(uint32_t side) {
@@ -84,37 +82,38 @@ void step_bracket_screen(uint32_t record, ContextPointer context) {
     call::side_controller_class(pad);
     call::bracket_screen_draw(record);
 
+    Knockout& bracket = in_game_memory<Knockout>(record);
     const bool atPlayedPosition =
-        s8(record + kShownRound) == s8(record + kPlayedRound) && s8(record + kPlayedMatch) == s8(record + kShownMatch);
+        bracket.roundShown == bracket.roundPlayed && bracket.matchPlayed == bracket.matchShown;
     if (atPlayedPosition) {
-        if (s8(record + kShownRound) > kRoundAfterFinal) {
-            set_s8(record + kStep, kStepDone);
-            store<int16_t>(record + kFrame, kDoneFrame);
+        if (bracket.roundShown > kRoundAfterFinal) {
+            bracket.screenStep = kStepDone;
+            bracket.frame = kDoneFrame;
             return;
         }
         if (!button_4_confirmed(pad)) return;
         // The pad words are tested unshifted (side 0's bits) whatever the side, as in the original.
         const bool alone = (load<uint32_t>(context.address + kPadPressed) & kButton4) != 0 &&
                            (load<uint32_t>(context.address + kPadHeld) & kBlockingButtons) == 0;
-        set_s8(record + kButtonNotAlone, alone ? 0 : 1);
-        set_s8(record + kStep, kStepPlaying);
-        store<int16_t>(record + kFrame, 0);
+        bracket.byte6 = alone ? 0 : 1;
+        bracket.screenStep = kStepPlaying;
+        bracket.frame = 0;
         return;
     }
 
     // The shown match's entry and the slot of the next round its winner moves to; not used for round 3, and no round
     // is negative.
     uint32_t entry = record, slot = record;
-    const int32_t round = s8(record + kShownRound);
+    const int32_t round = bracket.roundShown;
     if (round >= 0 && round < 3) {
-        const int32_t match = s8(record + kShownMatch);
+        const int32_t match = bracket.matchShown;
         entry = record + kRoundTables[round] + kEntryBytes * static_cast<uint32_t>(match);
         slot = record + kRoundTables[round + 1] + kEntryBytes * static_cast<uint32_t>(match / 2) +
                kCellBytes * static_cast<uint32_t>(match % 2);
     }
-    if (s8(record + kShownRound) == kFinalRound) {
-        entry = record + kFinalEntry;
-        slot = record + kChampion;
+    if (bracket.roundShown == kFinalRound) {
+        entry = address_of(bracket) + offsetof(Knockout, final);
+        slot = address_of(bracket) + offsetof(Knockout, champion);
     }
     // The layout table for the session's number of teams.
     const uint32_t session = load<uint32_t>(kSessionRecordPointer);
@@ -125,38 +124,38 @@ void step_bracket_screen(uint32_t record, ContextPointer context) {
         return kLayoutSixteen;
     };
     const auto first_cell_won = [&] { return s8(entry + kTeamCode) == s8(slot + kTeamCode); };
-    if (s8(record + kShownRound) < 3) {
+    if (bracket.roundShown < 3) {
         const uint32_t drawLayout = layout();
         const uint32_t winner = first_cell_won() ? 0u : 1u;
-        const uint32_t cell = 2 * static_cast<uint32_t>(s8(record + kShownMatch)) + winner;
-        call::bracket_draw_winner_path(static_cast<uint32_t>(s8(record + kShownRound)), cell,
-                  static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(record + kFrame))), drawLayout);
-    } else if (s8(record + kShownRound) == kFinalRound) {
+        const uint32_t cell = 2 * static_cast<uint32_t>(bracket.matchShown) + winner;
+        call::bracket_draw_winner_path(static_cast<uint32_t>(bracket.roundShown), cell,
+                  static_cast<uint32_t>(static_cast<int32_t>(bracket.frame)), drawLayout);
+    } else if (bracket.roundShown == kFinalRound) {
         const uint32_t drawLayout = layout();
         const uint32_t winner = first_cell_won() ? 0u : 1u;
-        call::bracket_draw_winner_path(static_cast<uint32_t>(s8(record + kShownRound) - 1), winner,
-                  static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(record + kFrame))), drawLayout);
+        call::bracket_draw_winner_path(static_cast<uint32_t>(bracket.roundShown - 1), winner,
+                  static_cast<uint32_t>(static_cast<int32_t>(bracket.frame)), drawLayout);
     }
 
-    store<int16_t>(record + kFrame, static_cast<int16_t>(load<int16_t>(record + kFrame) + 1));
-    if (load<int16_t>(record + kFrame) > kAdvanceFrames) {
-        store<int16_t>(record + kFrame, 0);
-        set_s8(record + kShownMatch, s8(record + kShownMatch) + 1);
+    bracket.frame = static_cast<int16_t>(bracket.frame + 1);
+    if (bracket.frame > kAdvanceFrames) {
+        bracket.frame = 0;
+        bracket.matchShown = static_cast<int8_t>(bracket.matchShown + 1);
         // The round's match count, 8 >> round (the original's shad; on a positive value the logical shift agrees).
-        const uint32_t matches = logical_shift(kFirstRoundMatches, static_cast<uint32_t>(-s8(record + kShownRound)));
-        if (s8(record + kShownMatch) >= static_cast<int32_t>(matches)) {
-            set_s8(record + kShownMatch, 0);
-            set_s8(record + kShownRound, s8(record + kShownRound) + 1);
+        const uint32_t matches = logical_shift(kFirstRoundMatches, static_cast<uint32_t>(-bracket.roundShown));
+        if (bracket.matchShown >= static_cast<int32_t>(matches)) {
+            bracket.matchShown = 0;
+            bracket.roundShown = static_cast<int8_t>(bracket.roundShown + 1);
         }
-        if (s8(record + kShownRound) == kMarkedRound && s8(record + kLastPairFirstMark) == kMark &&
-            s8(record + kLastPairSecondMark) == kMark) {
-            set_s8(record + kShownRound, s8(record + kShownRound) + 1);
+        if (bracket.roundShown == kMarkedRound && bracket.thirdPlaceMatch[0].mark == kMark &&
+            bracket.thirdPlaceMatch[1].mark == kMark) {
+            bracket.roundShown = static_cast<int8_t>(bracket.roundShown + 1);
         }
     }
     if (!button_4_confirmed(pad)) return;
-    set_s8(record + kShownRound, s8(record + kPlayedRound));
-    set_s8(record + kShownMatch, s8(record + kPlayedMatch));
-    store<int16_t>(record + kFrame, 0);
+    bracket.roundShown = bracket.roundPlayed;
+    bracket.matchShown = bracket.matchPlayed;
+    bracket.frame = 0;
 }
 
 // bracket_screen_run @0C087DA2(record): the bracket screen, by its step (+7): step 0 replays the rounds
@@ -168,19 +167,20 @@ int32_t run_bracket_screen(uint32_t record) {
         const SavedCalleeSavedFloats savedFloats;  // the original saves and restores fr15
         call::sprite_layer_clear_flags_all();
         call::hud_place_panel_cells(4u);
-        const int32_t step = s8(record + kStep);
+        Knockout& bracket = in_game_memory<Knockout>(record);
+        const int32_t step = static_cast<int8_t>(bracket.screenStep);
         if (step == 0) {
             call::bracket_screen_step(record);
             return 0;
         }
         if (step != kStepPlaying) {
             call::bracket_screen_draw(record);
-            if (load<int16_t>(record + kFrame) > kFadeStart) {
-                const float opacity = static_cast<float>(load<int16_t>(record + kFrame) - kFadeStart) / kFadeFrames;
+            if (bracket.frame > kFadeStart) {
+                const float opacity = static_cast<float>(bracket.frame - kFadeStart) / kFadeFrames;
                 call::hud_draw_sprite_alpha(kFadeSprite, kFadeX, kFadeY, kFadeScaleX, kFadeScaleY, kFadeDepth, opacity);
             }
-            store<int16_t>(record + kFrame, static_cast<int16_t>(load<int16_t>(record + kFrame) + 1));
-            return load<int16_t>(record + kFrame) > kScreenEnd ? 1 : 0;
+            bracket.frame = static_cast<int16_t>(bracket.frame + 1);
+            return bracket.frame > kScreenEnd ? 1 : 0;
         }
     }
     return call::bracket_screen_select_panel.tail(record);

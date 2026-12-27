@@ -8,9 +8,11 @@
 // The codes of the current match slot's state are replaced by 38 or 39 (the
 // flag word at 0C2855CC picks which) once the match record's byte +0x23 is
 // set (not 255).
+#include <cstddef>
 #include <cstdint>
 
 #include "abi.h"
+#include "competition/records.h"
 #include "gfx/functions.h"
 #include "guest.h"
 #include "hud/functions.h"
@@ -27,8 +29,9 @@ constexpr uint32_t kRowStateStyle = 0x08, kRowOwnerStyle = 0x0C;    // frame sty
 constexpr uint32_t kRowEntryBytes = 16;
 constexpr uint32_t kGlyphFrames = 0x0C17B44C;     // s16[3] per glyph code
 constexpr uint32_t kGlyphEntryBytes = 6;
-constexpr uint32_t kOwnerCodes = 168;             // s8 per row
-constexpr uint32_t kOwnerCodeWords = 8;           // word per glyph code
+// The competition record's s8 code per row and word per glyph code. Neither index is bounded here.
+constexpr uint32_t kOwnerCodes = offsetof(competition::Competition, entryCodes);
+constexpr uint32_t kOwnerCodeWords = offsetof(competition::Competition, teamCodeReached);
 
 constexpr uint32_t kAltCodeFlag = 0x0C2855CC;     // word: 0 picks code 38, else 39
 constexpr int32_t kAltCodeOff = 38, kAltCodeOn = 39;

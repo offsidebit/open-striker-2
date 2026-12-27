@@ -3,6 +3,7 @@
 // +44 the quarter-finals (four entries), +60 the semi-finals (two entries). The record's round bytes +3 and +4 say
 // where the bracket starts.
 #include "abi.h"
+#include "competition/records.h"
 #include "engine/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
@@ -12,22 +13,17 @@ namespace {
 
 constexpr uint32_t kMatchState = 52, kStateSeed = 44;   // context word, then the seed word of the match state
 constexpr uint32_t kCellBytes = 2;
-constexpr uint32_t kEntryBytes = 4;          // two cells
-constexpr uint32_t kFirstRound = 12, kQuarterFinals = 44, kSemiFinals = 60;
-constexpr uint32_t kStartRound = 3, kShownRound = 4;
 constexpr int8_t kStartQuarterFinals = 1, kStartSemiFinals = 2;
 constexpr int32_t kFourTeams = 4, kEightTeams = 8, kAllCells = 16;
 
 uint32_t cell(uint32_t cells, int32_t index) { return cells + kCellBytes * static_cast<uint32_t>(index); }
 
-// Cell `slot` (0 or 1) of entry `entry` of the pair table at `table`.
-uint32_t slot_of(uint32_t record, uint32_t table, int32_t entry, int32_t slot) {
-    return record + table + kEntryBytes * static_cast<uint32_t>(entry) + kCellBytes * static_cast<uint32_t>(slot);
-}
+// Cell `slot` (0 or 1) of entry `entry` of a round's pair table.
+TeamCell& slot_of(TeamCell* table, int32_t entry, int32_t slot) { return table[2 * entry + slot]; }
 
-void copy_cell(uint32_t destination, uint32_t source) {
-    store<int8_t>(destination, load<int8_t>(source));
-    store<int8_t>(destination + 1, load<int8_t>(source + 1));
+void copy_cell(TeamCell& destination, uint32_t source) {
+    destination.mark = load<int8_t>(source);
+    destination.team = load<int8_t>(source + 1);
 }
 
 }  // namespace
@@ -55,34 +51,35 @@ void draw_bracket(uint32_t record, uint32_t cells, int32_t count, ContextPointer
         store<int8_t>(b + 1, aSecond);
     }
 
+    Knockout& bracket = in_game_memory<Knockout>(record);
     int8_t startRound;
     if (count == kFourTeams) {
         for (int32_t group = 0; group < kFourTeams; ++group) {
             for (int32_t k = 0; k < 4; ++k) {
-                copy_cell(slot_of(record, kFirstRound, 2 * group + k / 2, k % 2), cell(cells, 4 * k + group));
+                copy_cell(slot_of(bracket.firstRound, 2 * group + k / 2, k % 2), cell(cells, 4 * k + group));
             }
             for (int32_t k = 0; k < 2; ++k) {
-                copy_cell(slot_of(record, kQuarterFinals, group, k), cell(cells, group + 4 * k));
+                copy_cell(slot_of(bracket.quarterFinals, group, k), cell(cells, group + 4 * k));
             }
-            copy_cell(slot_of(record, kSemiFinals, group / 2, group % 2), cell(cells, group));
+            copy_cell(slot_of(bracket.semiFinals, group / 2, group % 2), cell(cells, group));
         }
         startRound = kStartSemiFinals;
     } else if (count == kEightTeams) {
         for (int32_t team = 0; team < kEightTeams; ++team) {
             for (int32_t k = 0; k < 2; ++k) {
-                copy_cell(slot_of(record, kFirstRound, team, k), cell(cells, team + kEightTeams * k));
+                copy_cell(slot_of(bracket.firstRound, team, k), cell(cells, team + kEightTeams * k));
             }
-            copy_cell(slot_of(record, kQuarterFinals, team / 2, team % 2), cell(cells, team));
+            copy_cell(slot_of(bracket.quarterFinals, team / 2, team % 2), cell(cells, team));
         }
         startRound = kStartQuarterFinals;
     } else {
         for (int32_t index = 0; index < kAllCells; ++index) {
-            copy_cell(slot_of(record, kFirstRound, index / 2, index % 2), cell(cells, index));
+            copy_cell(slot_of(bracket.firstRound, index / 2, index % 2), cell(cells, index));
         }
         return;
     }
-    store<int8_t>(record + kStartRound, startRound);
-    store<int8_t>(record + kShownRound, load<int8_t>(record + kStartRound));
+    bracket.roundPlayed = startRound;
+    bracket.roundShown = bracket.roundPlayed;
 }
 
 }  // namespace vs2::game::competition

@@ -18,9 +18,11 @@
 //     backing bar and the marker show whether the team's cell is attended (any mark but 'p'). When the knockout
 //     record says the tournament is over, the champion is highlighted and everyone else drawn as out.
 #include <cmath>
+#include <cstddef>
 
 #include "abi.h"
 #include "competition/functions.h"
+#include "competition/records.h"
 #include "gfx/functions.h"
 #include "guest.h"
 #include "hud/functions.h"
@@ -29,21 +31,19 @@
 namespace vs2::game::competition {
 namespace {
 
-// The record.
-constexpr uint32_t kPlayedRound = 3, kShownRound = 4, kShownMatch = 1, kStep = 7;
-constexpr uint32_t kFirstRound = 12;                         // its 16 cells
-constexpr uint32_t kRoundCells[] = {12, 44, 60, 68};         // the cells of rounds 0..2 and of the final
-constexpr uint32_t kChampionTeam = 73;                       // the team code of the champion's cell (+72)
+// The record's runs of cells. A shown match index out of range takes a cell index past them, so cells are addressed.
+constexpr uint32_t kFirstRound = offsetof(Knockout, firstRound);                                   // its 16 cells
+constexpr uint32_t kRoundCells[] = {offsetof(Knockout, firstRound), offsetof(Knockout, quarterFinals),
+                                    offsetof(Knockout, semiFinals), offsetof(Knockout, final)};  // rounds 0..2, final
 constexpr uint32_t kEntryBytes = 4, kCellBytes = 2, kMarkByte = 0, kTeamCode = 1;
 constexpr int8_t kUnattended = 112;                          // 'p': the cell's team plays unattended
 constexpr int8_t kFinalRound = 4;
 constexpr int8_t kChampionDecided = 5;                       // past this shown round only the champion stays lit
 constexpr int8_t kFirstStep = 0;
 
-// The session record (its number of teams) and the knockout record of the current competition.
+// The session record (its number of teams).
 constexpr uint32_t kSessionRecordPointer = 0x0C2DA628;
 constexpr uint32_t kSessionTeams = 1;                        // signed byte: 4, 8 or 16
-constexpr uint32_t kKnockoutRecordPointer = 0x0C2DB094;
 constexpr int8_t kFourTeams = 4, kEightTeams = 8;
 constexpr uint32_t kLayoutSixteen = 0x0C192B60, kLayoutEight = 0x0C192B80, kLayoutFour = 0x0C192BA0;
 
@@ -132,13 +132,15 @@ void draw_bar(uint32_t pieces, uint32_t halfColumn, float y, float depth, float 
 // How many first-round cells the lit pass of `round` looks at: those of the matches already shown while that round
 // is being shown (2, 4 or 8 cells per match), all 16 once it is behind.
 int32_t cells_shown(uint32_t record, int8_t round) {
-    if (s8(record + kShownRound) != round) return kAllCells;
-    return static_cast<int32_t>(static_cast<uint32_t>(s8(record + kShownMatch)) << (round + 1));
+    const Knockout& bracket = in_game_memory<Knockout>(record);
+    if (bracket.roundShown != round) return kAllCells;
+    return static_cast<int32_t>(static_cast<uint32_t>(bracket.matchShown) << (round + 1));
 }
 
 // A path is dimmed once the champion is decided, unless it is the champion's.
 float path_opacity(uint32_t record, int32_t cell) {
-    if (s8(record + kShownRound) > kChampionDecided && team_at(record, kFirstRound, cell) != s8(record + kChampionTeam))
+    const Knockout& bracket = in_game_memory<Knockout>(record);
+    if (bracket.roundShown > kChampionDecided && team_at(record, kFirstRound, cell) != bracket.champion.team)
         return kDimmed;
     return kOpaque;
 }
@@ -158,7 +160,7 @@ void mark_rivals_out(uint32_t frameBase, int32_t cell, int32_t round) {
 void draw_winner_paths(uint32_t record, uint32_t frameBase, int32_t round, int32_t cells, uint32_t layout) {
     for (int32_t cell = 0; cell < cells; ++cell) {
         const int8_t winner = round + 1 < kPathRounds ? team_at(record, kRoundCells[round + 1], cell >> (round + 1))
-                                                      : s8(record + kChampionTeam);
+                                                      : in_game_memory<Knockout>(record).champion.team;
         if (winner != team_at(record, kFirstRound, cell)) continue;
         mark_rivals_out(frameBase, cell, round);
         draw_path(round, cell >> round, kLit, layout, path_opacity(record, cell));
@@ -179,9 +181,10 @@ void draw_bracket_screen(uint32_t record, ContextPointer context) {
     call::competition_read_slot_pairs_alt(record, guest_ref<TeamCell>(frame[kShownFirstCell]),
                                           guest_ref<TeamCell>(frame[kShownSecondCell]));
 
-    if (s8(record + kStep) == kFirstStep && s8(record + kPlayedRound) <= kFinalRound) {
+    const Knockout& bracket = in_game_memory<Knockout>(record);
+    if (static_cast<int8_t>(bracket.screenStep) == kFirstStep && bracket.roundPlayed <= kFinalRound) {
         const int8_t teamsNow = session_teams();
-        const int8_t played = s8(record + kPlayedRound);
+        const int8_t played = bracket.roundPlayed;
         const bool opening = (teamsNow == kFourTeams && played == 2) || (teamsNow == kEightTeams && played == 1);
         const int16_t title = load<int16_t>(kRoundTitles + (opening ? 0 : 2 * static_cast<uint32_t>(played)));
         call::sprite_layer_alloc(kTitleType, kTitleLayer, kTitleFlags, static_cast<int32_t>(title));
@@ -200,12 +203,12 @@ void draw_bracket_screen(uint32_t record, ContextPointer context) {
         store<uint32_t>(still_in(frameBase, cell), 1);
     }
     if (session_teams() > kEightTeams) draw_winner_paths(record, frameBase, 0, cells_shown(record, 0), layout);
-    if (session_teams() > kFourTeams && s8(record + kShownRound) >= 1)
+    if (session_teams() > kFourTeams && bracket.roundShown >= 1)
         draw_winner_paths(record, frameBase, 1, cells_shown(record, 1), layout);
-    if (s8(record + kShownRound) >= 2) draw_winner_paths(record, frameBase, 2, cells_shown(record, 2), layout);
+    if (bracket.roundShown >= 2) draw_winner_paths(record, frameBase, 2, cells_shown(record, 2), layout);
     // The champion's pass counts its cells as the final's pass does (round 2): it only runs past the final, where
     // that is always all 16.
-    if (s8(record + kShownRound) > kFinalRound) draw_winner_paths(record, frameBase, 3, cells_shown(record, 2), layout);
+    if (bracket.roundShown > kFinalRound) draw_winner_paths(record, frameBase, 3, cells_shown(record, 2), layout);
 
     const int8_t labelTeams = session_teams();
     const int32_t step = labelTeams == kFourTeams ? kStepFour : labelTeams == kEightTeams ? kStepEight : kStepSixteen;
@@ -227,9 +230,9 @@ void draw_bracket_screen(uint32_t record, ContextPointer context) {
         }
         // The tournament is over: the champion is highlighted, everyone else drawn as out (the marker keeps its
         // status, as in the original).
-        const uint32_t knockout = load<uint32_t>(kKnockoutRecordPointer);
-        if (s8(knockout + kShownRound) > kFinalRound) {
-            const bool champion = s8(knockout + kChampionTeam) == s8(teamCell + kTeamCode);
+        const Knockout& current = knockout();
+        if (current.roundShown > kFinalRound) {
+            const bool champion = current.champion.team == s8(teamCell + kTeamCode);
             look = champion ? kLookHighlighted : kLookOut;
             names = champion ? kNamesHighlighted : kNamesOut;
         }

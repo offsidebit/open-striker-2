@@ -1,8 +1,10 @@
 // Whether any knockout cell from a given position on is decided: the scan over a competition record's cell tables
 // (2-byte cells; the mark byte -2 means empty and 112 a placeholder team).
+#include <cstddef>
 #include <cstdint>
 
 #include "abi.h"
+#include "competition/records.h"
 #include "guest.h"
 
 namespace vs2::game::competition {
@@ -16,9 +18,10 @@ namespace vs2::game::competition {
 int32_t scan_open_cells(uint32_t record, uint32_t cell, uint32_t round) {
     constexpr int32_t kLastRound = 4;
     constexpr int8_t kEmpty = -2, kPlaceholder = 112;
-    constexpr uint32_t kTables[] = {12, 44, 60, 74, 68};
+    constexpr uint32_t kTables[] = {offsetof(Knockout, firstRound), offsetof(Knockout, quarterFinals),
+                                    offsetof(Knockout, semiFinals), offsetof(Knockout, thirdPlaceMatch),
+                                    offsetof(Knockout, final)};
     constexpr int32_t kCellCounts[] = {16, 8, 4, 2, 2};
-    constexpr uint32_t kThirdPlaceWinner = 78, kThirdPlaceFirst = 74, kThirdPlaceSecond = 76;
     int32_t decided = 0;
     const auto check = [&](int8_t mark) {
         if (mark != kEmpty && mark != kPlaceholder) decided = 1;
@@ -39,9 +42,10 @@ int32_t scan_open_cells(uint32_t record, uint32_t cell, uint32_t round) {
             if (static_cast<int8_t>(round) > kLastRound) break;
         }
     }
-    if (load<int8_t>(record + kThirdPlaceWinner) == kEmpty) {
-        check(load<int8_t>(record + kThirdPlaceFirst));
-        check(load<int8_t>(record + kThirdPlaceSecond));
+    const Knockout& bracket = in_game_memory<Knockout>(record);
+    if (bracket.thirdPlace.mark == kEmpty) {
+        check(bracket.thirdPlaceMatch[0].mark);
+        check(bracket.thirdPlaceMatch[1].mark);
     }
     return decided;
 }

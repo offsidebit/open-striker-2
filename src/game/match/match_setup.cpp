@@ -5,6 +5,7 @@
 #include <cstdint>
 
 #include "abi.h"
+#include "competition/records.h"
 #include "engine/functions.h"
 #include "gfx/functions.h"
 #include "guest.h"
@@ -75,7 +76,6 @@ constexpr uint32_t kFirstSideField = 1286, kSecondSideField = 5382;
 constexpr uint32_t kGoalSideHalfword = 10, kGoalSideBits = 4;
 constexpr uint32_t kGoalClock = 20;                     // goal record: u32 clock value
 constexpr uint32_t kCycledByte = 0x0C29DD1E;            // u8: 0..2 (3 outside modes 1 and 2)
-constexpr uint32_t kPairTablePointer = 0x0C2DB3D8;      // pointer to the AI pair table (byte +14 tested)
 constexpr uint32_t kUnitScale = 0x0C2C033C;             // two floats set to 1
 constexpr uint32_t kZeroPair = 0x0C2C0344;              // two floats set to 0
 constexpr uint32_t kWord4C00 = 0x0C2E4C00;              // u32, cleared
@@ -218,7 +218,7 @@ void match_setup(ContextPointer context) {
             if (mode8 == 3) {
                 call::match_select_slot(7);
             } else {
-                const bool pairFlag = mode8 == 1 && load<int8_t>(load<uint32_t>(kPairTablePointer) + 14) != 0;
+                const bool pairFlag = mode8 == 1 && competition::group().byte14 != 0;
                 call::match_select_slot(pairFlag ? 5 : 4);
             }
         }

@@ -1,21 +1,24 @@
 // The group stage of a tournament as the game handles it away from the pitch: a record of eight groups of four
 // teams, drawn at random, and a simulated result for matches that are not played.
 //
-// The group record (layout read off the code below and off team_advance_pair_cursor):
-//   +0  (s8)  group whose matches are next, 0..7
-//   +1  (s8)  round, 0..2; every group plays two matches per round
-//   +2  (s8)  match within the round, 0..1
-//   +15       32 two-byte cells {mark, team code}, four consecutive cells per group
-//   +111      18 bytes per group: a three-byte result {goals for, goals against, outcome} for each of its six matches
+// The group record (Group in records.h; layout read off the code below and off team_advance_pair_cursor):
+//   group       (+0)    group whose matches are next, 0..7
+//   matchday    (+1)    round, 0..2; every group plays two matches per round
+//   matchCursor (+2)    match within the round, 0..1
+//   cells       (+15)   32 two-byte cells {mark, team code}, four consecutive cells per group
+//   results     (+111)  per group, a three-byte result {goals for, goals against, outcome} for each of its six matches
+// These indexes are not bounded by the code, so the cells and results they select are reached by address.
 // The table at 0C192D14 lists, per (round, match), the two positions in the group that meet: (0,1) (2,3), (0,2)
 // (1,3), (0,3) (1,2) - a round robin. A cell's mark is the character 'p' or something else; a group is simulated
 // only when all four of its cells carry 'p' (apparently the teams no human controls, but that is not established).
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 
 #include "abi.h"
 #include "competition/functions.h"
+#include "competition/records.h"
 #include "engine/functions.h"
 #include "guest.h"
 #include "match/functions.h"
@@ -28,8 +31,6 @@ constexpr uint32_t kModeSettingA = 0x0C1130EE;    // match_mode_setting_column3(
 constexpr uint32_t kModeSettingC = 0x0C1131AE;    // match_mode_setting_column2() -> u8
 
 constexpr uint32_t kStrengths = 0x0C17B228;  // float per team code
-constexpr uint32_t kCompetitionRecord = 0x0C2E4B74;  // u32: address of the competition record
-constexpr uint32_t kCompetitionRules = 161;  // u8 of the competition record: set to 1 by a simulation
 constexpr uint32_t kMatchPairs = 0x0C192D14;  // s8 pairs {first, second} per (round, match)
 
 constexpr uint32_t kContextClock = 0x34;  // context word: the match state record
@@ -39,15 +40,7 @@ constexpr uint32_t kContextPlayers = 108;  // context: 22 player pointers, two e
 constexpr uint32_t kPlayerByte14 = 14;  // player: u8 taken from the team's 10-byte block
 constexpr uint32_t kSeedOffset = 44;  // match state: s32 that seeds the draw
 
-// Group record fields.
-constexpr uint32_t kNextGroup = 0;  // s8
-constexpr uint32_t kRound = 1;  // s8
-constexpr uint32_t kMatch = 2;  // s8
-constexpr uint32_t kCells = 15;  // {mark, team code} per cell
-constexpr uint32_t kSidesSwapped = 4;  // u8: non-zero when the first team plays as the second side
-constexpr uint32_t kMatchMode = 5;  // s8: handed to the match set-up
-constexpr uint32_t kResults = 111;  // three bytes per match
-constexpr uint32_t kTeamBlocks = 512;  // ten bytes per cell, one per outfield player
+// Group record layout: two bytes per cell, three per result, ten player bytes per cell (playerBytes).
 constexpr int32_t kOutfieldPlayers = 10, kElevenSize = 11;
 constexpr uint32_t kCellSize = 2, kCellTeam = 1;
 constexpr int32_t kCellCount = 32, kGroupSize = 4, kGroupCount = 8, kRoundCount = 3, kMatchesPerRound = 2;
@@ -120,7 +113,7 @@ bool recode_margin_win(uint32_t margin) {
 }  // namespace
 
 // group_simulate_match @0C085368: simulates a match between team codes `first` and `second` and writes the result from each
-// side's point of view to `firstResult` and `secondResult`. It also sets the competition record's byte +161.
+// side's point of view to `firstResult` and `secondResult`. It also sets the competition record's setupPending.
 // Unless match setting C is 4 a draw comes first, with a chance of 0.3 less 0.3 per 0.65 of strength difference:
 // both sides then score the same (0 when a draw of 5 * random is below 1e-7, else sqrt(5 * random)), and the draw is
 // settled for one side when setting A is 4, or - when it is non-zero - half the time. Otherwise each side's squared
@@ -128,7 +121,7 @@ bool recode_margin_win(uint32_t margin) {
 void simulate_match(uint32_t first, uint32_t second, MatchResult& firstResult, MatchResult& secondResult) {
     const float firstStrength = team_strength(static_cast<int8_t>(first));
     const float secondStrength = team_strength(static_cast<int8_t>(second));
-    store<uint8_t>(load<uint32_t>(kCompetitionRecord) + kCompetitionRules, 1);
+    competition_record().setupPending = 1;
 
     if (setting(kModeSettingC) != kNoDraws) {
         const float draw = random_float();
@@ -204,23 +197,23 @@ void simulate_match(uint32_t first, uint32_t second, MatchResult& firstResult, M
 // fall into random groups.
 void draw_groups(uint32_t record, uint32_t source, ContextPointer context) {
     call::rand_seed(load<uint32_t>(load<uint32_t>(context.address + kContextClock) + kSeedOffset));
-    const uint32_t cells = record + kCells;
+    Group& groups = in_game_memory<Group>(record);
     for (int32_t cell = 0; cell < kCellCount; ++cell) {
-        const uint32_t to = cells + kCellSize * static_cast<uint32_t>(cell);
         const uint32_t from = source + kCellSize * static_cast<uint32_t>(cell);
-        store<int8_t>(to + 1, load<int8_t>(from + 1));
-        store<int8_t>(to, load<int8_t>(from));
+        groups.cells[cell].team = load<int8_t>(from + 1);
+        groups.cells[cell].mark = load<int8_t>(from);
     }
+    const uint32_t cells = record + offsetof(Group, cells);
     for (int32_t position = 0; position < kCellCount; ++position) {
         const uint32_t draw = signed_mod32(call::rand_next());
         const uint32_t pick = signed_mod32(draw + static_cast<uint32_t>(position));
-        const uint32_t here = cells + kCellSize * static_cast<uint32_t>(position);
-        const uint32_t there = cells + kCellSize * pick;
+        TeamCell& here = groups.cells[position];
+        const uint32_t there = cells + kCellSize * pick;   // the pick can be negative: reached by address
         const int8_t thereMark = load<int8_t>(there);
-        const int8_t hereMark = load<int8_t>(here);
-        const int8_t hereTeam = load<int8_t>(here + 1);
-        store<int8_t>(here, thereMark);
-        store<int8_t>(here + 1, load<int8_t>(there + 1));
+        const int8_t hereMark = here.mark;
+        const int8_t hereTeam = here.team;
+        here.mark = thereMark;
+        here.team = load<int8_t>(there + 1);
         store<int8_t>(there, hereMark);
         store<int8_t>(there + 1, hereTeam);
     }
@@ -231,38 +224,37 @@ void draw_groups(uint32_t record, uint32_t source, ContextPointer context) {
 // only the first team's result is kept - and the position moves to the next group, wrapping to the next round after
 // the eighth. It stops at the first group with an unmarked cell or after the last round.
 void simulate_marked_groups(uint32_t record) {
+    Group& groups = in_game_memory<Group>(record);
+    const uint32_t cells = record + offsetof(Group, cells);
     bool allMarked = true;
-    while (allMarked && load<int8_t>(record + kRound) < kRoundCount) {
+    while (allMarked && groups.matchday < kRoundCount) {
         for (int32_t member = 0; member < kGroupSize; ++member) {
-            const int32_t cell = load<int8_t>(record + kNextGroup) * kGroupSize + member;
-            if (load<int8_t>(record + kCells + static_cast<uint32_t>(kCellSize * cell)) != kSimulatedMark) {
+            const int32_t cell = groups.group * kGroupSize + member;
+            if (load<int8_t>(cells + static_cast<uint32_t>(kCellSize * cell)) != kSimulatedMark) {
                 allMarked = false;
             }
         }
         if (!allMarked) return;
 
         for (int32_t step = 0; step < kMatchesPerRound; ++step) {
-            const int32_t group = load<int8_t>(record + kNextGroup);
-            const int32_t match =
-                load<int8_t>(record + kRound) * kMatchesPerRound + load<int8_t>(record + kMatch) + step;
+            const int32_t group = groups.group;
+            const int32_t match = groups.matchday * kMatchesPerRound + groups.matchCursor + step;
             const uint32_t pair = kMatchPairs + static_cast<uint32_t>(2 * match);
             const int32_t firstCell = load<int8_t>(pair) + group * kGroupSize;
             const int32_t secondCell = group * kGroupSize + load<int8_t>(pair + 1);
-            const uint32_t result =
-                record + kResults + static_cast<uint32_t>(group * kGroupResultsSize + match * kResultSize);
-            const int32_t secondTeam =
-                load<int8_t>(record + kCells + static_cast<uint32_t>(kCellSize * secondCell) + kCellTeam);
-            const int32_t firstTeam =
-                load<int8_t>(record + kCells + static_cast<uint32_t>(kCellSize * firstCell) + kCellTeam);
+            const uint32_t result = record + offsetof(Group, results) +
+                                    static_cast<uint32_t>(group * kGroupResultsSize + match * kResultSize);
+            const int32_t secondTeam = load<int8_t>(cells + static_cast<uint32_t>(kCellSize * secondCell) + kCellTeam);
+            const int32_t firstTeam = load<int8_t>(cells + static_cast<uint32_t>(kCellSize * firstCell) + kCellTeam);
             MatchResult secondResult = {};   // not kept
             call::group_simulate_match(static_cast<uint32_t>(firstTeam), static_cast<uint32_t>(secondTeam),
                                        guest_ref<MatchResult>(result), secondResult);
         }
 
-        store<int8_t>(record + kNextGroup, static_cast<int8_t>(load<int8_t>(record + kNextGroup) + 1));
-        if (load<int8_t>(record + kNextGroup) >= kGroupCount) {
-            store<int8_t>(record + kNextGroup, 0);
-            store<int8_t>(record + kRound, static_cast<int8_t>(load<int8_t>(record + kRound) + 1));
+        groups.group = static_cast<int8_t>(groups.group + 1);
+        if (groups.group >= kGroupCount) {
+            groups.group = 0;
+            groups.matchday = static_cast<int8_t>(groups.matchday + 1);
         }
     }
 }
@@ -270,11 +262,12 @@ void simulate_marked_groups(uint32_t record) {
 // group_prepare_match @0C08AE74: prepares the group record's next match for play: resets both sides' slot records, clears
 // the options byte +11, sets the match up between the two teams' cells (match_set_up_sides, which also decides whether
 // the sides are swapped), clears the players' byte +14 and then gives each of the ten outfield players of both
-// elevens (entries 1..10 and 12..21 of the context's player list) the byte of its team's block at +512 - the first
+// elevens (entries 1..10 and 12..21 of the context's player list) the byte of its team's playerBytes - the first
 // team's to the first eleven, or to the second when the sides are swapped (re-read for every player).
 void prepare_group_match(uint32_t record, ContextPointer context) {
-    const int32_t group = load<int8_t>(record + kNextGroup);
-    const int32_t match = load<int8_t>(record + kRound) * kMatchesPerRound + load<int8_t>(record + kMatch);
+    Group& groups = in_game_memory<Group>(record);
+    const int32_t group = groups.group;
+    const int32_t match = groups.matchday * kMatchesPerRound + groups.matchCursor;
     const uint32_t pair = kMatchPairs + static_cast<uint32_t>(2 * match);
     const int32_t secondCell = group * kGroupSize + load<int8_t>(pair + 1);
     const int32_t firstCell = load<int8_t>(pair) + group * kGroupSize;
@@ -282,20 +275,21 @@ void prepare_group_match(uint32_t record, ContextPointer context) {
     call::match_init_slot_record(1u);
 
     store<uint8_t>(load<uint32_t>(context.address + kContextOptions) + kOptionsByte11, 0);
-    const uint32_t cells = record + kCells;
+    const uint32_t cells = record + offsetof(Group, cells);
     call::match_set_up_sides(guest_ref<TeamCell>(cells + static_cast<uint32_t>(kCellSize * firstCell)),
                              guest_ref<TeamCell>(cells + static_cast<uint32_t>(kCellSize * secondCell)),
-                             guest_ref<int8_t>(record + kSidesSwapped),
-                    static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(record + kMatchMode))));
+                             guest_ref<int8_t>(record + offsetof(Group, sidesSwapped)),
+                    static_cast<uint32_t>(static_cast<int32_t>(groups.byte5)));
     call::player_clear_listed_flags();
 
-    const uint32_t firstBlock = record + kTeamBlocks + static_cast<uint32_t>(kOutfieldPlayers * firstCell);
-    const uint32_t secondBlock = record + kTeamBlocks + static_cast<uint32_t>(kOutfieldPlayers * secondCell);
+    const uint32_t blocks = record + offsetof(Group, playerBytes);
+    const uint32_t firstBlock = blocks + static_cast<uint32_t>(kOutfieldPlayers * firstCell);
+    const uint32_t secondBlock = blocks + static_cast<uint32_t>(kOutfieldPlayers * secondCell);
     const uint32_t firstEleven = context.address + kContextPlayers + 4;
     const uint32_t secondEleven = context.address + kContextPlayers + 4 * kElevenSize + 4;
     for (int32_t player = 0; player < kOutfieldPlayers; ++player) {
         const uint32_t slot = 4 * static_cast<uint32_t>(player);
-        const bool swapped = load<int8_t>(record + kSidesSwapped) != 0;
+        const bool swapped = groups.sidesSwapped != 0;
         const uint32_t firstPlayer = load<uint32_t>((swapped ? secondEleven : firstEleven) + slot);
         const int8_t firstValue = load<int8_t>(firstBlock + static_cast<uint32_t>(player));
         const uint32_t secondPlayer = load<uint32_t>((swapped ? firstEleven : secondEleven) + slot);

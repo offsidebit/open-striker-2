@@ -17,6 +17,7 @@
 #include "abi.h"
 #include "camera/camera_record.h"
 #include "camera/functions.h"
+#include "competition/records.h"
 #include "gfx/functions.h"
 #include "gfx/vector_unit.h"
 #include "guest.h"
@@ -39,11 +40,9 @@ constexpr uint32_t kSessionRecordPointer = 0x0C2DA628;
 constexpr uint32_t kSessionMode = 2;            // signed byte
 constexpr int32_t kSharedMode = 1, kSharedSide = 2;
 
-// The record (r4).
-constexpr uint32_t kFlag = 7, kFrame = 8, kAngle = 10;           // s8, s16, s16
-constexpr uint32_t kPairA = 68, kPairATeam = 69, kPairB = 70;     // two (state, team) byte pairs
-constexpr uint32_t kRow1State = 72, kRow1Team = 73, kRow3State = 78, kRow3Team = 79;  // s8
-constexpr int32_t kOutState = 112;   // a row in this state does not blink
+// The record (r4) is the knockout record: the rows show the champion's cell, the other cell of the final and the
+// third place's cell.
+constexpr int32_t kOutState = 112;   // a row with this mark does not blink
 
 // Per team: name sprite (s16), four flag sprites (s16; the first row animates entries 1..3), highlight sprite.
 constexpr uint32_t kTeamNames = 0x0C12E454, kTeamFlags = 0x0C12E604, kTeamHighlights = 0x0C12E4A4;
@@ -94,7 +93,7 @@ float blink(ContextPointer context, uint32_t phase) {
 
 // (from - frame) * 8, never below 0 (the original stores the product, then 0 if 0 > it).
 float slide(uint32_t record, int32_t from) {
-    float x = static_cast<float>(from - s16(record + kFrame)) * kSlideStep;
+    float x = static_cast<float>(from - in_game_memory<Knockout>(record).frame) * kSlideStep;
     if (0.0f > x) x = 0.0f;
     return x;
 }
@@ -156,29 +155,30 @@ int32_t bracket_draw_marker_panel_step(uint32_t record, ContextPointer context) 
     unit_sprite(19590, 512.0f, 104.0f, kTopDepth);
     unit_sprite(19564, 80.0f, 136.0f, kRowDepth);
     alpha_sprite(19569, 80.0f, 136.0f, 1.0f, 1.0f, kBlinkDepth, blink(context, kHalfPhase));
-    if (s8(record + kFlag) == 1)
+    Knockout& bracket = in_game_memory<Knockout>(record);
+    if (static_cast<int8_t>(bracket.screenStep) == 1)
         alpha_sprite(17863, -8.0f, -8.0f, 82.0f, 62.0f, 10.0f, 0x1.63bcd2p-3f /* 0.1737 (0x3E31DE69) */);
-    if (s16(record + kFrame) == 100) call::snd_play_se_command_3(153u);
+    if (bracket.frame == 100) call::snd_play_se_command_3(153u);
 
-    // Row 1: the record's team (+73) with its animated flag.
+    // Row 1: the champion's team (+73) with its animated flag.
     const float slide1 = slide(record, 60);
-    const int32_t team1 = s8(record + kRow1Team);
+    const int32_t team1 = bracket.champion.team;
     const float name1X = slide1 + 248.0f;
     unit_sprite(sprite_at(kTeamNames + scaled(team1, 2)), name1X, 216.0f, kCellDepth);
     alpha_sprite(19578, name1X, 243.0f, 26.0f, 1.0f, kCellDepth, 1.0f);
     {
         const int32_t clock = load<int32_t>(load<uint32_t>(ctx + kCtxClock) + kClockCounter);
         const uint32_t flag = scaled(game_mod(game_div(clock, 7), 3) + 1, 2);
-        alpha_sprite(sprite_at(kTeamFlags + scaled(s8(record + kRow1Team), 8) + flag), slide1 + 132.0f, 200.0f, 1.5f,
+        alpha_sprite(sprite_at(kTeamFlags + scaled(bracket.champion.team, 8) + flag), slide1 + 132.0f, 200.0f, 1.5f,
                      1.5f, kCellDepth, 1.0f);
     }
     const float cell1X = slide1 + 48.0f, middle1X = slide1 + 104.0f, end1X = slide1 + 480.0f;
     unit_sprite(19581, cell1X, 176.0f, kRowDepth);
     alpha_sprite(19580, middle1X, 176.0f, 47.0f, 1.0f, kRowDepth, 1.0f);
     unit_sprite(19582, end1X, 176.0f, kRowDepth);
-    if (s8(record + kRow1State) != kOutState) {
+    if (bracket.champion.mark != kOutState) {
         alpha_sprite(19577, name1X, 240.0f, 26.0f, 1.0f, kHighlightDepth, blink(context, kNoPhase));
-        alpha_sprite(sprite_at(kTeamHighlights + scaled(s8(record + kRow1Team), 2)), name1X, 216.0f, 1.0f, 1.0f,
+        alpha_sprite(sprite_at(kTeamHighlights + scaled(bracket.champion.team, 2)), name1X, 216.0f, 1.0f, 1.0f,
                      kHighlightDepth, blink(context, kNoPhase));
         alpha_sprite(19562, cell1X, 176.0f, 1.0f, 1.0f, kBlinkDepth, blink(context, kNoPhase));
         alpha_sprite(19561, middle1X, 176.0f, 47.0f, 1.0f, kBlinkDepth, blink(context, kNoPhase));
@@ -187,9 +187,9 @@ int32_t bracket_draw_marker_panel_step(uint32_t record, ContextPointer context) 
 
     // Row 2: the other team of the pair (+68 or, when +69 is the record's team, +70).
     const float slide2 = slide(record, 80);
-    const uint32_t pair = s8(record + kRow1Team) == s8(record + kPairATeam) ? record + kPairB : record + kPairA;
-    const int32_t team2 = s8(pair + 1);
-    const int32_t state2 = s8(pair);
+    const TeamCell& pair = bracket.champion.team == bracket.final[0].team ? bracket.final[1] : bracket.final[0];
+    const int32_t team2 = pair.team;
+    const int32_t state2 = pair.mark;
     const float name2X = slide2 + 232.0f;
     unit_sprite(sprite_at(kTeamNames + scaled(team2, 2)), name2X, 320.0f, kCellDepth);
     unit_sprite(sprite_at(kTeamFlags + scaled(team2, 8)), slide2 + 176.0f, 320.0f, kCellDepth);
@@ -210,15 +210,15 @@ int32_t bracket_draw_marker_panel_step(uint32_t record, ContextPointer context) 
     // Row 3: the team at +79.
     const float slide3 = slide(record, 100);
     const float name3X = slide3 + 232.0f;
-    unit_sprite(sprite_at(kTeamNames + scaled(s8(record + kRow3Team), 2)), name3X, 368.0f, kCellDepth);
-    unit_sprite(sprite_at(kTeamFlags + scaled(s8(record + kRow3Team), 8)), slide3 + 176.0f, 368.0f, kCellDepth);
+    unit_sprite(sprite_at(kTeamNames + scaled(bracket.thirdPlace.team, 2)), name3X, 368.0f, kCellDepth);
+    unit_sprite(sprite_at(kTeamFlags + scaled(bracket.thirdPlace.team, 8)), slide3 + 176.0f, 368.0f, kCellDepth);
     draw_cells(slide3, 360.0f, 364.0f, kRow3BarSprite);
     alpha_sprite(19578, name3X, 392.0f, 26.0f, 1.0f, kCellDepth, 1.0f);
     const float middle3X = slide3 + 96.0f, end3X = slide3 + 112.0f;
     unit_sprite(19566, middle3X, 368.0f, kCellDepth);
     unit_sprite(19568, end3X, 368.0f, kCellDepth);
-    if (s8(record + kRow3State) != kOutState) {
-        alpha_sprite(sprite_at(kTeamHighlights + scaled(s8(record + kRow3Team), 2)), name3X, 368.0f, 1.0f, 1.0f,
+    if (bracket.thirdPlace.mark != kOutState) {
+        alpha_sprite(sprite_at(kTeamHighlights + scaled(bracket.thirdPlace.team, 2)), name3X, 368.0f, 1.0f, 1.0f,
                      kHighlightDepth, blink(context, kNoPhase));
         blink_cells(context, kNoPhase, slide3, 360.0f);
         alpha_sprite(19577, name3X, 389.0f, 26.0f, 1.0f, kHighlightDepth, blink(context, kNoPhase));
@@ -237,7 +237,7 @@ int32_t bracket_draw_marker_panel_step(uint32_t record, ContextPointer context) 
     camera::match_camera(ctx).lookAt.y = 0.0f;
     camera::match_camera(ctx).lookAt.z = 0.0f;
     call::gfx_camera_look_at_obj_save(load<uint32_t>(ctx + kCtxCamera));
-    store<int16_t>(record + kAngle, static_cast<int16_t>(s16(record + kAngle) + 24));
+    bracket.markerAngle = static_cast<int16_t>(bracket.markerAngle + 24);
 
     gfx::vector_unit::load_identity();
     float markerX = 0.0f;
@@ -250,34 +250,34 @@ int32_t bracket_draw_marker_panel_step(uint32_t record, ContextPointer context) 
     }
     if (model != 0) {
         gfx::vector_unit::translate(markerX, kMarkerY, kMarkerZ);
-        const math::SineCosine turn = math::fsca_sin_cos(static_cast<uint16_t>(s16(record + kAngle)));
+        const math::SineCosine turn = math::fsca_sin_cos(static_cast<uint16_t>(bracket.markerAngle));
         gfx::vector_unit::rotate_y(turn.sin, turn.cos);
         call::model_draw_index_unit(model);
     }
 
     // Frame 110 waits for button 4; otherwise the backdrop fades and the counter runs on.
     constexpr int16_t kWaitFrame = 110, kLastFrame = 181;
-    if (s16(record + kFrame) == kWaitFrame) {
+    if (bracket.frame == kWaitFrame) {
         if (static_cast<uint32_t>(call::input_button_4_free(static_cast<uint32_t>(side))) == 0) {
             g_cpu.t = 1;   // tst r0,r0
             return 0;
         }
         call::snd_play_se_command_2(286u);
         call::snd_play_se_command_2(285u);
-        store<int16_t>(record + kFrame, static_cast<int16_t>(kWaitFrame + 1));
+        bracket.frame = static_cast<int16_t>(kWaitFrame + 1);
         return 0;
     }
     constexpr uint32_t kBackdropSprite = 17856;
-    if (s16(record + kFrame) < 20) {
-        const float alpha = std::fabs(static_cast<float>(20 - s16(record + kFrame)) / 20.0f);
+    if (bracket.frame < 20) {
+        const float alpha = std::fabs(static_cast<float>(20 - bracket.frame) / 20.0f);
         alpha_sprite(kBackdropSprite, -8.0f, -8.0f, 82.0f, 62.0f, kFadeDepth, alpha);
     }
-    if (s16(record + kFrame) > kWaitFrame) {
-        const float alpha = std::fabs(static_cast<float>(kWaitFrame - s16(record + kFrame)) / 70.0f);
+    if (bracket.frame > kWaitFrame) {
+        const float alpha = std::fabs(static_cast<float>(kWaitFrame - bracket.frame) / 70.0f);
         alpha_sprite(kBackdropSprite, -8.0f, -8.0f, 82.0f, 62.0f, kFadeDepth, alpha);
     }
-    store<int16_t>(record + kFrame, static_cast<int16_t>(s16(record + kFrame) + 1));
-    const bool done = s16(record + kFrame) > kLastFrame;
+    bracket.frame = static_cast<int16_t>(bracket.frame + 1);
+    const bool done = bracket.frame > kLastFrame;
     g_cpu.t = done ? 1 : 0;   // cmp/gt
     return done ? 1 : 0;
 }
