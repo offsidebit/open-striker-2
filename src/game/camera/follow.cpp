@@ -153,7 +153,7 @@ void update_target_pose(ContextPointer context, CameraRecord& cam) {
     }
 }
 
-// ball_follower_update: runs the record's update (player_ease_motion_offsets), then places it at
+// ball_follower_update: runs the record's update (camera_ease_aim_offsets), then places it at
 // the ball plus its offset (+0x90/+0x94/+0x98) and half a unit up. While the
 // ball is more than one unit high its height is followed at 0.2 of it (0.12
 // beyond z = -31); otherwise at height 0.
@@ -162,7 +162,7 @@ void follow_ball(ContextPointer context, CameraRecord& cam) {
     constexpr float kFarZ = -31.0f;
     constexpr float kFarHeightFollow = 0x1.333332p-1f;  // 0.6 as the game stores it (0x3F199999)
     constexpr float kLift = 0.5f;
-    call::player_ease_motion_offsets(cam);
+    call::camera_ease_aim_offsets(cam);
     float height = 0.0f;
     if (load<float>(current_ball(context) + 12) + -1.0f > 0.0f) {
         const uint32_t ball = current_ball(context);
@@ -174,7 +174,7 @@ void follow_ball(ContextPointer context, CameraRecord& cam) {
     const float z = load<float>(ball + 16) + cam.offset.z;
     height = height + cam.offset.y;
     height = height + kLift;
-    call::player_set_position.tail(cam, x, height, z);
+    call::camera_set_aim_target.tail(cam, x, height, z);
 }
 
 }  // namespace vs2::game::camera

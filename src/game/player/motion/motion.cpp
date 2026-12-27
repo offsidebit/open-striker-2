@@ -37,23 +37,6 @@ int32_t player_can_move(uint32_t player, ContextPointer context) {
     return load<uint8_t>(player + kPlayerStateByte) >= kStateByteLimit ? 1 : 0;
 }
 
-// Counts a frame at +0x64 while the player's action (+0xCC) is 4. On entering that action it also seeds +0x1C with a
-// float constant, and the frame is only counted when the controlled player's object (the state's +0xB0 index) has
-// the id 0x240 at +0x44.
-void player_count_kick_frames(camera::CameraRecord& cam, ContextPointer context) {
-    constexpr uint8_t kActionKick = 4;
-    constexpr uint32_t kControlledIndex = 0xB0;   // in the match state record
-    constexpr float kSeededHeight = 0x1.96872ap+0f;  // 1.588 (0x3FCB4395)
-    constexpr int16_t kRequiredId = 0x240;
-    const MatchContext ctx(context);
-    if (cam.action == kActionKick) {
-        const uint32_t controlled = ctx.player(load<int32_t>(ctx.state() + kControlledIndex));
-        cam.lookAt.y = kSeededHeight;
-        if (load<int16_t>(controlled + kPlayerSlotNumber) != kRequiredId) return;
-    }
-    cam.holdTime = static_cast<int16_t>(cam.holdTime + 1);
-}
-
 // Whether the record's team (+0x0E) lists the record's index (+0x0C) in its word at +0x318, and the object of the
 // record's slot (+0x44) has a type (+0x10) in 9..18. Writes 1 to `flag` and returns 1 on success.
 int32_t player_anim_check(uint32_t flag, uint32_t record, ContextPointer context) {
@@ -343,7 +326,6 @@ float player_move_axis(uint32_t player, uint32_t axis, float& valueOut, float& s
 VS2_GAME_FUNCTION(0x0C0DA72E, player_anim_step, game::player::advance_animation)
 
 VS2_GAME_FUNCTION(0x0C0BC5A0, player_can_move, game::player::player_can_move)
-VS2_GAME_FUNCTION(0x0C0BAB3C, player_count_kick_frames, game::player::player_count_kick_frames)
 VS2_GAME_FUNCTION(0x0C0BCE64, player_anim_check, game::player::player_anim_check)
 VS2_GAME_FUNCTION(0x0C0FF904, player_is_switch_candidate, game::player::player_is_switch_candidate)
 VS2_GAME_FUNCTION(0x0C0DADE4, player_shift_position, game::player::player_shift_position)

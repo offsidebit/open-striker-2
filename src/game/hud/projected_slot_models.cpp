@@ -8,7 +8,7 @@
 // (saved and restored). No callee reads them: camera_project_point reads its arguments (r4..r6, fr4..fr8) and
 // XMTRX, and its fr12 read is math_mtx_postmultiply saving and restoring the caller's fr12; the model drawers,
 // read with bank swaps taken into account, need only their model id and XMTRX; gfx_set_ctx_1 reads fr4,
-// match_get_slot_state r4 and r14, math_atan2_fixed fr4/fr5, player_get_pos_out r4..r7. So nothing is handed over
+// match_get_slot_state r4 and r14, math_atan2_fixed fr4/fr5, camera_get_aim_point r4..r7. So nothing is handed over
 // through registers besides the arguments, and XMTRX is built here exactly as the original builds it.
 #include <cmath>
 
@@ -223,7 +223,7 @@ void place_pinned(Placement& p, uint32_t ctx, uint32_t slot, uint32_t player, ui
     p.markerY = kEdgeInset * inward.cos + y;
 
     float cameraX = 0.0f, cameraY = 0.0f, cameraZ = 0.0f;
-    call::player_get_pos_out(camera::match_camera(ctx), cameraX, cameraY, cameraZ);
+    call::camera_get_aim_point(camera::match_camera(ctx), cameraX, cameraY, cameraZ);
     g_cpu.fr.f[4] = load<float>(player + kPlayerX) - cameraX;
     g_cpu.fr.f[5] = kLeaderHeight - cameraY;
     g_cpu.fr.f[6] = load<float>(player + kPlayerZ) - cameraZ;

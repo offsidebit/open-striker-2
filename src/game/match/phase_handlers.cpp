@@ -5,6 +5,7 @@
 // r0 after the call, so these are declared void unless returning the value costs nothing.
 #include <cstdint>
 
+#include "camera/functions.h"
 #include "abi.h"
 #include "camera/camera_record.h"
 #include "engine/functions.h"
@@ -388,7 +389,7 @@ void goal_step(ContextPointer context) {
             call::replay_build_plain_goal_record();
         }
         call::replay_start_goal_playback(1u, 0u, 1u);
-        call::player_init_goal_replay_slot(camera::match_camera(context));
+        call::camera_enter_replay_shot(camera::match_camera(context));
 
         // The goal music, chosen with the engine word set to -2.
         keptRecord = call::asset_wait_mode_get();
@@ -488,7 +489,7 @@ uint32_t goal_records_step(ContextPointer context) {
 
         const int16_t kind = load<int16_t>(MatchContext(context).match_state() + kStateMode);
         if (kind == kKindA || kind == kKindB) store<uint32_t>(kRequestWord, 1);
-        call::player_init_goal_replay_slot(camera::match_camera(context));
+        call::camera_enter_replay_shot(camera::match_camera(context));
         const uint8_t next = static_cast<uint8_t>(load<int8_t>(kRecordIndex) + 1);
         store<uint8_t>(kRecordIndex, next);
         if (next == kRecordCount) {
@@ -569,7 +570,7 @@ void timed_restart_wait_step(ContextPointer context) {
         }
         if (load<uint8_t>(kindRecord + kKindByte) == kKindLeavesPlay) {
             call::match_set_play_phase(kPhase);
-            call::player_set_flags_pair(camera::match_camera(context), kFlag, kFlagValue);
+            call::camera_start_hold(camera::match_camera(context), kFlag, kFlagValue);
             call::hud_clear_player_card();
             call::hud_clear_stat_boxes();
         }

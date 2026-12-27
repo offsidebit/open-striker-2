@@ -68,7 +68,7 @@ void update_follow_target(CameraRecord& cam, ContextPointer context) {
             cam.lookAt.z = load<float>(record + kPlayerZ);
         }
     }
-    call::player_update_movement.tail(cam);
+    call::camera_update_eye.tail(cam);
 }
 
 // camera_replay_adjust_toward_player(offset): in the player view sets the replay camera's offset - (0, 3.17, 26) when

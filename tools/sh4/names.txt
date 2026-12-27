@@ -971,42 +971,42 @@
 0c076e0a stat_add_totals add two params to the play-stat totals at 0c2db4fc and 0c2db500
 0c076e1e stat_record_kind_count count one event of a kind (clamped to 4) in the 0C2DB4B4 statistics, with the state-37 extra count
 0c076e9c gfx_camera_look_at_obj_save set XMTRX identity, camera_look_at(obj, obj+0x18, 0), then tail-call gfx_save_matrix_pair
-0c076ed4 player_set_state set state byte +0xb0 to param2 and call 0c114502 (state change hook)
-0c076edc player_reset_motion zero motion fields of player struct (offsets +0x30..+0x58)
-0c076fe4 player_clear_flags clear flag bytes +0x5c..+0x66 and timers +0x68..+0x9c, calls 0c0793bc
-0c07702c ai_advance_state_counters copies byte +0xB0 to +0xB1 and advances the frame counters (+0x88, +0x8C) of a player
-0c077154 player_dispatch_state switch on state +0xb0 and call the per-state handler (0c077d8c, 0c077f7a, ...)
-0c077230 player_step_frame per-frame player update: transition, copy position, dispatch state, call 0c076e9c
-0c07725a player_init_state_two_param_sets reset motion and turn state, then load one of two start-parameter sets chosen by the context's mode halfword
-0c077ca4 player_init_state_from_slot_record reset motion and turn state, clear flag bytes, derive parameters from the context's current slot record
-0c077f18 player_init_motion_state resets motion fields (when flagged) and turn state, stores the default motion vectors and parameters
-0c077fda player_enter_state_3_or_4 state 3 or 4 entry: clears flags, then sets state 3 or 4 (with the heading word stored in state 4)
-0c07808c player_enter_state_5 state 5 entry: clears flags, stores the heading word at +0x60 and sets the state
-0c0780d2 player_enter_state_6 clear flags and set state 6
-0c0781f6 player_enter_state_7 state 7 entry: clears flags, stores the heading word at +0x60 and sets the state
-0c0789cc player_follow_state_step follow-state step: arms or counts down a hold, aims the position target at the followed player or a world object, then camera follow, target step and player_update_movement
-0c078ba8 player_set_flags_pair stores a byte at +0x5C and a half-word at +0x64 of the player
+0c076ed4 camera_set_state set state byte +0xb0 to param2 and call 0c114502 (state change hook)
+0c076edc camera_reset_motion zero motion fields of player struct (offsets +0x30..+0x58)
+0c076fe4 camera_clear_follow_flags clear flag bytes +0x5c..+0x66 and timers +0x68..+0x9c, calls 0c0793bc
+0c07702c camera_advance_state_counters copies byte +0xB0 to +0xB1 and advances the frame counters (+0x88, +0x8C) of a player
+0c077154 camera_dispatch_state switch on state +0xb0 and call the per-state handler (0c077d8c, 0c077f7a, ...)
+0c077230 camera_step_frame per-frame player update: transition, copy position, dispatch state, call 0c076e9c
+0c07725a camera_enter_timed_orbit reset motion and turn state, then load one of two start-parameter sets chosen by the context's mode halfword
+0c077ca4 camera_enter_centre_swoop reset motion and turn state, clear flag bytes, derive parameters from the context's current slot record
+0c077f18 camera_enter_free_follow resets motion fields (when flagged) and turn state, stores the default motion vectors and parameters
+0c077fda camera_enter_state_3_or_4 state 3 or 4 entry: clears flags, then sets state 3 or 4 (with the heading word stored in state 4)
+0c07808c camera_enter_state_5 state 5 entry: clears flags, stores the heading word at +0x60 and sets the state
+0c0780d2 camera_enter_state_6 clear flags and set state 6
+0c0781f6 camera_enter_state_7 state 7 entry: clears flags, stores the heading word at +0x60 and sets the state
+0c0789cc camera_follow_player_step follow-state step: arms or counts down a hold, aims the position target at the followed player or a world object, then camera follow, target step and camera_update_eye
+0c078ba8 camera_start_hold stores a byte at +0x5C and a half-word at +0x64 of the player
 0c078bd4 camera_update_pitch sets the pitch goal from the camera state and target, eases the pitch and returns tan(pitch + 6 degrees)
-0c078e6c player_apply_turn_rate chooses the turn rate from the state byte and tail-calls the turning step
-0c078eb4 motion_target_heading heading a motion record turns toward: action step while its timer is below the state limit, else the aim heading unless held
-0c07905a player_turn_request_from_ball turn value from the angle to the ball when both current players are >15 away (mode 10/11), else sub_0c079298 (mode 14)
-0c0791dc player_turn_class_from_heading_delta classifies the heading difference between the timer owner's +640 and a half turn: below 2730 gives class 0, from 30038 class 2, else 1 (+3 when negative), stores it at +164/+165, picks the state word +160 and tail-calls player_turn_limit_near_corner
-0c079298 player_turn_limit_near_corner when the point is within 10 of the pitch corner (+-52.5, 34) selects turn state words +160/+164 by the state byte +165; otherwise limits the turn to +-2730/-1137 and offsets +164 by sign
+0c078e6c camera_turn_heading chooses the turn rate from the state byte and tail-calls the turning step
+0c078eb4 camera_target_heading heading a motion record turns toward: action step while its timer is below the state limit, else the aim heading unless held
+0c07905a camera_turn_from_ball turn value from the angle to the ball when both current players are >15 away (mode 10/11), else sub_0c079298 (mode 14)
+0c0791dc camera_turn_from_owner_heading classifies the heading difference between the timer owner's +640 and a half turn: below 2730 gives class 0, from 30038 class 2, else 1 (+3 when negative), stores it at +164/+165, picks the state word +160 and tail-calls camera_turn_limit_near_corner
+0c079298 camera_turn_limit_near_corner when the point is within 10 of the pitch corner (+-52.5, 34) selects turn state words +160/+164 by the state byte +165; otherwise limits the turn to +-2730/-1137 and offsets +164 by sign
 0c0793ae util_ge_u32 return 1 if param2 >= param1 (unsigned), else 0
-0c0793bc player_reset_turn_state zero turn accumulators +0xa8/+0xac and fields of global 0x0c2e4970
-0c0793e0 ai_set_turn_request records a turn request: copies +160 to +172 and mirrors it with two angle floats into the shared record
-0c079b6a player_set_position set position x/y/z (+0x24,+0x28,+0x2c) and target copies, mode-dependent on +0x66
-0c079cb4 player_ease_motion_offsets eases the reach, side and forward motion offsets along the active team heading (mode 2/3) or back to 0
-0c079e64 player_step_toward_target_limited move the +24 point toward its +36 target by at most the caller's limit (vec_clamp_length3)
-0c079f2c player_update_movement main per-player movement tick: picks turn/target/camera sub-steps
-0c07a2a8 player_step_toward_target_clamped moves the previous position toward the target by the displacement clamped per player state
+0c0793bc camera_reset_turn zero turn accumulators +0xa8/+0xac and fields of global 0x0c2e4970
+0c0793e0 camera_start_turn records a turn request: copies +160 to +172 and mirrors it with two angle floats into the shared record
+0c079b6a camera_set_aim_target set position x/y/z (+0x24,+0x28,+0x2c) and target copies, mode-dependent on +0x66
+0c079cb4 camera_ease_aim_offsets eases the reach, side and forward motion offsets along the active team heading (mode 2/3) or back to 0
+0c079e64 camera_step_aim move the +24 point toward its +36 target by at most the caller's limit (camera_steer_step)
+0c079f2c camera_update_eye main per-player movement tick: picks turn/target/camera sub-steps
+0c07a2a8 camera_step_eye moves the previous position toward the target by the displacement clamped per player state
 0c07a384 math_pos_delta_yaw_pitch from a position pair compute two 16-bit angles (heading and pitch) with a callback atan2 and store them to two out pointers (moderate: mechanics read from the code, purpose not verified)
-0c07a406 player_get_pos_out copy player position (+0x18, +0x1c, +0x20) to out pointers
+0c07a406 camera_get_aim_point copy player position (+0x18, +0x1c, +0x20) to out pointers
 0c07a436 camera_outside_zone true when |x| exceeds a y-dependent parabolic threshold (helper of camera_classify_target)
 0c07a452 math_clamp_offset_float move value param2 to within distance param3 of param1 (clamp around target)
 0c07a474 math_approach_angle16 move 16-bit angle a toward b by at most |step|: returns b when within |step|, else a +- step
 0c07a4b4 camera_goal_mouth_off_screen in target state 7 returns 1 when the projected goal posts lie beyond x = 318, else clears the record byte +94
-0c07a590 vec_clamp_length3 clamp 3-vector length to max param1 and output scaled vector
+0c07a590 camera_steer_step clamp 3-vector length to max param1 and output scaled vector
 0c07a842 object_pair_reset bind a pair record to table entries 0 and 1 of the context object and clear its word blocks
 0c07a86a object_pair_init bind a pair record to two entries of the context object's table (+196) and clear its counter blocks
 0c07a8e8 obj_pair_get_field return value word +40 or +44 masked by param_3 for the key matching +0 or +4, else 0
@@ -1115,7 +1115,7 @@
 0c08ce3a hud_main_draw_hook_noop empty hook called from the main HUD draw between the ring models and the players frame update
 0c08cf2a hud_draw_slot_models_scaled loops over the slot records at context +76, skips the slot whose index equals byte +35 of the context entry, and draws model 28882/28883/28886 (model_draw_index_unit after gfx_set_ctx_1) with the slot's matrix scaled by 1.1; called from match_players_frame_update
 0c08d21e match_players_frame_update per-frame player pass: refresh visibility of the 22 players ordered by kind, then the side role extras, the display extra and the team appearance
-0c08d5e4 hud_draw_projected_slot_models per slot (match_get_slot_state) gets the player position (player_get_pos_out), projects it with camera_project_point and draws screen-scaled models around it (240/320 centre constants, math_mod_int blink phases) via gfx_set_ctx_1; called by hud_draw_main (moderate: mechanics read from the code, purpose not verified)
+0c08d5e4 hud_draw_projected_slot_models per slot (match_get_slot_state) gets the player position (camera_get_aim_point), projects it with camera_project_point and draws screen-scaled models around it (240/320 centre constants, math_mod_int blink phases) via gfx_set_ctx_1; called by hud_draw_main (moderate: mechanics read from the code, purpose not verified)
 0c08deec hud_draw_slot_and_ring_models draws marker models with gfx_mtx_push/pop and model_draw_index_lerp_fast (29051, 29044, 28885) for slots (match_get_slot_state) and the event ring entry (+14488), scaled by engine_word_0c362308; called by hud_draw_main (moderate: mechanics read from the code, purpose not verified)
 0c08e41c hud_reset_power_gauge in play (phase 3, state +6 set, not sub-state 13) hide the power gauge and, except in sub-state 11, put both resting gauges back
 0c08e58c hud_set_gauge_value store gauge value and call hud_draw_power_gauge when active
@@ -1516,16 +1516,16 @@
 0c0b96dc player_set_pending_action stores a pending action (code, point, argument) in the active player owner record and ORs its flags into the global word
 0c0b9752 ball_request_neighbours_action calls player_collect_team_neighbours for the neighbour list, then sets the action record with ball_set_action_request (offsets 3328 and 196)
 0c0b9a3c player_request_close_to_active mode-10 request 21 for a non-active player within 4 units of the active player's owner point
-0c0b9da8 motion_record_update_state clears the motion record flags; actions 24..27 in options mode 2 go to 0C0B9DEA, otherwise stance, facing and player_set_state(record, 10)
+0c0b9da8 camera_enter_action_view clears the motion record flags; actions 24..27 in options mode 2 go to 0C0B9DEA, otherwise stance, facing and camera_set_state(record, 10)
 0c0ba036 camera_pick_state_param set float +0x58 of a player-like record from its state byte +0xcc; substate +0xcd 5 -> 0, 7 -> 15/10 by DAT_0c2e677c
 0c0ba0ec camera_pick_follow_target choose the value camera_smooth_follow eases toward (+0x78: 10, then 4..8 by state codes, scaled by 0.9 or 0.8 in some actions)
 0c0ba23e camera_state_limit return 700 (state +0xcc == 4), 200 (substate +0xcd == 0), 400 (states 24/25/7/26/28) or 250
-0c0ba2a4 player_action_step heading (+96) of a motion record during its timed actions: target/start by action (+204), then sweep, timer ramp, fixed, followed or approached heading by sub-state (+205)
-0c0ba7f4 player_choose_stance picks the stance byte (+205) of a player from its action byte and the controlled player's kind
-0c0ba93e motion_record_update_facing chooses the motion record heading (+0x60/+0xC8) from its action/stance (owner to tracked record, to AI named player, stance angle, or reversed) and sets the point one unit ahead
-0c0baa86 player_frame_check_target player record the frame check works with: the active player, or the ball's target when its id is 629 and float +1184 exceeds 150
-0c0bab3c player_count_kick_frames in action 4 seed +0x1c with a float constant and count a frame at +0x64
-0c0bab74 player_anim_rate_factor float rate factor 1.2, 1.8, 0.5 or the player's own float at +0xbb4 by entry code and action bytes
+0c0ba2a4 camera_timed_heading heading (+96) of a motion record during its timed actions: target/start by action (+204), then sweep, timer ramp, fixed, followed or approached heading by sub-state (+205)
+0c0ba7f4 camera_choose_action_stance picks the stance byte (+205) of a player from its action byte and the controlled player's kind
+0c0ba93e camera_face_action chooses the motion record heading (+0x60/+0xC8) from its action/stance (owner to tracked record, to AI named player, stance angle, or reversed) and sets the point one unit ahead
+0c0baa86 camera_action_view_player player record the frame check works with: the active player, or the ball's target when its id is 629 and float +1184 exceeds 150
+0c0bab3c camera_count_kick_frames in action 4 seed +0x1c with a float constant and count a frame at +0x64
+0c0bab74 camera_action_view_height float rate factor 1.2, 1.8, 0.5 or the player's own float at +0xbb4 by entry code and action bytes
 0c0bae9a player_pair_with_opponent pairs the player with an opponent through the +0xD00 records' partner words (+500): by option kind 37/8 (players 9/2) or the nearest of five; returns 1 when paired
 0c0bb166 player_classify_contact classifies a player's contact with its slot (0 none, 1 or 2) from float ranges and turn state
 0c0bb2b8 match_counter_reset_check decide whether the match state's frame counter restarts from the mode limits, a rule byte and the flag table
@@ -1692,7 +1692,7 @@
 0c0d1b8c replay_record_address address of the kind 0..4 record of a capture frame (16-frame 0x300-byte blocks; frames >= 10000 in the second buffer)
 0c0d1da0 match_side_can_score side that may score from the record slots, state and ball side
 0c0d2000 ball_follower_update update a player-like record and place it over the ball (its offset, height followed while the ball is up)
-0c0d2ab8 player_init_goal_replay_slot Clears a player and picks its action code from the match phase for the goal replay and result screens, rebuilds all player parts when the replayed goal flags change
+0c0d2ab8 camera_enter_replay_shot Clears a player and picks its action code from the match phase for the goal replay and result screens, rebuilds all player parts when the replayed goal flags change
 0c0d2e6c camera_clock_keyframe_path moves the camera record (position +0, look-at +24) through the key views at 0C193214 by the display clock 0C29E19E (blends from a saved view at 0C2854A8, holds), sets the hold byte +232 and three context flags, and runs an eased swing on the +236 timer outside the scripted windows
 0c0d3480 camera_replay_shot_step replay camera director, once a frame in camera state 11: places the camera for the shot code (+206, 55-entry table), then in playback (capture mode 5) runs the shot's presentation (rate targets, slow motion, offside line, result sprites) and the timing step (event cursor, playback rate)
 0c0d77c4 replay_note_touch remember a touch index and time while the replay note is idle
@@ -2535,8 +2535,8 @@
 0c037006 vibration_send_params builds the maple vibration condition bytes from count 5-byte parameter entries and sends them with function code 0x100 through 0C031338; 0, -1 on a send error, -2 when the unit is not ready
 0c089ad4 tournament_pairing_outcome group results record: outcome (1/2/3) stored for the pairing of two teams of a group, seen from the first team; 0 when the pairing is not yet played
 0c08af46 tournament_store_pairing_result group results record: stores the two scores of the current pairing and its outcome (3 draw, 1 first wins, 2 second wins)
-0c0782f2 player_enter_state_8 clear flags and set state 8
-0c0789a0 player_follow_target_step camera classifies the target, follows at half rate, steps toward the target by a limit, then player_update_movement
+0c0782f2 camera_enter_state_8 clear flags and set state 8
+0c0789a0 camera_follow_aim_target camera classifies the target, follows at half rate, steps toward the target by a limit, then camera_update_eye
 0c075d4c ball_rebound_pitch_edges rebounds the ball off the pitch box and the outer box when it is beyond |x| 59.5 or |z| 36.4
 0c0695d4 ai_team_state_block_init copies one of two default 16-byte records into the team block +208 and sets the flag at +221
 0c0845bc match_enter_phase_27_if_mode while a match mode is set (state +8), moves to phase 27 with a 32-frame step timer and returns 1, else 0
@@ -2620,9 +2620,9 @@
 0c0a4374 player_clamp_scan_window scans the nearest candidates on each side and pulls the +116 halfword back into the window they give
 0c0b6b0a ai_request_neighbour_actions requests actions for the seven nearest team mates after the first, except partner and state owner
 0c0b9710 player_set_team_request stores a four-field request (two words, two floats) in the player's team record
-0c0b9ed0 player_enter_state_12 enters state 12, first clearing flags and resetting two speed limits when the slot pair is in mode 2 and the slot is not busy
-0c0b9f40 player_enter_state_21 enters state 21 (tail call of player_set_state)
-0c0ba760 player_queue_angle angle word chosen from two queue bytes and the stance-7 global flag
+0c0b9ed0 camera_enter_time_up_view enters state 12, first clearing flags and resetting two speed limits when the slot pair is in mode 2 and the slot is not busy
+0c0b9f40 camera_enter_period_end_view enters state 21 (tail call of camera_set_state)
+0c0ba760 camera_queue_heading angle word chosen from two queue bytes and the stance-7 global flag
 0c0bc160 player_probe_behind_target starts the team's animation probe 0.9 units behind the target player along the direction towards it
 0c0bd5f8 match_swap_side_records swaps the two halves of five side records and three small per-side byte groups
 0c0df808 player_request_team_target forwards the team record's stored target to player_set_target_pos with a mode derived from team flags; returns 7
@@ -3980,29 +3980,29 @@
 0c0767fa snd_queue_push_record_fields run after every sub-state handler and phase dispatcher: while the frame counter 0C2CB0E8 & 0x7F is 0 or 63 and the screen's entries are set, sends two requests to snd_queue_push_bytes or snd_noop_return
 0c076b0c save_copy_block_crc_tail Copies a 68-byte block with mem_copy_words_unrolled, then tail-jumps to util_crc16_block on the saved area
 0c076bb0 save_bump_counter_278 Loads the 16-bit word at 278 in a save table, adds 1 to the counter at offset 4 of the record and stores it back
-0c077334 player_update_fade_and_position Updates a player record: calls player_set_position and player_step_toward_target_limited, starts and resets the screen fade (screen_fade_start, screen_fade_reset)
-0c0775e8 player_reset_motion_fade_tail Resets player motion and the screen fade (player_reset_motion, screen_fade_reset), then tail-jumps through r3
-0c077646 player_ease_and_step_position Eases the motion offsets (player_ease_motion_offsets) then calls player_clear_flags, player_set_position and player_step_toward_target_limited
-0c0777b4 player_reset_motion_and_turn Calls player_reset_motion and player_reset_turn_state on the player record in r4, with turn constants 0.5 and 30
-0c0777fa player_smooth_follow_step_tail Calls camera_smooth_follow and player_step_toward_target_limited on the player record, then tail-jumps to player_update_movement
-0c077870 player_reset_motion_turn_limits Resets player motion and turn state (player_reset_motion, player_reset_turn_state) with float limits -40, 5, 20 and 25
-0c0778ce player_update_step_by_state Large per-state update of a player record: calls player_set_position and player_step_toward_target_limited; many float and 16-bit table constants
+0c077334 camera_timed_orbit_step Updates a player record: calls camera_set_aim_target and camera_step_aim, starts and resets the screen fade (screen_fade_start, screen_fade_reset)
+0c0775e8 camera_enter_timed_track Resets player motion and the screen fade (camera_reset_motion, screen_fade_reset), then tail-jumps through r3
+0c077646 camera_timed_track_step Eases the motion offsets (camera_ease_aim_offsets) then calls camera_clear_follow_flags, camera_set_aim_target and camera_step_aim
+0c0777b4 player_reset_motion_and_turn Calls camera_reset_motion and camera_reset_turn on the player record in r4, with turn constants 0.5 and 30
+0c0777fa camera_free_follow_step Calls camera_smooth_follow and camera_step_aim on the player record, then tail-jumps to camera_update_eye
+0c077870 camera_enter_timed_shots Resets player motion and turn state (camera_reset_motion, camera_reset_turn) with float limits -40, 5, 20 and 25
+0c0778ce camera_timed_shots_step Large per-state update of a player record: calls camera_set_aim_target and camera_step_aim; many float and 16-bit table constants
 0c077c26 player_compare_state_word_1f84 Compares a 32-bit field of the player record with the global at 0C2E1F84 and value 30000; updates offsets 4 on match
-0c077d8c player_approach_angle_and_step Approaches a target angle (math_approach_angle16), clamps an offset (math_clamp_offset_float) and steps the position with player_step_toward_target_clamped
-0c077f7a player_follow_camera_update Calls camera_smooth_follow, player_step_toward_target_limited and player_update_movement on the player record
-0c078022 player_set_state_from_byte_92 Reads the byte at offset 92 of the player record, sets float constants 7, 11.5 and 15, then tail-jumps to player_enter_state_common (0c0789cc)
-0c0780b2 player_set_state_from_word_100 Reads the 16-bit field at offset 100, sets constants 15 and 7, then tail-jumps to 0c0789cc
-0c0780e6 player_state_6_tail_step Reads offsets 8 and 24 of the record, uses constants 15 and 7, then tail-jumps to 0c0789cc; placed after player_enter_state_6 in address order
-0c078238 player_state_7_ball_check Measures distance to the ball (ball_dist_from_point, obj_get_cached_pos_3978) and calls player_follow_state_step; placed after player_enter_state_7 in address order
-0c078330 player_state_8_ball_reach Tests whether the ball is in reach (player_ball_in_reach_or_wide), then tail-jumps to 0c0789cc; placed after player_enter_state_8 in address order
-0c078378 player_reset_motion_turn_small Resets player motion and turn state (player_reset_motion, player_reset_turn_state) with constants 1.8, 10 and 5
-0c0783ca player_follow_view_matrix_tail Calls camera_get_focal, camera_smooth_follow, gfx_get_view_matrix, player_set_position and player_step_toward_target_limited, then tail-jumps through a literal pool entry (0C0932F2)
-0c07848c player_ease_motion_then_follow Calls player_ease_motion_offsets and player_set_position on the record in r4, then tail-jumps to 0c0789a0 (player_follow_target_step)
-0c078514 player_set_position_follow_tail Calls player_set_position with constants 1.3 and 0.4 on the record in r4, then tail-jumps to 0c0789a0 (player_follow_target_step)
-0c0785c8 player_ease_motion_set_position Calls player_ease_motion_offsets and player_set_position with constants 0.1, 31 and 0.6, then tail-jumps to 0c0789a0
-0c07871a player_state_13_track_ball player object state 13: restarts the event ring at the clamped ball position when the ball is off the pitch, targets the ball and eases its point toward half a unit from it
-0c078904 player_clamp_pos_58_24 Clamps a float position at the record to +/-58.24 (literal pool) and stores it through r4; referenced from player_update_movement
-0c079448 ai_turn_request_smoothstep Requests a turn (ai_set_turn_request) with a smoothstep curve value (curve_smoothstep_eval) and util_ge_u32 bounds test
+0c077d8c camera_centre_swoop_step Approaches a target angle (math_approach_angle16), clamps an offset (math_clamp_offset_float) and steps the position with camera_step_eye
+0c077f7a camera_free_follow_hold_step Calls camera_smooth_follow, camera_step_aim and camera_update_eye on the player record
+0c078022 camera_follow_player_short_hold_step Reads the byte at offset 92 of the player record, sets float constants 7, 11.5 and 15, then tail-jumps to player_enter_state_common (0c0789cc)
+0c0780b2 camera_follow_player_long_hold_step Reads the 16-bit field at offset 100, sets constants 15 and 7, then tail-jumps to 0c0789cc
+0c0780e6 camera_follow_player_heading_gap_step Reads offsets 8 and 24 of the record, uses constants 15 and 7, then tail-jumps to 0c0789cc; placed after camera_enter_state_6 in address order
+0c078238 camera_follow_player_until_ball_lost_step Measures distance to the ball (ball_dist_from_point, obj_get_cached_pos_3978) and calls camera_follow_player_step; placed after camera_enter_state_7 in address order
+0c078330 camera_follow_player_until_ball_free_step Tests whether the ball is in reach (player_ball_in_reach_or_wide), then tail-jumps to 0c0789cc; placed after camera_enter_state_8 in address order
+0c078378 camera_enter_ball_marker_view Resets player motion and turn state (camera_reset_motion, camera_reset_turn) with constants 1.8, 10 and 5
+0c0783ca camera_ball_marker_view_step Calls camera_get_focal, camera_smooth_follow, gfx_get_view_matrix, camera_set_aim_target and camera_step_aim, then tail-jumps through a literal pool entry (0C0932F2)
+0c07848c camera_follow_view_player_step Calls camera_ease_aim_offsets and camera_set_aim_target on the record in r4, then tail-jumps to 0c0789a0 (camera_follow_aim_target)
+0c078514 camera_hold_on_player_step Calls camera_set_aim_target with constants 1.3 and 0.4 on the record in r4, then tail-jumps to 0c0789a0 (camera_follow_aim_target)
+0c0785c8 camera_follow_ball_step Calls camera_ease_aim_offsets and camera_set_aim_target with constants 0.1, 31 and 0.6, then tail-jumps to 0c0789a0
+0c07871a camera_ball_close_up_step player object state 13: restarts the event ring at the clamped ball position when the ball is off the pitch, targets the ball and eases its point toward half a unit from it
+0c078904 camera_phase_17_eye Clamps a float position at the record to +/-58.24 (literal pool) and stores it through r4; referenced from camera_update_eye
+0c079448 camera_turn_along_curve Requests a turn (camera_start_turn) with a smoothstep curve value (curve_smoothstep_eval) and util_ge_u32 bounds test
 0c07ab38 ai_pair_scan_mark_near_ball Scans player pairs, marking rows near the ball (ai_pair_mark_rows_near_ball) with midpoints from ai_cached_pair_midpoint and ai_pair_midpoint; 612 instructions
 0c07bb6a player_shift_position_limits Shifts a player position (player_shift_position) when it passes the float limits 52.5 and 54 and the constant 3.66
 0c07be18 ai_copy_byte_13_and_clear Copies the byte at offset 13 of the record in r14 into the byte at r4 and clears the word at offset 4 of r4
@@ -4110,7 +4110,7 @@
 0c08d30c match_players_draw_role_markers Draws the player role markers (322 instructions) with model_draw_players_full_set, model_draw_players_deferred_refresh, player_draw_role_marker, player_refresh_team_appearance and player_slot_role_byte
 0c08d312 match_players_draw_role_markers_slot88 Draws the player role markers (273 instructions) with the same helpers as match_players_draw_role_markers, starting from a loop value of 88
 0c08d340 match_players_draw_role_markers_loop Loop body of the player role markers (270 instructions), starting from a counter at offset 4 of the stack frame; same helpers as match_players_draw_role_markers
-0c08d730 hud_draw_slot_status_panel Draws the slot status panel (789 instructions) with gfx_set_ctx_1, match_get_slot_state, player_get_pos_out and math_mod_int
+0c08d730 hud_draw_slot_status_panel Draws the slot status panel (789 instructions) with gfx_set_ctx_1, match_get_slot_state, camera_get_aim_point and math_mod_int
 0c08e044 hud_draw_slot_model_lerp Draws a slot model with interpolated position (424 instructions): gfx_flush_dirty_state, gfx_mtx_push, match_get_slot_state and model_draw_index_lerp_fast
 0c08e87a hud_draw_bracket_line draws one tournament bracket line between two screen points as model 29047 stretched on an identity-based matrix (focal depth), draw scale = length (at least 2.2)
 0c08ef82 ai_slot_record_loop Loops over slot records in a range, calling ai_slot_record_step on each (6 instructions)
@@ -4155,8 +4155,8 @@
 0c098188 match_kickoff_pad_check_status Same checks as match_kickoff_pad_check, starting with the pad port load and a status word store at offset 14 (28 instructions)
 0c0981ca match_frame_slots_and_clock_thunk Jump stub: loads the target 0C0BDA22 and jumps to match_frame_slots_and_clock (names_06) through r3
 0c0981d0 match_scene_select_slot_pair Calls match_select_slot after reading the slot word at offset 28 (14 instructions)
-0c098220 match_scene_player_step_frame Calls player_step_frame after loading the scene pointers at 0C134604 and 0C2E4C00 (17 instructions)
-0c098222 match_scene_player_step_frame_field14 Calls player_step_frame after reading the 16-bit field at offset 14 (16 instructions)
+0c098220 match_scene_player_step_frame Calls camera_step_frame after loading the scene pointers at 0C134604 and 0C2E4C00 (17 instructions)
+0c098222 match_scene_player_step_frame_field14 Calls camera_step_frame after reading the 16-bit field at offset 14 (16 instructions)
 0c09824a match_scene_byte_read_return Reads the byte at offset 10 of r4 and the pointer at offset 12 of r14, returns the value in r0 (34 instructions)
 0c098298 match_scene_begin_events Begins match scene events (412 instructions) with asset_slot_update, hud_reset_gauge_layers, match_begin_event_track, match_set_slot_value, player_anim_frame, player_pose_record_init and screen_fade_reset
 0c0982ac match_scene_begin_events_frame Begins match scene events (402 instructions) with the same helper set as match_scene_begin_events, entered through a 32-byte stack frame
@@ -4577,11 +4577,11 @@
 0c0b9d22 team_return_code_13 stub: sets the result to 13 and returns it via the shared tail at 0C0B9D9E
 0c0b9d26 team_return_code_16 stub: sets the result to 16 and returns it via the shared tail at 0C0B9D9E
 0c0b9d2a team_return_code_7 stub: sets the result to 7 and returns it via the shared tail at 0C0B9D9E
-0c0b9dea player_reset_state_step clears the player flags and sets the state (player_clear_flags, player_set_state) with constants 47104, 18432 and 49152; reached from facing_point.cpp when byte +9 is 2 and the action byte is 24..27, and from match_time_up_step
-0c0b9f46 ai_state_10_frame_check_target AI state 10 (state_dispatch.cpp table entry 10): checks the target for the frame (player_frame_check_target), updates anim rate, position and kick frames, then calls player_follow_target_step
-0c0b9f82 ai_state_16_follow_step AI state 16 (state_dispatch.cpp table entry 16): player_set_position with constants 1136, 1144 and 14488, then player_follow_target_step
-0c0ba4bc ai_state_12_step_toward_limited AI state 12 (state_dispatch.cpp table entry 12): steps toward the target within a limit (player_step_toward_target_limited) using player_set_position and player_follow_target_step
-0c0ba638 ai_state_21_follow_pose AI state 21 (state_dispatch.cpp table entry 21): player_set_position and player_follow_target_step with constants 14488 and 300
+0c0b9dea camera_enter_focus_player_view clears the player flags and sets the state (camera_clear_follow_flags, camera_set_state) with constants 47104, 18432 and 49152; reached from facing_point.cpp when byte +9 is 2 and the action byte is 24..27, and from match_time_up_step
+0c0b9f46 camera_action_view_step AI state 10 (state_dispatch.cpp table entry 10): checks the target for the frame (camera_action_view_player), updates anim rate, position and kick frames, then calls camera_follow_aim_target
+0c0b9f82 camera_focus_player_view_step AI state 16 (state_dispatch.cpp table entry 16): camera_set_aim_target with constants 1136, 1144 and 14488, then camera_follow_aim_target
+0c0ba4bc camera_time_up_view_step AI state 12 (state_dispatch.cpp table entry 12): steps toward the target within a limit (camera_step_aim) using camera_set_aim_target and camera_follow_aim_target
+0c0ba638 camera_period_end_view_step AI state 21 (state_dispatch.cpp table entry 21): camera_set_aim_target and camera_follow_aim_target with constants 14488 and 300
 0c0bac00 team_action_collect_request team action request that collects neighbours (player_collect_team_neighbours) and calls sub_0c0bb574, with the constants 280, 500, 1136 and 1144
 0c0bacf8 team_action_request_23_step code 23 routine (action_code_requests.cpp): calls player_try_request_action_23, sub_0c0b69a4, sub_0c0bb70c and collects neighbours, with constants 500 and 504
 0c0bb00e team_kicker_busy_check returns non-zero when the kicker is busy (action_code.cpp kKickerBusy); calls team_choose_action_code and sub_0c0b7524
@@ -4838,7 +4838,7 @@
 0c0d0706 replay_play_next_goal_record starts the replay of the next goal record from the given index that the shown side scored (sides switched to match the record); 1 when none is left
 0c0d0d00 replay_bit_field_unpack_unsigned replay helper: unpacks an unsigned bitfield (calls bfslu) into the record fields
 0c0d1314 match_replay_apply_slot_entry_plus_232_bytes alternate entry 232 bytes into match_replay_apply_slot (same body; the first 232 bytes are skipped); base: sets up a player for the recorded time from its replay slot action
-0c0d20a0 player_update_movement_frame player movement frame step: sets position, classifies the camera target, smooth-follows and steps toward the limited target; long shared body
+0c0d20a0 camera_replay_frame player movement frame step: sets position, classifies the camera target, smooth-follows and steps toward the limited target; long shared body
 0c0d2cb6 player_set_field206_33 stores 33 into the player byte at field 206 through the shared store tail at 0c0d2d0e, then runs player_setup_parts
 0c0d2cba player_set_field206_34 stores 34 into the player byte at field 206 through the shared store tail at 0c0d2d0e, then runs player_setup_parts
 0c0d2cbe player_set_field206_35 stores 35 into the player byte at field 206 through the shared store tail at 0c0d2d0e, then runs player_setup_parts
@@ -4865,7 +4865,7 @@
 0c0d65cc camera_replay_shot_step_entry_plus_12620_bytes alternate entry 12620 bytes into camera_replay_shot_step (same body; the first 12620 bytes are skipped); base: replay camera director, once a frame in camera state 11: places the camera for the shot code (+206, 55-entry table), then in playback (capture mode 5) runs the shot's presentation (rate targets, slow motion, offside line, result sprites) and the timing step (event cursor, playback rate)
 0c0d75c6 camera_replay_shot_step_entry_plus_16710_bytes alternate entry 16710 bytes into camera_replay_shot_step (same body; the first 16710 bytes are skipped); base: replay camera director, once a frame in camera state 11: places the camera for the shot code (+206, 55-entry table), then in playback (capture mode 5) runs the shot's presentation (rate targets, slow motion, offside line, result sprites) and the timing step (event cursor, playback rate)
 0c0d75d4 camera_update_follow_target classifies the camera target, smooth-follows it and updates the player movement
-0c0d76b8 camera_replay_adjust_toward_player adjusts the replay camera position toward the player; called by player_update_movement
+0c0d76b8 camera_replay_adjust_toward_player adjusts the replay camera position toward the player; called by camera_update_eye
 0c0d7754 replay_note_init sets the replay note's initial state: idle (0C2E48A0), touch words 1, times -2, ball position (52.5, 0)
 0c0d777e replay_note_check_ball_limit while the replay note is idle: by the magnitude of the float +8 of the ball object, beyond 52.728157 marks the note taken, within 52.0218391 sets the committed touch to 1
 0c0d934c replay_read_player_frame_step replay step: reads player frame records and kind 1 records with bitfield and division helpers; long shared body
@@ -5156,7 +5156,7 @@
 0c11a624 match_draw_sprite_160 draws a sprite at position 160 with rt_unsigned_mod and sprite_layer_get_scale
 0c11a82c match_draw_sprite_scaled draws a sprite with the 0.7 scale and hud_draw_sprite_alpha
 0c11b152 save_draw_choice_buttons mode 2: the choice dialog and its prompt sprite 19464; mode 3: the two choice buttons with the cursor on the chosen one, fading in by 0C349F1A/10
-0c11bf60 save_setup_goal_replay_slot sets up the goal replay slot (player_init_goal_replay_slot) with snd_play_se_command and math_div_int
+0c11bf60 save_setup_goal_replay_slot sets up the goal replay slot (camera_enter_replay_shot) with snd_play_se_command and math_div_int
 0c11cf16 vmu_scan_slot_records scans the VMU slot records (vmu_get_slot_record, vmu_slot_responds_thunk)
 0c11d226 save_draw_timer_digits draws timer digits from a bitfield with sprite_layer_get_scale
 0c11db1c save_entry_scan_step steps the save entry scan over VMU records (save_entry_scan)

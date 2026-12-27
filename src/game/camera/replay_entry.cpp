@@ -1,5 +1,6 @@
-// Per-player set-up for the goal replay and the result screens: the player's flags are cleared and its action code
+// Camera set-up for the goal replay and the result screens: the camera's follow flags are cleared and its shot
 // is chosen from the match phase; when the replayed goal's team flags changed, every player's parts are rebuilt.
+#include "camera/functions.h"
 #include "abi.h"
 #include "camera/camera_record.h"
 #include "engine/functions.h"
@@ -8,11 +9,12 @@
 #include "player/functions.h"
 #include "player/team/functions.h"
 
-namespace vs2::game::player {
+namespace vs2::game::camera {
 namespace {
 
 // Replay data.
 constexpr uint32_t kGoalRecords = 0x0C29E1A0;        // 120-byte goal records
+
 constexpr uint32_t kGoalRecordSize = 120;
 constexpr uint32_t kCurrentGoalIndex = 0x0C29E15A;   // u8: record being replayed
 constexpr uint32_t kReplayCounter = 0x0C29E15C;      // s8
@@ -26,29 +28,28 @@ constexpr uint32_t kPartsRebuiltFlag = 0x0C2C0244;   // word, set when the parts
 
 // Fields of the match context (r14).
 constexpr uint32_t kContextRecord = 12;      // word: record with a byte at +10
+
 constexpr uint32_t kContextPhase = 52;       // word: phase record (s16 +4 and s16 +16)
 constexpr uint32_t kContextActionTable = 56; // words: records with a byte at +16
 constexpr uint32_t kContextPlayers = 196;    // words: the 22 player records
 constexpr uint32_t kPlayerCount = 22;
-
 constexpr uint32_t kPhaseMain = 16, kPhaseSub = 4;   // s16 fields of the phase record
-
 constexpr uint8_t kActionUnset = 255;
 
-// Action codes picked in phase 8 for poses 1..19 (pose 0 is a random one in 33..51).
+// Shot codes picked in phase 8 for poses 1..19 (pose 0 is a random one in 33..51).
 constexpr uint8_t kPoseActions[19] = {33, 34, 35, 36, 37, 38, 39, 48, 40, 42, 43, 44, 45, 46, 41, 47, 49, 50, 51};
 
 }  // namespace
 
-// player_init_goal_replay_slot @0C0D2AB8: clears the player's flags, marks it busy and chooses its action code (+206):
-//  * phase 15: 28/29 or 19/21 from bit 0 of (counter + 2 - a field of the replayed goal record); the lower code of
-//    each pair is used when the code is still 255 (unset);
+// enter_replay_shot @0C0D2AB8: clears the camera's follow flags, starts its hold and chooses its shot (+206):
+//  * phase 15: by bit 0 of (counter + 2 - a field of the replayed goal record), 21 (set) or 19 (clear) while the shot
+//    is still 255 (unset), else 29 or 28;
 //  * other phases except 13: 14, 17, 25 or 26 in phases 1 and 5 (by the best goal of the day and the replayed
 //    record's action), a pose from a table in phase 8, 20 in phase 6; codes 14/20 reset +208/+210.
 // Then it stores mode 11 and 256, and if either team flag of the goal record (valid when its tag field is 37) has
 // changed since last time it rebuilds the parts of all 22 players and, when a flag bit says so, tail-calls the
 // follow-up routine with a player.
-void player_init_goal_replay_slot(camera::CameraRecord& cam, ContextPointer context) {
+void enter_replay_shot(camera::CameraRecord& cam, ContextPointer context) {
     uint32_t follow_up_player = 0;
     {
         uint32_t keptFlag = 0;
@@ -64,7 +65,7 @@ void player_init_goal_replay_slot(camera::CameraRecord& cam, ContextPointer cont
             return multiply_u16(load<uint8_t>(kCurrentGoalIndex), kGoalRecordSize) + kGoalRecords;
         };
 
-        call::player_clear_flags(cam);
+        call::camera_clear_follow_flags(cam);
         cam.holding = 1;
         if (phase_main() == 15) {
             const uint32_t record = goal_record();
@@ -156,6 +157,6 @@ void player_init_goal_replay_slot(camera::CameraRecord& cam, ContextPointer cont
     call::player_store_pose_pair_3488.tail(follow_up_player);
 }
 
-}  // namespace vs2::game::player
+}  // namespace vs2::game::camera
 
-VS2_GAME_FUNCTION(0x0C0D2AB8, player_init_goal_replay_slot, game::player::player_init_goal_replay_slot)
+VS2_GAME_FUNCTION(0x0C0D2AB8, camera_enter_replay_shot, game::camera::enter_replay_shot)

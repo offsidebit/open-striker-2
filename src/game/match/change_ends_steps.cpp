@@ -2,6 +2,7 @@
 // period's message shown and the crowd and the music of the next period started.
 #include <cstdint>
 
+#include "camera/functions.h"
 #include "abi.h"
 #include "camera/camera_record.h"
 #include "engine/functions.h"
@@ -348,7 +349,7 @@ void switch_sides_reset_frame(ContextPointer context) {
             if (++index >= 22) break;
         }
 
-        call::player_init_goal_replay_slot(camera::match_camera(ctx));
+        call::camera_enter_replay_shot(camera::match_camera(ctx));
         camera::match_camera(ctx).shot = 13;
         camera::match_camera(ctx).shotStep = 0;
         call::snd_cue_cmd_8();

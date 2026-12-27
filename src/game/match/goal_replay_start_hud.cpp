@@ -4,6 +4,7 @@
 // pose; then advances the match state's step (+20, by 1 in mode 1, else by 3) and runs that step's handler.
 #include <cstdint>
 
+#include "camera/functions.h"
 #include "abi.h"
 #include "engine/functions.h"
 #include "gfx/functions.h"
@@ -47,7 +48,7 @@ void goal_replay_start_hud(ContextPointer context) {
     } else if (load<int16_t>(kGoalOfTheDayBest) != 0 && mode() != 1) {
         call::replay_start_goal_playback(1, 6, 0);
     }
-    call::player_init_goal_replay_slot(camera::match_camera(context));
+    call::camera_enter_replay_shot(camera::match_camera(context));
     call::match_set_all_players_state();
     int32_t steps = 3;
     if (mode() == 1) {

@@ -1,6 +1,5 @@
-// Request steps around the focus player: resetting a player into the restart state facing the pitch, the action
-// request that faces the focus player, and the table request that lines the side's last player and two more up
-// beside the focus player.
+// Request steps around the focus player: the action request that faces the focus player, and the table request that
+// lines the side's last player and two more up beside the focus player.
 #include <cstdint>
 
 #include "abi.h"
@@ -19,7 +18,6 @@ namespace {
 constexpr uint32_t kStateFocus = 176;
 constexpr uint32_t kOptionsEntries = 36, kOptionsEntrySize = 36;
 constexpr uint32_t kEntryKind = 8;   // s8: 37 is special
-constexpr uint32_t kEntryFlag = 24;  // s8
 
 constexpr uint32_t kPlayerSide = 14;   // s8: 0 for the first side
 constexpr uint32_t kPlayerSlot = 12;   // s8
@@ -35,37 +33,6 @@ constexpr uint32_t kSideReady = 0x0C2C023C;  // one word per side: 1 when ready
 uint32_t ai_of(uint32_t player) { return load<uint32_t>(player + Player::kTeamPointer); }
 
 }  // namespace
-
-// player_reset_state_step @0C0B9DEA: clears the record's flags, marks +93, and by the focus player's options entry
-// flag sets +205 to 5 or 6 and the heading (+96, +200) to face the pitch for the focus player's side, moves the
-// position x (+24 from +0) by the heading's sine and z (+32 from +8) by its cosine, then sets state 16.
-void reset_state_step(camera::CameraRecord& cam, ContextPointer context) {
-    const MatchContext ctx(context);
-    const uint32_t focus = ctx.player(load<int32_t>(ctx.state() + kStateFocus));
-    call::player_clear_flags(cam);
-    cam.limitsEasing = 1;
-    const uint32_t entry = context_word(context, kCtxOptions) + kOptionsEntries +
-                           kOptionsEntrySize * signed_index(load<int8_t>(focus + kPlayerSide));
-    uint32_t angle;
-    if (load<int8_t>(entry + kEntryFlag) != 0) {
-        cam.stance = 5;
-        angle = load<int8_t>(focus + kPlayerSide) == 0 ? 47104 : 18432;
-    } else {
-        cam.stance = 6;
-        angle = load<int8_t>(focus + kPlayerSide) == 0 ? 49152 : 16384;
-    }
-    angle &= 0xFFFF;
-    cam.aimHeading = angle;
-    cam.headingCopy = angle;
-    const math::SineCosine first = math::fsca_sin_cos(angle);
-    const uint32_t keptAngle = angle;
-    const float sinKept = first.sin;
-    cam.lookAt.x = cam.eye.x + sinKept;
-    const math::SineCosine second = math::fsca_sin_cos(keptAngle);
-    const float cosKept = second.cos;
-    cam.lookAt.z = cam.eye.z + cosKept;
-    call::player_set_state(cam, 16);
-}
 
 // player_request_action_bit_step @0C0B5AA8: gives the player's AI the facing request (26, 13) - the table 0C139010
 // when its slot is the focus AI's partner, else 0C139440 -, busy bits 34, the timer 100 and the target (x, z) with the
@@ -140,6 +107,5 @@ void request_table_action_step(uint32_t side, ContextPointer context) {
 
 }  // namespace vs2::game::player
 
-VS2_GAME_FUNCTION(0x0C0B9DEA, player_reset_state_step, game::player::reset_state_step)
 VS2_GAME_FUNCTION(0x0C0B5AA8, player_request_action_bit_step, game::player::request_action_bit_step)
 VS2_GAME_FUNCTION(0x0C0B97AA, player_request_table_action_step, game::player::request_table_action_step)

@@ -33,7 +33,7 @@ public:
     float z() const { return camera_record(at(0)).lookAt.z; }
     uint8_t flag_93() const { return static_cast<uint8_t>(camera_record(at(0)).limitsEasing); }  // 1: eases faster
     uint32_t timer() const { return camera_record(at(0)).stateFrames; }
-    uint8_t state() const { return camera_record(at(0)).state; }    // state code (the byte player_set_state writes)
+    uint8_t state() const { return camera_record(at(0)).state; }    // state code (the byte camera_set_state writes)
 };
 
 }  // namespace

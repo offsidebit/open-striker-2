@@ -7,6 +7,7 @@
 // timer); the match record the controller's +0x0C, with its two sides' 0x24-byte slot records from +0x24.
 #include <cstdint>
 
+#include "camera/functions.h"
 #include "abi.h"
 #include "competition/functions.h"
 #include "engine/functions.h"
@@ -111,14 +112,14 @@ void report_result(ContextPointer context) {
         call::hud_show_result_banner();
         call::snd_play_se_command_3(kWinJingle);
     }
-    call::motion_record_update_state(camera::match_camera(context));
+    call::camera_enter_action_view(camera::match_camera(context));
 }
 
 // Phase 15 with a 65-tick timer and state 13 for the controller's +0x1C record.
 void enter_win_phase(ContextPointer context) {
     call::match_set_play_phase(kPhaseWin);
     set_step_timer(context, 65);
-    call::player_set_state(camera::match_camera(context), 13);
+    call::camera_set_state(camera::match_camera(context), 13);
 }
 
 void close_session_and_continue(ContextPointer context) {

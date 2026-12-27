@@ -1,6 +1,5 @@
-// Entering player states and small state helpers: setting the state byte, clearing the flag block, and the entry
-// functions that clear flags and then switch state. Where r14 is read it is a ContextPointer whose fields are named by
-// offset only.
+// Small helpers of the player states: clearing the flag block, the entry time, a map cell difference, a type trait and
+// the choice of an action code. Where r14 is read it is a ContextPointer whose fields are named by offset only.
 #include "abi.h"
 #include "camera/camera_record.h"
 #include "gfx/functions.h"
@@ -16,75 +15,7 @@ namespace {
 
 constexpr uint32_t kTypeTraitTable = 0x0C12BF13;           // one byte per 4: low three bits are a trait code
 
-// 16-bit value that a few state entries store at +0x60: the context's +0x18 record's signed 16-bit word at +0x3C,
-// offset by 0x8000.
-uint32_t heading_word(ContextPointer context) {
-    const uint32_t record = load<uint32_t>(context.address + 24);
-    return (static_cast<uint32_t>(load<int16_t>(record + 60)) + 32768u) & 0xFFFF;
-}
-
 }  // namespace
-
-// Sets the player's state byte (+0xB0) and then flushes the dirty graphics state.
-void set_state(camera::CameraRecord& cam, uint32_t state) {
-    cam.state = static_cast<uint8_t>(state);
-    call::gfx_flush_dirty_state.tail();
-}
-
-// Clears the player's flag bytes (+0x5C..+0x66) and timers (+0x68..+0x9C), then the turn accumulators.
-void clear_flags(camera::CameraRecord& cam) {
-    cam.limitsEasing = 0;
-    cam.targetHeld = 0;
-    cam.holding = 0;
-    cam.blendMode = 0;
-    cam.targetKnownFrames = 0;
-    cam.offsetReach = 0.0f;
-    cam.blendStep = 0.0f;
-    cam.offset.y = 0.0f;
-    cam.offset.z = 0.0f;
-    cam.offset.x = 0.0f;
-    call::player_reset_turn_state.tail(cam);
-}
-
-// State 5 entry: clear flags, store the heading word at +0x60, set the state.
-void enter_state_5(camera::CameraRecord& cam, ContextPointer context) {
-    call::player_clear_flags(cam);
-    cam.aimHeading = heading_word(context);
-    call::player_set_state.tail(cam, 5u);
-}
-
-// State 7 entry: as state 5.
-void enter_state_7(camera::CameraRecord& cam, ContextPointer context) {
-    call::player_clear_flags(cam);
-    cam.aimHeading = heading_word(context);
-    call::player_set_state.tail(cam, 7u);
-}
-
-// State 6 entry: clear flags and set the state.
-void enter_state_6(camera::CameraRecord& cam) {
-    call::player_clear_flags(cam);
-    call::player_set_state.tail(cam, 6u);
-}
-
-// State 8 entry: clear flags and set the state.
-void enter_state_8(camera::CameraRecord& cam) {
-    call::player_clear_flags(cam);
-    call::player_set_state.tail(cam, 8u);
-}
-
-// State 3 or 4 entry: clear flags; state 3 when the record's word +0x78 is set and its float at +0x20 is not above 0
-// (the heading word at +0x60 is then left alone), else state 4 with the heading word stored.
-void enter_state_3_or_4(camera::CameraRecord& cam, ContextPointer context) {
-    call::player_clear_flags(cam);
-    const uint32_t record = load<uint32_t>(context.address + 24);
-    uint32_t state = 4;
-    if (load<uint32_t>(load<uint32_t>(record) + 120) != 0 && !(load<float>(record + 32) > 0.0f)) {
-        state = 3;
-    } else {
-        cam.aimHeading = heading_word(context);
-    }
-    call::player_set_state.tail(cam, state);
-}
 
 // For the first 22 players of the context's table (+0xC4): clears bytes +0x2F4 and +0x29D of the record each points
 // to at +0xD00. Then sets the word at +0x4C of the context's +8 record to -2 (the value other code treats as unset).
@@ -135,15 +66,8 @@ int32_t pick_action_code(uint32_t player, uint32_t other, ContextPointer context
 
 }  // namespace vs2::game::player
 
-VS2_GAME_FUNCTION(0x0C076ED4, player_set_state, game::player::set_state)
-VS2_GAME_FUNCTION(0x0C076FE4, player_clear_flags, game::player::clear_flags)
-VS2_GAME_FUNCTION(0x0C07808C, player_enter_state_5, game::player::enter_state_5)
-VS2_GAME_FUNCTION(0x0C0781F6, player_enter_state_7, game::player::enter_state_7)
-VS2_GAME_FUNCTION(0x0C0780D2, player_enter_state_6, game::player::enter_state_6)
-VS2_GAME_FUNCTION(0x0C077FDA, player_enter_state_3_or_4, game::player::enter_state_3_or_4)
 VS2_GAME_FUNCTION(0x0C06F712, ai_clear_player_flags, game::player::clear_player_flags)
 VS2_GAME_FUNCTION(0x0C068698, ai_entry_time_float, game::player::entry_time)
 VS2_GAME_FUNCTION(0x0C062478, ai_cell_value_for_difference, game::player::cell_difference)
 VS2_GAME_FUNCTION(0x0C0657A6, ai_type_has_trait_one, game::player::has_trait_one)
 VS2_GAME_FUNCTION(0x0C064FE6, ai_pick_action_code, game::player::pick_action_code)
-VS2_GAME_FUNCTION(0x0C0782F2, player_enter_state_8, game::player::enter_state_8)

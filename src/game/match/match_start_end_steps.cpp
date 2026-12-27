@@ -3,6 +3,7 @@
 // hook.
 #include <cstdint>
 
+#include "camera/functions.h"
 #include "abi.h"
 #include "competition/functions.h"
 #include "engine/functions.h"
@@ -106,7 +107,7 @@ void init_stats_and_time_up(ContextPointer context) {
         call::hud_show_time_up();
     else
         call::hud_show_half_time();
-    call::player_enter_state_21(camera::match_camera(context));
+    call::camera_enter_period_end_view(camera::match_camera(context));
     store<uint32_t>(kClearedWords, 0);
     store<uint32_t>(kClearedWords + 4, 0);
     store<uint32_t>(kClearedWords + 8, 0);

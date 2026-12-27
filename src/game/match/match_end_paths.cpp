@@ -1,10 +1,11 @@
 // Match steps on the two end-of-competition paths: the knockout's lining up of both teams (the step window at
-// 0C13A22C) and the league's credits line-up (the window at 0C13A238), their two dispatchers, the player resets
-// they finish with (player_reset_motion_fade_tail, player_reset_motion_turn_limits), the input wait between them and
+// 0C13A22C) and the league's credits line-up (the window at 0C13A238), their two dispatchers, the camera states
+// they end in (camera_enter_timed_track, camera_enter_timed_shots), the input wait between them and
 // the release of the slot table that leads back to the menus.
 #include <cstdint>
 #include <cstring>
 
+#include "camera/functions.h"
 #include "abi.h"
 #include "camera/camera_record.h"
 #include "engine/functions.h"
@@ -176,7 +177,7 @@ void rank_and_refresh_frame(ContextPointer context) {
         if (++rank >= 2 * static_cast<int32_t>(kTeamSize)) break;
     }
 
-    call::player_reset_motion_fade_tail(camera::match_camera(context));
+    call::camera_enter_timed_track(camera::match_camera(context));
     store<uint32_t>(match_state(context) + kStateTimer, 1000);
     next_step(context);
 }
@@ -205,7 +206,7 @@ void input_buttons_free_check(ContextPointer context) {
 // match_init_state_two_param_sets_then_phase @0C0C4CD2: initialises the motion record's two parameter sets, then
 // sets play phase 23 (a tail call).
 void init_two_param_sets_then_phase(ContextPointer context) {
-    call::player_init_state_two_param_sets(camera::match_camera(context));
+    call::camera_enter_timed_orbit(camera::match_camera(context));
     call::match_set_play_phase.tail(23u);
 }
 
@@ -308,7 +309,7 @@ void release_slots_and_panels(ContextPointer context) {
     call::snd_channel_load_sound(486u, 11u, 4u);
     call::snd_play_track(34u);
     call::hud_bind_asset_block_28695(otherSigned, kBlock);
-    call::player_reset_motion_turn_limits(camera::match_camera(context));
+    call::camera_enter_timed_shots(camera::match_camera(context));
     store<uint32_t>(match_state(context) + kStateTimer, 6900);
     next_step(context);
 }
@@ -529,7 +530,7 @@ void release_slot_table_and_randomize(ContextPointer context) {
         call::asset_group_release_all(load<uint32_t>(kSlotsByKind + 4 * load<uint32_t>(kSlotKind)));
         call::slot_table_release();
         call::hud_reset_banners();
-        call::player_init_state_from_slot_record(camera::match_camera(context));
+        call::camera_enter_centre_swoop(camera::match_camera(context));
         store<uint32_t>(kReturnFlag, 1);
         call::asset_release_scene_handles();
         call::match_randomize_timer();
@@ -545,36 +546,6 @@ void release_slot_table_and_randomize(ContextPointer context) {
 
 }  // namespace vs2::game::match
 
-namespace vs2::game::player {
-
-// player_reset_motion_fade_tail @0C0775E8(camera): resets the camera's motion, puts the eye at (16, 10, 0) and the aim,
-// its target and the blend start at (0, 0.5, -30), sets state 19, resets the screen fade and starts fade 3 over 80
-// frames (a tail call).
-void reset_motion_fade_tail(camera::CameraRecord& cam) {
-    call::player_reset_motion(cam);
-    cam.eye.x = 16.0f;
-    cam.eye.y = 10.0f;
-    cam.eye.z = 0.0f;
-    cam.blendStart = cam.lookAt = cam.lookAtTarget = {0.0f, 0.5f, -30.0f};
-    cam.state = 19;
-    call::screen_fade_reset();
-    call::screen_fade_start.tail(3u, 80u);
-}
-
-// player_reset_motion_turn_limits @0C077870(camera): resets the camera's motion and turn state, then puts the eye at
-// (5, 20, 25) and the aim, its target and the blend start at (0, 1.5, -40), and sets state 22.
-void reset_motion_turn_limits(camera::CameraRecord& cam) {
-    call::player_reset_motion(cam);
-    call::player_reset_turn_state(cam);
-    cam.blendStart = cam.lookAt = cam.lookAtTarget = {0.0f, 1.5f, -40.0f};
-    cam.eye.x = 5.0f;
-    cam.eye.y = 20.0f;
-    cam.eye.z = 25.0f;
-    cam.state = 22;
-}
-
-}  // namespace vs2::game::player
-
 VS2_GAME_FUNCTION(0x0C0C4946, match_step_jump_field20_near_store_team, game::match::step_jump_knockout_lineup)
 VS2_GAME_FUNCTION(0x0C0C4CE2, match_step_jump_field20_near_init_reset, game::match::step_jump_credits_lineup)
 VS2_GAME_FUNCTION(0x0C0C4988, match_rank_and_refresh_frame, game::match::rank_and_refresh_frame)
@@ -583,5 +554,3 @@ VS2_GAME_FUNCTION(0x0C0C4CD2, match_init_state_two_param_sets_then_phase, game::
 VS2_GAME_FUNCTION(0x0C0C4D30, match_release_slots_and_panels, game::match::release_slots_and_panels)
 VS2_GAME_FUNCTION(0x0C0C5088, match_backdrop_camera_follow_frame, game::match::backdrop_camera_follow_frame)
 VS2_GAME_FUNCTION(0x0C0C5770, match_release_slot_table_and_randomize, game::match::release_slot_table_and_randomize)
-VS2_GAME_FUNCTION(0x0C0775E8, player_reset_motion_fade_tail, game::player::reset_motion_fade_tail)
-VS2_GAME_FUNCTION(0x0C077870, player_reset_motion_turn_limits, game::player::reset_motion_turn_limits)

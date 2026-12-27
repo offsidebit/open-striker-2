@@ -1,5 +1,5 @@
-// Initialisers and small mutators of the records that sit next to the players: AI slots, turn state, step cursors, and the store of a word pair.
-// What exactly each record stands for is not known; fields are named by offset.
+// Initialisers and small mutators of the records that sit next to the players: AI slots, step cursors, and the store of
+// a word pair. What exactly each record stands for is not known; fields are named by offset.
 #include "abi.h"
 #include "camera/camera_record.h"
 #include "guest.h"
@@ -8,39 +8,12 @@
 namespace vs2::game::player {
 namespace {
 
-// Global pointer cell: holds the address of the record cleared by reset_turn_state.
-constexpr uint32_t kTurnStatePointer = 0x0C2E4970;
 // Default pointer stored into a record by init_handle (a table in game data).
 constexpr uint32_t kHandleTable = 0x0C12CFA8;
 
 constexpr int8_t kNoStep = -2;  // cursor value meaning "no current step"
 
 }  // namespace
-
-// Stores a byte at +0x5C and a half-word at +0x64 of the player.
-void set_flags_pair(camera::CameraRecord& cam, uint32_t byteValue, uint32_t halfValue) {
-    cam.holding = static_cast<uint8_t>(byteValue);
-    cam.holdTime = static_cast<int16_t>(halfValue);
-}
-
-// Zeroes the player's turn accumulators (+0xA8, +0xAC) and four fields of the record the global pointer designates.
-// The pointer is read again before every store, as the original does.
-void reset_turn_state(camera::CameraRecord& cam) {
-    cam.lastTurnTick = 0;
-    cam.turnTick = 0;
-    store<uint32_t>(load<uint32_t>(kTurnStatePointer) + 8, 0);
-    store<uint32_t>(load<uint32_t>(kTurnStatePointer) + 12, 0);
-    store<float>(load<uint32_t>(kTurnStatePointer) + 16, 0.0f);
-    store<float>(load<uint32_t>(kTurnStatePointer) + 20, 0.0f);
-}
-
-// Copies the player's position (+0x18, +0x1C, +0x20) to three output addresses, one component at a time (the outputs
-// may alias the player).
-void get_pos_out(camera::CameraRecord& cam, float& outX, float& outY, float& outZ) {
-    outX = cam.lookAt.x;
-    outY = cam.lookAt.y;
-    outZ = cam.lookAt.z;
-}
 
 // Resets a record: bytes 0..3 become 0, 0, 0xFE, 0; words +8..+0x1C and +0x24, +0x28 become 0, and some bytes at
 // +0x20, +0x21, +0x2C..+0x2E.
@@ -132,9 +105,6 @@ void player_store_pair(uint32_t out, uint32_t first, uint32_t second) {
 
 }  // namespace vs2::game::player
 
-VS2_GAME_FUNCTION(0x0C078BA8, player_set_flags_pair, game::player::set_flags_pair)
-VS2_GAME_FUNCTION(0x0C0793BC, player_reset_turn_state, game::player::reset_turn_state)
-VS2_GAME_FUNCTION(0x0C07A406, player_get_pos_out, game::player::get_pos_out)
 VS2_GAME_FUNCTION(0x0C07C5D0, player_init_step_record, game::player::init_record)
 VS2_GAME_FUNCTION(0x0C07EFB0, player_init_step_handle, game::player::init_handle)
 VS2_GAME_FUNCTION(0x0C07F36C, ai_advance_step_cursor, game::player::advance_step_cursor)

@@ -1,4 +1,4 @@
-// Contact classification and stance choice of the player code.
+// Contact classification of the player code.
 #include <cmath>
 
 #include "abi.h"
@@ -68,65 +68,6 @@ int32_t player_classify_contact(uint32_t player, ContextPointer context) {
     return call::player_anim_is_kick(player) != 0 ? 2 : 1;
 }
 
-// Picks the stance byte (+205) of a player from its action byte (+204) and the other player's kind byte (+14): action
-// 4 gives 2 with a 35 percent chance and 1 otherwise, the actions 23, 31, 1 and 30 give 0, 29 and 8 give 3 or 4,
-// anything else rolls 50 percent for 0 and otherwise gives 3 for the actions 24, 25, 7, 26 and 28 (or kind 1) and 4
-// for the rest. In the match phase 9 it then forces 8 when a slot of the controlled pair is the next in the queue
-// and free, else 7.
-void player_choose_stance(camera::CameraRecord& cam, ContextPointer context) {
-    constexpr uint32_t kCtxState = 8, kStateSlot = 176, kCtxClock = 52, kClockPhase = 16, kCtxQueue = 24;
-    constexpr uint32_t kCtxSlots = 12, kSlotsFirst = 36, kSlotSize = 36, kSlotBusy = 24;
-    constexpr uint32_t kQueueFirst = 8, kQueueSecond = 9, kQueueNext = 125;
-    constexpr uint32_t kLinkedKind = 14;
-    constexpr int16_t kPhaseNine = 9;
-    const float kLikely = float_from_bits(0x3EB33333), kHalf = float_from_bits(0x3F000000);
-    const MatchContext ctx(context);
-    const uint32_t state = load<uint32_t>(context.address + kCtxState);
-    const uint32_t linked = ctx.player(static_cast<int32_t>(load<uint32_t>(state + kStateSlot)));
-    const uint32_t action = cam.action;
-    const auto set_stance = [&](uint8_t value) { cam.stance = value; };
-    const auto by_link = [&](bool zero_gives_three) {
-        const bool zero = load<int8_t>(linked + kLinkedKind) == 0;
-        set_stance(zero == zero_gives_three ? 3 : 4);
-    };
-    if (action == 4) {
-        const float roll = call::rand_float_abs();
-        set_stance(kLikely > roll ? 2 : 1);
-    } else if (action == 23 || action == 31 || action == 1 || action == 30) {
-        set_stance(0);
-    } else if (action == 29 || action == 8) {
-        by_link(true);
-    } else {
-        const float roll = call::rand_float_abs();
-        if (kHalf > roll) {
-            set_stance(0);
-        } else {
-            const uint32_t again = cam.action;
-            if (again == 24 || again == 25 || again == 7 || again == 26 || again == 28) {
-                by_link(true);
-            } else if (load<int8_t>(linked + kLinkedKind) == 1) {
-                set_stance(3);
-            } else {
-                set_stance(4);
-            }
-        }
-    }
-    if (load<int16_t>(load<uint32_t>(context.address + kCtxClock) + kClockPhase) != kPhaseNine) return;
-    const uint32_t queue = load<uint32_t>(context.address + kCtxQueue);
-    const uint32_t first = load<uint8_t>(queue + kQueueFirst);
-    const uint32_t second = load<uint8_t>(queue + kQueueSecond);
-    const uint32_t next = load<uint8_t>(queue + kQueueNext);
-    const uint32_t slots = load<uint32_t>(context.address + kCtxSlots) + kSlotsFirst;
-    if (next == first + 1 && load<int8_t>(slots + kSlotSize * first + kSlotBusy) == 0) {
-        set_stance(8);
-    } else if (next == second + 1 && load<int8_t>(slots + kSlotSize * second + kSlotBusy) == 0) {
-        set_stance(8);
-    } else {
-        set_stance(7);
-    }
-}
-
 }  // namespace vs2::game::player
 
 VS2_GAME_FUNCTION(0x0C0BB166, player_classify_contact, game::player::player_classify_contact)
-VS2_GAME_FUNCTION(0x0C0BA7F4, player_choose_stance, game::player::player_choose_stance)

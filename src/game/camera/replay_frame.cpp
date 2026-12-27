@@ -1,7 +1,7 @@
-// State 11 of the camera record during a goal replay (player/ai/state_dispatch.cpp runs it): while the replay plays
+// State 11 of the camera record during a goal replay (state_dispatch.cpp runs it): while the replay plays
 // (a non-zero playback rate), the shot code at +206 (see replay_director.cpp) picks where the camera stands - on the
 // ball, on the player of the replayed event, on scripted points or on the shot's player - then the camera classifies
-// and smoothly follows its target, steps toward it and player_update_movement finishes the frame. The scripted shot
+// and smoothly follows its target, steps toward it and camera_update_eye finishes the frame. The scripted shot
 // 14 drives itself from a table of 44-byte entries and sets its own look-at point.
 //
 // Pitch coordinates: x runs between the goals, z across the pitch, y up.
@@ -85,7 +85,7 @@ uint32_t player_record(ContextPointer context, int32_t number) {
     return load<uint32_t>(context.address + kCtxPlayers + 4 * static_cast<uint32_t>(number));
 }
 
-void set_position(CameraRecord& cam, float x, float y, float z) { call::player_set_position(cam, x, y, z); }
+void set_position(CameraRecord& cam, float x, float y, float z) { call::camera_set_aim_target(cam, x, y, z); }
 
 Next follow_ball(CameraRecord& cam) {
     call::ball_follower_update(cam);
@@ -148,7 +148,7 @@ Next shot_walk_to_player(CameraRecord& cam, ContextPointer context, uint32_t rec
     if (cam.shotStep == 0) {
         const uint32_t ball = world_ball(context);
         set_position(cam, load<float>(ball + kBallX), 1.0f, load<float>(ball + kBallZ));
-        WalkBlock& walk = walk_block("player_update_movement_frame");
+        WalkBlock& walk = walk_block("camera_replay_frame");
         walk.x.set(load<float>(world_ball(context) + kBallX));   // word copies, as the original's
         walk.z.set(load<float>(world_ball(context) + kBallZ));
         walk.steps.set(0);
@@ -160,7 +160,7 @@ Next shot_walk_to_player(CameraRecord& cam, ContextPointer context, uint32_t rec
     const float steps = static_cast<float>(kWalkStepCount);
     const float stepX = (load<float>(player + kPlayerX) - load<float>(ball + kBallX)) / steps;
     const float stepZ = (load<float>(player + kPlayerZ) - load<float>(ball + kBallZ)) / steps;
-    WalkBlock& walk = walk_block("player_update_movement_frame");
+    WalkBlock& walk = walk_block("camera_replay_frame");
     if (!(walk.steps.get() >= kWalkStepCount)) {
         walk.x.set(walk.x.get() + stepX);
         walk.z.set(walk.z.get() + stepZ);
@@ -401,7 +401,7 @@ Next place_camera(CameraRecord& cam, ContextPointer context, int32_t rate) {
 
 }  // namespace
 
-// player_update_movement_frame @0C0D20A0 (state 11 of the camera record): see the file comment.
+// camera_replay_frame @0C0D20A0 (state 11 of the camera record): see the file comment.
 void replay_frame(CameraRecord& cam, ContextPointer context) {
     if (static_cast<int8_t>(cam.shot) != static_cast<int8_t>(cam.previousShot)) {
         cam.previousShot = cam.shot;
@@ -412,11 +412,11 @@ void replay_frame(CameraRecord& cam, ContextPointer context) {
     if (next == Next::Follow) {
         call::camera_classify_target(cam);
         call::camera_smooth_follow(cam, kFollowRate);
-        call::player_step_toward_target_limited(cam, kStepLimit);
+        call::camera_step_aim(cam, kStepLimit);
     }
-    if (next != Next::Done) call::player_update_movement(cam);
+    if (next != Next::Done) call::camera_update_eye(cam);
 }
 
 }  // namespace vs2::game::camera
 
-VS2_GAME_FUNCTION(0x0C0D20A0, player_update_movement_frame, game::camera::replay_frame)
+VS2_GAME_FUNCTION(0x0C0D20A0, camera_replay_frame, game::camera::replay_frame)

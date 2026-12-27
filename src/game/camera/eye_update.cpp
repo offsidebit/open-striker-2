@@ -2,7 +2,8 @@
 // lookAt. The eye's target is the look-at point moved by `distance` along the turned heading and raised by the pitch
 // times that distance. The z of lookAt stays between lookAtZMin and lookAtZMax and the eye's z between eyeZMin and
 // eyeZMax. While limitsEasing is set those limits ease in steps toward their outer values, but only in states 2 and 3
-// and only when the point has gone past an outer value; once both points are back inside the outer values it is cleared.
+// and only when the point has gone past an outer value; once both points are back inside the outer values it is
+// cleared.
 #include <cstdint>
 
 #include "abi.h"
@@ -14,12 +15,11 @@
 #include "player/functions.h"
 #include "player/motion/functions.h"
 
-namespace vs2::game::player {
+namespace vs2::game::camera {
 namespace {
 
 constexpr uint8_t kStateWidenA = 2, kStateWidenB = 3, kStateEleven = 11, kStateFifteen = 15;
 constexpr uint8_t kKindSix = 6;
-
 constexpr float kFastStep = 0x1.999998p-3f;  // game value 0.199999988 (0x3E4CCCCC)
 constexpr float kSlowStep = 0x1.999998p-5f;  // game value 0.049999997 (0x3D4CCCCC)
 
@@ -47,7 +47,7 @@ float limit_between(float value, float upper, float lower) {
 }
 
 // `state` is the camera's state as the tick found it: the state routines can change it before the second call.
-void update_limits(const camera::CameraRecord& cam, uint8_t state, float& value, float& lowerLimit, float& upperLimit,
+void ease_z_limits(const camera::CameraRecord& cam, uint8_t state, float& value, float& lowerLimit, float& upperLimit,
                    const LimitedAxis& axis) {
     if (cam.limitsEasing == 0) {
         upperLimit = axis.upperOuter;
@@ -70,17 +70,17 @@ bool inside_outer(float value, const LimitedAxis& axis) {
 
 }  // namespace
 
-// player_update_movement: see the file comment. A running hold (+92 == 1) or +93 picks the target heading, otherwise
+// camera_update_eye: see the file comment. A running hold (+92 == 1) or +93 picks the target heading, otherwise
 // the turn rate is applied; a running hold also leaves the limits alone. States 11 and 15 run their own routines
 // instead of the step toward the desired position; kind 6 adds its own step, and a desired height
 // below zero is raised to zero.
-void update_movement(camera::CameraRecord& cam) {
+void update_eye(camera::CameraRecord& cam) {
     const uint8_t state = cam.state;
     const float pitch = call::camera_update_pitch(cam);
     const bool targeted = cam.limitsEasing == 1 || cam.holding == 1;
-    const uint32_t heading = targeted ? call::motion_target_heading(cam) : call::player_apply_turn_rate(cam);
+    const uint32_t heading = targeted ? call::camera_target_heading(cam) : call::camera_turn_heading(cam);
 
-    if (cam.holding == 0) update_limits(cam, state, cam.lookAt.z, cam.lookAtZMin, cam.lookAtZMax, kLookAtAxis);
+    if (cam.holding == 0) ease_z_limits(cam, state, cam.lookAt.z, cam.lookAtZMin, cam.lookAtZMax, kLookAtAxis);
 
     const math::SineCosine direction = math::fsca_sin_cos(heading);
     cam.eyeTarget.x = direction.sin * cam.distance + cam.lookAt.x;
@@ -92,18 +92,18 @@ void update_movement(camera::CameraRecord& cam) {
     } else if (state == kStateFifteen) {
         call::camera_replay_adjust_toward_player(cam);
     } else {
-        call::player_step_toward_target_clamped(cam);
+        call::camera_step_eye(cam);
     }
-    if (cam.stance == kKindSix) call::player_clamp_pos_58_24(cam);
+    if (cam.stance == kKindSix) call::camera_phase_17_eye(cam);
     if (0.0f > cam.eyeTarget.y) cam.eyeTarget.y = 0.0f;
 
-    if (cam.holding == 0) update_limits(cam, state, cam.eye.z, cam.eyeZMin, cam.eyeZMax, kEyeAxis);
+    if (cam.holding == 0) ease_z_limits(cam, state, cam.eye.z, cam.eyeZMin, cam.eyeZMax, kEyeAxis);
 
     if (inside_outer(cam.lookAt.z, kLookAtAxis) && inside_outer(cam.eye.z, kEyeAxis)) {
         cam.limitsEasing = 0;
     }
 }
 
-}  // namespace vs2::game::player
+}  // namespace vs2::game::camera
 
-VS2_GAME_FUNCTION(0x0C079F2C, player_update_movement, game::player::update_movement)
+VS2_GAME_FUNCTION(0x0C079F2C, camera_update_eye, game::camera::update_eye)

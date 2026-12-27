@@ -3,6 +3,7 @@
 // kicking side's sound sequence and moves on to step 1.
 #include <cstdint>
 
+#include "camera/functions.h"
 #include "abi.h"
 #include "guest.h"
 #include "hud/functions.h"
@@ -45,7 +46,7 @@ void pre_kickoff_show_panels(ContextPointer context) {
         call::match_set_state_bytes(1u, 1u, 1u, 1u);
         if (load<int16_t>(state() + kStatePhase) == kMatchPhase) call::hud_update_panel(load<uint32_t>(kScorePanel));
         call::match_update_side_balances();
-        call::motion_record_update_state(camera::match_camera(context));
+        call::camera_enter_action_view(camera::match_camera(context));
         if (load<int16_t>(state() + kStatePhase) == kMatchPhase) {
             const int32_t free = kRowWidth - static_cast<int32_t>(load<uint8_t>(kRowLayout + 4));
             call::hud_draw_side_rows(free / 2, kFirstRowY, kSecondRowY);

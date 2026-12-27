@@ -1,6 +1,7 @@
 // Match phase handlers (called through the match state's phase table).
 #include <cstdint>
 
+#include "camera/functions.h"
 #include "abi.h"
 #include "engine/functions.h"
 #include "gfx/functions.h"
@@ -124,7 +125,7 @@ void kickoff_start_play(ContextPointer context) {
             store<uint32_t>(kKickoffCuePlayed, 1);
         }
         call::match_set_play_phase(2u);
-        call::player_set_flags_pair(camera::match_camera(context), 1, 0);
+        call::camera_start_hold(camera::match_camera(context), 1, 0);
         for (uint32_t i = 0; i < kTeamCount; ++i) call::team_choose_formation(team(i));
         if (load<uint32_t>(team(0) + kTeamHudWord) == 0 || load<uint32_t>(team(1) + kTeamHudWord) == 0) {
             call::hud_panel_start(load<uint32_t>(kHudWord));

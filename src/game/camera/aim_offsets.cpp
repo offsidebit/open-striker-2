@@ -1,5 +1,5 @@
-// Per-frame easing of a player's motion offsets: four floats (+144, +148, +152, +156) are moved towards targets
-// that depend on the player's mode byte (+176) and position, each by at most a fixed step per frame
+// Per-frame easing of the camera's aim offsets: four floats (+144, +148, +152, +156) are moved towards targets
+// that depend on the camera's state byte (+176) and aim target, each by at most a fixed step per frame
 // (math_clamp_offset_float).
 #include <cmath>
 
@@ -9,7 +9,7 @@
 #include "math/fsca.h"
 #include "math/functions.h"
 
-namespace vs2::game::player {
+namespace vs2::game::camera {
 namespace {
 
 constexpr uint32_t kContextActive = 8;       // word: record whose word at +60 is the active player index
@@ -22,12 +22,12 @@ float ease(float value, float target, float step) { return call::math_clamp_offs
 
 }  // namespace
 
-// player_ease_motion_offsets: mode 2 eases the reach offset towards 1 + speed/30 and aims the side and forward offsets along the
-// active team's heading at that reach (forward gets 3.5 more); mode 3 uses smaller steps when z is at most -26;
-// other modes ease the reach offset back to 0. Near the -z end the forward target is at least 0.8, beyond z 29 the
-// lift target is 1, and beyond |x| 47.5 the side target is first pulled towards the inward unit direction.
+// camera_ease_aim_offsets: state 2 eases the reach offset towards 1 + distance/30 and aims the side and forward offsets
+// along the active team's heading at that reach (forward gets 3.5 more); state 3 uses smaller steps when z is at most
+// -26; other states ease the reach offset back to 0. Near the -z end the forward target is at least 0.8, beyond z 29
+// the lift target is 1, and beyond |x| 47.5 the side target is first pulled towards the inward unit direction.
 // Returns the last eased value (lift), which the original leaves in fr0.
-float ease_motion_offsets(camera::CameraRecord& cam, ContextPointer context) {
+float ease_aim_offsets(camera::CameraRecord& cam, ContextPointer context) {
     constexpr int32_t kModeReach = 2, kModeLow = 3;
     constexpr float kReachStep = 0x1.bed61ap-6f;  // game value 0.0272727255 (0x3CDF6B0D)
     constexpr float kOffsetStep = 0x1.bed61ap-5f;  // game value 0.054545451 (0x3D5F6B0D)
@@ -82,6 +82,6 @@ float ease_motion_offsets(camera::CameraRecord& cam, ContextPointer context) {
     return eased;
 }
 
-}  // namespace vs2::game::player
+}  // namespace vs2::game::camera
 
-VS2_GAME_FUNCTION(0x0C079CB4, player_ease_motion_offsets, game::player::ease_motion_offsets)
+VS2_GAME_FUNCTION(0x0C079CB4, camera_ease_aim_offsets, game::camera::ease_aim_offsets)

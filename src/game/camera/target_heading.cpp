@@ -1,5 +1,5 @@
-// The heading a motion record turns toward in player_update_movement (the alternative to player_apply_turn_rate).
-// The record (action byte +0xCC, see motion/facing_point.cpp) keeps its heading at +96, a hold flag at +94, a timer
+// The heading the camera turns toward in camera_update_eye (the alternative to camera_turn_heading).
+// The record (action byte +0xCC, see action_view.cpp) keeps its heading at +96, a hold flag at +94, a timer
 // at +100 and a state byte at +176. While the timer is below the state's limit the action step runs and the record
 // keeps its heading; after that the heading follows the aim record (the context's +24: heading +60, mode +8, and
 // through its first word the index of the followed player at +792), unless the goal mouth is off screen or, in
@@ -14,7 +14,8 @@
 #include "player/motion/functions.h"
 #include "player/zones/functions.h"
 
-namespace vs2::game::player {
+namespace vs2::game::camera {
+
 namespace {
 
 constexpr uint32_t kContextAim = 24;          // word: the aim record
@@ -23,11 +24,9 @@ constexpr uint32_t kAimMode = 8;              // u8: 1 turns state 1 to the left
 constexpr uint32_t kAimHeading = 60;          // s16
 constexpr uint32_t kAimFollowRecord = 0;      // word: record whose word +792 is the followed player's index
 constexpr uint32_t kFollowIndex = 792;
-
 constexpr uint32_t kPlayerObjectId = 68;      // u16
 constexpr uint32_t kPlayerAi = 3328;          // word: AI record, s16 heading at +244
 constexpr uint32_t kAiHeading = 244;
-
 constexpr uint32_t kHalfTurn = 32768;
 constexpr int32_t kNoLimit = -1;
 constexpr int32_t kState1Left = -64, kState1Right = 64;
@@ -47,8 +46,8 @@ uint32_t absolute_u16(int16_t value) {
 
 }  // namespace
 
-// motion_target_heading @0C078EB4.
-int32_t motion_target_heading(camera::CameraRecord& cam, ContextPointer context) {
+// target_heading @0C078EB4.
+int32_t target_heading(camera::CameraRecord& cam, ContextPointer context) {
     const uint32_t ctx = context.address;
     const uint8_t state = cam.state;
 
@@ -63,7 +62,7 @@ int32_t motion_target_heading(camera::CameraRecord& cam, ContextPointer context)
         return load<uint8_t>(load<uint32_t>(ctx + kContextAim) + kAimMode) == 1 ? kState1Left : kState1Right;
     }
     if (!(cam.holdTime >= limit)) {
-        call::player_action_step(cam, limit);
+        call::camera_timed_heading(cam, limit);
         return static_cast<int32_t>(cam.aimHeading);
     }
 
@@ -105,9 +104,9 @@ int32_t motion_target_heading(camera::CameraRecord& cam, ContextPointer context)
 //     set by the team and whether the sub-state is 2;
 //   * 3 / 4: the heading is (state limit - timer) or (timer - state limit), times 16384, divided by `limit`;
 //   * 5 / 6: a fixed heading, 47104 for team 0 or 18432;
-//   * 7 / 8: the heading player_queue_angle gives;
+//   * 7 / 8: the heading queue_heading gives;
 //   * otherwise the heading approaches the target by a step of (target - start) / limit.
-void player_action_step(camera::CameraRecord& cam, int32_t limit, ContextPointer context) {
+void timed_heading(camera::CameraRecord& cam, int32_t limit, ContextPointer context) {
     constexpr uint8_t kStateTimed = 10;
     constexpr uint8_t kActionSweep = 4;
     constexpr uint32_t kCtxState = 8, kStateActive = 176;
@@ -181,7 +180,7 @@ void player_action_step(camera::CameraRecord& cam, int32_t limit, ContextPointer
         return;
     }
     if (subState == 7 || subState == 8) {
-        cam.aimHeading = static_cast<uint32_t>(call::player_queue_angle(cam)) & 0xFFFF;
+        cam.aimHeading = static_cast<uint32_t>(call::camera_queue_heading(cam)) & 0xFFFF;
         return;
     }
     const int32_t step = game_div(static_cast<int16_t>(target - start), limit);
@@ -190,7 +189,7 @@ void player_action_step(camera::CameraRecord& cam, int32_t limit, ContextPointer
     cam.aimHeading = static_cast<uint32_t>(call::math_approach_angle16(cam.aimHeading, target, magnitude));
 }
 
-}  // namespace vs2::game::player
+}  // namespace vs2::game::camera
 
-VS2_GAME_FUNCTION(0x0C078EB4, motion_target_heading, game::player::motion_target_heading)
-VS2_GAME_FUNCTION(0x0C0BA2A4, player_action_step, game::player::player_action_step)
+VS2_GAME_FUNCTION(0x0C078EB4, camera_target_heading, game::camera::target_heading)
+VS2_GAME_FUNCTION(0x0C0BA2A4, camera_timed_heading, game::camera::timed_heading)

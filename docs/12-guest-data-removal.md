@@ -224,7 +224,7 @@ Checked: both gates and 235,917 pictures of five sessions identical, no mismatch
 ## The camera record (2026-12-26)
 
 The first record with named fields: the match camera, the 240 bytes that context +28 points to
-(`game/camera/camera_record.h`). Its code is spread over camera, player, hud and stadium, much of it under `player_*`
+(`game/camera/camera_record.h`). Its code was spread over camera, player, hud and stadium, much of it under `player_*`
 names. The structure lies over game memory, so it mixes freely with code that still uses offsets and the layout does not
 change.
 
@@ -245,5 +245,7 @@ the record by offset. They use the fields now. A structure that lies over game m
 `kInGameMemory` member, and code that calls through a table or by number turns the address it is given into a reference
 to that memory, not a copy. Game memory at every render of the same six sessions is again unchanged.
 
-Still to do before the record can leave game memory: tables and calls by number still carry its address, and many
-functions that only work on the camera are still named `player_*`.
+The functions that only work on the camera then moved from `player/` and `match/` to `src/game/camera/` and took
+`camera_*` names: 68 of them, plus one that was already there. Their addresses are unchanged.
+
+Still to do before the record can leave game memory: tables and calls by number still carry its address.

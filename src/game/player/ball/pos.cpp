@@ -1,5 +1,5 @@
-// Ball position helpers: a point at a polar offset stored into the ball's entry record, a near-zone check and a zone
-// membership test.
+// Ball position helpers: a point at a polar offset stored into the ball's entry record, tests of the ball's owner and
+// of a target, and the reset after a take.
 #include "abi.h"
 #include "camera/camera_record.h"
 #include "guest.h"
@@ -85,51 +85,6 @@ int32_t is_valid_ball_target(uint32_t ball, uint32_t player, ContextPointer cont
     return magnitude >= kAngleLimit ? 0 : 1;
 }
 
-// The player record the frame check works with: normally the active player (or the one a context record names when
-// the match state's flag is set or mode 9 applies); when the ball's byte +204 is 31 and that player's target is a
-// record whose id is 629 and whose float +1184 exceeds 150, that target instead.
-uint32_t frame_check_target(camera::CameraRecord& cam, ContextPointer context) {
-    constexpr uint32_t kFlagWord = 0x0C2E677C;
-    constexpr uint32_t kCtxModeRecord = 52, kModeValue = 16, kCtxLookup = 24;
-    constexpr uint32_t kLookupSide = 8, kLookupSlot = 9, kTeamSlot = 792, kStateActive = 176;
-    constexpr uint32_t kPhaseSelected = 31;
-    constexpr uint32_t kPlayerOwner = 3328, kOwnerTarget = 500, kPlayerId = 68, kPlayerReach = 1184;
-    constexpr int32_t kModeKick = 9;
-    constexpr uint32_t kTargetId = 629;
-    constexpr uint32_t kRowStride = 44;
-    const float kReachLimit = 150.0f;
-    const MatchContext ctx(context);
-    const int32_t mode = load<int16_t>(load<uint32_t>(context.address + kCtxModeRecord) + kModeValue);
-    const uint32_t flag = load<uint32_t>(kFlagWord);
-    const auto by_lookup_slot = [&]() {
-        // The word at a 44-byte stride from the player table, indexed by byte +9 of the lookup record.
-        const uint32_t lookup = load<uint32_t>(context.address + kCtxLookup);
-        return load<uint32_t>(context.address + 196 + kRowStride * load<uint8_t>(lookup + kLookupSlot));
-    };
-    uint32_t player;
-    if (mode == kModeKick) {
-        if (flag != 0) {
-            player = by_lookup_slot();
-        } else {
-            const uint32_t lookup = load<uint32_t>(context.address + kCtxLookup);
-            const uint32_t team = ctx.team(load<uint8_t>(lookup + kLookupSide));
-            player = ctx.player(static_cast<int32_t>(load<uint32_t>(team + kTeamSlot)));
-        }
-    } else if (flag == 0) {
-        player = ctx.player(static_cast<int32_t>(load<uint32_t>(ctx.state() + kStateActive)));
-    } else {
-        player = by_lookup_slot();
-    }
-    if (cam.action == kPhaseSelected) {
-        const uint32_t owner = load<uint32_t>(player + kPlayerOwner);
-        const uint32_t target = ctx.player(static_cast<int32_t>(load<uint32_t>(owner + kOwnerTarget)));
-        if (static_cast<uint16_t>(load<int16_t>(target + kPlayerId)) == kTargetId) {
-            if (load<float>(target + kPlayerReach) > kReachLimit) player = target;
-        }
-    }
-    return player;
-}
-
 // Resets the ball record `ball` after player `player` took it: clears or sets its bookkeeping words (+276, +168, +160,
 // +284, +220 from the owner's word +52, +172 counted up, +288 cleared), voids the team's pending slot (+952 = -2) and
 // the
@@ -181,5 +136,4 @@ VS2_GAME_FUNCTION(0x0C0B0C74, ball_store_predicted_pos, game::player::ball_store
 VS2_GAME_FUNCTION(0x0C0B0CE4, player_polar_point_around_world_ref, game::player::polar_point_around_world_ref)
 VS2_GAME_FUNCTION(0x0C0B192A, player_ball_owner_is_known, game::player::ball_owner_is_known)
 VS2_GAME_FUNCTION(0x0C0B1F12, player_is_valid_ball_target, game::player::is_valid_ball_target)
-VS2_GAME_FUNCTION(0x0C0BAA86, player_frame_check_target, game::player::frame_check_target)
 VS2_GAME_FUNCTION(0x0C0B1CCC, player_reset_ball_after_take, game::player::reset_ball_after_take)

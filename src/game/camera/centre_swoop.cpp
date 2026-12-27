@@ -1,7 +1,8 @@
-// player_approach_angle_and_step: an object that settles over the first 90 frames of the clock (its point +36..+44
-// and its pitch +88), turns its heading +196 toward one side until frame 175 and steps along that heading.
+// camera_centre_swoop_step: a camera that settles over the first 90 frames of the clock (its aim target +36..+44
+// and its pitch +88), turns its heading +196 toward one side until frame 175 and puts its eye along that heading.
 #include <cstdint>
 
+#include "camera/functions.h"
 #include "abi.h"
 #include "camera/camera_record.h"
 #include "guest.h"
@@ -10,15 +11,16 @@
 #include "player/functions.h"
 #include "player/motion/functions.h"
 
-namespace vs2::game::player {
+namespace vs2::game::camera {
+
 
 // Before clock frame 90 (+32) the point +36, +40, +44 approaches (0, 1.2, 0) by math_clamp_offset_float steps and
 // the pitch +88 is -5.5 + 0.0014 * (90 - frame)^2, at most 6. Before frame 175 the heading +196 turns 64 a frame
-// (math_approach_angle16, by 46) toward +64 or -64 by the control record's byte +8. The speed +124 approaches 13; the
-// object is placed at its point, stepped (player_step_toward_target_limited, 0.01), and given the velocity
-// (+48 = +24 - sin * speed, +52 = tan(pitch + 6 degrees in 1/65536 turn) * speed, +56 = 1.0 * cos * speed + +32)
-// before player_step_toward_target_clamped.
-void approach_angle_and_step(camera::CameraRecord& cam, ContextPointer context) {
+// (math_approach_angle16, by 46) toward +64 or -64 by the control record's byte +8. The distance +124 approaches 13;
+// the aim is set to that point, stepped (camera_step_aim, 0.01), and the eye target is set
+// (+48 = +24 - sin * distance, +52 = tan(pitch + 6 degrees in 1/65536 turn) * distance,
+// +56 = 1.0 * cos * distance + +32) before camera_step_eye.
+void centre_swoop_step(camera::CameraRecord& cam, ContextPointer context) {
     constexpr uint32_t kCtxControl = 24, kCtxClock = 52, kClockFrames = 32, kControlSide = 8;
     constexpr int32_t kSettleFrames = 90, kTurnFrames = 175;
     constexpr int32_t kTurnTarget = 64, kTurnStep = 46;
@@ -53,8 +55,8 @@ void approach_angle_and_step(camera::CameraRecord& cam, ContextPointer context) 
     clamp(cam.distance, kRestSpeed, kSpeedStep);
     const uint32_t pitchAngle = op_ftrc((cam.pitchGoal + kPitchLimit) * kDegreeUnits);
     const float slope = call::math_tan_u16(static_cast<int32_t>(static_cast<int16_t>(pitchAngle)));
-    call::player_set_position(cam, cam.lookAtTarget.x, cam.lookAtTarget.y, cam.lookAtTarget.z);
-    call::player_step_toward_target_limited(cam, kStepLimit);
+    call::camera_set_aim_target(cam, cam.lookAtTarget.x, cam.lookAtTarget.y, cam.lookAtTarget.z);
+    call::camera_step_aim(cam, kStepLimit);
 
     const math::SineCosine heading = math::fsca_sin_cos(cam.heading);
     const float sinKept = heading.sin;
@@ -62,9 +64,9 @@ void approach_angle_and_step(camera::CameraRecord& cam, ContextPointer context) 
     cam.eyeTarget.x = cam.lookAt.x - cam.distance * sinKept;
     cam.eyeTarget.z = 1.0f * (cam.distance * cosKept) + cam.lookAt.z;
     cam.eyeTarget.y = slope * cam.distance;
-    call::player_step_toward_target_clamped(cam);
+    call::camera_step_eye(cam);
 }
 
-}  // namespace vs2::game::player
+}  // namespace vs2::game::camera
 
-VS2_GAME_FUNCTION(0x0C077D8C, player_approach_angle_and_step, game::player::approach_angle_and_step)
+VS2_GAME_FUNCTION(0x0C077D8C, camera_centre_swoop_step, game::camera::centre_swoop_step)

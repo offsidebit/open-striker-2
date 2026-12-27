@@ -98,7 +98,7 @@ void kicker_list_step(ContextPointer context) {
     call::sprite_layer_alloc(0u, marker_x(), marker_y(), kMarkerSprite);
     call::snd_play_se_command_2(282u);
     call::snd_play_se_command_2(283u);
-    call::player_set_state(camera::match_camera(context), 15u);
+    call::camera_set_state(camera::match_camera(context), 15u);
 }
 
 // match_crowd_pose_setup @0C0C786E: effect 117 at 90 frames past the start frame; at the start frame state bytes

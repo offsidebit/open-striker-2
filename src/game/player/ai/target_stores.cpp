@@ -1,6 +1,5 @@
 // AI steps that store a target for a player: the action-pipeline step with the team-line target, the defending
-// player's target point, a slot's random offset from the formation offset table, and a turn request on the
-// smoothstep curve.
+// player's target point and a slot's random offset from the formation offset table.
 #include <cstdint>
 
 #include "abi.h"
@@ -109,27 +108,8 @@ void slot_random_offset(uint32_t slot, ContextPointer context) {
     store<uint8_t>(slot + 13, 1);
 }
 
-// Turns the record `record` along the smoothstep curve 0C2E4970 at its tick +168 (curve_smoothstep_eval): the value
-// times 65536 / 2pi is the angle. The tick advances while util_ge_u32(+172, tick) is 0; when the bytes +164 and +165
-// differ the turn is requested (ai_set_turn_request(record, `request`, angle)) and +165 takes +164. Returns the
-// angle.
-int32_t turn_request_smoothstep(camera::CameraRecord& cam, uint32_t request) {
-    constexpr uint32_t kCurve = 0x0C2E4970;           // word: the curve record
-    const float kUnitsPerRadian = 0x1.45f306p+13f;   // 10430.378 (0x4622F983)
-    const uint32_t tick = cam.turnTick;
-    const float value = call::curve_smoothstep_eval(load<uint32_t>(kCurve), tick);
-    const int32_t angle = static_cast<int32_t>(op_ftrc(value * kUnitsPerRadian));
-    if (static_cast<uint8_t>(static_cast<uint32_t>(call::util_ge_u32(cam.lastTurnTick, tick))) == 0)
-        cam.turnTick = tick + 1;
-    if (cam.appliedTurnMode != cam.turnMode)
-        call::ai_set_turn_request(cam, request, angle);
-    cam.appliedTurnMode = cam.turnMode;
-    return angle;
-}
-
 }  // namespace vs2::game::player
 
 VS2_GAME_FUNCTION(0x0C0DF458, ai_apply_action_target, game::player::apply_action_target)
 VS2_GAME_FUNCTION(0x0C0A150C, ai_defend_store_target, game::player::defend_store_target)
 VS2_GAME_FUNCTION(0x0C08F19C, ai_slot_random_offset, game::player::slot_random_offset)
-VS2_GAME_FUNCTION(0x0C079448, ai_turn_request_smoothstep, game::player::turn_request_smoothstep)

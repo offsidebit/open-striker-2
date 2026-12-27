@@ -11,6 +11,7 @@
 // stand for is not established; the names stay neutral.
 #include <cstdint>
 
+#include "camera/functions.h"
 #include "abi.h"
 #include "camera/camera_record.h"
 #include "engine/functions.h"
@@ -145,7 +146,7 @@ uint32_t count_down(ContextPointer context, uint32_t sideData, uint32_t player) 
 }
 
 // Context +0x1C: a player-like record whose u8 state at +176 is the byte
-// player_set_state writes.
+// camera_set_state writes.
 
 uint8_t focus_state(ContextPointer context) { return camera::match_camera(context).state; }
 
@@ -178,7 +179,7 @@ void sequence_e_start(ContextPointer context) {
     {
         const uint32_t side = load<uint32_t>(load<uint32_t>(context.address + kModeRecord) + kSide);
         call::match_set_state_bytes(1, 1, 1, 1);
-        call::player_set_state(camera::match_camera(context), kPlayerState);
+        call::camera_set_state(camera::match_camera(context), kPlayerState);
         store<uint32_t>(match_state(context) + kStateWord60, 0);
         const uint32_t team = MatchContext(context).team(static_cast<uint8_t>(side));
         store<int8_t>(team + kSideCounter, static_cast<int8_t>(load<int8_t>(team + kSideCounter) + 1));
@@ -234,7 +235,7 @@ void sequence_a_wait(ContextPointer context) {
         draw_minute_marker(context, sideData);
         if (load<uint8_t>(event + 16) == kEventType) {
             call::match_set_play_phase(kNextPhase);
-            if (focus_state(context) == kFocusStateA) call::player_set_flags_pair(camera::match_camera(context), 1, 50);
+            if (focus_state(context) == kFocusStateA) call::camera_start_hold(camera::match_camera(context), 1, 50);
             draw_player_card(sideData);
         }
         team = count_down(context, sideData, player);
@@ -260,7 +261,7 @@ void sequence_b_wait(ContextPointer context) {
             store<uint32_t>(kFocusCode, kFocus);
             call::match_set_play_phase(kNextPhase);
             const int32_t hold = load<uint8_t>(event + 17) == kLongSubtype ? 80 : 40;
-            call::player_set_flags_pair(camera::match_camera(context), 1, hold);
+            call::camera_start_hold(camera::match_camera(context), 1, hold);
             draw_player_card(sideData);
         }
         team = count_down(context, sideData, player);
@@ -293,7 +294,7 @@ void sequence_c_wait(ContextPointer context) {
             store<uint32_t>(kFocusCode, kFocus);
             if (focus_state(context) == kFocusStateC) {
                 const int32_t hold = load<uint8_t>(event + 17) == kShortSubtype ? 20 : 40;
-                call::player_set_flags_pair(camera::match_camera(context), 1, hold);
+                call::camera_start_hold(camera::match_camera(context), 1, hold);
             }
             draw_player_card(sideData);
             if (load<int16_t>(match_state(context) + kMode) == kMainMode) {
@@ -360,7 +361,7 @@ void resume_check(ContextPointer context) {
         } else if (load<uint8_t>(kRestartFlag) != 1 &&
                    load<int16_t>(match_state(context) + kStage) == kStagePlayerReset) {
             call::match_set_play_phase(1);
-            call::player_init_motion_state(camera::match_camera(context));
+            call::camera_enter_free_follow(camera::match_camera(context));
         } else {
             store<uint8_t>(kRestartFlag, 0);
             const auto outcome = [&] { return load<int32_t>(load<uint32_t>(context.address + 4) + kOutcome); };
@@ -437,10 +438,10 @@ void sequence_d_wait(ContextPointer context) {
         store<uint32_t>(kFocusCode, kFocus);
         call::match_set_play_phase(kNextPhase);
         if (load<uint8_t>(event + 17) == kSubtypeFar) {
-            call::player_set_flags_pair(camera::match_camera(context), 1, 120);
+            call::camera_start_hold(camera::match_camera(context), 1, 120);
             call::player_mark_side_slots(side_record(context), 0);
         } else {
-            call::player_set_flags_pair(camera::match_camera(context), 1, 48);
+            call::camera_start_hold(camera::match_camera(context), 1, 48);
             const int32_t mode = load<uint8_t>(event + 17) == kSubtypeNear ? 2 : 1;
             call::player_mark_side_slots(side_record(context), mode);
         }

@@ -314,7 +314,6 @@ void polar_point_around_world_ref(uint32_t ball, uint32_t angle, float radius, C
 int32_t ball_owner_is_known(uint32_t ball);
 void reset_ball_after_take(uint32_t ball, uint32_t player, ContextPointer context);
 int32_t is_valid_ball_target(uint32_t ball, uint32_t player, ContextPointer context);
-uint32_t frame_check_target(camera::CameraRecord& cam,ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0B0C74, game::player::ball_store_predicted_pos> ball_store_predicted_pos{};
@@ -322,7 +321,6 @@ inline constexpr GameFunction<0x0C0B0CE4, game::player::polar_point_around_world
 inline constexpr GameFunction<0x0C0B192A, game::player::ball_owner_is_known> player_ball_owner_is_known{};
 inline constexpr GameFunction<0x0C0B1CCC, game::player::reset_ball_after_take> player_reset_ball_after_take{};
 inline constexpr GameFunction<0x0C0B1F12, game::player::is_valid_ball_target> player_is_valid_ball_target{};
-inline constexpr GameFunction<0x0C0BAA86, game::player::frame_check_target> player_frame_check_target{};
 }  // namespace vs2::game::call
 
 // post_aim_offset.cpp

@@ -1,5 +1,5 @@
 // A state step that follows the object selected by the match control record: it sets up a timed hold the first
-// time, counts it down afterwards and, depending on the state byte (+0xB0), moves its position target onto the
+// time, counts it down afterwards and, depending on the state byte (+0xB0), moves the camera's aim target onto the
 // followed object or a world object before the usual camera and movement steps run.
 #include <cmath>
 #include <cstdint>
@@ -11,7 +11,7 @@
 #include "player/functions.h"
 #include "player/motion/functions.h"
 
-namespace vs2::game::player {
+namespace vs2::game::camera {
 namespace {
 
 constexpr uint32_t kContextWorld = 0x04;         // context word: the world record
@@ -23,10 +23,10 @@ constexpr uint32_t kObjectX = 8, kObjectZ = 16;  // that object's floats
 
 // Floats of the followed player.
 constexpr uint32_t kFollowedA = 1136;   // used as the target x
+
 constexpr uint32_t kFollowedB = 1144;   // its sign picks the side; also the base of the limits below
 constexpr uint32_t kFollowedC = 1148;   // alternative target x
 constexpr uint32_t kFollowedD = 1156;   // alternative target z
-
 constexpr uint8_t kStateFour = 4, kStateSix = 6, kStateSeven = 7, kStateEight = 8;
 constexpr int8_t kStateAfterHold = 3;
 constexpr int16_t kStateFourWindow = 20, kStateSevenWindow = 90;
@@ -39,20 +39,18 @@ constexpr float kStepLimit = 1e-6f;                         // 0x358637BD
 
 }  // namespace
 
-// player_follow_state_step @0C0789CC: one step of the follow state. `value` is stored to +120 (and +124); `holdTime`, `byte95`
-// and `byte102` arm the hold.
-//  * Hold not running (+92 != 1): stores both floats, sets +93 and the hold time, clears +95 and, on the followed
-//    player's side, sets the near (+-1) and far (+-20) limits around its float +1144 (the negative side when that
-//    float is not positive).
-//  * Hold running: stores +120, clears +94 and counts the hold down; when it reaches zero +124 is stored too (not
-//    for states 4 and 6 on the positive side), +93 is cleared in state 4 on the negative side, the state becomes 3,
-//    the hold ends and +95 / +102 take the given bytes.
-// Then the target is (followed +1136, 1.3, followed +1144), except: in state 4 on the positive side within the first
-// 20 ticks of the hold, x comes from the world object; in state 8 the height is 1.83 and, when |+1144| > 0.44, the
-// target is (followed +1148, followed +1156); in state 7 with the hold running and under 90 ticks, x and z are the
-// world object's. Unless +94 is set the position is set to it; then the camera follows at 0.5, the step toward the
-// target runs and player_update_movement finishes the step.
-void follow_state_step(camera::CameraRecord& cam, float value, uint32_t holdTime, uint32_t byte95, uint32_t byte102,
+// camera_follow_player_step @0C0789CC: one step of the follow state. `value` is stored to +120 (and +124); `holdTime`,
+// `byte95` and `byte102` arm the hold. * Hold not running (+92 != 1): stores both floats, sets +93 and the hold time,
+// clears +95 and, on the followed player's side, sets the near (+-1) and far (+-20) limits around its float +1144 (the
+// negative side when that float is not positive). * Hold running: stores +120, clears +94 and counts the hold down;
+// when it reaches zero +124 is stored too (not for states 4 and 6 on the positive side), +93 is cleared in state 4 on
+// the negative side, the state becomes 3, the hold ends and +95 / +102 take the given bytes. Then the target is
+// (followed +1136, 1.3, followed +1144), except: in state 4 on the positive side within the first 20 ticks of the hold,
+// x comes from the world object; in state 8 the height is 1.83 and, when |+1144| > 0.44, the target is (followed +1148,
+// followed +1156); in state 7 with the hold running and under 90 ticks, x and z are the world object's. Unless +94 is
+// set the aim target is set to it; then the camera follows at 0.5, the step toward the target runs and
+// camera_update_eye finishes the step.
+void follow_player_step(camera::CameraRecord& cam, float value, uint32_t holdTime, uint32_t byte95, uint32_t byte102,
                        ContextPointer context) {
     // Three saved registers, fr13..fr15, pr and 12 bytes of locals.
     {
@@ -115,26 +113,26 @@ void follow_state_step(camera::CameraRecord& cam, float value, uint32_t holdTime
             }
         }
 
-        if (cam.targetHeld == 0) call::player_set_position(cam, targetX, targetY, targetZ);
+        if (cam.targetHeld == 0) call::camera_set_aim_target(cam, targetX, targetY, targetZ);
         call::camera_smooth_follow(cam, kFollowRate);
-        call::player_step_toward_target_limited(cam, kStepLimit);
+        call::camera_step_aim(cam, kStepLimit);
     }
-    call::player_update_movement.tail(cam);
+    call::camera_update_eye.tail(cam);
 }
 
-// player_follow_target_step @0C0789A0: the camera classifies the player's target, follows it at half rate, the player
-// steps toward its target by at most `limit` and the usual movement update finishes. The limit is kept in a stack slot
+// camera_follow_aim_target @0C0789A0: the camera classifies its target, follows it at half rate, steps its aim
+// toward the target by at most `limit` and the usual movement update finishes. The limit is kept in a stack slot
 // of the original's frame (two saved words and one local).
-void follow_target_step(camera::CameraRecord& cam, float limit) {
+void follow_aim_target(camera::CameraRecord& cam, float limit) {
     {
         call::camera_classify_target(cam);
         call::camera_smooth_follow(cam, kFollowRate);
-        call::player_step_toward_target_limited(cam, limit);
+        call::camera_step_aim(cam, limit);
     }
-    call::player_update_movement.tail(cam);
+    call::camera_update_eye.tail(cam);
 }
 
-}  // namespace vs2::game::player
+}  // namespace vs2::game::camera
 
-VS2_GAME_FUNCTION(0x0C0789CC, player_follow_state_step, game::player::follow_state_step)
-VS2_GAME_FUNCTION(0x0C0789A0, player_follow_target_step, game::player::follow_target_step)
+VS2_GAME_FUNCTION(0x0C0789CC, camera_follow_player_step, game::camera::follow_player_step)
+VS2_GAME_FUNCTION(0x0C0789A0, camera_follow_aim_target, game::camera::follow_aim_target)

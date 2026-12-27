@@ -1040,12 +1040,12 @@ Flow place_ball_drift(Shot& s) {
     }
 }
 
-// Shot 20: the camera record follows its own target (player_step_toward_target_clamped) 3 high, unless the replay
+// Shot 20: the camera record follows its own target (camera_step_eye) 3 high, unless the replay
 // is slowed or frozen or the record holds (+232).
 Flow place_follow_target(Shot& s) {
     if (load<int32_t>(kSlowMotion) != 0) return Flow::kPresent;
     if (s.camera.hold() != 0) return Flow::kPresent;
-    call::player_step_toward_target_clamped(camera_record(s.camera.address()));
+    call::camera_step_eye(camera_record(s.camera.address()));
     s.camera.set_y(3.0f);
     return Flow::kPresent;
 }

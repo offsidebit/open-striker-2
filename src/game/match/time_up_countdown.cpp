@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <utility>
 
+#include "camera/functions.h"
 #include "abi.h"
 #include "competition/functions.h"
 #include "engine/functions.h"
@@ -263,7 +264,7 @@ void settle_level(ContextPointer context, uint8_t eachGoals) {
 void enter_win_phase(ContextPointer context) {
     call::match_set_play_phase(kPhaseWin);
     set_step_timer(context, 65);
-    call::player_set_state(camera::match_camera(context), 13);
+    call::camera_set_state(camera::match_camera(context), 13);
 }
 
 // A win: the statistics count it for the winner's team. In record mode 1 the side session closes with the result;

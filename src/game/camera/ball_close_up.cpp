@@ -1,4 +1,4 @@
-// Player object state 13 (player_dispatch_state): following the ball from a point half a unit away from it.
+// State 13 of the camera (camera_dispatch_state): following the ball from a point half a unit away from it.
 #include <cmath>
 #include <cstdint>
 
@@ -10,15 +10,20 @@
 #include "player/fields.h"
 #include "player/zones/planar.h"
 
-namespace vs2::game::player {
+namespace vs2::game::camera {
 
-// player_state_13_track_ball @0C07871A: when the ball is off the pitch (|x| > 58.5 or |z| > 36), the world's event
+using player::MatchContext;
+using player::context_word;
+using player::kCtxClock;
+using player::kTinySquare;
+
+// camera_ball_close_up_step @0C07871A: when the ball is off the pitch (|x| > 58.5 or |z| > 36), the world's event
 // ring starts again at the ball's position clamped to the pitch, 0.11408 high (match_ring_begin_at_point). Then the
-// object's target (+24..+32) becomes the ball's position, and its point (+0..+8) moves toward the point half a unit
-// from the target on the object's side: point = (n * point + that point) / (n + 1), n being the clock record's
+// camera's aim point (+24..+32) becomes the ball's position, and its eye (+0..+8) moves toward the point half a unit
+// from the aim point on the eye's side: point = (n * point + that point) / (n + 1), n being the clock record's
 // smoothing word (+32; the original reads it again for each axis, the divisor only once). The direction comes from
 // the reciprocal square root (fsrra) of the squared distance, 0 below the tiny square.
-void state_13_track_ball(camera::CameraRecord& cam, ContextPointer context) {
+void ball_close_up_step(camera::CameraRecord& cam, ContextPointer context) {
     constexpr uint32_t kWorldBall = 14488;         // world: pointer to the ball's current sample (x, y, z at +8)
     constexpr uint32_t kSampleX = 8, kSampleY = 12, kSampleZ = 16;
     constexpr uint32_t kClockSmoothing = 32;       // clock record: s32
@@ -62,6 +67,6 @@ void state_13_track_ball(camera::CameraRecord& cam, ContextPointer context) {
     cam.eye.z = (smoothing() * cam.eye.z + awayZ) / divisor;
 }
 
-}  // namespace vs2::game::player
+}  // namespace vs2::game::camera
 
-VS2_GAME_FUNCTION(0x0C07871A, player_state_13_track_ball, game::player::state_13_track_ball)
+VS2_GAME_FUNCTION(0x0C07871A, camera_ball_close_up_step, game::camera::ball_close_up_step)

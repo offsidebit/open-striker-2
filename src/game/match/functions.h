@@ -435,16 +435,6 @@ inline constexpr GameFunction<0x0C10874E, game::match::reset_hud_slot_4> hud_res
 inline constexpr GameFunction<0x0C113164, game::match::phase_code> match_phase_stat_code{};
 }  // namespace vs2::game::call
 
-// match_end_paths.cpp
-namespace vs2::game::player {
-void reset_motion_fade_tail(camera::CameraRecord& cam);
-void reset_motion_turn_limits(camera::CameraRecord& cam);
-}  // namespace vs2::game::player
-namespace vs2::game::call {
-inline constexpr GameFunction<0x0C0775E8, game::player::reset_motion_fade_tail> player_reset_motion_fade_tail{};
-inline constexpr GameFunction<0x0C077870, game::player::reset_motion_turn_limits> player_reset_motion_turn_limits{};
-}  // namespace vs2::game::call
-
 // match_end_select.cpp
 namespace vs2::game::match {
 void release_assets_and_switch(ContextPointer context);

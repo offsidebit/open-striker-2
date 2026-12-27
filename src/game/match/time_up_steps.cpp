@@ -3,6 +3,7 @@
 // the step timer, its s16 +0x08 the match mode (6 skips the sounds and banners).
 #include <cstdint>
 
+#include "camera/functions.h"
 #include "abi.h"
 #include "guest.h"
 #include "hud/functions.h"
@@ -19,7 +20,7 @@ namespace vs2::game::match {
 // and sound 308 and draws the team header; sets up the match statistics of the record's row (+11). With the scores
 // level the step timer becomes 380 with a match mode set, otherwise 290 (190 when the mode's setting A is set),
 // copied to 0C2E4730 in state +0x12 = 9 when setting A is clear; then the "time up" banner (outside mode 6) and
-// player_enter_state_12 on the controller's +0x1C record. With a winner the timer becomes 380 or 190; in record mode 2
+// camera_enter_time_up_view on the controller's +0x1C record. With a winner the timer becomes 380 or 190; in record mode 2
 // (+9) 0C0B9DEA, the match info, side count, team scores, 0C0C8550 and the ball state reset follow,
 // otherwise the "time up" banner; then the sound queues are reset and, when the winning side's slot is in use
 // (byte +24), the queue gets bytes for that side. Finally the replay rate (0C29E120) is set to 256, the pair
@@ -66,11 +67,11 @@ void time_up_step(ContextPointer context) {
             set_timer(kModeTimer, kShortTimer);
         }
         if (mode() != kQuietMode) call::hud_show_time_up();
-        call::player_enter_state_12(camera::match_camera(context));
+        call::camera_enter_time_up_view(camera::match_camera(context));
     } else {
         set_timer(kModeTimer, kShortTimer);
         if (load<uint8_t>(MatchRecord(context).address() + kRecordMode) == kRecordModeTwo) {
-            call::player_reset_state_step(camera::match_camera(context));
+            call::camera_enter_focus_player_view(camera::match_camera(context));
             call::hud_draw_match_info();
             call::hud_draw_side_count();
             call::hud_draw_team_scores();

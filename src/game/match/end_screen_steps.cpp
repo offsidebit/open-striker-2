@@ -4,6 +4,7 @@
 // the side sessions at the end.
 #include <cstdint>
 
+#include "camera/functions.h"
 #include "abi.h"
 #include "camera/camera_record.h"
 #include "engine/functions.h"
@@ -326,7 +327,7 @@ void wait_fade_reset(ContextPointer context) {
                     const uint32_t first = bitfield_extract_u32(record + kGoalBits, kFieldA);
                     call::hud_draw_side_panel(side, first, second);
                     call::goal_net_reset();
-                    call::player_init_goal_replay_slot(camera::match_camera(context));
+                    call::camera_enter_replay_shot(camera::match_camera(context));
                     if (static_cast<int32_t>(goals) > 4)
                         call::replay_start_goal_playback(1u, static_cast<uint32_t>(load<uint8_t>(kGoalIndex)), 5u);
                     else
@@ -659,7 +660,7 @@ void event_track_and_panels(ContextPointer context) {
             if (i >= 22) break;
         }
 
-        call::player_init_goal_replay_slot(camera::match_camera(context));
+        call::camera_enter_replay_shot(camera::match_camera(context));
         camera::match_camera(context).shot = 13;
         camera::match_camera(context).shotStep = 0;
         set_timer(context, load<int16_t>(state(context) + kStateFlag) != 0 ? 1200 : 180);

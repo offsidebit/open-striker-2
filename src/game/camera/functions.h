@@ -160,3 +160,179 @@ namespace vs2::game::call {
 inline constexpr GameFunction<0x0C08E836, game::camera::reset_defaults> camera_reset_defaults{};
 inline constexpr GameFunction<0x0C092F84, game::camera::reset_for_display_block> camera_reset_for_display_block{};
 }  // namespace vs2::game::call
+
+// action_view.cpp
+namespace vs2::game::camera {
+uint32_t action_view_player(camera::CameraRecord& cam,ContextPointer context);
+float action_view_height(uint32_t player,camera::CameraRecord& cam,ContextPointer context);
+void count_kick_frames(camera::CameraRecord& cam,ContextPointer context);
+void choose_action_stance(camera::CameraRecord& cam,ContextPointer context);
+int32_t queue_heading(camera::CameraRecord& cam,ContextPointer context);
+void face_action(camera::CameraRecord& cam,ContextPointer context);
+void enter_action_view(camera::CameraRecord& cam,ContextPointer context);
+}  // namespace vs2::game::camera
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C0BAA86, game::camera::action_view_player> camera_action_view_player{};
+inline constexpr GameFunction<0x0C0BAB74, game::camera::action_view_height> camera_action_view_height{};
+inline constexpr GameFunction<0x0C0BAB3C, game::camera::count_kick_frames> camera_count_kick_frames{};
+inline constexpr GameFunction<0x0C0BA7F4, game::camera::choose_action_stance> camera_choose_action_stance{};
+inline constexpr GameFunction<0x0C0BA760, game::camera::queue_heading> camera_queue_heading{};
+inline constexpr GameFunction<0x0C0BA93E, game::camera::face_action> camera_face_action{};
+inline constexpr GameFunction<0x0C0B9DA8, game::camera::enter_action_view> camera_enter_action_view{};
+}  // namespace vs2::game::call
+
+// aim_offsets.cpp
+namespace vs2::game::camera {
+float ease_aim_offsets(camera::CameraRecord& cam,ContextPointer context);
+}  // namespace vs2::game::camera
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C079CB4, game::camera::ease_aim_offsets> camera_ease_aim_offsets{};
+}  // namespace vs2::game::call
+
+// eye_update.cpp
+namespace vs2::game::camera {
+void update_eye(camera::CameraRecord& cam);
+}  // namespace vs2::game::camera
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C079F2C, game::camera::update_eye> camera_update_eye{};
+}  // namespace vs2::game::call
+
+// follow_player.cpp
+namespace vs2::game::camera {
+void follow_aim_target(camera::CameraRecord& cam,float limit);
+void follow_player_step(camera::CameraRecord& cam,float value,uint32_t holdTime,uint32_t byte95,uint32_t byte102,
+    ContextPointer context);
+}  // namespace vs2::game::camera
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C0789A0, game::camera::follow_aim_target> camera_follow_aim_target{};
+inline constexpr GameFunction<0x0C0789CC, game::camera::follow_player_step> camera_follow_player_step{};
+}  // namespace vs2::game::call
+
+// follow_states.cpp
+namespace vs2::game::camera {
+void phase_17_eye(camera::CameraRecord& cam,ContextPointer context);
+}  // namespace vs2::game::camera
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C078904, game::camera::phase_17_eye> camera_phase_17_eye{};
+}  // namespace vs2::game::call
+
+// record_ops.cpp
+namespace vs2::game::camera {
+void set_state(camera::CameraRecord& cam,uint32_t state);
+void clear_follow_flags(camera::CameraRecord& cam);
+void reset_motion(camera::CameraRecord& cam);
+void start_hold(camera::CameraRecord& cam,uint32_t byteValue,uint32_t halfValue);
+void reset_turn(camera::CameraRecord& cam);
+void aim_point(camera::CameraRecord& cam,float& outX,float& outY,float& outZ);
+}  // namespace vs2::game::camera
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C076ED4, game::camera::set_state> camera_set_state{};
+inline constexpr GameFunction<0x0C076FE4, game::camera::clear_follow_flags> camera_clear_follow_flags{};
+inline constexpr GameFunction<0x0C076EDC, game::camera::reset_motion> camera_reset_motion{};
+inline constexpr GameFunction<0x0C078BA8, game::camera::start_hold> camera_start_hold{};
+inline constexpr GameFunction<0x0C0793BC, game::camera::reset_turn> camera_reset_turn{};
+inline constexpr GameFunction<0x0C07A406, game::camera::aim_point> camera_get_aim_point{};
+}  // namespace vs2::game::call
+
+// replay_entry.cpp
+namespace vs2::game::camera {
+void enter_replay_shot(camera::CameraRecord& cam,ContextPointer context);
+}  // namespace vs2::game::camera
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C0D2AB8, game::camera::enter_replay_shot> camera_enter_replay_shot{};
+}  // namespace vs2::game::call
+
+// state_dispatch.cpp
+namespace vs2::game::camera {
+void dispatch_state(camera::CameraRecord& cam,ContextPointer context);
+void advance_state_counters(camera::CameraRecord& cam,ContextPointer context);
+}  // namespace vs2::game::camera
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C077154, game::camera::dispatch_state> camera_dispatch_state{};
+inline constexpr GameFunction<0x0C07702C, game::camera::advance_state_counters> camera_advance_state_counters{};
+}  // namespace vs2::game::call
+
+// state_entries.cpp
+namespace vs2::game::camera {
+void enter_focus_player_view(camera::CameraRecord& cam,ContextPointer context);
+void enter_state_3_or_4(camera::CameraRecord& cam,ContextPointer context);
+void enter_state_5(camera::CameraRecord& cam,ContextPointer context);
+void enter_state_6(camera::CameraRecord& cam);
+void enter_state_7(camera::CameraRecord& cam,ContextPointer context);
+void enter_state_8(camera::CameraRecord& cam);
+void enter_time_up_view(camera::CameraRecord& cam,ContextPointer context);
+void enter_period_end_view(camera::CameraRecord& cam);
+void enter_free_follow(camera::CameraRecord& cam);
+void enter_timed_orbit(camera::CameraRecord& cam,ContextPointer context);
+void enter_centre_swoop(camera::CameraRecord& cam,ContextPointer context);
+void enter_ball_marker_view(camera::CameraRecord& cam);
+void enter_timed_track(camera::CameraRecord& cam);
+void enter_timed_shots(camera::CameraRecord& cam);
+}  // namespace vs2::game::camera
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C0B9DEA, game::camera::enter_focus_player_view> camera_enter_focus_player_view{};
+inline constexpr GameFunction<0x0C077FDA, game::camera::enter_state_3_or_4> camera_enter_state_3_or_4{};
+inline constexpr GameFunction<0x0C07808C, game::camera::enter_state_5> camera_enter_state_5{};
+inline constexpr GameFunction<0x0C0780D2, game::camera::enter_state_6> camera_enter_state_6{};
+inline constexpr GameFunction<0x0C0781F6, game::camera::enter_state_7> camera_enter_state_7{};
+inline constexpr GameFunction<0x0C0782F2, game::camera::enter_state_8> camera_enter_state_8{};
+inline constexpr GameFunction<0x0C0B9ED0, game::camera::enter_time_up_view> camera_enter_time_up_view{};
+inline constexpr GameFunction<0x0C0B9F40, game::camera::enter_period_end_view> camera_enter_period_end_view{};
+inline constexpr GameFunction<0x0C077F18, game::camera::enter_free_follow> camera_enter_free_follow{};
+inline constexpr GameFunction<0x0C07725A, game::camera::enter_timed_orbit> camera_enter_timed_orbit{};
+inline constexpr GameFunction<0x0C077CA4, game::camera::enter_centre_swoop> camera_enter_centre_swoop{};
+inline constexpr GameFunction<0x0C078378, game::camera::enter_ball_marker_view> camera_enter_ball_marker_view{};
+inline constexpr GameFunction<0x0C0775E8, game::camera::enter_timed_track> camera_enter_timed_track{};
+inline constexpr GameFunction<0x0C077870, game::camera::enter_timed_shots> camera_enter_timed_shots{};
+}  // namespace vs2::game::call
+
+// steering.cpp
+namespace vs2::game::camera {
+void set_aim_target(camera::CameraRecord& cam,float x,float y,float z,ContextPointer context);
+void step_aim(camera::CameraRecord& cam,float limit);
+void step_eye(camera::CameraRecord& cam);
+void steer_step(camera::CameraRecord& cam,uint32_t table,uint32_t outX,uint32_t outY,float limit,float dx,float dy,
+    float dz,uint32_t outZ);
+}  // namespace vs2::game::camera
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C079B6A, game::camera::set_aim_target> camera_set_aim_target{};
+inline constexpr GameFunction<0x0C079E64, game::camera::step_aim> camera_step_aim{};
+inline constexpr GameFunction<0x0C07A2A8, game::camera::step_eye> camera_step_eye{};
+inline constexpr GameFunction<0x0C07A590, game::camera::steer_step> camera_steer_step{};
+}  // namespace vs2::game::call
+
+// step_frame.cpp
+namespace vs2::game::camera {
+void step_frame(camera::CameraRecord& cam);
+}  // namespace vs2::game::camera
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C077230, game::camera::step_frame> camera_step_frame{};
+}  // namespace vs2::game::call
+
+// target_heading.cpp
+namespace vs2::game::camera {
+int32_t target_heading(camera::CameraRecord& cam,ContextPointer context);
+void timed_heading(camera::CameraRecord& cam,int32_t limit,ContextPointer context);
+}  // namespace vs2::game::camera
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C078EB4, game::camera::target_heading> camera_target_heading{};
+inline constexpr GameFunction<0x0C0BA2A4, game::camera::timed_heading> camera_timed_heading{};
+}  // namespace vs2::game::call
+
+// turn.cpp
+namespace vs2::game::camera {
+int32_t turn_heading(camera::CameraRecord& cam,ContextPointer context);
+uint32_t turn_from_owner_heading(camera::CameraRecord& cam,ContextPointer context);
+int32_t turn_from_ball(camera::CameraRecord& cam,ContextPointer context);
+int32_t turn_limit_near_corner(camera::CameraRecord& cam,int32_t limit,float x,float z);
+int32_t turn_along_curve(camera::CameraRecord& cam,uint32_t request);
+void start_turn(camera::CameraRecord& cam,int32_t second,int32_t first);
+}  // namespace vs2::game::camera
+namespace vs2::game::call {
+inline constexpr GameFunction<0x0C078E6C, game::camera::turn_heading> camera_turn_heading{};
+inline constexpr GameFunction<0x0C0791DC, game::camera::turn_from_owner_heading> camera_turn_from_owner_heading{};
+inline constexpr GameFunction<0x0C07905A, game::camera::turn_from_ball> camera_turn_from_ball{};
+inline constexpr GameFunction<0x0C079298, game::camera::turn_limit_near_corner> camera_turn_limit_near_corner{};
+inline constexpr GameFunction<0x0C079448, game::camera::turn_along_curve> camera_turn_along_curve{};
+inline constexpr GameFunction<0x0C0793E0, game::camera::start_turn> camera_start_turn{};
+}  // namespace vs2::game::call

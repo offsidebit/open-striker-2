@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <initializer_list>
 
+#include "camera/functions.h"
 #include "abi.h"
 #include "camera/camera_record.h"
 #include "engine/functions.h"
@@ -137,7 +138,7 @@ void result_jingle_step(ContextPointer context) {
 // (clearing +84), shows the display (code 2) unless it is already shown, clears the four state bytes, resets the power
 // gauge, clears flag 0 of the sprite layers, places the scaled panels and sprite 19389 at (26, 47) on layer 0; outside
 // match mode 6 draws the team statistics panel of the bytes at 0C2E674C..0C2E674E at (62, 10); draws the table
-// corners (1), starts the state clip of the 22 players, runs replay_prepare_goal_replays and player_init_goal_replay_slot on the motion
+// corners (1), starts the state clip of the 22 players, runs replay_prepare_goal_replays and camera_enter_replay_shot on the motion
 // record, sets the step timer to 65 and goes straight on to the next step.
 void result_table_step(ContextPointer context) {
     constexpr uint32_t kOnceRequest = 0x0C25B780;  // u32
@@ -179,7 +180,7 @@ void result_table_step(ContextPointer context) {
             call::player_start_state_clip(load<uint32_t>(context.address + kContextObjects + offset));
         }
         call::replay_prepare_goal_replays();
-        call::player_init_goal_replay_slot(camera::match_camera(context));
+        call::camera_enter_replay_shot(camera::match_camera(context));
         store<int32_t>(match_state(context) + kStateTimer, kTimer);
         count_step_on(context);
         const int32_t index = load<int16_t>(match_state(context) + kStateStep);
@@ -195,7 +196,7 @@ void result_table_step(ContextPointer context) {
 //   command 12 with 30 (a tail call);
 // * when the match record's round (+11) is 4 or beyond: the timer at 16 and phase 13 (a tail call);
 // * otherwise the match's asset groups are released (10 and the one listed for 0C2DCEB8), the banners reset,
-//   slot 1 selected, the state's word +0x1C set to 20 and player_init_state_from_slot_record run on the motion record (a tail
+//   slot 1 selected, the state's word +0x1C set to 20 and camera_enter_centre_swoop run on the motion record (a tail
 //   call).
 void result_replay_step(ContextPointer context) {
     constexpr uint32_t kGroupIndex = 0x0C2DCEB8;  // u32
@@ -241,7 +242,7 @@ void result_replay_step(ContextPointer context) {
         case Exit::kSoundCue: call::snd_cue_cmd_12.tail(kCueValue); return;
         case Exit::kPhaseChange: call::match_set_play_phase.tail(kRoundPhase); return;
         case Exit::kInitState:
-            call::player_init_state_from_slot_record.tail(camera::match_camera(context));
+            call::camera_enter_centre_swoop.tail(camera::match_camera(context));
             return;
         case Exit::kNone: return;
     }

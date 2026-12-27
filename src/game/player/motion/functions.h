@@ -156,33 +156,6 @@ inline constexpr GameFunction<0x0C0F0AC8, game::player::player_set_ramp_dist> pl
 inline constexpr GameFunction<0x0C0FFE22, game::player::player_calc_motion_speed> player_calc_motion_speed{};
 }  // namespace vs2::game::call
 
-// displacement_clamp.cpp
-namespace vs2::game::player {
-void clamp_displacement(camera::CameraRecord& cam,uint32_t table,uint32_t outX,uint32_t outY,float limit,float dx,float dy,
-    float dz,uint32_t outZ);
-}  // namespace vs2::game::player
-namespace vs2::game::call {
-inline constexpr GameFunction<0x0C07A590, game::player::clamp_displacement> vec_clamp_length3{};
-}  // namespace vs2::game::call
-
-// facing_point.cpp
-namespace vs2::game::player {
-void motion_record_update_state(camera::CameraRecord& cam,ContextPointer context);
-void motion_record_update_facing(camera::CameraRecord& cam,ContextPointer context);
-}  // namespace vs2::game::player
-namespace vs2::game::call {
-inline constexpr GameFunction<0x0C0B9DA8, game::player::motion_record_update_state> motion_record_update_state{};
-inline constexpr GameFunction<0x0C0BA93E, game::player::motion_record_update_facing> motion_record_update_facing{};
-}  // namespace vs2::game::call
-
-// follow_steps.cpp
-namespace vs2::game::player {
-void phase17_look_target(camera::CameraRecord& cam,ContextPointer context);
-}  // namespace vs2::game::player
-namespace vs2::game::call {
-inline constexpr GameFunction<0x0C078904, game::player::phase17_look_target> player_clamp_pos_58_24{};
-}  // namespace vs2::game::call
-
 // goal_post_heading.cpp
 namespace vs2::game::player {
 uint32_t heading_within_goal_posts(uint32_t player, uint32_t heading, uint32_t& out, uint32_t margin,
@@ -208,18 +181,6 @@ void team_fit_heading_window(uint32_t record, ContextPointer context);
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0F07F0, game::player::team_set_heading_window> team_set_heading_window{};
 inline constexpr GameFunction<0x0C0F0B5E, game::player::team_fit_heading_window> team_fit_heading_window{};
-}  // namespace vs2::game::call
-
-// init.cpp
-namespace vs2::game::player {
-void init_state_a(camera::CameraRecord& cam,ContextPointer context);
-void init_state_b(camera::CameraRecord& cam,ContextPointer context);
-void init_motion_state(camera::CameraRecord& cam);
-}  // namespace vs2::game::player
-namespace vs2::game::call {
-inline constexpr GameFunction<0x0C07725A, game::player::init_state_a> player_init_state_two_param_sets{};
-inline constexpr GameFunction<0x0C077CA4, game::player::init_state_b> player_init_state_from_slot_record{};
-inline constexpr GameFunction<0x0C077F18, game::player::init_motion_state> player_init_motion_state{};
 }  // namespace vs2::game::call
 
 // integrate.cpp
@@ -294,7 +255,6 @@ inline constexpr GameFunction<0x0C0BD030, game::player::player_choose_mode_e4> p
 
 // motion.cpp
 namespace vs2::game::player {
-void player_count_kick_frames(camera::CameraRecord& cam,ContextPointer context);
 int32_t player_anim_is_kick(uint32_t player);
 int32_t player_can_move(uint32_t player, ContextPointer context);
 int32_t player_anim_check(uint32_t flag, uint32_t record, ContextPointer context);
@@ -311,7 +271,6 @@ void player_shift_position(uint32_t player, float dx, float dz);
 int32_t player_is_switch_candidate(uint32_t playerIndexAddress, ContextPointer context);
 }  // namespace vs2::game::player
 namespace vs2::game::call {
-inline constexpr GameFunction<0x0C0BAB3C, game::player::player_count_kick_frames> player_count_kick_frames{};
 inline constexpr GameFunction<0x0C0BC3BC, game::player::player_anim_is_kick> player_anim_is_kick{};
 inline constexpr GameFunction<0x0C0BC5A0, game::player::player_can_move> player_can_move{};
 inline constexpr GameFunction<0x0C0BCE64, game::player::player_anim_check> player_anim_check{};
@@ -326,14 +285,6 @@ inline constexpr GameFunction<0x0C0DA72E, game::player::advance_animation> playe
 inline constexpr GameFunction<0x0C0DA85E, game::player::player_anim_set_frame> player_anim_set_frame{};
 inline constexpr GameFunction<0x0C0DADE4, game::player::player_shift_position> player_shift_position{};
 inline constexpr GameFunction<0x0C0FF904, game::player::player_is_switch_candidate> player_is_switch_candidate{};
-}  // namespace vs2::game::call
-
-// offsets.cpp
-namespace vs2::game::player {
-float ease_motion_offsets(camera::CameraRecord& cam,ContextPointer context);
-}  // namespace vs2::game::player
-namespace vs2::game::call {
-inline constexpr GameFunction<0x0C079CB4, game::player::ease_motion_offsets> player_ease_motion_offsets{};
 }  // namespace vs2::game::call
 
 // particles.cpp
@@ -490,16 +441,6 @@ namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0C93E4, game::player::player_load_speed_tables> player_load_speed_tables{};
 }  // namespace vs2::game::call
 
-// state_entries.cpp
-namespace vs2::game::player {
-void player_enter_state_12(camera::CameraRecord& cam,ContextPointer context);
-void player_enter_state_21(camera::CameraRecord& cam);
-}  // namespace vs2::game::player
-namespace vs2::game::call {
-inline constexpr GameFunction<0x0C0B9ED0, game::player::player_enter_state_12> player_enter_state_12{};
-inline constexpr GameFunction<0x0C0B9F40, game::player::player_enter_state_21> player_enter_state_21{};
-}  // namespace vs2::game::call
-
 // state_refresh.cpp
 namespace vs2::game::player {
 void ai_state_frame_refresh(uint32_t record, ContextPointer context);
@@ -563,14 +504,6 @@ inline constexpr GameFunction<0x0C0DE188, game::player::resolve_target_position>
 inline constexpr GameFunction<0x0C0DE3B0, game::player::replay_action_target> player_replay_action_target{};
 }  // namespace vs2::game::call
 
-// target_heading.cpp
-namespace vs2::game::player {
-void player_action_step(camera::CameraRecord& cam,int32_t limit,ContextPointer context);
-}  // namespace vs2::game::player
-namespace vs2::game::call {
-inline constexpr GameFunction<0x0C0BA2A4, game::player::player_action_step> player_action_step{};
-}  // namespace vs2::game::call
-
 // target_point.cpp
 namespace vs2::game::player {
 void ai_set_target_point_refined(uint32_t ai, uint32_t mode, uint32_t value, uint32_t kindArgument, float x, float z,
@@ -588,14 +521,6 @@ namespace vs2::game::call {
 inline constexpr GameFunction<0x0C1006C6, game::player::player_accumulate_stats> player_accumulate_stats{};
 }  // namespace vs2::game::call
 
-// turn_class.cpp
-namespace vs2::game::player {
-uint32_t turn_class_from_heading_delta(camera::CameraRecord& cam,ContextPointer context);
-}  // namespace vs2::game::player
-namespace vs2::game::call {
-inline constexpr GameFunction<0x0C0791DC, game::player::turn_class_from_heading_delta> player_turn_class_from_heading_delta{};
-}  // namespace vs2::game::call
-
 // turn_limits.cpp
 namespace vs2::game::player {
 void player_turn_limits(uint32_t player, uint32_t anim, uint32_t& lowOut, uint32_t& highOut, uint32_t side,
@@ -606,30 +531,6 @@ int32_t player_clamp_turn(uint32_t record, uint32_t value, int32_t low, int32_t 
 namespace vs2::game::call {
 inline constexpr GameFunction<0x0C0F7E9A, game::player::player_turn_limits> player_turn_limits{};
 inline constexpr GameFunction<0x0C0F8110, game::player::player_clamp_turn> player_clamp_turn{};
-}  // namespace vs2::game::call
-
-// turn_request.cpp
-namespace vs2::game::player {
-int32_t turn_request_from_ball(camera::CameraRecord& cam,ContextPointer context);
-}  // namespace vs2::game::player
-namespace vs2::game::call {
-inline constexpr GameFunction<0x0C07905A, game::player::turn_request_from_ball> player_turn_request_from_ball{};
-}  // namespace vs2::game::call
-
-// velocity_clamp.cpp
-namespace vs2::game::player {
-void clamp_velocity(camera::CameraRecord& cam);
-}  // namespace vs2::game::player
-namespace vs2::game::call {
-inline constexpr GameFunction<0x0C07A2A8, game::player::clamp_velocity> player_step_toward_target_clamped{};
-}  // namespace vs2::game::call
-
-// velocity_step.cpp
-namespace vs2::game::player {
-void step_toward_target_limited(camera::CameraRecord& cam,float limit);
-}  // namespace vs2::game::player
-namespace vs2::game::call {
-inline constexpr GameFunction<0x0C079E64, game::player::step_toward_target_limited> player_step_toward_target_limited{};
 }  // namespace vs2::game::call
 
 // target_point_adjust.cpp

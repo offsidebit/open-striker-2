@@ -3,6 +3,7 @@
 // closing the side's game and the pass through the button screen.
 #include <cstdint>
 
+#include "camera/functions.h"
 #include "abi.h"
 #include "competition/functions.h"
 #include "engine/functions.h"
@@ -103,7 +104,7 @@ void close_game_step(ContextPointer context) {
     call::hud_reset_banners();
     call::match_select_slot(kNextSlot);
     store<uint32_t>(match_state(context) + kStateEndTimer, kSlotFrames);
-    call::player_init_state_from_slot_record.tail(camera::match_camera(context));
+    call::camera_enter_centre_swoop.tail(camera::match_camera(context));
 }
 
 // match_switch_sides_gauge_reset @0C0C7660: switches the sides when they are to be switched, resets the slot state

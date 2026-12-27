@@ -76,79 +76,8 @@ void reset_state_600(uint32_t player) {
     store<uint32_t>(player + 0xB0, 0);
 }
 
-// Puts the player's motion fields back to rest: floats +0x04..+0x58 and others to 0.0, the pair at +0x78/+0x7C to
-// 11.3, the slot byte at +0xCF to 0xFF (no slot), the bytes at +0xA4/+0xA5 to 14. The stores appear in the order of the
-// original, which is not address order.
-void reset_motion(camera::CameraRecord& cam) {
-    constexpr float kRestScale = 11.299999237060547f;
-    constexpr uint8_t kNoSlot = 0xFF;
-    cam.pitch = 0.0f;
-    cam.pitchGoal = 0.0f;
-    cam.eyeStep.z = 0.0f;
-    cam.eyeStep.y = 0.0f;
-    cam.eyeStep.x = 0.0f;
-    cam.eyeTarget.z = 0.0f;
-    cam.eyeTarget.y = 0.0f;
-    cam.eyeTarget.x = 0.0f;
-    cam.lookAtStep.z = 0.0f;
-    cam.lookAtStep.y = 0.0f;
-    cam.lookAtStep.x = 0.0f;
-    cam.lookAtTarget.z = 0.0f;
-    cam.lookAtTarget.y = 0.0f;
-    cam.lookAtTarget.x = 0.0f;
-    cam.lookAt.z = 0.0f;
-    cam.lookAt.y = 0.0f;
-    cam.lookAt.x = 0.0f;
-    cam.previousEye.z = 0.0f;
-    cam.previousEye.y = 0.0f;
-    cam.previousEye.x = 0.0f;
-    cam.eye.z = 0.0f;
-    cam.eye.y = 0.0f;
-    cam.eye.x = 0.0f;
-    cam.targetHeld = 0;
-    cam.limitsEasing = 0;
-    cam.holding = 0;
-    cam.holdTime = 0;
-    cam.targetKnownFrames = 0;
-    cam.aimHeading = 0;
-    cam.blendStep = 0.0f;
-    cam.blendStart.z = 0.0f;
-    cam.blendStart.y = 0.0f;
-    cam.blendStart.x = 0.0f;
-    cam.blendMode = 0;
-    cam.motionDirty = 0;
-    cam.state = 0;
-    cam.distanceGoal = kRestScale;
-    cam.distance = kRestScale;
-    cam.distanceStep = 0.0f;
-    cam.shot = 0;
-    cam.tracking = 0;
-    cam.subjectClass = 0;
-    cam.stateFrames = 0;
-    cam.previousShot = kNoSlot;
-    cam.offsetReach = 0.0f;
-    cam.offset.z = 0.0f;
-    cam.offset.y = 0.0f;
-    cam.offset.x = 0.0f;
-    cam.appliedTurnMode = 14;
-    cam.turnMode = 14;
-    cam.turnTick = 0;
-    cam.lastTurnTick = 0;
-    cam.turnTimer = 0;
-    cam.lookAtZMax = 0.0f;
-    cam.lookAtZMin = 0.0f;
-    cam.eyeZMax = 0.0f;
-    cam.eyeZMin = 0.0f;
-    cam.heading = 0;
-    cam.headingCopy = 0;
-    cam.action = 0;
-    cam.hold = 0;
-    cam.swingTimer = 0.0f;
-}
-
 }  // namespace vs2::game::player
 
-VS2_GAME_FUNCTION(0x0C076EDC, player_reset_motion, game::player::reset_motion)
 VS2_GAME_FUNCTION(0x0C0E4C42, player_owner_action_is_special, game::player::state_is_special)
 VS2_GAME_FUNCTION(0x0C0E4C66, player_test_flags_0x18, game::player::flags_bit10_without_bit11)
 VS2_GAME_FUNCTION(0x0C0E5358, player_clear_pending_role, game::player::clear_pending_role)

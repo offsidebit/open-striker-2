@@ -3,10 +3,11 @@
 // (hundreds and tens only when not leading zeros), the goal type's label, the replay clock and the view selector
 // (0C345FAC, 0..10) with its two arrows blinking. While the replay is held (bit 3 of the HUD flags) it draws the
 // "leave" prompt and the yes/no choice (save_draw_choice_dialog), left/right picking the choice; otherwise left/right
-// step the view selector and set up the replay slot for it again (player_init_goal_replay_slot - a tail call after
+// step the view selector and set up the replay slot for it again (camera_enter_replay_shot - a tail call after
 // right).
 #include <cstdint>
 
+#include "camera/functions.h"
 #include "abi.h"
 #include "gfx/functions.h"
 #include "gfx/sprite_layout.h"
@@ -43,7 +44,7 @@ constexpr uint32_t kViewLabels = 0x0C17FBE4;        // per view
 // Context words.
 constexpr uint32_t kCtxMatchRecord = 12;            // the match record; byte +10 is the controlling port
 constexpr uint32_t kMatchPort = 10;
-constexpr uint32_t kCtxPlayer = 28;                 // passed to player_init_goal_replay_slot
+constexpr uint32_t kCtxPlayer = 28;                 // passed to camera_enter_replay_shot
 constexpr uint32_t kCtxHeld = 60, kCtxPressed = 68;
 constexpr uint32_t kButtonA = 0x4, kBlockersA = 0x703;   // shifted by 16 * port
 constexpr uint32_t kPressedLeft = 0x00400040, kPressedRight = 0x00800080;   // either port
@@ -83,7 +84,7 @@ void play() { call::snd_play_se_command_2(kEffect); }
 float fabs_bits(float value) { return __builtin_bit_cast(float, __builtin_bit_cast(uint32_t, value) & 0x7FFFFFFFu); }
 
 // The overlay's frame up to its last step: returns true when right stepped the view, the original then popping its
-// frame and jumping to player_init_goal_replay_slot(`player`).
+// frame and jumping to camera_enter_replay_shot(`player`).
 bool overlay_frame(uint32_t caption, ContextPointer context, uint32_t& player) {
     {
         const uint32_t pressed = context.address + kCtxPressed;
@@ -179,7 +180,7 @@ bool overlay_frame(uint32_t caption, ContextPointer context, uint32_t& player) {
             if ((load<uint32_t>(pressed) & kPressedLeft) != 0 && load<uint32_t>(kView) > 0) {
                 play();
                 store<uint32_t>(kView, load<uint32_t>(kView) - 1);
-                call::player_init_goal_replay_slot(camera::match_camera(context));
+                call::camera_enter_replay_shot(camera::match_camera(context));
             }
             if ((load<uint32_t>(pressed) & kPressedRight) != 0 && load<uint32_t>(kView) < kLastView) {
                 play();
@@ -198,7 +199,7 @@ bool overlay_frame(uint32_t caption, ContextPointer context, uint32_t& player) {
 void goal_replay_overlay(uint32_t caption, ContextPointer context) {
     uint32_t player = 0;
     const bool stepped = overlay_frame(caption, context, player);
-    if (stepped) call::player_init_goal_replay_slot.tail(camera::camera_record(player));
+    if (stepped) call::camera_enter_replay_shot.tail(camera::camera_record(player));
 }
 
 }  // namespace vs2::game::save

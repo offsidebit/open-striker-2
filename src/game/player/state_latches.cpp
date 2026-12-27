@@ -74,37 +74,7 @@ void player_anim_pick_state(uint32_t player, uint32_t match) {
     store<uint8_t>(player + kActionByte, action);
 }
 
-// Float rate factor for an animation: 1.2 by default, 1.8 or 0.5 in a few action cases of the record (+0xCC/+0xCD),
-// or the player's own float at +0xBB4 when none applies.
-float player_anim_rate_factor(uint32_t player, camera::CameraRecord& cam, ContextPointer context) {
-    constexpr uint32_t kObjectTable = 0x0C;      // context: base of 0x24-byte entries, indexed by the team byte
-    constexpr uint32_t kEntryOffset = 0x24, kEntryStride = 0x24, kEntryCode = 8;
-    constexpr uint32_t kRecordTeamByte = 0x0E;
-    constexpr uint32_t kContextFlagRecord = 0x18, kContextFlag = 0x7D;
-    constexpr uint32_t kOwnFactor = 0xBB4;
-    constexpr int8_t kEntryCodeSpecial = 37;
-    const float kDefault = float_from_bits(0x3F999999);
-    const float kHigh = float_from_bits(0x3FE66666);
-    const float kHalf = float_from_bits(0x3F000000);
-    const uint32_t table = load<uint32_t>(context.address + kObjectTable);
-    const int32_t team = load<int8_t>(player + kRecordTeamByte);
-    const uint32_t entry = table + kEntryOffset + kEntryStride * static_cast<uint32_t>(team);
-    const uint8_t action = cam.action;
-    if (load<int8_t>(entry + kEntryCode) == kEntryCodeSpecial) {
-        if (action == 21 || action == 22) return kDefault;
-        return load<float>(player + kOwnFactor);
-    }
-    if (action != 23) {
-        const uint8_t sub = cam.stance;
-        if (sub != 7) return sub == 8 ? kHalf : kDefault;
-        const uint32_t flagRecord = load<uint32_t>(context.address + kContextFlagRecord);
-        if (load<int8_t>(flagRecord + kContextFlag) != 0) return kHigh;
-    }
-    return load<float>(player + kOwnFactor);
-}
-
 }  // namespace vs2::game::player
 
 VS2_GAME_FUNCTION(0x0C0E8414, player_latch_prev_state, game::player::player_latch_prev_state)
 VS2_GAME_FUNCTION(0x0C0EF030, player_anim_pick_state, game::player::player_anim_pick_state)
-VS2_GAME_FUNCTION(0x0C0BAB74, player_anim_rate_factor, game::player::player_anim_rate_factor)

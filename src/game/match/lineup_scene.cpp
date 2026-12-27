@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstdint>
 
+#include "camera/functions.h"
 #include "abi.h"
 #include "engine/functions.h"
 #include "gfx/functions.h"
@@ -104,14 +105,14 @@ void place_player(uint32_t player, uint32_t index) {
 }  // namespace
 
 // match_scene_player_step_frame @0C098220: runs the handler the table at 0C134604 holds for the state's sub-step;
-// once the scene's slot row exists, player_step_frame on the controller's +28 and hud_draw_main (a tail jump).
+// once the scene's slot row exists, camera_step_frame on the controller's +28 and hud_draw_main (a tail jump).
 void scene_player_step_frame(ContextPointer context) {
     constexpr uint32_t kSubStepHandlers = 0x0C134604;
     {
         const int32_t subStep = load<int16_t>(state_of(context) + kStateSubStep);
         call_game(load<uint32_t>(kSubStepHandlers + 4 * static_cast<uint32_t>(subStep)));
         if (load<uint32_t>(kSceneRow) == 0) return;
-        call::player_step_frame(camera::match_camera(context));
+        call::camera_step_frame(camera::match_camera(context));
     }
     call::hud_draw_main.tail();
 }
@@ -161,7 +162,7 @@ void scene_begin_events(ContextPointer context) {
         if (load<int8_t>(load<uint32_t>(context.address + 12) + 44) == kEmptySide) call::match_set_slot_value(0u, 0u);
         if (load<int8_t>(load<uint32_t>(context.address + 12) + 80) == kEmptySide) call::match_set_slot_value(1u, 0u);
         call::hud_show_player_banner_pair();
-        call::player_reset_motion_turn_small(camera::match_camera(context));
+        call::camera_enter_ball_marker_view(camera::match_camera(context));
         store<uint32_t>(kEventWord, 256);
         const float z = call::rand_float_abs() * 4.0f + -2.0f;
         const float x = call::rand_float_abs() * 4.0f + -2.0f;
