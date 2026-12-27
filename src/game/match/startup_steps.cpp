@@ -9,6 +9,7 @@
 #include "match/functions.h"
 #include "match_record.h"
 #include "save/functions.h"
+#include "save/settings_record.h"
 
 namespace vs2::game::match {
 namespace {
@@ -17,7 +18,6 @@ constexpr uint32_t kPhaseStep = 0x06;   // s16 in the match state
 constexpr uint32_t kStepTimer = 0x18;   // s32 in the match state
 
 constexpr uint32_t kSavedStep = 0x0C25B764;      // u8: the step the next screen returns to
-constexpr uint32_t kLanguage = 0x0C2DB4B4;       // s8: the settings record's language
 constexpr uint32_t kLoadedLanguage = 0x0C349F2A; // u8: the language the card screens' layout and assets are for
 constexpr uint32_t kLanguageGroups = 0x0C1A191C; // u8 per language: its asset group
 constexpr uint32_t kLanguagePacks = 0x0C1A08F4;  // u32 per language: its entry of asset group 46
@@ -43,7 +43,7 @@ void startup_begin_card_check(ContextPointer context) {
     store<int16_t>(state + kPhaseStep, static_cast<int16_t>(load<int16_t>(state + kPhaseStep) + 1));
     store<uint8_t>(kCurtainTimer, kCurtainDown);
     store<uint8_t>(kChoice, kCurtainLifting);
-    store<int8_t>(kLoadedLanguage, load<int8_t>(kLanguage));
+    store<int8_t>(kLoadedLanguage, static_cast<int8_t>(save::settings().language));
     call::asset_slot_update.tail(loaded_language_group());
 }
 
@@ -64,7 +64,7 @@ void startup_card_screen_step(ContextPointer context) {
         if (load<int32_t>(match_state(context) + kStepTimer) != 0) {
             store<int32_t>(match_state(context) + kStepTimer, 1);
             call::asset_group_release_all(loaded_language_group());
-            if (load<int8_t>(kLoadedLanguage) != load<int8_t>(kLanguage)) {
+            if (load<int8_t>(kLoadedLanguage) != static_cast<int8_t>(save::settings().language)) {
                 call::asset_group_release_entry(kLanguagePackGroup,
                           load<uint32_t>(kLanguagePacks + 4 * load<uint8_t>(kLoadedLanguage)));
                 call::asset_load_lang_pack();

@@ -7,6 +7,7 @@
 #include "guest.h"
 #include "input/functions.h"
 #include "save/functions.h"
+#include "save/settings_record.h"
 
 namespace vs2::game::save {
 namespace {
@@ -27,8 +28,8 @@ public:
     uint32_t half(uint32_t index) const { return load<uint16_t>(at(2 * index)); }
 };
 
-constexpr uint32_t kSaveBase = 0x0C2DB4B4;        // saved configuration; 8 bytes per port from +2
-constexpr uint32_t kSaveBytesOffset = 2;
+// Saved settings, 8 assignment bytes per port.
+constexpr uint32_t kSaveBytes = kSettingsAddress + offsetof(SettingsRecord, assignments);
 constexpr uint32_t kSaveBytesPerPort = 8;
 constexpr uint32_t kMaskEntries = 0x0C361F28;     // 10 bytes (five halfwords) per port
 constexpr uint32_t kMaskEntryBytes = 10;
@@ -49,7 +50,7 @@ uint32_t save_init_slot_entry(uint32_t port) {
     constexpr uint8_t kCommonBytes[4] = {4, 4, 3, 4};   // bytes 4..7
     {
         const uint32_t state = call::pad_port_get(port);
-        const uint32_t block = kSaveBase + kSaveBytesOffset + port * kSaveBytesPerPort;
+        const uint32_t block = kSaveBytes + port * kSaveBytesPerPort;
         const uint8_t* layout = load<uint32_t>(state) == kDefaultState ? kLayoutDefault : kLayoutOther;
         for (uint32_t i = 0; i < 4; ++i) PortSaveBytes(block).set_byte(i, layout[i]);
         for (uint32_t i = 0; i < 4; ++i) PortSaveBytes(block).set_byte(4 + i, kCommonBytes[i]);
@@ -64,7 +65,7 @@ void save_update_record(uint32_t port) {
     const uint32_t state = call::pad_port_get(port);
     uint32_t keptState = state;
     const uint32_t entry = kMaskEntries + port * kMaskEntryBytes;
-    const uint32_t block = kSaveBase + kSaveBytesOffset + port * kSaveBytesPerPort;
+    const uint32_t block = kSaveBytes + port * kSaveBytesPerPort;
     for (uint32_t i = 0; i < kHalfwordsPerEntry; ++i) MaskEntry(entry).set_half(i, 0);
 
     for (uint32_t j = 0; j < kBitTableCount; ++j) {

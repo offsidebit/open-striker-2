@@ -11,6 +11,7 @@
 #include "match/functions.h"
 #include "match_record.h"
 #include "save/functions.h"
+#include "save/settings_record.h"
 #include "sound/functions.h"
 
 namespace vs2::game::match {
@@ -20,7 +21,6 @@ constexpr uint32_t kPhaseSteps = 0x0C1351D0;    // handler per step
 constexpr uint32_t kPhaseFrames = 24;           // u32 of the match state
 constexpr uint32_t kPhaseStep = 6;              // s16 of the match state
 
-constexpr uint32_t kSettingsLanguage = 0x0C2DB4B4;   // s8: the language the settings hold
 constexpr uint32_t kLoadedLanguage = 0x0C349F2A;     // s8: the language whose assets are loaded
 constexpr uint32_t kLanguageGroups = 0x0C1A191C;     // u8 asset group per language
 constexpr uint32_t kLanguageEntries = 0x0C1A08F4;    // u32 entry of asset group 46 per language
@@ -42,7 +42,7 @@ void save_menu_phase_dispatch(ContextPointer context) {
 // scene_asset_slot_refresh_step @0C0A77D8 (step 0): takes the settings' language as the loaded one and updates its
 // asset slot, then goes to step 1 with the bytes 0C349F1F / 0C349F1E set to 1 and 20.
 void save_menu_load_language(ContextPointer context) {
-    store<uint8_t>(kLoadedLanguage, load<uint8_t>(kSettingsLanguage));
+    store<uint8_t>(kLoadedLanguage, save::settings().language);
     call::asset_slot_update(language_group(load<uint8_t>(kLoadedLanguage)));
     store<int16_t>(MatchContext(context).match_state() + kPhaseStep, 1);
     store<uint8_t>(kFlagByte, 1);
@@ -69,7 +69,7 @@ void save_menu_release_assets(ContextPointer context) {
         call::match_set_phase(kSaveMenuPhase);
         call::snd_cue_cmd_12(kCueArgument);
         call::asset_group_release_all(language_group(load<uint8_t>(kLoadedLanguage)));
-        if (load<int8_t>(kLoadedLanguage) == load<int8_t>(kSettingsLanguage)) return;
+        if (load<int8_t>(kLoadedLanguage) == static_cast<int8_t>(save::settings().language)) return;
         call::asset_group_release_entry(kLanguageEntryGroup,
                   load<uint32_t>(kLanguageEntries + 4 * static_cast<uint32_t>(load<uint8_t>(kLoadedLanguage))));
     }

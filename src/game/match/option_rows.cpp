@@ -24,6 +24,7 @@
 #include "menu/menu_state.h"
 #include "pad.h"
 #include "player/zones/functions.h"
+#include "save/settings_record.h"
 #include "sound/functions.h"
 
 namespace vs2::game::match {
@@ -35,7 +36,8 @@ constexpr uint32_t kMode3Toggle = 0x0C2DA62C;       // u8, row 0 in mode 3
 constexpr uint32_t kMode5Choice = 0x0C1A08F0;       // u8, row 0 in mode 5
 constexpr uint32_t kChoiceA = 0x0C1A08A8;           // s8, row 1
 constexpr uint32_t kChoiceB = 0x0C1A08A9;           // s8, row 2
-constexpr uint32_t kModeRows = 0x0C2DB4C9;          // statistics block +0x15: 4 bytes per mode modulo 6
+// The saved settings' mode rows: 4 bytes per mode modulo 6.
+constexpr uint32_t kModeRows = save::kSettingsAddress + offsetof(save::SettingsRecord, modeSettings);
 constexpr uint32_t kFlagsColumn = 0, kRow3Column = 1, kRow4Column = 2;
 
 constexpr uint32_t kMatchState = 0x34;              // controller: pointer to the match state

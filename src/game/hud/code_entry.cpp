@@ -16,6 +16,7 @@
 #include "libc/runtime.h"
 #include "match/match_record.h"
 #include "match/pad.h"
+#include "save/settings_record.h"
 #include "sound/functions.h"
 
 namespace vs2::game::hud {
@@ -44,18 +45,17 @@ int32_t feed_token(uint32_t sequence, uint32_t cursor, uint32_t entry, uint32_t 
 // (and the cursor is reset) the first time, later only while that counter
 // is nonzero; word +0x00 is set.
 void code_entry_sequence0(ContextPointer context, uint32_t entry, uint32_t side) {
-    constexpr uint32_t kUnlockCounter = 0x0C2DB4B4 + 2276;
     constexpr uint32_t kCursor = 0x14, kSlotUnlocked = 0x14;
     constexpr uint32_t kSound = 152;
     if (!side_entering(context, side)) return;
     if (feed_token(0, entry + kCursor + side, entry, side) != kSequenceComplete) return;
-    if (load<uint32_t>(kUnlockCounter) >= 1) {
+    if (save::settings().team37Games[1] >= 1) {
         store<uint32_t>(load<uint32_t>(context.address + 0x0C) + 0x24 + 0x24 * side + kSlotUnlocked, 1);
     }
     if (load<uint32_t>(entry) == 0) {
         store<uint8_t>(entry + kCursor + side, 0);
         call::snd_play_se_command_3(kSound);
-    } else if (load<uint32_t>(kUnlockCounter) >= 1) {
+    } else if (save::settings().team37Games[1] >= 1) {
         call::snd_play_se_command_3(kSound);
     }
     store<uint32_t>(entry, 1);

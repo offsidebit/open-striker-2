@@ -10,6 +10,7 @@
 #include "player/functions.h"
 #include "player/team/functions.h"
 #include "save/functions.h"
+#include "save/settings_record.h"
 #include "sound/functions.h"
 #include "stadium/functions.h"
 
@@ -213,9 +214,11 @@ void match_intro_start_pairs(ContextPointer context) {
 // The rating screen scene (state 11, handler table 0C134734). The asset group of the screen is the word of table
 // 0C134744 at the label set byte 0C2DB4B4.
 namespace {
-constexpr uint32_t kRatingGroups = 0x0C134744, kLabelSet = 0x0C2DB4B4;
+constexpr uint32_t kRatingGroups = 0x0C134744;
 constexpr uint32_t kRatingPending = 0x0C345FA6;   // u8: the memory card still has to be synced
-uint32_t rating_group() { return load<uint32_t>(kRatingGroups + (static_cast<uint32_t>(load<uint8_t>(kLabelSet)) << 2)); }
+uint32_t rating_group() {
+    return load<uint32_t>(kRatingGroups + (static_cast<uint32_t>(save::settings().language) << 2));
+}
 }
 
 // scene_rating_screen_counter_bump (context in r14): advances the step. Returns the new counter.

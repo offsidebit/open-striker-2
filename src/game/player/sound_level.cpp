@@ -2,13 +2,13 @@
 #include "abi.h"
 #include "guest.h"
 #include "player/player.h"
+#include "save/settings_record.h"
 #include "sound/functions.h"
 
 namespace vs2::game::player {
 namespace {
 
 constexpr uint32_t kClockFloat = 0x0C2E2090;     // float; divided by 256 it is the level before the offset
-constexpr uint32_t kLevelCeiling = 0x0C2DB4E2;   // signed byte: the level never exceeds it
 
 }  // namespace
 
@@ -32,7 +32,7 @@ void send_sound_level(uint32_t record, int32_t offset) {
     }
     const int32_t raw = band - offset + kLevelBase;
     int32_t level = raw < 0 ? 0 : (raw > kLevelMax ? kLevelMax : raw);
-    const int32_t ceiling = load<int8_t>(kLevelCeiling);
+    const int32_t ceiling = save::settings().effectVolume;  // the level never exceeds it
     store<int32_t>(record + kRecordOffset, static_cast<uint32_t>(offset));
     if (level > ceiling) level = ceiling;
     call::snd_broadcast_command_a6(static_cast<uint32_t>(level));

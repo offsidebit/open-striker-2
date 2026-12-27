@@ -1,4 +1,4 @@
-// The settings record (0C2DB4B4) and its packed copy in the save data block (0C2DBD9C).
+// The settings record (settings_record.h) and its packed copy in the save data block (0C2DBD9C).
 //
 // The first 48 bytes of the record are small settings (per-port assignments of 3 bits, 6-bit values, a few 2- and
 // 7-bit ones); they are packed as bit fields into the words at +0..+24 of the save block with the Katana bit-field
@@ -12,15 +12,15 @@
 #include "libc/runtime.h"
 #include "match/functions.h"
 #include "save/functions.h"
+#include "save/settings_record.h"
 
 namespace vs2::game::save {
 namespace {
 
-constexpr uint32_t kSettings = 0x0C2DB4B4;
 constexpr uint32_t kSaveBlock = 0x0C2DBD9C;
 
-// One bit field written by the pack: the settings byte at `source` (masked, shifted right by `shift`) goes into
-// the save word at `word`.
+// One bit field written by the pack: the settings byte at record offset `source` (masked, shifted right by `shift`)
+// goes into the save word at `word`.
 struct PackedField {
     uint32_t source;
     uint8_t mask;
@@ -47,9 +47,9 @@ constexpr PackedField kFieldsAfterMode[] = {
     {16, 7, 0, 12, 0x0003},   {17, 7, 0, 12, 0x0303}, {45, 127, 0, 8, 0x0C07}, {46, 127, 0, 8, 0x1307},
     {47, 127, 0, 12, 0x0C07},
 };
-constexpr uint32_t kWideSource = 48, kWideWord = 8, kWidePacked = 0x000C;  // 12-bit word
+constexpr uint32_t kWideWord = 8, kWidePacked = 0x000C;   // 12-bit field: unlockFlags
 constexpr uint32_t kWideMask = 4095;
-constexpr uint32_t kHalfSource = 52, kHalfWord = 4, kHalfPacked = 0x0010;  // 16-bit halfword field
+constexpr uint32_t kHalfWord = 4, kHalfPacked = 0x0010;   // 16-bit halfword field: unlockPoints
 
 // The byte-for-byte parts: {settings offset, save offset, bytes}.
 struct CopiedRange {
@@ -57,17 +57,23 @@ struct CopiedRange {
     uint32_t save;
     uint32_t bytes;
 };
-constexpr uint32_t kWordA = 80, kWordASave = 180;  // one word each way
-constexpr CopiedRange kHalfwords = {200, 102, 76};  // copied as halfwords
-constexpr CopiedRange kByteRanges[] = {{582, 28, 37}, {620, 188, 1488}, {2108, 65, 37}};
-constexpr uint32_t kWordB = 2148, kWordBSave = 184;
-// Ten 12-byte entries at +2152: bytes 4..8 go to +1676 (five per entry), bytes 0..3 to +4336 (four per entry).
-constexpr uint32_t kEntries = 2152, kEntryBytes = 12, kEntryCount = 10;
+constexpr uint32_t kWordASave = 180;                      // one word each way: playTimeTotal
+constexpr CopiedRange kHalfwords = {offsetof(SettingsRecord, sessionsByTeam), 102,
+                                    sizeof(SettingsRecord::sessionsByTeam)};  // copied as halfwords
+constexpr CopiedRange kByteRanges[] = {
+    {offsetof(SettingsRecord, ranking), 28, sizeof(SettingsRecord::ranking)},
+    {offsetof(SettingsRecord, resultHistory), 188,
+     sizeof(SettingsRecord::resultHistory) + sizeof(SettingsRecord::todayResults)},
+    {offsetof(SettingsRecord, previousRanking), 65, sizeof(SettingsRecord::previousRanking)},
+};
+constexpr uint32_t kWordBSave = 184;                      // rankingDate
+// The ten 12-byte entries of bestTeams: bytes 4..8 go to +1676 (five per entry), bytes 0..3 to +4336 (four per entry).
+constexpr uint32_t kEntries = offsetof(SettingsRecord, bestTeams), kEntryBytes = sizeof(RankEntry), kEntryCount = 10;
 constexpr uint32_t kEntryTailSave = 1676, kEntryTailAt = 4, kEntryTailBytes = 5;
 constexpr uint32_t kEntryHeadSave = 4336, kEntryHeadBytes = 4;
 
 void pack_field(const PackedField& field) {
-    const uint32_t value = (load<uint8_t>(kSettings + field.source) >> field.shift) & field.mask;
+    const uint32_t value = (load<uint8_t>(kSettingsAddress + field.source) >> field.shift) & field.mask;
     bitfield_store_u32(kSaveBlock + field.word, field.packed, value);
 }
 
@@ -84,7 +90,9 @@ void copy_halfwords(uint32_t destination, uint32_t source, uint32_t bytes) {
 constexpr int32_t kAssignmentRange = 5;
 uint32_t field(uint32_t word, uint32_t packed) { return bitfield_extract_u32(kSaveBlock + word, packed); }
 uint32_t save_byte(uint32_t offset, uint32_t mask) { return load<uint8_t>(kSaveBlock + offset) & mask; }
-void set_setting(uint32_t target, uint32_t value) { store<uint8_t>(kSettings + target, static_cast<uint8_t>(value)); }
+void set_setting(uint32_t target, uint32_t value) {
+    store<uint8_t>(kSettingsAddress + target, static_cast<uint8_t>(value));
+}
 void set_assignment(uint32_t target, uint32_t value) {
     set_setting(target, static_cast<uint32_t>(game_mod(static_cast<int32_t>(value & 0xFF), kAssignmentRange)));
 }
@@ -97,22 +105,24 @@ void save_pack_settings_record() {
     const uint32_t mode = static_cast<uint32_t>(call::match_mode_setting_column3()) & 0xFF;
     bitfield_store_u32(kSaveBlock + kModeWord, kModePacked, mode & kModeMask);
     for (const PackedField& f : kFieldsAfterMode) pack_field(f);
-    const uint32_t wide = load<uint32_t>(kSettings + kWideSource) & kWideMask;
+    const uint32_t wide = settings().unlockFlags & kWideMask;
     bitfield_store_u32(kSaveBlock + kWideWord, kWidePacked, wide);
     bitfield_store_u16(kSaveBlock + kHalfWord, kHalfPacked,
-                       static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(kSettings + kHalfSource))));
+                       static_cast<uint32_t>(static_cast<int16_t>(settings().unlockPoints)));
 
-    store<uint32_t>(kSaveBlock + kWordASave, load<uint32_t>(kSettings + kWordA));
-    copy_halfwords(kSaveBlock + kHalfwords.save, kSettings + kHalfwords.settings, kHalfwords.bytes);
-    for (const CopiedRange& r : kByteRanges) copy_bytes_forward(kSaveBlock + r.save, kSettings + r.settings, r.bytes);
-    store<uint32_t>(kSaveBlock + kWordBSave, load<uint32_t>(kSettings + kWordB));
+    store<uint32_t>(kSaveBlock + kWordASave, settings().playTimeTotal);
+    copy_halfwords(kSaveBlock + kHalfwords.save, kSettingsAddress + kHalfwords.settings, kHalfwords.bytes);
+    for (const CopiedRange& r : kByteRanges) {
+        copy_bytes_forward(kSaveBlock + r.save, kSettingsAddress + r.settings, r.bytes);
+    }
+    store<uint32_t>(kSaveBlock + kWordBSave, settings().rankingDate);
     for (uint32_t entry = 0; entry < kEntryCount; ++entry) {
         copy_bytes_forward(kSaveBlock + kEntryTailSave + kEntryTailBytes * entry,
-                           kSettings + kEntries + kEntryBytes * entry + kEntryTailAt, kEntryTailBytes);
+                           kSettingsAddress + kEntries + kEntryBytes * entry + kEntryTailAt, kEntryTailBytes);
     }
     for (uint32_t entry = 0; entry < kEntryCount; ++entry) {
         copy_bytes_forward(kSaveBlock + kEntryHeadSave + kEntryHeadBytes * entry,
-                           kSettings + kEntries + kEntryBytes * entry, kEntryHeadBytes);
+                           kSettingsAddress + kEntries + kEntryBytes * entry, kEntryHeadBytes);
     }
 }
 
@@ -159,22 +169,24 @@ void save_unpack_settings_record() {
     set_setting(45, field(8, 0x0C07));
     set_setting(46, field(8, 0x1307));
     set_setting(47, field(12, 0x0C07));
-    store<uint32_t>(kSettings + kWideSource, field(kWideWord, kWidePacked) & 0xFFFF);
-    store<uint16_t>(kSettings + kHalfSource, load<uint16_t>(kSaveBlock + kHalfWord));
+    settings().unlockFlags = field(kWideWord, kWidePacked) & 0xFFFF;
+    settings().unlockPoints = load<uint16_t>(kSaveBlock + kHalfWord);
     set_setting(0, field(24, 0x0903));
     set_setting(18, field(24, 0x0C02));
     set_setting(20, field(kModeWord, kModePacked));
 
-    store<uint32_t>(kSettings + kWordA, load<uint32_t>(kSaveBlock + kWordASave));
-    copy_halfwords(kSettings + kHalfwords.settings, kSaveBlock + kHalfwords.save, kHalfwords.bytes);
-    for (const CopiedRange& r : kByteRanges) copy_bytes_forward(kSettings + r.settings, kSaveBlock + r.save, r.bytes);
-    store<uint32_t>(kSettings + kWordB, load<uint32_t>(kSaveBlock + kWordBSave));
+    settings().playTimeTotal = load<uint32_t>(kSaveBlock + kWordASave);
+    copy_halfwords(kSettingsAddress + kHalfwords.settings, kSaveBlock + kHalfwords.save, kHalfwords.bytes);
+    for (const CopiedRange& r : kByteRanges) {
+        copy_bytes_forward(kSettingsAddress + r.settings, kSaveBlock + r.save, r.bytes);
+    }
+    settings().rankingDate = load<uint32_t>(kSaveBlock + kWordBSave);
     for (uint32_t entry = 0; entry < kEntryCount; ++entry) {
-        copy_bytes_forward(kSettings + kEntries + kEntryBytes * entry + kEntryTailAt,
+        copy_bytes_forward(kSettingsAddress + kEntries + kEntryBytes * entry + kEntryTailAt,
                            kSaveBlock + kEntryTailSave + kEntryTailBytes * entry, kEntryTailBytes);
     }
     for (uint32_t entry = 0; entry < kEntryCount; ++entry) {
-        copy_bytes_forward(kSettings + kEntries + kEntryBytes * entry,
+        copy_bytes_forward(kSettingsAddress + kEntries + kEntryBytes * entry,
                            kSaveBlock + kEntryHeadSave + kEntryHeadBytes * entry, kEntryHeadBytes);
     }
 }

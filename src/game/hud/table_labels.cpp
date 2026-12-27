@@ -13,6 +13,7 @@
 #include "gfx/vector_unit.h"
 #include "guest.h"
 #include "hud/records.h"
+#include "save/settings_record.h"
 
 namespace vs2::game::hud {
 namespace {
@@ -49,8 +50,9 @@ void draw_indexed_label(uint32_t x, uint32_t y, uint32_t index) {
 // name, a character at a time from two columns past the label (layout width of frame 4038), each advanced by the
 // width of frame 3941.
 void draw_label_column(uint32_t x, uint32_t y, uint32_t team) {
-    constexpr uint32_t kTeamRows = 0x0C2DBD1C, kTeamRowBytes = 12;   // the rows of stat_rows.cpp
-    constexpr uint32_t kRowLabel = 7;                                 // u8 index into kLabelFrames
+    constexpr uint32_t kTeamRows = save::kSettingsAddress + offsetof(save::SettingsRecord, bestTeams);
+    constexpr uint32_t kTeamRowBytes = sizeof(save::RankEntry);      // the rows of stat_rows.cpp
+    constexpr uint32_t kRowLabel = offsetof(save::RankEntry, label);  // u8 index into kLabelFrames
     constexpr uint32_t kLabelFrames = 0x0C1931A4;                     // s16 frames
     constexpr uint32_t kCellFrame = 20362, kCellShadow = 20388;
     constexpr uint32_t kLabelWidth = kSpriteLayouts + 24232;   // u8: width of the label (frame 4038, +4)

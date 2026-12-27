@@ -7,27 +7,25 @@
 #include "guest.h"
 #include "hud/functions.h"
 #include "save/functions.h"
+#include "save/settings_record.h"
 
 namespace vs2::game::engine {
 
-// compare_orderings @0C10A16C: two byte tables of 37 entries (at +582 and +2108 of the options block) each list
-// the values 0..36 in some order. The function inverts both (table[value] = position) into two scratch tables,
-// then fills the 37-word table at `result` with the comparison of the positions of each value: 0 when the
-// value sits later in the first ordering than in the second, 1 when equal, 2 when earlier. Words +152 (integer)
+// compare_orderings @0C10A16C: two byte tables of 37 entries (the ranking and the previous ranking of the saved
+// settings) each list the values 0..36 in some order. The function inverts both (table[value] = position) into two
+// scratch tables, then fills the 37-word table at `result` with the comparison of the positions of each value: 0 when
+// the value sits later in the first ordering than in the second, 1 when equal, 2 when earlier. Words +152 (integer)
 // and +156 (float) of the result record are cleared as well.
 // (A value outside 0..36 has no position; one that an ordering lacks counts as being at position 0.)
 void compare_orderings(uint32_t result) {
-    constexpr uint32_t kOptionsBlock = 0x0C2DB4B4;
-    constexpr uint32_t kFirstOrdering = kOptionsBlock + 582;
-    constexpr uint32_t kSecondOrdering = kOptionsBlock + 2108;
     constexpr int32_t kEntryCount = 37;
     constexpr uint32_t kClearedInteger = 152, kClearedFloat = 156;
     int32_t firstInverse[kEntryCount] = {}, secondInverse[kEntryCount] = {};
 
     for (int32_t position = 0; position < kEntryCount; ++position) {
-        const uint32_t first = load<uint8_t>(kFirstOrdering + position);
+        const uint32_t first = save::settings().ranking[position];
         if (first < kEntryCount) firstInverse[first] = position;
-        const uint32_t second = load<uint8_t>(kSecondOrdering + position);
+        const uint32_t second = save::settings().previousRanking[position];
         if (second < kEntryCount) secondInverse[second] = position;
     }
     for (int32_t value = 0; value < kEntryCount; ++value) {
@@ -49,16 +47,11 @@ void compare_orderings(uint32_t result) {
 
 namespace {
 
-constexpr uint32_t kStatsBlock = 0x0C2DB4B4;
-constexpr uint32_t kCurrentRanking = kStatsBlock + 582;    // 37 team ids, best first
-constexpr uint32_t kPreviousRanking = kStatsBlock + 2108;  // the ranking before the last update
-constexpr uint32_t kRankingDate = kStatsBlock + 2148;      // word: (year << 16) | (month << 8) | day; 0 = never set
 // Results per team: four categories of 296 bytes, each 37 records (indexed by team id) of four halfwords.
-constexpr uint32_t kTeamResults = kStatsBlock + 620;
+constexpr uint32_t kTeamResults = save::kSettingsAddress + offsetof(save::SettingsRecord, resultHistory);
 constexpr uint32_t kCategoryBytes = 296;
 constexpr uint32_t kCategoriesEnd = 4 * kCategoryBytes;
 constexpr uint32_t kResultRecordShift = 3;
-constexpr uint32_t kClearedResults = kStatsBlock + 1804;  // one more 296-byte block of records, cleared on update
 constexpr uint32_t kTeamIds = 0x0C140BAC;                 // 37 words: the team ids in their default order
 constexpr int32_t kTeams = 37;
 constexpr float kPercent = 100.0f;
@@ -72,7 +65,9 @@ void update_daily_ranking() {
     uint32_t year = 0, month = 0, day = 0;
     call::engine_get_clock_year_month_day(year, month, day);
     const uint32_t today = (year << 16) | (month << 8) | day;
-    const uint32_t last_update = load<uint32_t>(kRankingDate);
+    save::SettingsRecord& settings = save::settings();
+    // (year << 16) | (month << 8) | day; 0 = never set
+    const uint32_t last_update = settings.rankingDate;
     if (last_update == 0) {
         call::engine_store_clock_record();
         call::save_copy_block_crc_tail();
@@ -81,12 +76,12 @@ void update_daily_ranking() {
     if (last_update == today) return;
 
     call::hud_copy_blocks_148_620();
-    for (uint32_t offset = 0; offset < kCategoryBytes; offset += 8) {
-        const uint32_t record = kClearedResults + offset;
-        store<uint16_t>(record + 6, 0);
-        store<uint16_t>(record + 4, 0);
-        store<uint16_t>(record + 2, 0);
-        store<uint16_t>(record, 0);
+    for (int32_t i = 0; i < kTeams; ++i) {   // today's records, cleared on update
+        save::TeamResult& record = settings.todayResults[i];
+        record.bestStreak = 0;
+        record.draws = 0;
+        record.wins = 0;
+        record.games = 0;
     }
 
     float ratings[kTeams];
@@ -119,10 +114,10 @@ void update_daily_ranking() {
     }
 
     for (int32_t i = 0; i < kTeams; ++i) {
-        store<int8_t>(kPreviousRanking + i, load<int8_t>(kCurrentRanking + i));
-        store<uint8_t>(kCurrentRanking + i, static_cast<uint8_t>(teams[i]));
+        settings.previousRanking[i] = settings.ranking[i];
+        settings.ranking[i] = static_cast<uint8_t>(teams[i]);
     }
-    store<uint32_t>(kRankingDate, today);
+    settings.rankingDate = today;
     call::save_copy_block_crc_tail();
 }
 

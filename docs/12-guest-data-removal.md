@@ -259,3 +259,19 @@ pointer, so each file named its address for itself; they now use `menu::state()`
 
 Random input does not open several of these screens, so `tools/compare_memory.py` also plays three scripted sessions
 that do. Game memory is the same as before the change at every render of all nine sessions.
+
+## The saved settings record (2026-12-27)
+
+The third record: the 2280 bytes from 0C2DB4B4 to the save data block (`game/save/settings_record.h`), which hold the
+settings, the statistics, the team rankings and the image saved to the memory card. 66 files reached into it under
+about a dozen different base names; they now use the fields of `save::settings()`. Fields whose meaning is not
+established are named after their offset.
+
+Some accesses still compute an address from `save::kSettingsAddress`:
+
+- the card image as a whole (checksum, fills and word copies);
+- calls that take an address;
+- indexes that nothing bounds to the size of the array, such as a mode taken modulo 6 from a signed halfword. The
+  original would read the neighbouring bytes, and indexing a C++ array out of range would be undefined.
+
+Game memory is the same as before the change at every render of the nine sessions of `tools/compare_memory.py`.

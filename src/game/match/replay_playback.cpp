@@ -13,6 +13,7 @@
 #include "player/functions.h"
 #include "player/zones/functions.h"
 #include "save/functions.h"
+#include "save/settings_record.h"
 #include "sh4ctx.h"
 
 namespace vs2::game::match {
@@ -31,7 +32,6 @@ constexpr uint32_t kRecordsLeft = 0x0C29EC69;        // u8 goal records still to
 constexpr uint32_t kRecordIndex = 0x0C29E15A;        // u8 index of the goal record being played
 constexpr uint32_t kRecordCount = 0x0C29E15B;        // s8
 constexpr uint32_t kActionRate = 0x0C29DEAC;         // float per player (replay_slots.cpp)
-constexpr uint32_t kOptionBits = 0x0C2DB4C9;         // u8, bit 5 keeps the goal-of-the-day points
 constexpr uint32_t kScoreRaised = 0x0C349F17;        // u8 (goal_crossing.cpp)
 constexpr uint32_t kRestartFlag = 0x0C29E16E;        // s8
 constexpr uint32_t kGoalPoints = 0x0C2E4878;         // s32
@@ -110,7 +110,7 @@ uint32_t replay_playback_step(ContextPointer context) {
         store<float>(player + kPreviousZ, saved[offset / 4].z);
     }
 
-    if ((load<uint8_t>(kOptionBits) & kPointsBit) != 0 && (ended != 0 || load<int8_t>(kScoreRaised) != 0) &&
+    if ((save::settings().modeSettings[0].flags & kPointsBit) != 0 && (ended != 0 || load<int8_t>(kScoreRaised) != 0) &&
         static_cast<uint32_t>(call::goal_is_clear_to_score()) == 0 && load<int32_t>(kGoalPoints) > 0 &&
         load<int16_t>(match.match_state() + 16) == kStateWord16Points && load<int8_t>(kRestartFlag) == 0) {
         const uint32_t points = static_cast<uint32_t>(static_cast<int32_t>(load<int16_t>(kGoalPoints)));

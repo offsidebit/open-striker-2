@@ -26,6 +26,7 @@
 #include "match/functions.h"
 #include "menu/menu_state.h"
 #include "save/functions.h"
+#include "save/settings_record.h"
 #include "sdk/functions.h"
 #include "sound/functions.h"
 
@@ -33,9 +34,6 @@ namespace vs2::game::save {
 namespace {
 
 // Screen state.
-constexpr uint32_t kMusicVolume = 0x0C2DB4E1;      // s8
-constexpr uint32_t kEffectVolume = 0x0C2DB4E2;     // s8
-constexpr uint32_t kVoiceVolume = 0x0C2DB4E3;      // s8
 constexpr uint32_t kRepeatTimer = 0x0C345FA4;      // s8: frames a direction has been held, wrapped into 9..15
 constexpr uint32_t kSoundModeFlag = 0x0C2D82B4;    // s8: 1 selects voice set 0 and sound mode 0
 constexpr uint32_t kPhase = 0x0C29DD24;            // s8: 0 open, 1 closing fade, 2 opening fade
@@ -264,9 +262,9 @@ void start_closing(uint32_t cue) {
 // save_menu_voice_step: one frame of the screen (see the top of the file). The context (r14) holds the pad words
 // and the scene record. Returns what the original leaves in r0.
 uint32_t sound_options_screen(ContextPointer context) {
-    int32_t music = load<int8_t>(kMusicVolume);
-    int32_t effects = load<int8_t>(kEffectVolume);
-    int32_t voices = load<int8_t>(kVoiceVolume);
+    int32_t music = settings().musicVolume;
+    int32_t effects = settings().effectVolume;
+    int32_t voices = settings().voiceVolume;
 
     const int8_t phase = load<int8_t>(kPhase);
     if (phase == 0) {
@@ -284,9 +282,9 @@ uint32_t sound_options_screen(ContextPointer context) {
     }
 
     draw_rows(context, music, effects, voices);
-    store<uint8_t>(kMusicVolume, static_cast<uint8_t>(music));
-    store<uint8_t>(kEffectVolume, static_cast<uint8_t>(effects));
-    store<uint8_t>(kVoiceVolume, static_cast<uint8_t>(voices));
+    settings().musicVolume = static_cast<int8_t>(music);
+    settings().effectVolume = static_cast<int8_t>(effects);
+    settings().voiceVolume = static_cast<int8_t>(voices);
 
     if (static_cast<uint32_t>(call::input_button_2_free(kEitherPad)) != 0) {
         start_closing(kCueCancel);

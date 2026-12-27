@@ -4,6 +4,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "save/settings_record.h"
 #include "sound/functions.h"
 
 namespace vs2::game::sound {
@@ -16,8 +17,7 @@ constexpr uint32_t kCueTimer = 0x0C362298;         // word
 constexpr int32_t kCuedSoundShort = 103, kCuedSoundLong = 105;
 constexpr int32_t kCueShort = 36, kCueLong = 72;
 
-constexpr uint32_t kCommand1 = 0x70000001;         // sent with the stored byte below (meaning not established)
-constexpr uint32_t kCommand1Argument = 0x0C2DB4E1; // signed byte
+constexpr uint32_t kCommand1 = 0x70000001;         // sent with the saved music volume (meaning not established)
 constexpr int32_t kSecondPairArgument = 15;
 constexpr int32_t kTrackCount = 517;
 constexpr uint32_t kTrackEntries = 0x0C1A17B0;     // one word per track, from track 2 on
@@ -45,7 +45,7 @@ void play_track_global(int32_t track) {
     if (track >= kTrackCount) return;
     call::snd_send_global(load<uint32_t>(kTrackEntries + 4 * static_cast<uint32_t>(track - kFirstTableTrack)));
     call::snd_send_global_10a4(0, kSecondPairArgument);
-    call::sound_command(kCommand1, load<int8_t>(kCommand1Argument));
+    call::sound_command(kCommand1, save::settings().musicVolume);
     call::snd_play_track.tail(track);
 }
 

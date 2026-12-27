@@ -18,6 +18,7 @@
 #include "hud/records.h"
 #include "match/functions.h"
 #include "match/match_record.h"
+#include "save/settings_record.h"
 
 namespace vs2::game::hud {
 namespace {
@@ -29,7 +30,6 @@ constexpr uint32_t kLayoutIndexMask = 0xFFFFBFFF;   // the frame number without 
 
 constexpr uint32_t kStatusSprites = 0x0C16D478;     // s16 frame per slot state code
 constexpr uint32_t kMeterEnableA = 0x0C2E6750, kMeterEnableB = 0x0C2E6754;   // words of the level meter
-constexpr uint32_t kStatsFlag = 0x0C2DB4B5;         // u8
 constexpr uint32_t kSideCounts = 0x0C2C0248;        // s32 per side
 
 constexpr uint32_t kTitleBar = 19450, kTitleCap = 19449;
@@ -125,7 +125,7 @@ void draw_match_info(ContextPointer context) {
     }
 
     // Each side's count: icons left to right for the first side, right to left for the second.
-    const uint32_t icon = load<int8_t>(kStatsFlag) == 1 ? kCountIconFlagged : kCountIconPlain;
+    const uint32_t icon = static_cast<int8_t>(save::settings().unknown1) == 1 ? kCountIconFlagged : kCountIconPlain;
     for (uint32_t side = 0; side < kSides; ++side) {
         // Below the meter tag on the side that shows it.
         const bool belowTag =

@@ -7,22 +7,18 @@
 #include "guest.h"
 #include "libc/runtime.h"
 #include "save/functions.h"
+#include "save/settings_record.h"
 
 namespace vs2::game::save {
 namespace {
 
-constexpr uint32_t kStatsBlock = 0x0C2DB4B4;
-
 // Two tables of 8-byte per-team records (halfwords +0 and +4 count games), and the total game count.
-constexpr uint32_t kTeamGamesA = 278;
-constexpr uint32_t kTeamGamesB = 1804;
-constexpr uint32_t kTotalGames = 148;   // word
+constexpr uint32_t kTeamGamesA = kSettingsAddress + offsetof(SettingsRecord, teamTotals);
+constexpr uint32_t kTeamGamesB = kSettingsAddress + offsetof(SettingsRecord, todayResults);
 constexpr uint32_t kTeamRecordShift = 3;
 
-// The saved part of the block, from +56: a stamp word at +68 and the CRC halfword at +60.
-constexpr uint32_t kSavedPart = 56;
-constexpr uint32_t kCrcField = 60;
-constexpr uint32_t kStampField = 68;
+// The saved part of the block, from +56: it holds a stamp word at +68 and the CRC halfword at +60.
+constexpr uint32_t kSavedPart = kSettingsAddress + offsetof(SettingsRecord, imageMagic);
 constexpr uint32_t kStampSource = 0x0C2CB0E8;   // word copied into the stamp field
 constexpr uint32_t kSaveImage = 0x0C2D8338;     // the copy of the saved part
 constexpr uint32_t kSavedBytes = 2224;
@@ -38,27 +34,24 @@ void increment_u16(uint32_t address) { store<uint16_t>(address, static_cast<uint
 void count_team_game(uint32_t first, uint32_t second) {
     const uint32_t a = signed_index(static_cast<int8_t>(first)) << kTeamRecordShift;
     const uint32_t b = signed_index(static_cast<int8_t>(second)) << kTeamRecordShift;
-    for (const uint32_t table : {kStatsBlock + kTeamGamesA, kStatsBlock + kTeamGamesB}) {
+    for (const uint32_t table : {kTeamGamesA, kTeamGamesB}) {
         increment_u16(table + a);
         increment_u16(table + a + 4);
         increment_u16(table + b);
         increment_u16(table + b + 4);
     }
-    store<uint32_t>(kStatsBlock + kTotalGames, load<uint32_t>(kStatsBlock + kTotalGames) + 1);
+    ++settings().totalGames;
 }
 
 // save_copy_block_crc_tail @0C076B0C: stamps the block's saved part (word +68 from 0C2CB0E8), stores its CRC at
 // +60, copies the 2224 bytes from +56 to the save image 0C2D8338 (mem_copy_words_unrolled), and tail-calls
 // util_copy_words_shift16(block + 56, 0, 4448).
 uint32_t commit_stats_block() {
-    constexpr uint32_t saved = kStatsBlock + kSavedPart;
-    {
-        store<uint32_t>(kStatsBlock + kStampField, load<uint32_t>(kStampSource));
-        const uint32_t crc = call::util_crc16_block(saved);
-        store<uint16_t>(kStatsBlock + kCrcField, static_cast<uint16_t>(crc));
-        copy_words_unrolled(kSaveImage, saved, kSavedBytes);
-    }
-    return call::util_copy_words_shift16.tail(saved, 0u, kCopyShift16Count);
+    settings().sealSeed = load<uint32_t>(kStampSource);
+    const uint32_t crc = call::util_crc16_block(kSavedPart);
+    settings().imageCrc = static_cast<uint16_t>(crc);
+    copy_words_unrolled(kSaveImage, kSavedPart, kSavedBytes);
+    return call::util_copy_words_shift16.tail(kSavedPart, 0u, kCopyShift16Count);
 }
 
 }  // namespace vs2::game::save

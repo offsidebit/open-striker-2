@@ -8,11 +8,11 @@
 #include "match/functions.h"
 #include "menu/menu_state.h"
 #include "save/functions.h"
+#include "save/settings_record.h"
 
 namespace vs2::game::engine {
 namespace {
 
-constexpr uint32_t kSaveBase = 0x0C2DB4B4;
 constexpr uint32_t kSelectedLanguage = 0x0C349F2A; // byte: index into the pack table
 constexpr uint32_t kPackTable = 0x0C1A08F4;        // words indexed by the language byte
 constexpr uint32_t kFlagA = 0x0C1A08A8;            // bytes cleared before the language pack load
@@ -26,57 +26,27 @@ constexpr uint32_t kMaskArg3LayoutB = 2;
 constexpr uint32_t kMaskArg4LayoutA = 256;
 constexpr uint32_t kMaskArg4LayoutB = 512;
 
-constexpr uint32_t kLayoutBase = 21;               // six 4-byte entries from this offset of the save block
-constexpr uint32_t kLayoutEntries = 6;
-constexpr uint32_t kLayoutEntryBytes = 4;
+constexpr uint32_t kLayoutEntries = 6;             // the mode settings rows of the saved settings
 constexpr uint8_t kLayoutFlagByte = 32;
 constexpr uint8_t kLayoutExtraBits = 7;
 constexpr uint8_t kLayoutValueDefault = 1;
 constexpr uint8_t kLayoutValueSpecial = 5;
 constexpr uint32_t kLayoutSpecialIndex = 4;
 constexpr uint8_t kLayoutFourth = 4;
-constexpr uint8_t kStickDefault = 127;
+constexpr uint8_t kStickDefault = 127;             // the three volumes
 
 constexpr uint32_t kGroupLanguage = 46;
-
-// The saved configuration block at the start of the statistics block (kSaveBase).
-class SavedConfig : public GuestRecord {
-public:
-    using GuestRecord::GuestRecord;
-    uint8_t language_byte() const { return load<uint8_t>(at(0)); }
-    void set_language_byte(uint8_t v) const { store<uint8_t>(at(0), v); }
-    uint8_t flags() const { return load<uint8_t>(at(1)); }
-    void set_flags(uint8_t v) const { store<uint8_t>(at(1), v); }
-    void set_byte_18(uint8_t v) const { store<uint8_t>(at(18), v); }
-    void set_byte_19(uint8_t v) const { store<uint8_t>(at(19), v); }
-    void set_byte_20(uint8_t v) const { store<uint8_t>(at(20), v); }
-    void set_word_48(uint32_t v) const { store<uint32_t>(at(48), v); }
-    void set_half_52(uint16_t v) const { store<uint16_t>(at(52), v); }
-    void set_stick_default(uint32_t offset, uint8_t v) const { store<uint8_t>(at(offset), v); }  // +45..+47
-    uint32_t layout_entry_address(uint32_t index) const { return at(kLayoutBase + index * kLayoutEntryBytes); }
-};
-
-// One 4-byte layout entry of the saved configuration: flag byte, then three value bytes.
-class LayoutEntry : public GuestRecord {
-public:
-    using GuestRecord::GuestRecord;
-    uint8_t flag_byte() const { return load<uint8_t>(at(0)); }
-    void set_flag_byte(uint8_t v) const { store<uint8_t>(at(0), v); }
-    void set_byte_1(uint8_t v) const { store<uint8_t>(at(1), v); }
-    void set_byte_2(uint8_t v) const { store<uint8_t>(at(2), v); }
-    void set_byte_3(uint8_t v) const { store<uint8_t>(at(3), v); }
-};
 
 // The mapping from the stored language value to the save block's first byte (value 5 and unknown values leave
 // the byte as it was).
 void store_language_byte(uint32_t language) {
-    const SavedConfig config(kSaveBase);
+    save::SettingsRecord& settings = save::settings();
     switch (language) {
-        case 0: config.set_language_byte(0); break;
-        case 1: config.set_language_byte(1); break;
-        case 2: config.set_language_byte(3); break;
-        case 3: config.set_language_byte(2); break;
-        case 4: config.set_language_byte(4); break;
+        case 0: settings.language = 0; break;
+        case 1: settings.language = 1; break;
+        case 2: settings.language = 3; break;
+        case 3: settings.language = 2; break;
+        case 4: settings.language = 4; break;
         default: break;
     }
 }
@@ -98,25 +68,27 @@ void init_devices() {
     apply_masks(0, load<uint32_t>(first_state) == kDefaultState);
     apply_masks(1, load<uint32_t>(first_state) == kDefaultState);
 
-    const SavedConfig config(kSaveBase);
-    config.set_language_byte(1);
-    config.set_flags(config.flags() | 1);
+    save::SettingsRecord& settings = save::settings();
+    settings.language = 1;
+    settings.unknown1 |= 1;
     call::save_init_slot_entry(0u);
     call::save_init_slot_entry(1u);
-    config.set_byte_19(1);
-    config.set_byte_18(2);
-    config.set_word_48(0);
-    config.set_half_52(0);
+    settings.level = 1;
+    settings.clockMode = 2;
+    settings.unlockFlags = 0;
+    settings.unlockPoints = 0;
     for (uint32_t i = 0; i < kLayoutEntries; ++i) {
-        const LayoutEntry entry(config.layout_entry_address(i));
-        entry.set_byte_1(0);
-        entry.set_byte_2(i == kLayoutSpecialIndex ? kLayoutValueSpecial : kLayoutValueDefault);
-        entry.set_byte_3(kLayoutFourth);
-        entry.set_flag_byte(kLayoutFlagByte);
-        if (i != 0 && i != kLayoutSpecialIndex) entry.set_flag_byte(entry.flag_byte() | kLayoutExtraBits);
+        save::ModeSettings& entry = settings.modeSettings[i];
+        entry.settingB = 0;
+        entry.settingC = i == kLayoutSpecialIndex ? kLayoutValueSpecial : kLayoutValueDefault;
+        entry.settingA = kLayoutFourth;
+        entry.flags = kLayoutFlagByte;
+        if (i != 0 && i != kLayoutSpecialIndex) entry.flags |= kLayoutExtraBits;
     }
-    config.set_byte_20(kLayoutFourth);
-    for (const uint32_t offset : {45u, 46u, 47u}) config.set_stick_default(offset, kStickDefault);
+    settings.mode6SettingA = kLayoutFourth;
+    settings.musicVolume = kStickDefault;
+    settings.effectVolume = kStickDefault;
+    settings.voiceVolume = kStickDefault;
     menu::state().musicEntry = 0;
     menu::state().effectEntry = 0;
     menu::state().voiceEntry = 0;

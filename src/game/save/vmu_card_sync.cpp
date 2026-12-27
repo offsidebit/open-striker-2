@@ -16,6 +16,7 @@
 #include "libc/runtime.h"
 #include "match/functions.h"
 #include "save/functions.h"
+#include "save/settings_record.h"
 #include "sound/functions.h"
 
 namespace vs2::game::save {
@@ -42,9 +43,6 @@ constexpr uint32_t kReleaseTable = 0x0C165254;   // u32 asset group per index
 constexpr uint32_t kReleaseIndex = 0x0C2DCEB8;   // u32 index into that table
 
 // The settings record and the save block.
-constexpr uint32_t kSettings = 0x0C2DB4B4;       // first byte: the panel side
-constexpr uint32_t kSettingsFlags = 0x0C2DB4E4;  // u32: the merged 12-bit field
-constexpr uint32_t kSettingsCount = 0x0C2DB4E8;  // u16: the merged halfword
 constexpr uint32_t kSaveBlock = 0x0C2DBD9C;
 constexpr uint32_t kSaveBlockBytes = 4380;
 constexpr uint32_t kBlockCount = kSaveBlock + 4;  // halfword kept at the larger of the two copies
@@ -93,7 +91,7 @@ bool pressed_b() { return call::input_button_2_free(kEitherPort) != 0; }
 
 // The panel side comes from the settings; the asset group of that side is brought in.
 void load_side_assets() {
-    set(kPanelSide, copy_of(kSettings));
+    set(kPanelSide, save::settings().language);
     const uint8_t side = load<uint8_t>(kPanelSide);
     call::asset_slot_update(static_cast<uint32_t>(load<uint8_t>(kSideAssets + side)));
 }
@@ -161,12 +159,12 @@ int32_t merge_and_write_back(const GuestFrame& frame) {
     call::save_pack_settings_record();
     const uint32_t mergedFlags = load<uint16_t>(frame[kOldFlags]) | bitfield_extract_u32(kBlockFlags, kFlagsField);
     bitfield_store_u32(kBlockFlags, kFlagsField, mergedFlags);
-    store<uint32_t>(kSettingsFlags, bitfield_extract_u32(kBlockFlags, kFlagsField));
+    save::settings().unlockFlags = bitfield_extract_u32(kBlockFlags, kFlagsField);
     const uint32_t newCount = static_cast<uint32_t>(load<int16_t>(kBlockCount)) & 0xFFFF;
     if (static_cast<int32_t>(newCount) < static_cast<int32_t>(oldCount)) {
         bitfield_store_u16(kBlockCount, kCountField, oldCount);
     }
-    store<uint16_t>(kSettingsCount, static_cast<uint16_t>(static_cast<uint32_t>(load<int16_t>(kBlockCount)) & 0xFFFF));
+    save::settings().unlockPoints = static_cast<uint16_t>(static_cast<uint32_t>(load<int16_t>(kBlockCount)) & 0xFFFF);
     load_side_assets();
 
     call::rtc_read_fields(frame[kStampSlot]);

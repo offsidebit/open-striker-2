@@ -14,6 +14,7 @@
 #include "player/functions.h"
 #include "player/team/functions.h"
 #include "save/functions.h"
+#include "save/settings_record.h"
 #include "sound/functions.h"
 
 namespace vs2::game::gfx {
@@ -213,7 +214,6 @@ void mode_reset_to_phase_0() {
     constexpr int32_t kEngineWordWhileLoading = -2;
     constexpr uint32_t kAssetGroup = 13;
     constexpr uint32_t kPairValue = 8;  // gfx_set_pair(a, b)
-    constexpr uint32_t kStatsFlag = 0x0C2DB4B5;
     // The original switches on a constant 1 here; its case 0 is kept for the record.
     constexpr int32_t kVariant = 1;
     {
@@ -224,9 +224,9 @@ void mode_reset_to_phase_0() {
         call::gfx_set_pair(kPairValue, kPairValue);
         call::mode_reset_to_phase_0_hook_a_noop();
         if (kVariant == 0) {
-            if (load<uint8_t>(kStatsFlag) == 0) call::mode_reset_to_phase_0_hook_b_noop();
+            if (save::settings().unknown1 == 0) call::mode_reset_to_phase_0_hook_b_noop();
         } else {
-            if (load<uint8_t>(kStatsFlag) == 0) call::mode_reset_to_phase_0_hook_b_noop();
+            if (save::settings().unknown1 == 0) call::mode_reset_to_phase_0_hook_b_noop();
             call::mode_reset_to_phase_0_hook_b_noop();
         }
         call::sprite_layer_clear_flags_all_thunk();

@@ -13,6 +13,7 @@
 #include "math/fsca.h"
 #include "player/functions.h"
 #include "player/team/functions.h"
+#include "save/settings_record.h"
 #include "sh4ctx.h"
 
 namespace vs2::game::match {
@@ -69,21 +70,22 @@ int32_t read_side_values(ContextPointer context, int32_t& first, int32_t& second
 }
 
 // stat_record_kind_count: counts one event of `kind` (clamped above at 4) in the 16-bit
-// table at 0C2DB4B4+0xBA. A kind of 4 while the current slot is in state 37
+// table of the saved settings record (+0xBA). A kind of 4 while the current slot is in state 37
 // also counts in the word table at +0x8E0, indexed by a word of the table at
 // 0C2C023C.
 void stat_record_kind_count(ContextPointer context, int32_t kind) {
-    constexpr uint32_t kStats = 0x0C2DB4B4, kKindTable = 186, kWordTable = 2272;
+    constexpr uint32_t kKindTable = save::kSettingsAddress + offsetof(save::SettingsRecord, kindCounts);
+    constexpr uint32_t kWordTable = save::kSettingsAddress + offsetof(save::SettingsRecord, team37Games);
     constexpr uint32_t kSlotWords = 0x0C2C023C;
     constexpr int32_t kLastKind = 4, kStateCounted = 37;
     if (kind >= kLastKind) kind = kLastKind;
-    const uint32_t counter = kStats + kKindTable + 2 * static_cast<uint32_t>(kind);
+    const uint32_t counter = kKindTable + 2 * static_cast<uint32_t>(kind);
     store<uint16_t>(counter, static_cast<uint16_t>(load<int16_t>(counter) + 1));
     if (kind != kLastKind) return;
     const MatchRecord record(context);
     const uint32_t current = static_cast<uint32_t>(static_cast<int32_t>(record.current_slot()));
     if (record.slot(current).state() != kStateCounted) return;
-    const uint32_t word = kStats + kWordTable + 4 * load<uint32_t>(kSlotWords + 4 * current);
+    const uint32_t word = kWordTable + 4 * load<uint32_t>(kSlotWords + 4 * current);
     store<uint32_t>(word, load<uint32_t>(word) + 1);
 }
 

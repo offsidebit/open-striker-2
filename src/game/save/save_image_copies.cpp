@@ -10,24 +10,17 @@
 #include "guest.h"
 #include "libc/runtime.h"
 #include "save/functions.h"
+#include "save/settings_record.h"
 
 namespace vs2::game::save {
 namespace {
 
-constexpr uint32_t kStatsBlock = 0x0C2DB4B4;
-constexpr uint32_t kImage = kStatsBlock + 56;
-constexpr uint32_t kImageCrc = kStatsBlock + 60;    // u16
-constexpr uint32_t kImageSeed = kStatsBlock + 68;   // word: random seed at the time of the commit
+constexpr uint32_t kImage = kSettingsAddress + offsetof(SettingsRecord, imageMagic);
 constexpr uint32_t kBackup = 0x0C2D8338;            // a plain copy of the image
 constexpr uint32_t kBackupCrc = kBackup + 4;        // u16
 constexpr uint32_t kImageBytes = 2224;
 constexpr uint32_t kImageMagic = 0x32004771;
 constexpr uint32_t kEncodedHalfwords = 4448;
-
-constexpr uint32_t kCommitCountNormal = 96;         // words of the block, by commit kind
-constexpr uint32_t kCommitCountOther = 100;
-constexpr uint32_t kCommitCountAll = 108;
-constexpr uint32_t kCommitCounterB = 112;
 
 constexpr uint32_t kRandomSeed = 0x0C2CB0E8;        // word
 
@@ -35,8 +28,8 @@ uint32_t crc_of(uint32_t image) { return call::util_crc16_block(image); }
 
 // Re-stamps the image's seed and CRC and copies it to the backup.
 void stamp_and_back_up() {
-    store<uint32_t>(kImageSeed, load<uint32_t>(kRandomSeed));
-    store<uint16_t>(kImageCrc, static_cast<uint16_t>(crc_of(kImage)));
+    settings().sealSeed = load<uint32_t>(kRandomSeed);
+    settings().imageCrc = static_cast<uint16_t>(crc_of(kImage));
     copy_words_unrolled(kBackup, kImage, kImageBytes);
 }
 
@@ -52,7 +45,7 @@ bool crc_matches(uint16_t& slot, uint32_t computed) { return slot == static_cast
 void validate_image() {
     call::util_copy_words_shr16(kImage, 0, kEncodedHalfwords);
     const uint32_t imageCrc = crc_of(kImage);
-    if (!(load<uint32_t>(kImage) == kImageMagic && load<uint16_t>(kImageCrc) == static_cast<uint16_t>(imageCrc))) {
+    if (!(settings().imageMagic == kImageMagic && settings().imageCrc == static_cast<uint16_t>(imageCrc))) {
         const uint32_t backupCrc = crc_of(kBackup);
         if (load<uint32_t>(kBackup) == kImageMagic && load<uint16_t>(kBackupCrc) == static_cast<uint16_t>(backupCrc)) {
             copy_words_unrolled(kImage, kBackup, kImageBytes);
@@ -75,7 +68,7 @@ void validate_image() {
 // save_recover_block @0C076A24: like the validation, on the decoded image and without the magic check; returns
 // what the encoder leaves in the result register.
 uint32_t recover_image() {
-    uint16_t slot = static_cast<uint16_t>( load<int16_t>(kImageCrc));
+    uint16_t slot = settings().imageCrc;
     if (crc_matches(slot, crc_of(kImage))) {
         copy_words_unrolled(kBackup, kImage, kImageBytes);
     } else {
@@ -93,10 +86,10 @@ uint32_t recover_image() {
 // save_commit_block @0C076B42: counts the commit (by kind, and in two totals), stamps the image, refreshes the
 // backup and encodes the image; returns what the encoder leaves in the result register.
 uint32_t commit_image(uint8_t kind) {
-    const uint32_t counter = kStatsBlock + (kind != 0 ? kCommitCountOther : kCommitCountNormal);
-    store<uint32_t>(counter, load<uint32_t>(counter) + 1);
-    store<uint32_t>(kStatsBlock + kCommitCountAll, load<uint32_t>(kStatsBlock + kCommitCountAll) + 1);
-    store<uint32_t>(kStatsBlock + kCommitCounterB, load<uint32_t>(kStatsBlock + kCommitCounterB) + 1);
+    SettingsRecord& record = settings();
+    ++(kind != 0 ? record.commitsOther : record.commitsNormal);
+    ++record.commitsAll;
+    ++record.commitBalance;
     stamp_and_back_up();
     return encode_image();
 }

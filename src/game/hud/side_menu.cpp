@@ -19,6 +19,7 @@
 #include "match/pad.h"
 #include "player/ai/functions.h"
 #include "player/functions.h"
+#include "save/settings_record.h"
 #include "sound/functions.h"
 
 namespace vs2::game::hud {
@@ -384,7 +385,7 @@ void rank_three_stat_columns(uint32_t record) {
     constexpr uint32_t kMatchTeams = 0x0C192D14;  // s8 pairs: the two teams (0..3) of each match
     constexpr uint32_t kQualifiedCells = 0x0C2DB3DD;  // two bytes per qualified team
     constexpr uint32_t kQualifiedNames = 0x0C2DB3FD;  // ten bytes per qualified team
-    constexpr uint32_t kFlagsHalfword = 0x0C2DB49E, kFlagSource = 0x0C2DB4CD;
+    constexpr uint32_t kFlagsHalfword = 0x0C2DB49E;
     constexpr uint32_t kSchedules = 0x0C25AC20;  // 13 bytes per team id
     constexpr uint32_t kCells = 15, kQualifiedRecordCells = 79, kResults = 111, kStandings = 256, kNames = 512;
     constexpr uint32_t kStandingBytes = 8, kNameBytes = 10, kScheduleBytes = 13, kGroupResultBytes = 18;
@@ -492,8 +493,8 @@ void rank_three_stat_columns(uint32_t record) {
                 ++qualified;
             }
         }
-        bitfield_store_u16(kFlagsHalfword, 6, u8(kFlagSource + 1));
-        bitfield_store_u16(kFlagsHalfword, 1542, u8(kFlagSource + 2));
+        bitfield_store_u16(kFlagsHalfword, 6, static_cast<uint8_t>(save::settings().modeSettings[1].settingB));
+        bitfield_store_u16(kFlagsHalfword, 1542, static_cast<uint8_t>(save::settings().modeSettings[1].settingC));
 
         // The schedule entries: [0..2] the opponents per round, [3..5] the team's goals, [6..8] the opponent's,
         // [9..11] the result as seen by the team, [12] its group position (modulo 4).

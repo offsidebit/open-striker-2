@@ -30,6 +30,7 @@
 #include "math/fsca.h"
 #include "math/functions.h"
 #include "player/motion/functions.h"
+#include "save/settings_record.h"
 #include "sh4ctx.h"
 #include "sound/functions.h"
 
@@ -66,7 +67,6 @@ constexpr uint32_t kScorerEvent = 0x0C2E489C;        // s32 event index of the s
 // Presentation data.
 constexpr uint32_t kSideStates = 0x0C25B73C;         // u32 per side
 constexpr int32_t kSideState2047 = 2047;
-constexpr uint32_t kLanguage = 0x0C2DB4B4;           // s8: saved language, picks the commentary samples
 constexpr uint32_t kHudPassCount = 0x0C2E46F8;       // s32
 constexpr uint32_t kLayoutWidths = 0x0C1A2A9C;       // layout table +4: u8 width, 6 bytes per sprite frame
 constexpr uint32_t kSpriteFrameMask = 0xFFFFBFFF;    // bit 14 of a sprite frame is a flag, not part of the index
@@ -1386,7 +1386,8 @@ void present_result(Shot& s) {
         call::hud_set_gauge_value(0, 2, gauge > kGaugeMaximum ? kGaugeMaximum : gauge, 60);
     }
     if (clock() == step_time()) {
-        const uint32_t sounds = load<int8_t>(kLanguage) == 0 ? kResultSounds : kResultSoundsAlternate;
+        const int8_t language = static_cast<int8_t>(save::settings().language);   // picks the commentary samples
+        const uint32_t sounds = language == 0 ? kResultSounds : kResultSoundsAlternate;
         call::snd_play_se_command_3(load<uint32_t>(sounds + 4 * cam.step()));
         if (cam.signed_step() != 0) rank_sprites(kSpriteFree, s.rankSprites + 8 * (cam.step() - 1));
         rank_sprites(kSpriteAlloc, s.rankSprites + 8 * cam.step());

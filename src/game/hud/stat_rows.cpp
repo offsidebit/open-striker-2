@@ -14,6 +14,7 @@
 #include "hud/records.h"
 #include "libc/runtime.h"
 #include "match/match_record.h"
+#include "save/settings_record.h"
 
 namespace vs2::game::hud {
 namespace {
@@ -39,8 +40,8 @@ constexpr uint32_t kLayoutEntryBytes = 6;
 // One team's row of the table.
 class TeamRow : public GuestRecord {
 public:
-    static constexpr uint32_t kTable = 0x0C2DBD1C;
-    static constexpr uint32_t kBytes = 12;
+    static constexpr uint32_t kTable = save::kSettingsAddress + offsetof(save::SettingsRecord, bestTeams);
+    static constexpr uint32_t kBytes = sizeof(save::RankEntry);
     explicit TeamRow(uint32_t team) : GuestRecord(kTable + kBytes * team) {}
     uint32_t name() const { return at(0x00); }                         // s8[3]; a 0 ends it early
     uint32_t byte_4() const { return at(0x04); }                       // shown as a number

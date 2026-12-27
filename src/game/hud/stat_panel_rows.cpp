@@ -8,6 +8,7 @@
 #include "gfx/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "save/settings_record.h"
 
 namespace vs2::game::hud {
 namespace {
@@ -19,7 +20,6 @@ constexpr uint32_t kInfoMarginLeft = 28, kInfoMarginRight = 36;   // floats the 
 
 constexpr uint32_t kStatTable = 0x0C2DB3DC;            // byte table the panel rows are copied from
 constexpr uint32_t kRowIndexTable = 0x0C12E774;        // 16 signed bytes: the table entry shown by each row
-constexpr uint32_t kRowOutput = 0x0C2DB4B4;
 constexpr uint32_t kStatusPointer = 0x0C2DA628;        // word: address of the current screen's status record
 constexpr uint32_t kRowCount = 16, kColumnCount = 10;
 constexpr uint8_t kMarkByte = 112;                     // 'p'
@@ -53,8 +53,8 @@ void decode_signed_bitfield_row(ContextPointer context, uint32_t /*unused (r4)*/
             if (static_cast<int32_t>(++column) >= static_cast<int32_t>(kColumnCount)) break;
         }
         if (load<int8_t>(half + record + 12 + pair) != static_cast<int8_t>(kMarkByte)) ++differing;
-        store<uint8_t>(kRowOutput + 26, static_cast<uint8_t>(bitfield_extract_s16(kStatTable + 194, 6)));
-        store<uint8_t>(kRowOutput + 27, static_cast<uint8_t>(bitfield_extract_s16(kStatTable + 194, 0x0606)));
+        save::settings().modeSettings[1].settingB = static_cast<int8_t>(bitfield_extract_s16(kStatTable + 194, 6));
+        save::settings().modeSettings[1].settingC = static_cast<int8_t>(bitfield_extract_s16(kStatTable + 194, 0x0606));
         if (static_cast<int32_t>(++row) >= static_cast<int32_t>(kRowCount)) break;
     }
     if (differing > 1) store<uint8_t>(load<uint32_t>(context.address + 12) + 10, 0);

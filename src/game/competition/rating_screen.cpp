@@ -18,6 +18,7 @@
 #include "libc/runtime.h"
 #include "match/functions.h"
 #include "player/functions.h"
+#include "save/settings_record.h"
 #include "sound/functions.h"
 
 namespace vs2::game::competition {
@@ -38,7 +39,6 @@ constexpr uint32_t kTeamStats = 0x0C2E65BC, kRowBytes = 80, kSideBytes = 40;
 constexpr uint32_t kGoals = 0, kFigureA = 4, kFigureB = 5, kFigureC = 8, kFigureD = 16;   // bytes, +16 a word
 
 // The saved statistics block: a word of flags and a halfword counter the run's end updates.
-constexpr uint32_t kSaveFlags = 0x0C2DB4B4 + 48, kSaveCounter = 0x0C2DB4B4 + 52;
 constexpr uint16_t kCounterCost = 5;
 
 constexpr uint32_t kGradeOfLevel = 0x0C140E54;         // u8 per meter level 0 .. 38
@@ -231,11 +231,11 @@ int32_t draw_rating_screen(uint32_t screen, ContextPointer context) {
 
     if (load<uint32_t>(screen + kEarnedFlags) != 0) {
         if (byte(kMode) == kMode5) {
-            store<uint32_t>(kSaveFlags, load<uint32_t>(kSaveFlags) | load<uint32_t>(screen + kEarnedFlags));
-        } else if (load<uint16_t>(kSaveCounter) >= kCounterCost) {
-            store<uint16_t>(kSaveCounter, static_cast<uint16_t>(load<uint16_t>(kSaveCounter) - kCounterCost));
+            save::settings().unlockFlags |= load<uint32_t>(screen + kEarnedFlags);
+        } else if (save::settings().unlockPoints >= kCounterCost) {
+            save::settings().unlockPoints = static_cast<uint16_t>(save::settings().unlockPoints - kCounterCost);
         } else {
-            store<uint16_t>(kSaveCounter, 0);
+            save::settings().unlockPoints = 0;
         }
     }
     return 1;
@@ -275,12 +275,12 @@ void pick_rating_reward(uint32_t screen, ContextPointer context) {
         grade_of_level(clamped_meter_level([] { return kAverageRow; }, static_cast<uint32_t>(side))));
     call::team_stat_clear_one_team(kAverageRow);
 
-    const uint16_t counter = load<uint16_t>(kSaveCounter);
+    const uint16_t counter = save::settings().unlockPoints;
     if (counter >= kCounterStep) grade -= game_div(counter, kCounterStep);
     if (grade < 0) grade = 0;
     for (int32_t candidate = grade; candidate < kRewardGrades; ++candidate) {
         const uint32_t bit = kRewardBits + 4 * static_cast<uint32_t>(candidate);
-        if ((load<uint32_t>(kSaveFlags) & load<uint32_t>(bit)) == 0) {
+        if ((save::settings().unlockFlags & load<uint32_t>(bit)) == 0) {
             grade = candidate;
             store<uint32_t>(screen + kEarnedFlags, load<uint32_t>(bit));
             break;
@@ -291,8 +291,8 @@ void pick_rating_reward(uint32_t screen, ContextPointer context) {
         store<int8_t>(screen + kRewardCode, load<int8_t>(kRewardCodes + static_cast<uint32_t>(grade)));
         return;
     }
-    store<uint16_t>(kSaveCounter, static_cast<uint16_t>(load<uint16_t>(kSaveCounter) + 1));
-    if (load<uint16_t>(kSaveCounter) > kCounterLimit) store<uint16_t>(kSaveCounter, kCounterLimit);
+    ++save::settings().unlockPoints;
+    if (save::settings().unlockPoints > kCounterLimit) save::settings().unlockPoints = kCounterLimit;
 }
 
 }  // namespace vs2::game::competition

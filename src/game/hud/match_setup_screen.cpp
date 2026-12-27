@@ -33,6 +33,7 @@
 #include "match/functions.h"
 #include "player/functions.h"
 #include "save/functions.h"
+#include "save/settings_record.h"
 #include "sound/functions.h"
 
 namespace vs2::game::hud {
@@ -41,7 +42,6 @@ namespace {
 constexpr uint32_t kSessionRecordPointer = 0x0C2DA628;
 constexpr uint32_t kModeRecordPointer = 0x0C2DAFA0;
 constexpr uint32_t kRepeatCounter = 0x0C345FA4;            // s8 frames a direction is held (auto-repeat)
-constexpr uint32_t kSpriteVariant = 0x0C2DB4B4;            // nonzero: the alternative label sprites
 constexpr uint32_t kGroupIndex = 0x0C349F2A, kGroupTable = 0x0C1A191C;
 constexpr uint32_t kTeamFlagAssets = 0x0C12DBA0;           // s16 per team code
 constexpr uint32_t kTeamNameAssets = 0x0C12DB00;           // s16 per team code
@@ -134,8 +134,8 @@ uint32_t result_sprite(int32_t result) {
     case 4: return 19789;
     case 2: return 19769;
     case 5: return 19785;
-    case 6: return byte_at(kSpriteVariant) == 0 ? 19791 : 19795;
-    case 7: return byte_at(kSpriteVariant) == 0 ? 19787 : 19794;
+    case 6: return static_cast<int8_t>(save::settings().language) == 0 ? 19791 : 19795;
+    case 7: return static_cast<int8_t>(save::settings().language) == 0 ? 19787 : 19794;
     case 3: return 19768;
     default: return 19770;
     }
@@ -167,7 +167,7 @@ uint32_t table_screen(uint32_t record, ContextPointer context) {
     draw(19750, 498.0f - shift, header_y, kDepth, kOne);
     draw(19741, 564.0f - shift, header_y, kDepth, kOne);
     call::hud_draw_unit_sprite(19802u, 40.0f, 416.0f, kDepth);
-    if (byte_at(kSpriteVariant) == 0)
+    if (static_cast<int8_t>(save::settings().language) == 0)
         call::hud_draw_unit_sprite(19803u, 96.0f, 416.0f, kDepth);
     else
         call::hud_draw_unit_sprite(19804u, 96.0f, 416.0f, kDepth);

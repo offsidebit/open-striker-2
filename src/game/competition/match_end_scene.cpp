@@ -15,6 +15,7 @@
 #include "player/functions.h"
 #include "player/team/functions.h"
 #include "save/functions.h"
+#include "save/settings_record.h"
 #include "sound/functions.h"
 
 namespace vs2::game::competition {
@@ -23,7 +24,6 @@ namespace {
 using namespace scene_steps;
 
 constexpr uint32_t kEndHandlers = 0x0C134704;           // the state's handler table, by the sub-state
-constexpr uint32_t kSettingsFlags = 0x0C2DB4E4;         // u32: the merged settings field
 constexpr uint32_t kPendingRequest = 0x0C345FA6;        // u8: a memory-card request is outstanding
 
 constexpr uint32_t kChristmasGroup = 62, kPlainGroup = 55;   // the end screen's asset groups
@@ -63,7 +63,7 @@ int32_t match_end_clock_play(ContextPointer context) {
     call::hud_bind_asset_block_28695(0u, 28695u);
     store<uint16_t>(knockout_record() + kKnockoutWord8, 0);
     if (load<int8_t>(knockout_record() + kKnockoutByte72) != 112)
-        store<uint32_t>(kSettingsFlags, load<uint32_t>(kSettingsFlags) | 512u);
+        save::settings().unlockFlags |= 512u;
     return advance_substate(context, 1);
 }
 

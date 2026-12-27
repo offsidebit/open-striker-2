@@ -20,6 +20,7 @@
 #include "libc/runtime.h"
 #include "match/functions.h"
 #include "match/match_record.h"
+#include "save/settings_record.h"
 
 namespace vs2::game::hud {
 namespace {
@@ -702,7 +703,6 @@ void show_time_banner(ContextPointer context) {
     constexpr int32_t kFramesPerSecond = 60;
     constexpr uint32_t kRecordKind = 9;  // match record: u8
     constexpr uint8_t kKindClock = 0, kKindGolden = 1, kKindGoalText = 2;
-    constexpr uint32_t kGoalTextChoice = 0x0C2DB4B4;  // s8
     constexpr uint32_t kShowVGoalText = 0x0C0E9A62;  // hud_show_vgoal_text()
     constexpr uint32_t kShowGoldenGoalText = 0x0C0E9A90;  // hud_show_ggoal_text()
     constexpr uint32_t kBannerEntry = 0x0C1A7274;
@@ -725,7 +725,7 @@ void show_time_banner(ContextPointer context) {
     } else if (kind == kKindGolden) {
         call::hud_show_golden_banner.tail();
     } else if (kind == kKindGoalText) {
-        tail_call_game(load<int8_t>(kGoalTextChoice) == 0 ? kShowVGoalText : kShowGoldenGoalText);
+        tail_call_game(save::settings().language == 0 ? kShowVGoalText : kShowGoldenGoalText);
     }
 }
 

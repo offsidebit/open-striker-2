@@ -8,6 +8,7 @@
 #include "player/fields.h"
 #include "player/functions.h"
 #include "player/player.h"
+#include "save/settings_record.h"
 
 namespace vs2::game::player {
 
@@ -22,24 +23,25 @@ int32_t player_ball_in_reach_or_wide(uint32_t player, ContextPointer context) {
     return std::fabs(load<float>(ball + kBallSide)) > kSideLimit ? 1 : 0;
 }
 
-// Records `value` in a byte table at 0x0C2DB4B4 for the current clock phase (the halfword at +8 of the clock record
+// Records `value` in the saved settings for the current clock phase (the halfword at +8 of the clock record
 // at context +52): phases 7 and 8 use entry 44, phase 6 entry 20, any other phase one of six four-byte entries from
 // 24 on, selected by the phase modulo 6.
 void player_record_phase_value(uint32_t value, ContextPointer context) {
     constexpr uint32_t kCtxClock = 52, kClockPhase = 8;
-    constexpr uint32_t kPhaseTable = 0x0C2DB4B4;
     constexpr int32_t kPhaseA = 7, kPhaseB = 8, kPhaseC = 6;
-    constexpr uint32_t kEntryAB = 44, kEntryC = 20, kEntriesFrom = 24, kEntrySize = 4;
+    constexpr uint32_t kEntriesFrom =
+        offsetof(save::SettingsRecord, modeSettings) + offsetof(save::ModeSettings, settingA);
+    constexpr uint32_t kEntrySize = sizeof(save::ModeSettings);
     constexpr int32_t kEntryCount = 6;
     const int32_t phase = load<int16_t>(load<uint32_t>(context.address + kCtxClock) + kClockPhase);
     if (phase == kPhaseA || phase == kPhaseB) {
-        store<uint8_t>(kPhaseTable + kEntryAB, static_cast<uint8_t>(value));
+        save::settings().modeSettings[5].settingA = static_cast<int8_t>(value);
     } else if (phase == kPhaseC) {
-        store<uint8_t>(kPhaseTable + kEntryC, static_cast<uint8_t>(value));
+        save::settings().mode6SettingA = static_cast<uint8_t>(value);
     } else {
         const int32_t again = load<int16_t>(load<uint32_t>(context.address + kCtxClock) + kClockPhase);
         const uint32_t entry = kEntriesFrom + kEntrySize * static_cast<uint32_t>(game_mod(again, kEntryCount));
-        store<uint8_t>(kPhaseTable + entry, static_cast<uint8_t>(value));
+        store<uint8_t>(save::kSettingsAddress + entry, static_cast<uint8_t>(value));
     }
 }
 

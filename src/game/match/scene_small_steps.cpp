@@ -10,6 +10,7 @@
 #include "match/functions.h"
 #include "match_record.h"
 #include "player/functions.h"
+#include "save/settings_record.h"
 #include "sound/functions.h"
 
 namespace vs2::game::match {
@@ -49,13 +50,13 @@ void scene_pick_active_slot() {
 // asset group 25, copies the settings byte 0C2DB4B4 to 0C349F2A and updates the asset slot the table at 0C1A191C
 // gives for it, sets the bytes 0C349F1E / 0C349F1F to 20 and 1 and counts the state's step counter up.
 void reset_vars_release_slots(ContextPointer context) {
-    constexpr uint32_t kSettingsByte = 0x0C2DB4B4, kChosenByte = 0x0C349F2A, kSlotTable = 0x0C1A191C;
+    constexpr uint32_t kChosenByte = 0x0C349F2A, kSlotTable = 0x0C1A191C;
     constexpr uint32_t kTimerByte = 0x0C349F1E, kFlagByte = 0x0C349F1F;
     constexpr uint32_t kAssetGroup = 25;
     call::match_reset_vars(0u);
     call::sprite_layer_clear_flags_all();
     call::asset_group_release_all(kAssetGroup);
-    store<uint8_t>(kChosenByte, load<uint8_t>(kSettingsByte));
+    store<uint8_t>(kChosenByte, save::settings().language);
     call::asset_slot_update(static_cast<uint32_t>(load<uint8_t>(kSlotTable + load<uint8_t>(kChosenByte))));
     store<uint8_t>(kTimerByte, 20);
     store<uint8_t>(kFlagByte, 1);

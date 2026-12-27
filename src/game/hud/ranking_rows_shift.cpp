@@ -6,14 +6,15 @@
 #include "abi.h"
 #include "engine/functions.h"
 #include "guest.h"
+#include "save/settings_record.h"
 
 namespace vs2::game::hud {
 namespace {
 
 constexpr uint32_t kTeamIndices = 0x0C140BAC;   // 37 words: the record index of each team
 constexpr uint32_t kTeamIndicesBytes = 148;
-constexpr uint32_t kStats = 0x0C2DB4B4;
-constexpr uint32_t kHistory = 620, kToday = 1804;
+constexpr uint32_t kHistory = offsetof(save::SettingsRecord, resultHistory);
+constexpr uint32_t kToday = offsetof(save::SettingsRecord, todayResults);
 constexpr uint32_t kRowBytes = 296, kRecordBytes = 8;
 constexpr int32_t kLastRow = 3;
 
@@ -29,10 +30,10 @@ void shift_ranking_rows() {
         const uint32_t rowOffset = multiply_32(static_cast<uint32_t>(row - 1), kRowBytes);
         for (uint32_t team = keptTeamIndices;;) {
             const uint32_t destination =
-                kStats + kHistory + rowOffsetKept + load<uint32_t>(team) * kRecordBytes;
+                save::kSettingsAddress + kHistory + rowOffsetKept + load<uint32_t>(team) * kRecordBytes;
             const uint32_t source =
-                row == 0 ? kStats + kToday + load<uint32_t>(team) * kRecordBytes
-                         : kStats + kHistory + rowOffset + load<uint32_t>(team) * kRecordBytes;
+                row == 0 ? save::kSettingsAddress + kToday + load<uint32_t>(team) * kRecordBytes
+                         : save::kSettingsAddress + kHistory + rowOffset + load<uint32_t>(team) * kRecordBytes;
             call::mem_copy_words_then_low_bytes(destination, source, kRecordBytes);
             team += 4;
             if (team >= teamIndicesEnd) break;

@@ -7,6 +7,7 @@
 #include "engine/functions.h"
 #include "gfx/functions.h"
 #include "guest.h"
+#include "save/settings_record.h"
 
 namespace vs2::game::engine {
 namespace {
@@ -42,7 +43,6 @@ constexpr uint32_t kLoadedFileB = 192;
 constexpr uint32_t kLangPackFile = 0x0C1993B0;
 constexpr uint32_t kLangPackFileOffset = 4;           // word in the file record: argument for the loader
 constexpr uint32_t kLangPackGroup = 46;
-constexpr uint32_t kLanguageByte = 0x0C2DB4B4;
 constexpr uint32_t kLoadBufferWord = 0x0C2D8268;
 
 uint32_t group_record(uint32_t group) { return kGroupTable + group * kGroupStride; }
@@ -129,7 +129,7 @@ int32_t load_language_pack() {
                                                    load<uint32_t>(kLoadBufferWord)));
     if (loaded < 0) return loaded;
     uint32_t entry;
-    switch (load<uint8_t>(kLanguageByte)) {
+    switch (save::settings().language) {
         case 0: entry = 4; break;
         case 1: entry = 0; break;
         case 2: entry = 1; break;

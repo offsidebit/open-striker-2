@@ -8,19 +8,19 @@
 #include "abi.h"
 #include "libc/runtime.h"
 #include "guest.h"
+#include "save/settings_record.h"
 
 namespace vs2::game::match {
 namespace {
 
-constexpr uint32_t kStatsBlock = 0x0C2DB4B4;
-constexpr uint32_t kModeRows = kStatsBlock + 0x15;    // 4 bytes per mode % 6
+constexpr uint32_t kModeRows = save::kSettingsAddress + offsetof(save::SettingsRecord, modeSettings);   // by mode % 6
 constexpr int32_t kModeRowCount = 6;
 
 int16_t match_mode(ContextPointer context) { return load<int16_t>(load<uint32_t>(context.address + 0x34) + 0x08); }
 
 int8_t mode_row_byte(ContextPointer context, uint32_t column) {
     const int32_t row = game_mod(match_mode(context), kModeRowCount);
-    return load<int8_t>(kModeRows + 4 * static_cast<uint32_t>(row) + column);
+    return load<int8_t>(kModeRows + sizeof(save::ModeSettings) * static_cast<uint32_t>(row) + column);
 }
 
 }  // namespace
@@ -30,9 +30,9 @@ int8_t mode_row_byte(ContextPointer context, uint32_t column) {
 int32_t mode_setting_c(ContextPointer context) {
     switch (match_mode(context)) {
         case 7:
-        case 8: return load<int8_t>(kStatsBlock + 43);
+        case 8: return save::settings().modeSettings[5].settingC;
         case 1: return 0;
-        case 12: return load<int8_t>(kStatsBlock + 27);
+        case 12: return save::settings().modeSettings[1].settingC;
         case 4: return 5;
         default: return mode_row_byte(context, 2);
     }
@@ -44,7 +44,7 @@ int32_t mode_setting_c(ContextPointer context) {
 int32_t mode_setting_a(ContextPointer context) {
     switch (match_mode(context)) {
         case 6: {
-            const int8_t value = load<int8_t>(kStatsBlock + 20);
+            const int8_t value = static_cast<int8_t>(save::settings().mode6SettingA);
             return static_cast<uint8_t>(value) != 0 ? value : 1;
         }
         case 2:
@@ -52,7 +52,7 @@ int32_t mode_setting_a(ContextPointer context) {
         case 1: return 0;
         case 7:
         case 8:
-        case 5: return load<int8_t>(kStatsBlock + 44);
+        case 5: return save::settings().modeSettings[5].settingA;
         default: return mode_row_byte(context, 3);
     }
 }

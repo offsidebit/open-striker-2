@@ -7,6 +7,7 @@
 #include "gfx/functions.h"
 #include "guest.h"
 #include "save/functions.h"
+#include "save/settings_record.h"
 
 namespace vs2::game::save {
 namespace {
@@ -15,7 +16,6 @@ constexpr uint32_t kFrameCounter = 0x0C349F38;          // word: frames since th
 constexpr uint32_t kPanelSide = 0x0C349F2A;             // signed byte: which of the two layout records to use
 constexpr uint32_t kChoice = 0x0C349F1F;                // byte: the choice made on the screen; 0 while none
 constexpr uint32_t kTimerByte = 0x0C349F1E;             // byte set to 20 when the screen opens
-constexpr uint32_t kSettings = 0x0C2DB4B4;              // saved configuration; its first byte selects the panel side
 constexpr uint32_t kSideAssets = 0x0C1A191C;            // byte per side: the asset entry the screen needs
 
 constexpr uint32_t kReleasedAssetGroup = 43;
@@ -36,7 +36,7 @@ uint32_t vmu_screen_frame(uint32_t mode) {
     }
     call::sprite_layer_clear_flags_all();
     call::asset_group_release_all(kReleasedAssetGroup);
-    store<uint8_t>(kPanelSide, static_cast<uint8_t>(load<int8_t>(kSettings)));
+    store<uint8_t>(kPanelSide, settings().language);   // the saved language selects the panel side
     const uint8_t side = static_cast<uint8_t>(load<int8_t>(kPanelSide));
     call::asset_slot_update(static_cast<uint32_t>(load<uint8_t>(kSideAssets + side)));
     store<uint8_t>(kTimerByte, kTimerStart);

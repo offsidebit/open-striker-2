@@ -1,26 +1,22 @@
-// The save image inside the game's statistics block (0x0C2DB4B4): from +56, a magic word, a CRC-16 halfword
-// and 2216 bytes of data (2224 bytes in all).
+// The save image inside the settings record (settings_record.h): from imageMagic (+56), a magic word, a CRC-16
+// halfword and 2216 bytes of data (2224 bytes in all).
 #include <cstdint>
 
 #include "abi.h"
 #include "engine/functions.h"
 #include "guest.h"
 #include "save/functions.h"
+#include "save/settings_record.h"
 
 namespace vs2::game::save {
 namespace {
 
-constexpr uint32_t kStatsBlock = 0x0C2DB4B4;
-constexpr uint32_t kImageOffset = 56;               // the save image within the block
 constexpr uint32_t kImageBytes = 2224;
 constexpr uint32_t kImageMagic = 0x32004771;
 constexpr uint32_t kImageDataOffset = 8;            // CRC-covered data, from the image start
 constexpr int32_t kImageDataBytes = 2216;
-constexpr uint32_t kDefaultsOffset = 2152;          // 120 bytes of defaults are copied here on a reset
-constexpr uint32_t kDefaults = 0x0C192820;
+constexpr uint32_t kDefaults = 0x0C192820;          // 120 bytes of defaults are copied to bestTeams on a reset
 constexpr uint32_t kDefaultsBytes = 120;
-constexpr uint32_t kCommitCounterA = 104;           // words of the block bumped before a commit
-constexpr uint32_t kCommitCounterB = 112;
 
 constexpr uint32_t kRandomSeed = 0x0C2CB0E8;        // cleared on a reset
 constexpr uint32_t kCrcTable = 0x0C23ABC4;          // 256 halfwords, built at run time
@@ -47,19 +43,20 @@ uint32_t image_crc(uint32_t image) {
 void image_reset() {
     {
         store<uint32_t>(kRandomSeed, 0);
-        const uint32_t image = kStatsBlock + kImageOffset;
+        const uint32_t image = kSettingsAddress + offsetof(SettingsRecord, imageMagic);
         call::mem_fill_u32(image, 0u, kImageBytes);
-        store<uint32_t>(image, kImageMagic);
-        call::mem_copy_words_then_low_bytes(kStatsBlock + kDefaultsOffset, kDefaults, kDefaultsBytes);
+        settings().imageMagic = kImageMagic;
+        call::mem_copy_words_then_low_bytes(kSettingsAddress + offsetof(SettingsRecord, bestTeams), kDefaults,
+                                            kDefaultsBytes);
     }
     call::engine_store_clock_record.tail();
 }
 
-// Bumps commit counter A, takes one from counter B (the commit adds it back) and commits; returns what the
+// Bumps count104, takes one from commitBalance (the commit adds it back) and commits; returns what the
 // commit leaves in the result register. A plain branch into the commit in the original.
 uint32_t bump_and_commit(uint32_t kind) {
-    store<uint32_t>(kStatsBlock + kCommitCounterA, load<uint32_t>(kStatsBlock + kCommitCounterA) + 1);
-    store<uint32_t>(kStatsBlock + kCommitCounterB, load<uint32_t>(kStatsBlock + kCommitCounterB) - 1);
+    ++settings().count104;
+    --settings().commitBalance;
     return call::save_commit_block(kind);
 }
 

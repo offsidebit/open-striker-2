@@ -4,6 +4,7 @@
 
 #include "abi.h"
 #include "guest.h"
+#include "save/settings_record.h"
 #include "sound/functions.h"
 
 namespace vs2::game::sound {
@@ -13,14 +14,13 @@ namespace {
 constexpr uint32_t kCommand1 = 0x70000001;         // sent with the stored byte below
 constexpr uint32_t kCommand4 = 0x70000004;         // sent with -64 before the switch and 0 after it
 constexpr int32_t kCommand4Before = -64;
-constexpr uint32_t kCommand1Argument = 0x0C2DB4E1; // signed byte
 constexpr int32_t kSecondPairArgument = 15;
 
 constexpr int32_t kTrackCount = 517;
 constexpr uint32_t kTrackEntries = 0x0C1A17B0;     // one word per track, from track 2 on
 constexpr int32_t kFirstTableTrack = 2;
 
-void send_command_1() { call::sound_command(kCommand1, load<int8_t>(kCommand1Argument)); }
+void send_command_1() { call::sound_command(kCommand1, static_cast<int8_t>(save::settings().musicVolume)); }
 
 }  // namespace
 

@@ -16,6 +16,7 @@
 #include "libc/runtime.h"
 #include "match/functions.h"
 #include "save/functions.h"
+#include "save/settings_record.h"
 #include "sound/functions.h"
 
 namespace vs2::game::hud {
@@ -26,7 +27,7 @@ constexpr uint32_t kRanks = 0, kRankSize = 12, kRankCount = 10;
 constexpr uint32_t kEntered = 120;   // three character bytes
 constexpr uint32_t kColumn = 124, kRow = 128;   // s32
 constexpr uint32_t kEnteredCount = 132, kNewRank = 133;   // u8
-constexpr uint32_t kSavedRanks = 0x0C2DBD1C;
+constexpr uint32_t kSavedRanks = save::kSettingsAddress + offsetof(save::SettingsRecord, bestTeams);
 constexpr uint32_t kCharacterCells = 0x0C192EC8;   // 44-byte records, input masks at +8..+40
 
 constexpr uint32_t kCharacterBack = 60, kCharacterEnd = 38;

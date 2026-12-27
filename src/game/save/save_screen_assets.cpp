@@ -7,12 +7,12 @@
 #include "gfx/functions.h"
 #include "guest.h"
 #include "hud/functions.h"
+#include "save/settings_record.h"
 
 namespace vs2::game::save {
 namespace {
 
 constexpr uint32_t kPanelSide = 0x0C349F2A;      // byte: which of the two layout records the screen uses
-constexpr uint32_t kSavedPanelSide = 0x0C2DB4B4; // byte: the side kept in the saved configuration
 constexpr uint32_t kSideAssets = 0x0C1A191C;     // byte per side: the asset group of the screen
 constexpr uint32_t kGroupTable = 0x0C165254;     // u32 per index: an asset group
 constexpr uint32_t kGroupIndex = 0x0C2DCEB8;     // u32: index into kGroupTable
@@ -29,7 +29,7 @@ void save_release_assets_and_sprites() {
     call::sprite_layer_clear_flags_all();
     call::asset_group_release_all(kSaveScreenGroup);
     call::asset_group_release_all(indexed_group());
-    store<uint8_t>(kPanelSide, load<uint8_t>(kSavedPanelSide));
+    store<uint8_t>(kPanelSide, save::settings().language);
     call::asset_slot_update.tail(side_asset_group());
 }
 

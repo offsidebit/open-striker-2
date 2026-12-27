@@ -15,6 +15,7 @@
 #include "libc/runtime.h"
 #include "menu/menu_state.h"
 #include "save/functions.h"
+#include "save/settings_record.h"
 #include "sound/functions.h"
 
 namespace vs2::game::save {
@@ -28,7 +29,6 @@ constexpr uint32_t kFadeTimer = 0x0C29DD20;           // word: frames of the fad
 constexpr uint32_t kSelectedShown = 0x0C1A076E;       // bytes per port: 1 while the "selected" sprites are shown
 constexpr uint32_t kAlternateMode = 0x0C1A076C;       // bytes per port: nonzero = the other cursor layout
 constexpr uint32_t kAssignments = 0x0C361F18;         // 8 bytes per port: the assignment table being edited
-constexpr uint32_t kSavedAssignments = 0x0C2DB4B6;    // its copy (16 bytes)
 constexpr uint32_t kIndexTableArcade = 0x0C1A06C6;    // per cursor: index into the port's assignments (pad 2047)
 constexpr uint32_t kIndexTableOther = 0x0C1A06C0;     // the same for other controllers
 constexpr uint32_t kContextButtons = 68;              // context word: pressed buttons, 16 bits per port
@@ -182,8 +182,8 @@ void draw_option_panel(ContextPointer context) {
 
     if (load<int8_t>(kPanelPhase) == 3) {
         for (uint32_t i = 0; i < 8; ++i) {
-            store<uint8_t>(kSavedAssignments + i, load<uint8_t>(kAssignments + i));
-            store<uint8_t>(kSavedAssignments + 8 + i, load<uint8_t>(kAssignments + 8 + i));
+            save::settings().assignments[0][i] = load<uint8_t>(kAssignments + i);
+            save::settings().assignments[1][i] = load<uint8_t>(kAssignments + 8 + i);
         }
         call::save_update_record(0u);
         call::save_update_record(1u);

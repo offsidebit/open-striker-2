@@ -18,12 +18,14 @@
 #include "guest.h"
 #include "libc/runtime.h"
 #include "match/functions.h"
+#include "save/settings_record.h"
 
 namespace vs2::game::competition {
 namespace {
 
 constexpr uint32_t kSessionRecordPointer = 0x0C2DA628;
-constexpr uint32_t kSettingsSlots = 0x0C2DB4C9;   // 4 bytes per slot (0C2DB4B4 + 21)
+// The mode settings rows of the saved settings, 4 bytes per slot.
+constexpr uint32_t kSettingsSlots = save::kSettingsAddress + offsetof(save::SettingsRecord, modeSettings);
 
 // The session record.
 constexpr uint32_t kTeamCount = 1, kPairCount = 10, kCells = 17, kRowBytes = 117, kCellBytes = 3;
@@ -46,7 +48,7 @@ int32_t byte_at(uint32_t address) { return load<int8_t>(address); }
 
 uint32_t settings_slot(uint32_t context) {
     const int32_t clock = load<int16_t>(load<uint32_t>(context + kClockObject) + kClockHalfword);
-    return kSettingsSlots + 4 * static_cast<uint32_t>(game_mod(clock, kSlots));
+    return kSettingsSlots + sizeof(save::ModeSettings) * static_cast<uint32_t>(game_mod(clock, kSlots));
 }
 
 uint32_t cell_address(uint32_t record, int32_t team, int32_t opponent) {

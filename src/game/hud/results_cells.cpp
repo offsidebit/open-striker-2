@@ -8,6 +8,7 @@
 #include "gfx/functions.h"
 #include "guest.h"
 #include "libc/runtime.h"
+#include "save/settings_record.h"
 
 namespace vs2::game::hud {
 
@@ -19,7 +20,8 @@ namespace vs2::game::hud {
 // Otherwise: placeholders 20907, 20905 and 20903
 // at x 5, then the units digit, the listed sprite and the kind's sprite, through sprite_layer_free_at_position.
 void draw_results_cell(uint32_t table, int32_t index, uint32_t shown, uint32_t block) {
-    constexpr uint32_t kKinds = 0x0C2DB6FA;          // u8 per entry
+    // The ranking, u8 per entry. Read by address: the index is only checked after the read.
+    constexpr uint32_t kKinds = save::kSettingsAddress + offsetof(save::SettingsRecord, ranking);
     constexpr uint32_t kTensFrames = 0x0C17B550;     // s16 per tens digit, from 1
     constexpr uint32_t kUnitFrames = 0x0C17B53C;     // s16 per units digit
     constexpr uint32_t kKindFrames = 0x0C17B5EC;     // s16, indexed by the table's word for the kind

@@ -13,6 +13,7 @@
 #include "match/functions.h"
 #include "match_record.h"
 #include "player/functions.h"
+#include "save/settings_record.h"
 #include "sh4ctx.h"
 #include "sound/functions.h"
 
@@ -176,7 +177,7 @@ void undo_match_setup(ContextPointer context) {
 // resets the HUD.
 void enter_title_scene(ContextPointer context) {
     constexpr uint32_t kSavedScene = 0x0C25B764;
-    constexpr uint32_t kGroupTable = 0x0C193040, kGroupSelector = 0x0C2DB4B4;    // u16 per value; u8 value
+    constexpr uint32_t kGroupTable = 0x0C193040;    // u16 per value of the language
     constexpr int16_t kTitleScene = 6;
     constexpr int32_t kTitleFrames = 1800;
     {
@@ -196,7 +197,7 @@ void enter_title_scene(ContextPointer context) {
         call::asset_release_slot(4);
         call::asset_group_release_all(14);
         call::asset_group_release_all(23);
-        const uint32_t selector = load<uint8_t>(kGroupSelector);
+        const uint32_t selector = save::settings().language;
         call::asset_group_release_all(static_cast<uint32_t>(load<uint16_t>(kGroupTable + 2 * selector)));
         call::asset_group_release_all(1);
         release_stadium_group();

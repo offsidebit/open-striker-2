@@ -27,6 +27,7 @@
 #include "player/functions.h"
 #include "player/team/functions.h"
 #include "save/functions.h"
+#include "save/settings_record.h"
 #include "sound/functions.h"
 
 namespace vs2::game::competition {
@@ -37,7 +38,6 @@ using namespace scene_steps;
 constexpr uint32_t kIntroHandlers = 0x0C1346E0;          // state 13's handler table, by the sub-state
 constexpr uint32_t kResultHandlers = 0x0C1346F0;         // state 14's handler table, by the sub-state
 
-constexpr uint32_t kSettingsFlags = 0x0C2DB4E4;          // u32: the merged settings field
 constexpr uint32_t kPendingRequest = 0x0C345FA6;         // u8: a memory-card request is outstanding
 constexpr uint32_t kSceneSwitch = 0x0C2DCEBC;            // u32: 1 ends the match scene
 constexpr uint32_t kStage = 0x0C349F2A;                  // u8: the current stage
@@ -94,7 +94,7 @@ void load_end_screen_group() {
     }
 }
 
-void raise_settings_flags(uint32_t bits) { store<uint32_t>(kSettingsFlags, load<uint32_t>(kSettingsFlags) | bits); }
+void raise_settings_flags(uint32_t bits) { save::settings().unlockFlags |= bits; }
 
 // The two marker sprites (the first one's asset by the screen), the bracket's marker panel; once the panel is done,
 // releases the end screen's asset group, moves the sub-state on and raises the memory-card request.

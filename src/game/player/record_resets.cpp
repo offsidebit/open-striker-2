@@ -5,6 +5,7 @@
 #include "abi.h"
 #include "guest.h"
 #include "hud/functions.h"
+#include "save/settings_record.h"
 
 namespace vs2::game::player {
 namespace {
@@ -99,7 +100,6 @@ void reset_group_record(uint32_t record) {
     constexpr uint32_t kItemBytes = 6278, kItemBytesSize = 10;
     constexpr uint32_t kGroupMode = 15, kEnabledCount = 16;
     constexpr uint8_t kPairFirst = 112, kOwnCell = 7;
-    constexpr uint32_t kEnabledMask = 0x0C2DB4E4;
     constexpr uint32_t kEnabledModeBits = 32, kEnabledModeBitsAlt = 64;
     constexpr uint8_t kModeExtended = 6, kModeNormal = 5;
     constexpr uint32_t kGroupEntries = 0x0C192B48;  // word per group: 8-byte entries {s8 item, ..., word mask at +4}
@@ -144,7 +144,7 @@ void reset_group_record(uint32_t record) {
         store<uint8_t>(record + kIndexB + i, static_cast<uint8_t>(i));
         store<uint8_t>(record + kItemFlags + i, 0);
     }
-    const uint32_t enabled = load<uint32_t>(kEnabledMask);
+    const uint32_t enabled = save::settings().unlockFlags;
     const bool extended = (enabled & kEnabledModeBits) != 0 || (enabled & kEnabledModeBitsAlt) != 0;
     store<uint8_t>(record + kGroupMode, extended ? kModeExtended : kModeNormal);
 
@@ -156,7 +156,7 @@ void reset_group_record(uint32_t record) {
         store<uint8_t>(list, 0);
         for (int32_t k = 0; k < size; ++k, entry += kEntrySize) {
             const uint32_t mask = load<uint32_t>(entry + kEntryMask);
-            if ((load<uint32_t>(kEnabledMask) & mask) != 0 || mask == 0) {
+            if ((save::settings().unlockFlags & mask) != 0 || mask == 0) {
                 const int32_t listed = load<int8_t>(list);
                 store<int8_t>(list + 1 + static_cast<uint32_t>(listed), load<int8_t>(entry));
                 store<int8_t>(list, static_cast<int8_t>(load<int8_t>(list) + 1));
@@ -180,7 +180,6 @@ void reset_option_record(uint32_t record, ContextPointer context) {
     constexpr uint32_t kOptions = 0x0C12DCA0;  // 16-byte option rows
     constexpr uint32_t kOptionStride = 16;
     constexpr uint32_t kOptionMask = 12;  // word of an option row
-    constexpr uint32_t kEnabledMask = 0x0C2DB4B4 + 48;
     constexpr int32_t kOptionCount = 10;
     constexpr uint32_t kContextDisplay = 36;  // in the context: display record
     constexpr uint32_t kDisplayValue = 168;  // word of the display record
@@ -198,7 +197,7 @@ void reset_option_record(uint32_t record, ContextPointer context) {
     for (int32_t option = 0; option < kOptionCount; ++option) {
         const uint32_t row = kOptions + kOptionStride * option;
         const uint32_t mask = load<uint32_t>(row + kOptionMask);
-        if ((mask & load<uint32_t>(kEnabledMask)) != 0 || mask == 0) {
+        if ((mask & save::settings().unlockFlags) != 0 || mask == 0) {
             store<int8_t>(record + kList + load<int8_t>(record + kCount), static_cast<int8_t>(option));
             store<int8_t>(record + kCount, static_cast<int8_t>(load<int8_t>(record + kCount) + 1));
         }

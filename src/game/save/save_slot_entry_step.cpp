@@ -14,6 +14,7 @@
 #include "libc/runtime.h"
 #include "menu/menu_state.h"
 #include "save/functions.h"
+#include "save/settings_record.h"
 #include "sound/functions.h"
 
 namespace vs2::game::save {
@@ -24,7 +25,7 @@ namespace {
 // Screen state (see save_select_screen.cpp).
 constexpr uint32_t kEditing = 0x0C1A076C;          // bytes per port: nonzero while the assignment editor is open
 constexpr uint32_t kAssignments = 0x0C361F18;      // 8 bytes per port: the assignment table being edited
-constexpr uint32_t kSavedAssignments = 0x0C2DB4B4 + 2;  // its copy
+constexpr uint32_t kSavedAssignments = kSettingsAddress + offsetof(SettingsRecord, assignments);  // its copy
 constexpr uint32_t kAssignmentBytes = 8;
 
 constexpr uint32_t kCtxHeld = 60, kCtxPressed = 68;     // words: 16 button bits per port

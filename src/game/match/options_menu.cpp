@@ -1,6 +1,6 @@
 // The options menu: the cursor (s8 at 0C2DB4A0, moved by menu_cursor.cpp)
 // picks a row, and left/right change that row's setting in the saved
-// configuration block at 0C2DB4B4, each change with sound effect 293:
+// settings record (save/settings_record.h), each change with sound effect 293:
 //
 //     row 0   byte +19, cycled through 0..3
 //     row 1   byte +21, its bit 5 toggled by a fresh press of either direction
@@ -21,17 +21,13 @@
 #include "libc/runtime.h"
 #include "menu/menu_state.h"
 #include "pad.h"
+#include "save/settings_record.h"
 #include "sound/functions.h"
 
 namespace vs2::game::match {
 namespace {
 
 constexpr uint32_t kRepeatTimer = 0x0C345FA4;   // s8
-constexpr uint32_t kConfig = 0x0C2DB4B4;        // the saved configuration block
-constexpr uint32_t kRow0Setting = kConfig + 19;
-constexpr uint32_t kRow1Flags = kConfig + 21;
-constexpr uint32_t kRow2Setting = kConfig + 18;
-constexpr uint32_t kRow3Setting = kConfig + 0;
 constexpr uint32_t kRow3Entries = 0x0C1A08F4;   // u32 asset-group entry per row-3 value
 
 constexpr uint32_t kChangeSound = 293;
@@ -73,28 +69,28 @@ int32_t options_menu_step(ContextPointer context, uint32_t pad) {
         return value;
     };
 
+    save::SettingsRecord& settings = save::settings();
     int32_t result = 0;
     switch (menu::state().cursor[0]) {
         case 0:
             // Four values: a remainder by masking, with the sign of the dividend as C's %.
-            store<uint8_t>(kRow0Setting, adjust(load<uint8_t>(kRow0Setting), 1, 3, [](int32_t v) { return v % 4; }));
+            settings.level = adjust(settings.level, 1, 3, [](int32_t v) { return v % 4; });
             break;
         case 1:
             if (pressed(right | left)) {
-                store<uint8_t>(kRow1Flags, static_cast<uint8_t>(load<uint8_t>(kRow1Flags) ^ kRow1Bit));
+                settings.modeSettings[0].flags ^= kRow1Bit;
                 call::snd_play_se_command_2(kChangeSound);
             }
             break;
         case 2:
-            store<uint8_t>(kRow2Setting,
-                           adjust(load<uint8_t>(kRow2Setting), 1, 2, [](int32_t v) { return game_mod(v, 3); }));
+            settings.clockMode = adjust(settings.clockMode, 1, 2, [](int32_t v) { return game_mod(v, 3); });
             break;
         case 3: {
-            const uint8_t value = adjust(load<uint8_t>(kRow3Setting), 1, 4, [](int32_t v) { return game_mod(v, 5); });
-            if (value == load<uint8_t>(kRow3Setting)) break;
-            call::asset_group_release_entry(kRow3Group, load<uint32_t>(kRow3Entries + 4 * load<uint8_t>(kRow3Setting)));
-            store<uint8_t>(kRow3Setting, value);
-            call::asset_group_load_entry(kRow3Group, load<uint32_t>(kRow3Entries + 4 * load<uint8_t>(kRow3Setting)));
+            const uint8_t value = adjust(settings.language, 1, 4, [](int32_t v) { return game_mod(v, 5); });
+            if (value == settings.language) break;
+            call::asset_group_release_entry(kRow3Group, load<uint32_t>(kRow3Entries + 4 * settings.language));
+            settings.language = value;
+            call::asset_group_load_entry(kRow3Group, load<uint32_t>(kRow3Entries + 4 * settings.language));
             break;
         }
         default:    // row 4 (and any other value)

@@ -15,6 +15,7 @@
 #include "match/functions.h"
 #include "match_record.h"
 #include "save/functions.h"
+#include "save/settings_record.h"
 #include "sh4ctx.h"
 
 namespace vs2::game::match {
@@ -70,12 +71,11 @@ int32_t goal_is_clear_to_score(ContextPointer context) {
 // clamped to a step of at most 3. Returns the stored index, or the mode byte
 // when that is not zero.
 int32_t clamp_slot_index(ContextPointer context) {
-    constexpr uint32_t kStatisticsByte = 0x0C2DB4C7;
     constexpr int32_t kMaxStep = 3, kMaxIndex = 4;
     const MatchRecord record(context);
     const int32_t mode = record.mode();
     if (mode != 0) return mode;
-    int32_t step = static_cast<int32_t>(load<uint8_t>(kStatisticsByte)) - 1;
+    int32_t step = static_cast<int32_t>(save::settings().level) - 1;
     if (step < -1)
         step = -1;
     else if (step > kMaxStep)
@@ -249,8 +249,8 @@ void init_slot_record(ContextPointer context, uint32_t index) {
 // decides. When all are equal, an entry byte of -1 means reached, otherwise
 // the entry's low nibble is compared with the byte at 0C2E6758.
 int32_t slot_timing_check(ContextPointer context, uint32_t index, uint32_t selector) {
-    constexpr uint32_t kThresholds = 0x0C2DBD1C;
-    constexpr uint32_t kEntrySize = 12;
+    constexpr uint32_t kThresholds = save::kSettingsAddress + offsetof(save::SettingsRecord, bestTeams);
+    constexpr uint32_t kEntrySize = sizeof(save::RankEntry);
     constexpr uint32_t kLimitByte = 0x0C2E6758;
     const MatchRecord record(context);
     const SlotRecord slot = record.slot(index & 0xFF);

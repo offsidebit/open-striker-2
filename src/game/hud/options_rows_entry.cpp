@@ -23,6 +23,7 @@
 #include "guest.h"
 #include "libc/runtime.h"
 #include "menu/menu_state.h"
+#include "save/settings_record.h"
 
 namespace vs2::game::hud {
 namespace {
@@ -41,8 +42,6 @@ constexpr uint32_t kKindEntries = 0x0C1A0660;     // word per row kind: address 
 
 // Game state read by the rows.
 constexpr uint32_t kTitleSettingB = 0x0C2DA62C;   // s8: the title row's value (mode 3)
-constexpr uint32_t kLabelSet = 0x0C2DB4B4;        // s8: 0 picks the first label tables
-constexpr uint32_t kModeSettings = 0x0C2DB4CB;    // s8 at +4 * (mode mod 7)
 constexpr uint32_t kBlinkTimer = 0x0C1A08EC;      // word: frame counter of the selected row's pulse
 constexpr uint32_t kPadSeen0 = 0x0C1A08A8;        // s8 flags: pad port 0 / 1 has been connected
 constexpr uint32_t kPadSeen1 = 0x0C1A08A9;
@@ -220,7 +219,7 @@ void draw_setting_row(RowsLoop& loop, Row& row) {
     int32_t setting = static_cast<int8_t>(call::match_mode_setting_column2());
     if (menu_mode(loop.context) == 2 || (menu_mode(loop.context) == 1 && loop.row == 4)) {
         const int32_t slot = game_mod(menu_mode(loop.context), 7);
-        setting = load<int8_t>(kModeSettings + (static_cast<uint32_t>(slot) << 2));
+        setting = save::settings().modeSettings[slot].settingC;   // the mode is 1 or 2 here
         row.entry = -1;
         fixed = true;
     }
@@ -390,7 +389,7 @@ void draw_label(RowsLoop& loop, const Row& row) {
     }
 
     const auto label_of = [&](uint32_t table, uint32_t alternate) {
-        return s16_entry(load<int8_t>(kLabelSet) == 0 ? table : alternate, row.kind);
+        return s16_entry(static_cast<int8_t>(save::settings().language) == 0 ? table : alternate, row.kind);
     };
     int32_t label;
     float labelAlpha;

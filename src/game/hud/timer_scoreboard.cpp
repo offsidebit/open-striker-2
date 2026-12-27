@@ -15,6 +15,7 @@
 #include "hud/matrix_steps.h"
 #include "libc/runtime.h"
 #include "math/current_matrix.h"
+#include "save/settings_record.h"
 
 namespace vs2::game::hud {
 namespace {
@@ -32,12 +33,11 @@ using matrix_steps::place_at;
 // `second`, `third` along x, or along z when `vertical` is set. The clock mode byte 0C2DB4C6 selects how the time
 // is shown: 0 scales it by 12, 1 by 6, each then shifted by 5 hours; any other value shows it as stored.
 void show_timer(uint32_t digits, uint32_t vertical, float first, float second, float third, ContextPointer context) {
-    constexpr uint32_t kClockMode = 0x0C2DB4C6;
     constexpr uint32_t kClockTime = 168;
     constexpr uint32_t kScaleMode0 = 12, kScaleMode1 = 6, kHourShift = 5;
     math::require_single_moves("hud_show_timer entered with FPSCR.SZ=1");
 
-    const uint8_t mode = load<uint8_t>(kClockMode);
+    const uint8_t mode = save::settings().clockMode;
     uint32_t time;
     if (mode == 0 || mode == 1) {
         const uint32_t stored = load<uint32_t>(load<uint32_t>(context.address + kCtxClockOwner) + kClockTime);

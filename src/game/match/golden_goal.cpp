@@ -12,13 +12,13 @@
 #include "hud/functions.h"
 #include "match/functions.h"
 #include "player/team/functions.h"
+#include "save/settings_record.h"
 #include "sound/functions.h"
 
 namespace vs2::game::match {
 namespace {
 
 constexpr uint32_t kPaused = 0x0C2D82B0;            // s16: non-zero while the game is paused
-constexpr uint32_t kSettings = 0x0C2DB4B4;          // settings record; s8 +0: zero announces V GOAL
 constexpr uint32_t kSettingTable = 0x0C17B66C;      // word per mode setting value
 constexpr uint32_t kSettingGate = 0x0C25B77C;       // word: zero ends the match when the setting's entry is set
 
@@ -95,7 +95,7 @@ uint32_t check_golden_goal(ContextPointer context) {
             const uint8_t setting = mode_setting_c();
             if (load<uint32_t>(kSettingTable + 4 * setting) != 0 && load<uint32_t>(kSettingGate) == 0) return 1;
         }
-        if (load<int8_t>(kSettings) == 0) {
+        if (static_cast<int8_t>(save::settings().language) == 0) {
             call::hud_show_vgoal_text();
             call::snd_play_se_command_3(kVGoalSound);
         } else {

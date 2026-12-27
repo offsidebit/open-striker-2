@@ -1,21 +1,22 @@
-// The daily part of the statistics block (0x0C2DB4B4): reset when the date changes, stamped with today's date.
+// The daily part of the saved settings record's statistics: reset when the date changes, stamped with today's date.
 #include "abi.h"
 #include "engine/functions.h"
 #include "guest.h"
+#include "save/settings_record.h"
 
 namespace vs2::game::save {
 namespace {
 
-constexpr uint32_t kStatsBlock = 0x0C2DB4B4;
-constexpr uint32_t kRankBytesA = 582;          // one byte per team: its default rank, in two copies
-constexpr uint32_t kRankBytesB = 2108;
+// One byte per team: its default rank, in two copies.
+constexpr uint32_t kRankBytesA = offsetof(SettingsRecord, ranking);
+constexpr uint32_t kRankBytesB = offsetof(SettingsRecord, previousRanking);
 constexpr uint32_t kTeamTable = 0x0C140BAC;    // 37 words: the default team order
 constexpr uint32_t kTeamCount = 37;
-constexpr uint32_t kCountersA = 620;           // 4 rows of 296 bytes, 8 bytes (four halfwords) per team
+// 4 rows of 296 bytes, 8 bytes (four halfwords) per team.
+constexpr uint32_t kCountersA = offsetof(SettingsRecord, resultHistory);
 constexpr uint32_t kCounterRowBytes = 296;
 constexpr uint32_t kCounterRowsEnd = 1184;
-constexpr uint32_t kCountersB = 1804;          // 8 bytes per team id
-constexpr uint32_t kDateStamp = 2148;          // year << 16 | month << 8 | day
+constexpr uint32_t kCountersB = offsetof(SettingsRecord, todayResults);   // 8 bytes per team id
 
 void clear_four_halfwords(uint32_t address) {
     store<uint16_t>(address + 6, 0);
@@ -31,20 +32,20 @@ void clear_four_halfwords(uint32_t address) {
 void reset_daily_stats() {
     uint32_t year = 0, month = 0, day = 0;
     {
-        LentRegister block(13, kStatsBlock), cursorB(12, kStatsBlock + kRankBytesB),
-            cursorA(11, kStatsBlock + kRankBytesA);
+        LentRegister block(13, kSettingsAddress), cursorB(12, kSettingsAddress + kRankBytesB),
+            cursorA(11, kSettingsAddress + kRankBytesA);
         call::engine_get_clock_year_month_day(year, month, day);
     }
 
     for (uint32_t team = 0;;) {
         const uint32_t rank = load<uint32_t>(kTeamTable + 4 * team);
-        store<uint8_t>(kStatsBlock + kRankBytesA + team, static_cast<uint8_t>(rank));
-        store<uint8_t>(kStatsBlock + kRankBytesB + team, static_cast<uint8_t>(rank));
+        settings().ranking[team] = static_cast<uint8_t>(rank);
+        settings().previousRanking[team] = static_cast<uint8_t>(rank);
         if (++team >= kTeamCount) break;
     }
     for (uint32_t team = 0;;) {
         for (uint32_t row = 0;;) {
-            clear_four_halfwords(kStatsBlock + kCountersA + row + 8 * team);
+            clear_four_halfwords(kSettingsAddress + kCountersA + row + 8 * team);
             row += kCounterRowBytes;
             if (row >= kCounterRowsEnd) break;
         }
@@ -52,12 +53,12 @@ void reset_daily_stats() {
     }
     for (uint32_t team = 0;;) {
         const uint32_t id = load<uint32_t>(kTeamTable + 4 * team);
-        clear_four_halfwords(id * 8 + (kStatsBlock + kCountersB));
+        clear_four_halfwords(id * 8 + (kSettingsAddress + kCountersB));
         if (++team >= kTeamCount) break;
     }
 
     const uint32_t stamp = year << 16 | month << 8 | day;
-    store<uint32_t>(kStatsBlock + kDateStamp, stamp);
+    settings().rankingDate = stamp;   // year << 16 | month << 8 | day
 }
 
 }  // namespace vs2::game::save

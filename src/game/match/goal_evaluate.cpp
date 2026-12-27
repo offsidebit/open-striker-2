@@ -15,6 +15,7 @@
 #include "match/functions.h"
 #include "math/functions.h"
 #include "player/zones/functions.h"
+#include "save/settings_record.h"
 
 namespace vs2::game::match {
 namespace {
@@ -39,7 +40,6 @@ constexpr uint32_t kShotDistanceOut = 0x0C2E4894;    // float
 constexpr uint32_t kShotOut = 0x0C2E4898, kScorerOut = 0x0C2E489C;
 constexpr uint32_t kShotBall = 0x0C2E487C, kLastBall = 0x0C2E4888;   // three floats each
 constexpr uint32_t kBonusEnabled = 0x0C2E48A0, kBonusMode = 0x0C2E48AC, kBonusTeam = 0x0C2E48B0;   // u32
-constexpr uint32_t kSaveFlags = 0x0C2DB4E4;          // u32: bit 11 set for 300 points or more
 constexpr uint32_t kReplayState = 0x0C29EC69;        // u8, set to 2 with a new best
 constexpr uint32_t kReplayFrame = 0x0C29E17C;        // u16
 constexpr uint32_t kGoalRecordData = 0x0C29E470;     // 120 bytes copied with a new best
@@ -488,7 +488,7 @@ void goal_evaluate_score(ContextPointer context) {
     const bool secondSide = load<int8_t>(firstSlot + kSlotSize + kSlotActive) != 0 && scoring_side() == 1;
     if (call::goal_is_clear_to_score() == 0 && !firstSide && !secondSide) set_points(0);
     if (call::goal_is_clear_to_score() == 0 && load<int32_t>(kGoalPoints) >= 300) {
-        store<uint32_t>(kSaveFlags, load<uint32_t>(kSaveFlags) | 0x800);
+        save::settings().unlockFlags |= 0x800;
     }
     const bool newBest = call::goal_is_clear_to_score() == 0 &&
                          !(load<int16_t>(kBest) > load<int32_t>(kGoalPoints)) && load<int32_t>(kGoalPoints) >= 80 &&

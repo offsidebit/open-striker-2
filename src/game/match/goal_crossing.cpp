@@ -16,6 +16,7 @@
 #include "libc/runtime.h"
 #include "match/functions.h"
 #include "match_record.h"
+#include "save/settings_record.h"
 #include "sh4ctx.h"
 
 namespace vs2::game::match {
@@ -26,7 +27,6 @@ int32_t side_can_score(ContextPointer context) {
     constexpr uint32_t kSideField = 0x0402;           // bits 10..11 of the halfword
     constexpr uint32_t kTeamTable = 0x0C192EC8, kTeamEntrySize = 44;
     constexpr uint32_t kSuppress = 0x0C345FA7;        // s8
-    constexpr uint32_t kConfigFlags = 0x0C2DB4C9;     // u8, bit 0x20
     constexpr uint32_t kGoalPoints = 0x0C2E4878;      // s32
     constexpr uint32_t kRestartFlag = 0x0C29E16E;     // s8
     constexpr uint32_t kScoreRaised = 0x0C349F17;     // u8
@@ -68,7 +68,7 @@ int32_t side_can_score(ContextPointer context) {
     }
 
     if (load<int8_t>(kSuppress) != 0) return 0;
-    if ((load<uint8_t>(kConfigFlags) & 0x20) == 0) return result;
+    if ((save::settings().modeSettings[0].flags & 0x20) == 0) return result;
     if (load<int16_t>(state + 0x0A) != 2 || load<int16_t>(MatchContext(context).match_state() + 0x10) != 11) {
         return result;
     }

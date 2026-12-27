@@ -23,6 +23,7 @@
 #include "libc/runtime.h"
 #include "match/functions.h"
 #include "save/functions.h"
+#include "save/settings_record.h"
 #include "sound/functions.h"
 
 namespace vs2::game::save {
@@ -58,8 +59,6 @@ constexpr uint32_t kBlockCount = kSaveBlock + 4;  // halfword kept at the larger
 constexpr uint32_t kBlockFlags = kSaveBlock + 8;  // top 12 bits of the word: OR of the file's and the settings'
 constexpr uint32_t kFlagsField = 12;  // bit field: offset 0 from the top, 12 bits
 constexpr uint32_t kCountField = 16;  // bit field: the whole halfword
-constexpr uint32_t kSettingsFlags = 0x0C2DB4E4;  // u32: the merged 12-bit field, copied back
-constexpr uint32_t kSettingsCount = 0x0C2DB4E8;  // u16: the merged halfword, copied back
 // The two optional sections of the block, each led by its "present" byte, and the game's copies of them. Both
 // directions copy the whole section, present byte included.
 constexpr uint32_t kReplaySection = 0x0C2DC45C;
@@ -369,13 +368,13 @@ void merge_settings(const GuestFrame& frame) {
     call::save_pack_settings_record();
     const uint32_t packedFlags = bitfield_extract_u32(kBlockFlags, kFlagsField);
     bitfield_store_u32(kBlockFlags, kFlagsField, load<uint16_t>(frame[kOldFlagsSlot]) | packedFlags);
-    store<uint32_t>(kSettingsFlags, bitfield_extract_u32(kBlockFlags, kFlagsField));
+    settings().unlockFlags = bitfield_extract_u32(kBlockFlags, kFlagsField);
     const uint32_t oldCount = load<uint16_t>(frame[kOldCountSlot]);
     const uint32_t newCount = static_cast<uint32_t>(load<int16_t>(kBlockCount)) & 0xFFFF;
     if (static_cast<int32_t>(newCount) < static_cast<int32_t>(oldCount)) {
         bitfield_store_u16(kBlockCount, kCountField, static_cast<uint32_t>(load<int16_t>(frame[kOldCountSlot])));
     }
-    store<uint16_t>(kSettingsCount, static_cast<uint16_t>(load<int16_t>(kBlockCount)));
+    settings().unlockPoints = static_cast<uint16_t>(load<int16_t>(kBlockCount));
 }
 
 // Asks before a save replaces the section the file already holds.
@@ -726,12 +725,12 @@ int32_t vmu_file_screen_step(uint32_t operation, ContextPointer context) {
 // 0C349F1F = 1, counts the call and returns 0; later calls run vmu_file_screen_step(mode + 6), with the mode's low
 // byte sign-extended as the original reloads it from its frame, and return its result.
 uint32_t vmu_file_screen_entry_step(uint32_t mode) {
-    constexpr uint32_t kCounter = 0x0C349F38, kStage = 0x0C349F2A, kLabelSet = 0x0C2DB4B4;
+    constexpr uint32_t kCounter = 0x0C349F38, kStage = 0x0C349F2A;
     constexpr uint32_t kStageSlots = 0x0C1A191C, kScreenA = 0x0C349F1E, kScreenB = 0x0C349F1F;
     const uint8_t keptMode = static_cast<uint8_t>(mode);
     if (load<uint32_t>(kCounter) != 0)
         return static_cast<uint32_t>(call::vmu_file_screen_step(signed_index(static_cast<int8_t>(keptMode)) + 6));
-    store<uint8_t>(kStage, load<uint8_t>(kLabelSet));
+    store<uint8_t>(kStage, settings().language);
     call::asset_slot_update(static_cast<uint32_t>(load<uint8_t>(kStageSlots + load<uint8_t>(kStage))));
     store<uint8_t>(kScreenA, 20);
     store<uint8_t>(kScreenB, 1);

@@ -15,6 +15,7 @@
 #include "hud/functions.h"
 #include "libc/runtime.h"
 #include "match/match_record.h"
+#include "save/settings_record.h"
 
 namespace vs2::game::hud {
 namespace {
@@ -264,7 +265,6 @@ LightPhase phase_at(int32_t time, LightPhase first, const PhaseStart (&starts)[N
 // the real time of day with 30-minute transitions (dawn 5:30, dusk 16:30 to 19:00), progress = (minutes - 30) *
 // 256 / 30. Other modes change nothing.
 void display_apply_clock(uint32_t recordAddress, uint32_t clockWord) {
-    constexpr uint32_t kClockMode = 0x0C2DB4C6;       // u8
     constexpr uint32_t kTimeMask = 0x00FFFFFF;
     constexpr uint32_t kShortHours = 0x1FFFF, kLongHours = 0x3FFFF;
     constexpr int32_t kLongWrap = 0x100000, kLongWrapBack = 0x60000;
@@ -289,7 +289,7 @@ void display_apply_clock(uint32_t recordAddress, uint32_t clockWord) {
     };
 
     int32_t time = static_cast<int32_t>(clockWord & kTimeMask);
-    switch (load<uint8_t>(kClockMode)) {
+    switch (save::settings().clockMode) {
         case 0:
             time &= kShortHours;
             record.set_transition(units_progress(time));

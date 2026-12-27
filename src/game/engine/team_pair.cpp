@@ -8,6 +8,7 @@
 #include "guest.h"
 #include "hud/functions.h"
 #include "libc/runtime.h"
+#include "save/settings_record.h"
 
 namespace vs2::game::engine {
 namespace {
@@ -29,7 +30,6 @@ constexpr uint32_t kFixedPairs = 0x0C135070;
 constexpr int32_t kFixedPairCount = 49;
 
 // Statistics block word +48: bits 0, 4, 3, 2, 1 unlock teams 32, 33, 34, 35, 36.
-constexpr uint32_t kUnlockFlags = 0x0C2DB4B4 + 48;
 constexpr uint32_t kBonusTeamBits[] = {1, 16, 8, 4, 2};
 constexpr int32_t kFirstBonusTeam = 32;
 constexpr int32_t kLastTeam = 36;
@@ -42,7 +42,7 @@ uint32_t random_below(float count) { return op_ftrc(random_unit() * count); }
 
 // Re-rolls a bonus team whose unlock bit is clear to one of the 32 regular teams.
 void reroll_locked(int8_t& team) {
-    const uint32_t flags = load<uint32_t>(kUnlockFlags);
+    const uint32_t flags = save::settings().unlockFlags;
     for (int32_t i = 0; i < 5; ++i) {
         if ((flags & kBonusTeamBits[i]) != 0) continue;
         if (static_cast<uint8_t>(team) != kFirstBonusTeam + i) continue;
@@ -104,7 +104,7 @@ void pick_team_pair(int8_t& first, int8_t& second, ContextPointer context) {
 
     // Any regular team or unlocked bonus team: the pick is out of 32 + the number of unlock bits set, locked
     // picks are re-rolled among the regular teams, and a duplicate second team is replaced.
-    const uint32_t flags = load<uint32_t>(kUnlockFlags);
+    const uint32_t flags = save::settings().unlockFlags;
     int32_t choices = kFirstBonusTeam;
     for (const uint32_t bit : kBonusTeamBits) {
         if ((flags & bit) != 0) ++choices;

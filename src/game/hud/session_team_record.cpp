@@ -15,6 +15,7 @@
 #include "input/functions.h"
 #include "libc/runtime.h"
 #include "match/functions.h"
+#include "save/settings_record.h"
 #include "sound/functions.h"
 
 namespace vs2::game::hud {
@@ -22,7 +23,6 @@ namespace {
 
 constexpr uint32_t kSessionRecordPointer = 0x0C2DA628;
 constexpr uint32_t kRepeatCounter = 0x0C345FA4;      // s8 frames a direction is held (auto-repeat)
-constexpr uint32_t kSpriteVariant = 0x0C2DB4B4;      // nonzero: the alternative result sprites
 constexpr uint32_t kTeamCrestAssets = 0x0C12E604;    // s16 per team code, 8 bytes a team
 constexpr uint32_t kTeamTitleAssets = 0x0C12DB50;    // s16 per team code
 constexpr uint32_t kTeamNameAssets = 0x0C12DB00;     // s16 per team code
@@ -178,8 +178,8 @@ void draw_opponent_row(int32_t row, int32_t teamCode, int32_t goalsFor, int32_t 
     case 4: sprite = 19801; break;
     case 2: sprite = 19780; break;
     case 5: sprite = 19800; break;
-    case 6: sprite = byte_at(kSpriteVariant) != 0 ? 19797 : 19799; break;
-    case 7: sprite = byte_at(kSpriteVariant) != 0 ? 19796 : 19798; break;
+    case 6: sprite = save::settings().language != 0 ? 19797 : 19799; break;
+    case 7: sprite = save::settings().language != 0 ? 19796 : 19798; break;
     case 3: sprite = 19782; break;
     default: return;
     }

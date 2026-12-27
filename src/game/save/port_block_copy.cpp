@@ -1,15 +1,17 @@
-// Copies a port's eight saved assignment bytes (saved configuration 0C2DB4B4, eight bytes per port from +2) into
+// Copies a port's eight saved assignment bytes (saved settings record, eight bytes per port from +2) into
 // the live per-port copy at 0C361F18. Called with port 0 and 1 by the main menu, by the slot-entry step, and as the
 // tail of save_init_slot_entry (save_entries.cpp), which returns this function's result.
 #include <cstdint>
 
 #include "abi.h"
 #include "guest.h"
+#include "save/settings_record.h"
 
 namespace vs2::game::save {
 namespace {
 
-constexpr uint32_t kSavedBytes = 0x0C2DB4B4 + 2;   // saved configuration, 8 assignment bytes per port
+// Saved settings, 8 assignment bytes per port.
+constexpr uint32_t kSavedBytes = kSettingsAddress + offsetof(SettingsRecord, assignments);
 constexpr uint32_t kLiveBytes = 0x0C361F18;        // live copy, 8 bytes per port
 constexpr uint32_t kBytesPerPort = 8;
 

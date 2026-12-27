@@ -14,6 +14,7 @@
 #include "match/functions.h"
 #include "match_record.h"
 #include "save/functions.h"
+#include "save/settings_record.h"
 #include "sh4ctx.h"
 #include "sound/functions.h"
 
@@ -71,7 +72,6 @@ void substate_step_c(ContextPointer context) { run_button_step(context, kStepHan
 // resets the event block and advances to the next sub-state (remembering the old one).
 void countdown_tick(ContextPointer context) {
     constexpr uint32_t kAssetByIndex = 0x0C193040;       // u16 per index: the asset entry
-    constexpr uint32_t kAssetIndex = 0x0C2DB4B4;         // u8
     constexpr uint32_t kDisplayRecord = 0x24;            // controller: record shown at timer 8
     constexpr int32_t kLoadTimer = 16, kRedrawTimer = 8;
     constexpr int32_t kSoundId = 507, kSoundChannel = 10, kSoundVolume = 32;
@@ -83,7 +83,7 @@ void countdown_tick(ContextPointer context) {
     if (timer == kLoadTimer) {
         call::snd_channel_load_sound(kSoundId, kSoundChannel, kSoundVolume);
         call::sprite_layer_clear_flags_all_thunk();
-        const uint32_t index = load<uint8_t>(kAssetIndex);
+        const uint32_t index = save::settings().language;
         call::asset_slot_update(static_cast<uint32_t>(load<uint16_t>(kAssetByIndex + 2 * index)));
     } else if (timer == kRedrawTimer) {
         call::hud_display_read_clock(load<uint32_t>(context.address + kDisplayRecord));
@@ -140,7 +140,6 @@ void demo_match_step(ContextPointer context) {
     constexpr uint32_t kMatchOver = 0x0C2DCEBC;          // u32
     constexpr uint32_t kPendingWord = 0x0C2E46F8;        // u32: when set, ending only clears it
     constexpr uint32_t kAssetByIndex = 0x0C193040;       // u16 per index: the asset entry
-    constexpr uint32_t kAssetIndex = 0x0C2DB4B4;         // u8
     constexpr uint32_t kGroupByIndex = 0x0C165254;       // u32 per index: asset group
     constexpr uint32_t kGroupIndex = 0x0C2DCEB8;         // u32
     constexpr uint32_t kSetupDone = 76;                  // match state: u32, non-zero once the match setup ran
@@ -158,7 +157,7 @@ void demo_match_step(ContextPointer context) {
     }
     if (load<uint32_t>(state() + kSetupDone) != 0) call::match_undo_setup();
     call::sprite_layer_clear_flags_all_thunk();
-    const uint32_t index = load<uint8_t>(kAssetIndex);
+    const uint32_t index = save::settings().language;
     call::asset_slot_update(static_cast<uint32_t>(load<uint16_t>(kAssetByIndex + 2 * index)));
     call::asset_group_release_all(load<uint32_t>(kGroupByIndex + 4 * load<uint32_t>(kGroupIndex)));
     call::hud_reset_banners();

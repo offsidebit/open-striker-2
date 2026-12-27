@@ -5,13 +5,12 @@
 #include "abi.h"
 #include "engine/functions.h"
 #include "guest.h"
+#include "save/settings_record.h"
 #include "sound/functions.h"
 
 namespace vs2::game::sound {
 namespace {
 
-constexpr uint32_t kSeArgumentA = 0x0C2DB4E2;        // byte: argument of effect A
-constexpr uint32_t kSeArgumentB = 0x0C2DB4E3;        // byte: argument of effect B
 constexpr uint32_t kCommandSeA = 0x70000002;
 constexpr uint32_t kCommandSeB = 0x70000003;
 constexpr uint32_t kCommandReset = 0x70000000;
@@ -39,23 +38,19 @@ constexpr int kVoiceChannelLimit = 12;
 constexpr uint32_t kCodeHighByte = 0xFF00;
 constexpr uint32_t kValueMask7 = 127;
 
-uint32_t sign_extended_byte(uint32_t address) {
-    return static_cast<uint32_t>(static_cast<int32_t>(load<int8_t>(address)));
-}
-
 }  // namespace
 
 // Requests the bank, then sends command 0x70000002 with the stored byte
 // (sign-extended, as the original loads it).
 void play_effect_a(uint32_t bank) {
     call::sound_bank_request(bank);
-    call::sound_command.tail(kCommandSeA, sign_extended_byte(kSeArgumentA));
+    call::sound_command.tail(kCommandSeA, static_cast<uint32_t>(static_cast<int32_t>(save::settings().effectVolume)));
 }
 
 // Requests the bank, then sends command 0x70000003 with the stored byte.
 void play_effect_b(uint32_t bank) {
     call::sound_bank_request(bank);
-    call::sound_command.tail(kCommandSeB, sign_extended_byte(kSeArgumentB));
+    call::sound_command.tail(kCommandSeB, static_cast<uint32_t>(static_cast<int32_t>(save::settings().voiceVolume)));
 }
 
 // Counts the cue timer down one frame: at frame 36 plays effect B with

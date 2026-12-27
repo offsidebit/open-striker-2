@@ -18,6 +18,7 @@
 #include "player/motion/functions.h"
 #include "player/team/functions.h"
 #include "player/zones/functions.h"
+#include "save/settings_record.h"
 #include "sound/functions.h"
 
 namespace vs2::game::match {
@@ -560,10 +561,10 @@ void event_track_and_panels(ContextPointer context) {
     constexpr uint32_t kTeamFocus = 0x0C2E46FC;         // word: player slot in focus (-2: none)
     constexpr uint32_t kWideLineup = 0x0C2855CC;        // word
     constexpr uint32_t kSoundFlags = 0x0C2E4735;        // byte
-    constexpr uint32_t kSceneWord = 0x0C2E1F88, kGoalPoints = 0x0C2E4878, kResultFlags = 0x0C2DB4B4;
+    constexpr uint32_t kSceneWord = 0x0C2E1F88, kGoalPoints = 0x0C2E4878;
     constexpr uint32_t kPlayerFacing = 44, kPlayerFlags = 24, kPlayerSlot = 12, kPlayerRole = 17;
     constexpr uint32_t kPlayerX = 1136, kPlayerY = 1140, kPlayerZ = 1144, kPlayerTeamCode = 1228, kPlayerTeam = 3328;
-    constexpr uint32_t kOptionsClearA = 64, kOptionsClearB = 100, kOptionsWinner = 35, kResultBits = 48;
+    constexpr uint32_t kOptionsClearA = 64, kOptionsClearB = 100, kOptionsWinner = 35;
     constexpr int8_t kNoTeam = 37;
     const float kBackRowOffset = -0x1.4p+1f;     // -2.5 (0xC0200000)
     const float kFrontRowOffset = -0x1.0p+1f;    // -2 (0xC0000000)
@@ -745,7 +746,7 @@ void event_track_and_panels(ContextPointer context) {
         } else {
             result = 0x80;
         }
-        store<uint32_t>(kResultFlags + kResultBits, load<uint32_t>(kResultFlags + kResultBits) | result);
+        save::settings().unlockFlags |= result;
     }
     const int32_t step = load<int16_t>(state(context) + kStateStep);
     tail_call_game(load<uint32_t>(kSteps + 4 * static_cast<uint32_t>(step)));

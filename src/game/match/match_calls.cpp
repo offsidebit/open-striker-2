@@ -11,6 +11,7 @@
 #include "match/functions.h"
 #include "match_record.h"
 #include "player/team/functions.h"
+#include "save/settings_record.h"
 #include "sh4ctx.h"
 #include "sound/functions.h"
 
@@ -58,15 +59,14 @@ void mode_jump_in_play(ContextPointer context) {
 // +26 for 12, none (0) for 4 and otherwise one of the bytes at +22 + 4 * (phase
 // modulo 6).
 int32_t phase_code(ContextPointer context) {
-    constexpr uint32_t kStats = 0x0C2DB4B4;
     constexpr uint32_t kPhaseOffset = 8;
-    constexpr uint32_t kByteA = 42, kByteB = 26, kTable = 22, kTableStride = 4;
+    constexpr uint32_t kRows = save::kSettingsAddress + offsetof(save::SettingsRecord, modeSettings);
     constexpr int32_t kModulus = 6;
     const int32_t phase = load<int16_t>(MatchContext(context).match_state() + kPhaseOffset);
     switch (phase) {
         case 7:
-        case 8: return load<int8_t>(kStats + kByteA);
-        case 12: return load<int8_t>(kStats + kByteB);
+        case 8: return save::settings().modeSettings[5].settingB;
+        case 12: return save::settings().modeSettings[1].settingB;
         case 4: return 0;
         default: break;
     }
@@ -74,7 +74,7 @@ int32_t phase_code(ContextPointer context) {
     const uint32_t quotient = op_ftrc(static_cast<float>(phase) / static_cast<float>(kModulus));
     const uint32_t product = op_ftrc(static_cast<float>(kModulus) * static_cast<float>(static_cast<int32_t>(quotient)));
     const uint32_t remainder = static_cast<uint32_t>(phase) - product;
-    return load<int8_t>(kStats + kTable + kTableStride * remainder);
+    return load<int8_t>(kRows + sizeof(save::ModeSettings) * remainder + offsetof(save::ModeSettings, settingB));
 }
 
 namespace {

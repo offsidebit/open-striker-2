@@ -11,6 +11,7 @@
 #include "guest.h"
 #include "hud/functions.h"
 #include "menu/menu_state.h"
+#include "save/settings_record.h"
 
 namespace vs2::game::hud {
 namespace {
@@ -19,7 +20,6 @@ constexpr uint32_t kDrawSpriteScaled = 0x0C0ED124;     // hud_draw_sprite_scaled
 
 constexpr uint32_t kTitleWidth = kSpriteLayouts + 22090;        // width byte of layout entry 3681 (+4)
 constexpr uint32_t kValueGapLayout = kSpriteLayouts + 22140;    // layout entry 3690; its width byte (+4) is read
-constexpr uint32_t kSettings = 0x0C2DB4B4;                      // saved configuration bytes
 constexpr uint32_t kRowLabels = 0x0C1A0234, kRowLabelsSelected = 0x0C1A023E;            // s16[5] each
 constexpr uint32_t kRow0Choices = 0x0C1A0248, kRow0ChoicesSelected = 0x0C1A0250;        // s16[4] each
 constexpr uint32_t kRow2Choices = 0x0C1A0258, kRow2ChoicesSelected = 0x0C1A025E;        // s16[3] each
@@ -107,7 +107,7 @@ void draw_panel_cells(uint32_t selectedRow) {
             case 0: {
                 keptRow0X = kRow0X;
                 for (uint32_t i = 0; i < 4; ++i) {
-                    const uint32_t table = i == load<uint8_t>(kSettings + 19) ? kRow0ChoicesSelected : kRow0Choices;
+                    const uint32_t table = i == save::settings().level ? kRow0ChoicesSelected : kRow0Choices;
                     const uint16_t cellFrame = static_cast<uint16_t>(load<int16_t>(table + 2 * i));
                     const uint32_t sprite = static_cast<uint32_t>(static_cast<int32_t>(static_cast<int16_t>(cellFrame)));
                     draw_scaled(sprite, keptRow0X, y);
@@ -118,14 +118,14 @@ void draw_panel_cells(uint32_t selectedRow) {
                 break;
             }
             case 1: {
-                const int32_t kind = (load<uint8_t>(kSettings + 21) & 32) == 0 ? 3 : 2;
+                const int32_t kind = (save::settings().modeSettings[0].flags & 32) == 0 ? 3 : 2;
                 // The original holds hud_draw_sprite_scaled's address in r13 here; the callee reads r13.
                 const LentRegister heldR13(13, kDrawSpriteScaled);
                 call::hud_draw_kind_sprite_21826(kind, y, kOne);
                 break;
             }
             case 2: {
-                const int32_t choice = static_cast<int8_t>(load<uint8_t>(kSettings + 18));
+                const int32_t choice = static_cast<int8_t>(save::settings().clockMode);
                 keptRightEdge = kRightEdge;
                 for (int32_t i = 2; i >= 0; --i) {
                     const uint32_t index = static_cast<uint32_t>(i);
@@ -145,7 +145,7 @@ void draw_panel_cells(uint32_t selectedRow) {
                 keptLabelX = labelX;
                 draw_scaled(label, labelX, y);
 
-                const uint32_t setting = load<uint8_t>(kSettings);
+                const uint32_t setting = save::settings().language;
                 const uint32_t value = table_sprite(kRow3Values, setting);
                 const uint32_t valueWidth = frame_width(value) + 1;
                 const float valueStep = static_cast<float>(static_cast<int32_t>(valueWidth)) * kUnit;

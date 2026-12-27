@@ -8,6 +8,7 @@
 #include "hud/functions.h"
 #include "hud/matrix_steps.h"
 #include "math/current_matrix.h"
+#include "save/settings_record.h"
 #include "stadium/functions.h"
 
 namespace vs2::game::stadium {
@@ -183,7 +184,6 @@ void draw_models_26119_26120(uint32_t board, ContextPointer context) {
     constexpr uint32_t kClockMatchMode = 16, kScoreTable = 0x0C2E65BC, kScoreRow = 80, kScoreSide = 40;
     constexpr uint32_t kOptionsRow = 11, kCtxClockOwner = 36, kClockTime = 168;
     constexpr int16_t kTournamentMode = 21;
-    constexpr uint32_t kClockMode = 0x0C2DB4C6;
     const auto bits = [](uint32_t word) {
         float value;
         std::memcpy(&value, &word, sizeof value);
@@ -220,7 +220,7 @@ void draw_models_26119_26120(uint32_t board, ContextPointer context) {
         show(side_team_number(context, rightSide));
     }
 
-    const uint8_t mode = load<uint8_t>(kClockMode);
+    const uint8_t mode = save::settings().clockMode;
     uint32_t time;
     if (mode == 0 || mode == 1) {
         const uint32_t stored = load<uint32_t>(load<uint32_t>(context.address + kCtxClockOwner) + kClockTime);
