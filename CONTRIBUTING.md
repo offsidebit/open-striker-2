@@ -45,6 +45,9 @@ tools/check.sh <disc.cdi>         # every rewritten function against the origina
 ```
 
 - A change that should not alter behaviour must keep both gates identical.
+- A change that only reorganises code or data must also leave the game's memory unchanged. Keep a copy of the program
+  from before the change and run `tools/compare_memory.py <old vs2> <new vs2> <disc.cdi>`; it also opens the menu
+  screens that random input does not reach.
 - A performance change should show a gain in `tools/bench.sh ab`.
 - If a change is meant to alter the picture or the sound, say so, check the result by eye and ear, then record a new
   baseline.
