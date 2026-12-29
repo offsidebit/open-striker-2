@@ -1,6 +1,16 @@
 Virtua Striker 2 (Dreamcast) as a native program. **You need your own disc image** (`.cdi`, USA version): no game files are
 included. The port is unfinished; the README says what works and what is left.
 
+New in v0.2.0:
+
+- The game no longer contains the interpreter of the console's processor: it is only in the program used to check the port
+  against the original.
+- The camera, the menu screens, the saved settings and the competitions now keep their data in C++ structures, a step
+  towards code that does not depend on the console's memory layout.
+
+The game is meant to play the same as in v0.1.2. League and tournament screens changed the most inside, so reports about them
+are especially welcome.
+
 New in v0.1.2:
 
 - Shorter sound delay on Bluetooth adapters and other outputs that take sound in large blocks.
